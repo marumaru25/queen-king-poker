@@ -16,6 +16,18 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
   --r-s:10px; --r-m:14px; --r-l:18px;
   --ease-out:cubic-bezier(.16,1,.3,1); --ease-soft:cubic-bezier(.4,0,.2,1);
   --dur-micro:120ms; --dur-fast:200ms; --dur-med:260ms;
+  /* ===== 流動スケール（画面の高さに応じて段階的に縮む寸法群） =====
+     どのスマホ（高さ560〜950）でも文字が重ならず・見切れず・スクロールしないよう、
+     高さの段階ごとに下の変数を切り替える。boardTop + boardH ≦ charH を全段階で守り、
+     ボードカードが役名・ホールカードの行に被らないようにしてある。 */
+  --charH:108px;        /* キャラ枠の高さ */
+  --boardTop:50px;      /* 共通カード列の上位置 */
+  --boardW:46px; --boardH:54px;   /* 共通カードの大きさ */
+  --holeW:42px; --holeH:50px;     /* ホールカードの大きさ */
+  --dotS:12px; --dotGap:1.5px;    /* 結果履歴ドットの径と間隔 */
+  --handNameH:18px;     /* 役名行の高さ */
+  --winFont:22px;       /* 勝敗ゾーンの WIN の大きさ */
+  --zlLH:1.0;           /* ゾーン名（・付き）の行間 */
 }
 body{
   font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;
@@ -46,6 +58,11 @@ body.theme-royal #app{background:linear-gradient(180deg,#3d2145 0%,#2c1735 60%,#
   background:linear-gradient(180deg,rgba(255,240,210,.14),rgba(255,240,210,.05));color:var(--cream);cursor:pointer;white-space:nowrap;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.14),var(--sh-soft)}
 #topmenu button:active{transform:scale(.96)}
+/* 文字の長いボタンへ幅を寄せ、どの幅でも文字がボタン内に収まる配分にする（上の trend 個別指定を統合） */
+#topmenu button{flex-grow:.9}
+#topmenu button[data-modal="trend"]{flex-grow:1.5;letter-spacing:-.06em}
+#topmenu button[data-modal="rules"]{flex-grow:1.2}
+#topmenu button[data-modal="bonus"]{flex-grow:1.6}
 /* ===== ビュー領域 ===== */
 #views{flex:1;min-height:0;overflow:hidden;position:relative;display:flex;flex-direction:column}
 .view{display:none;padding:0 12px 16px;height:100%;min-height:0}
@@ -65,7 +82,7 @@ body.theme-royal #app{background:linear-gradient(180deg,#3d2145 0%,#2c1735 60%,#
 #timerBarOuter{height:5px;background:#1c1108;border-radius:6px;overflow:hidden;border:1px solid #E6B34D}
 #timerBar{height:100%;width:100%;background:linear-gradient(90deg,#E6B34D,#ff8a5c);transition:width .1s linear}
 /* フェーズ表示と結果は中央カラム（vsBox）の中に通常フローで置き、キャラには一切重ねない */
-#phaseMsg{margin-top:auto;white-space:nowrap;letter-spacing:-.04em;
+#phaseMsg{margin-top:auto;white-space:nowrap;letter-spacing:-.04em;position:relative;z-index:7;
   background:rgba(20,10,4,.78);border:1px solid var(--panel-line);border-radius:10px;padding:1px 2px;
   text-align:center;font-size:16px;color:#FFF0D2;font-weight:bold;line-height:1.2;min-height:22px}
 #phaseMsg:empty{visibility:hidden}
@@ -73,20 +90,20 @@ body.theme-royal #app{background:linear-gradient(180deg,#3d2145 0%,#2c1735 60%,#
 #battle{flex:none;margin-top:0;position:relative;padding:0;
   background:radial-gradient(ellipse 90% 80% at 50% 32%,rgba(255,217,104,.10),rgba(255,217,104,0) 65%);border-radius:var(--r-l)}
 /* 共通カードはキャラの身体の前に重ねて大きく並べる（顔にはかからない高さに置く） */
-#boardBar{position:absolute;left:0;right:0;top:54px;z-index:6;display:flex;justify-content:center;pointer-events:none}
+#boardBar{position:absolute;left:0;right:0;top:var(--boardTop);z-index:6;display:flex;justify-content:center;pointer-events:none}
 #battleSides{display:grid;grid-template-columns:1fr auto 1fr;gap:4px;align-items:start;margin-top:0}
 .side{text-align:center;position:relative;min-width:0}
 /* キャラは大きく、上側のカードの後ろに置く。上端基準のクロップで顔と王冠は常に見える */
-.side .charWrap{position:relative;height:106px}
+.side .charWrap{position:relative;height:var(--charH)}
 .side img.char{width:100%;height:100%;object-fit:contain;object-position:top center;position:relative;z-index:2}
 /* 役名はキャラに重ねず、キャラの下に通常フローの1行として表示（空でも高さを予約してレイアウトを動かさない） */
-.side .handName{height:18px;line-height:18px;font-size:16px;color:#FFD968;font-weight:bold;
-  text-align:center;white-space:nowrap;overflow:hidden}
+.side .handName{height:var(--handNameH);line-height:var(--handNameH);font-size:16px;color:#FFD968;font-weight:bold;
+  text-align:center;white-space:nowrap;overflow:hidden;letter-spacing:-.04em}
 .side .handName:empty{visibility:hidden}
 .side .holes{display:flex;gap:4px;justify-content:center;margin-top:0}
 .side.dim{filter:grayscale(.85) brightness(.55)}
 .side.winner .char{filter:drop-shadow(0 0 14px #FFD968) drop-shadow(0 0 30px rgba(255,180,0,.7))}
-.rays{position:absolute;inset:-2px;z-index:1;border-radius:50%;opacity:0;pointer-events:none;
+.rays{position:absolute;inset:0;z-index:1;border-radius:50%;opacity:0;pointer-events:none;
   background:conic-gradient(from 0deg,rgba(255,215,0,.35) 0 12deg,transparent 12deg 36deg,rgba(255,215,0,.35) 36deg 48deg,transparent 48deg 72deg,rgba(255,215,0,.35) 72deg 84deg,transparent 84deg 108deg,rgba(255,215,0,.35) 108deg 120deg,transparent 120deg 144deg,rgba(255,215,0,.35) 144deg 156deg,transparent 156deg 180deg,rgba(255,215,0,.35) 180deg 192deg,transparent 192deg 216deg,rgba(255,215,0,.35) 216deg 228deg,transparent 228deg 252deg,rgba(255,215,0,.35) 252deg 264deg,transparent 264deg 288deg,rgba(255,215,0,.35) 288deg 300deg,transparent 300deg 324deg,rgba(255,215,0,.35) 324deg 336deg,transparent 336deg 360deg)}
 .side.winner .rays{opacity:.8;animation:spin 14s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -95,11 +112,11 @@ body.theme-royal #app{background:linear-gradient(180deg,#3d2145 0%,#2c1735 60%,#
 
 /* ===== カード ===== */
 #boardRow{display:flex;flex-wrap:nowrap;justify-content:center;gap:4px}
-#boardRow .card{width:46px;height:54px}
+#boardRow .card{width:var(--boardW);height:var(--boardH)}
 #boardRow .face.front{font-size:19px}
 #boardRow .face.front .suit{font-size:21px}
 .card{width:52px;height:72px;perspective:400px;flex:none}
-.card.small{width:42px;height:50px}
+.card.small{width:var(--holeW);height:var(--holeH)}
 .card.small .face.front{font-size:18px}
 .card.small .face.front .suit{font-size:19px}
 .card-inner{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .55s}
@@ -125,7 +142,8 @@ body.cb-rose .face.back{background:radial-gradient(circle at 50% 40%,#e56b7a 0 2
 .zone .zname{font-weight:600;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;min-width:0}
 .zcol .zone .zname{row-gap:0}
 .zone .zmult{color:#c2503a;font-weight:600}
-.zone .zamt{display:flex;justify-content:space-between;align-items:flex-end;margin-top:0}
+.zone .zamt{display:flex;justify-content:space-between;align-items:flex-end;margin-top:0;width:100%}
+.zone .mine,.zone .tot{min-width:0}
 #winZones .mine,#winZones .tot{white-space:nowrap}
 /* 金額はラベル文字なしで区別する：自分の額＝濃い金で大きく、合計＝淡い色で小さく */
 .zone .mine{font-weight:600;color:#a08b62;display:inline-block;font-size:16px;line-height:1.1}
@@ -150,12 +168,12 @@ body.cb-rose .face.back{background:radial-gradient(circle at 50% 40%,#e56b7a 0 2
 #winZones .zone{text-align:center;background:linear-gradient(180deg,#faefc8,#f1dda4);
   border:1px solid rgba(146,110,58,.9);border-radius:5px;
   box-shadow:inset 0 0 0 2px #faefc8,inset 0 0 0 3px rgba(146,110,58,.5);
-  padding:3px 4px 15px;display:flex;flex-direction:column;align-items:center;overflow:hidden}
+  padding:3px 4px 4px;display:flex;flex-direction:column;align-items:center;overflow:hidden}
 #winZones .zone .zname{justify-content:center;align-items:baseline;flex-wrap:nowrap;gap:5px;line-height:1}
 #winZones .zone .who{font-size:16px;font-weight:600}
 #winZones .zone.qwin .who{color:#a03a34}
 #winZones .zone.kwin .who{color:#33608f}
-#winZones .zone .win{font-size:22px;font-weight:800;letter-spacing:.03em;line-height:1}
+#winZones .zone .win{font-size:var(--winFont);font-weight:800;letter-spacing:.03em;line-height:1}
 #winZones .zone.qwin .win{color:#c4443c}
 #winZones .zone.kwin .win{color:#3e7cba}
 #winZones .zone.tiew .win{color:#6e4f27}
@@ -168,13 +186,14 @@ body.cb-rose .face.back{background:radial-gradient(circle at 50% 40%,#e56b7a 0 2
   box-shadow:0 0 0 2px #E6B34D,inset 0 0 0 2px #fff3c4,inset 0 0 0 3px rgba(169,126,63,.5),0 0 14px rgba(230,179,77,.55)}
 #winZones .zone.hit{border-color:#FFD968;background:linear-gradient(180deg,#fff3c4,#ffe083);
   box-shadow:0 0 0 3px #FFD968,inset 0 0 0 2px #fff3c4,inset 0 0 0 3px rgba(169,126,63,.5),0 0 18px #FFD968}
-/* 結果履歴ドット（手役パネルと同じ見た目）。セル最下部に固定し、右端が最新 */
-#winZones .zone .dots{position:absolute;left:0;right:0;bottom:2px;display:flex;justify-content:center;gap:1.5px}
-#winZones .zone .dot{width:12px;height:12px;border-radius:50%;flex:none;font-size:9px;font-weight:bold;line-height:12px;text-align:center;color:#fff;
+/* 結果履歴ドット（手役パネルと同じ見た目）。通常フローの最終行として置き、金額行とは物理的に重ならない。
+   右端が最新。タイだけ50局連続で来なければ「○局ノーショー」に切替 */
+#winZones .zone .dots{margin-top:auto;padding-top:2px;display:flex;justify-content:center;gap:var(--dotGap)}
+#winZones .zone .dot{width:var(--dotS);height:var(--dotS);border-radius:50%;flex:none;font-size:9px;font-weight:bold;line-height:var(--dotS);text-align:center;color:#fff;
   background:rgba(146,110,58,.28);box-shadow:inset 0 -1px 2px rgba(0,0,0,.18)}
 #winZones .zone .dot.hit{background:#43a85c}
 #winZones .zone .dot.miss{background:#d26055}
-#winZones .zone .noshow{position:absolute;left:0;right:0;bottom:2px;text-align:center;white-space:nowrap;letter-spacing:-.12em;line-height:1.05}
+#winZones .zone .noshow{margin-top:auto;padding-top:2px;text-align:center;white-space:nowrap;letter-spacing:-.12em;line-height:1.05;align-self:stretch}
 #lowerZones{flex:1;min-height:0;display:grid;grid-template-columns:.8fr 1.2fr;gap:6px;margin-top:1px}
 .zcol{display:flex;flex-direction:column;min-height:0;min-width:0}
 .zcol h3{flex:none;font-size:16px;color:#FFD968;margin-bottom:3px;text-align:center;line-height:1.15}
@@ -195,23 +214,23 @@ body.cb-rose .face.back{background:radial-gradient(circle at 50% 40%,#e56b7a 0 2
   padding:3px 5px 4px;box-shadow:inset 0 0 0 2px #f9edc6,inset 0 0 0 3px rgba(169,126,63,.7),0 2px 6px rgba(0,0,0,.25)}
 .zcol.hand h3{color:#6e4f27;font-weight:700;display:flex;align-items:center;gap:7px;margin-bottom:2px}
 .zcol.hand h3::before,.zcol.hand h3::after{content:"";flex:1;border-top:1px solid rgba(146,110,58,.75)}
-.zcol.hand .hgrid{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:.92fr 1.1fr 1.1fr;gap:2px}
-.hgrid .zone{flex:none;margin-bottom:0;padding:3px 3px 15px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;overflow:hidden;
+.zcol.hand .hgrid{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(min-content,.92fr) minmax(min-content,1.1fr) minmax(min-content,1.1fr);gap:2px}
+.hgrid .zone{flex:none;margin-bottom:0;padding:3px 3px 4px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:0;overflow:hidden;
   background:linear-gradient(180deg,#faefc8,#f1dda4);border:1px solid rgba(146,110,58,.9);border-radius:5px;
   box-shadow:inset 0 0 0 2px #faefc8,inset 0 0 0 3px rgba(146,110,58,.5)}
 .hgrid .zone.wide{grid-column:1/-1}
 .hgrid .zone .zname{display:flex;justify-content:center;align-items:flex-start}
 .hgrid .zone .zlabel{display:flex;flex-direction:column;align-items:flex-start}
-.hgrid .zone .zl{display:block;white-space:nowrap;font-size:16px;font-weight:600;line-height:.85;letter-spacing:-.12em}
+.hgrid .zone .zl{display:block;white-space:nowrap;font-size:16px;font-weight:600;line-height:var(--zlLH);letter-spacing:-.12em}
 .hgrid .zone .zl .b{font-size:11px;letter-spacing:0;margin-right:-4px;vertical-align:2px}
 .hgrid .zone .zmult{display:block;text-align:center;line-height:.95}
 .hgrid .zone .zamt{width:100%;margin-top:0}
 .hgrid .zone .mine,.hgrid .zone .tot{line-height:1}
 .hgrid .zone.hasMine .mine{font-size:18px}
-.hgrid .zone .noshow{text-align:center;position:absolute;left:0;right:0;bottom:2px;white-space:nowrap;letter-spacing:-.12em}
-/* 過去結果ドット（的中＝緑✓／外れ＝赤✗／記録なし＝淡い丸）。セル最下部に固定 */
-.hgrid .zone .dots{position:absolute;left:0;right:0;bottom:2px;display:flex;justify-content:center;gap:1.5px}
-.hgrid .zone .dot{width:12px;height:12px;border-radius:50%;flex:none;font-size:9px;font-weight:bold;line-height:12px;text-align:center;color:#fff;
+.hgrid .zone .noshow{text-align:center;margin-top:auto;padding-top:2px;white-space:nowrap;letter-spacing:-.12em;align-self:stretch}
+/* 過去結果ドット（的中＝緑✓／外れ＝赤✗／記録なし＝淡い丸）。通常フローの最終行として置き、金額行とは重ならない */
+.hgrid .zone .dots{margin-top:auto;padding-top:2px;display:flex;justify-content:center;gap:var(--dotGap)}
+.hgrid .zone .dot{width:var(--dotS);height:var(--dotS);border-radius:50%;flex:none;font-size:9px;font-weight:bold;line-height:var(--dotS);text-align:center;color:#fff;
   background:rgba(146,110,58,.28);box-shadow:inset 0 -1px 2px rgba(0,0,0,.18)}
 .hgrid .zone .dot.hit{background:#43a85c}
 .hgrid .zone .dot.miss{background:#d26055}
@@ -225,9 +244,9 @@ body.cb-rose .face.back{background:radial-gradient(circle at 50% 40%,#e56b7a 0 2
    上セルは名前3行分だけ高くする。見出しは幅が狭いため飾り線なしで中央寄せ */
 .zcol.hole h3{justify-content:center;letter-spacing:-.06em;white-space:nowrap}
 .zcol.hole h3::before,.zcol.hole h3::after{display:none}
-.zcol.hole .hgrid{grid-template-columns:1fr;grid-template-rows:1.18fr .91fr .91fr}
+.zcol.hole .hgrid{grid-template-columns:1fr;grid-template-rows:minmax(min-content,1.18fr) minmax(min-content,.91fr) minmax(min-content,.91fr)}
 /* ===== 他プレイヤー ===== */
-#playersRow{flex:none;display:flex;justify-content:space-between;gap:4px;margin-top:4px}
+#playersRow{flex:none;display:flex;justify-content:space-between;gap:2px;margin-top:4px}
 .pchip{width:66px;text-align:center;font-size:16px}
 .pava{position:relative;width:26px;height:26px;margin:0 auto}
 .pava .face0{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;
@@ -237,6 +256,7 @@ body.cb-rose .face.back{background:radial-gradient(circle at 50% 40%,#e56b7a 0 2
 .pbet{color:#FFD968;font-weight:bold;min-height:10px;line-height:1.05}
 .pwin{color:#8effa1;font-weight:bold;min-height:10px;line-height:1.05}
 .pbet:empty,.pwin:empty{display:none}
+.pbet,.pwin{letter-spacing:-.05em;min-width:0;overflow:hidden}
 /* ===== チップバー ===== */
 #chipBar{flex:none;background:rgba(38,24,12,.97);padding:3px 4px;margin-top:4px;border-top:2px solid #E6B34D;border-radius:0 0 var(--r-m) var(--r-m);
   display:flex;align-items:center;gap:6px}
@@ -340,7 +360,7 @@ table.rank .num{text-align:right}
   font-size:24px;font-weight:bold;color:#FFD968;text-align:center;box-shadow:var(--sh-lift)}
 #banner.open .btxt{animation:bannerIn var(--dur-fast) var(--ease-out)}
 @keyframes bannerIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
-#resultLine{margin-top:4px;white-space:nowrap;
+#resultLine{margin-top:4px;white-space:nowrap;position:relative;z-index:7;
   background:rgba(20,10,4,.82);border:1px solid var(--panel-line);border-radius:10px;padding:1px 2px;
   text-align:center;font-size:16px;font-weight:bold;line-height:1.2;min-height:22px}
 #resultLine:empty{visibility:hidden}
@@ -354,80 +374,173 @@ table.rank .num{text-align:right}
   border:2px solid #E6B34D;color:#FFF0D2;border-radius:12px;padding:10px 16px;font-size:16px;display:none;max-width:92%;text-align:center}
 #toast.open{display:block;animation:toastIn var(--dur-fast) var(--ease-out)}
 @keyframes toastIn{from{opacity:0;transform:translate(-50%,6px)}to{opacity:1;transform:translate(-50%,0)}}
-/* ===== 低い画面（〜740px：375×667級）では全要素を画面内に収めるコンパクト調整 ===== */
-@media (max-height:740px){
-  #topmenu{padding:1px 8px;gap:3px}
-  #topmenu button{padding:1px 2px;line-height:1.05}
-  #tabbar button{padding:3px 0}
-  #statusbar{padding:0 8px}
-  #timerBarOuter{height:6px}
+/* ===== 高さステージ制：高さ560〜950pxのどのスマホでも破綻しない流動レイアウト =====
+   旧来の単一ブレーク（max-height:740px）を廃止。ブラウザUI表示で実効高さが
+   741〜790pxになるケース（従来は「 tall 扱いなのに場所が足りず文字が重なる」死域）を含め、
+   高さに応じて寸法変数と余白を段階的に切り替える。
+   全段階で boardTop + boardH ≦ charH を守り、ボードカードが役名・ホールカードに被らない。 */
+
+/* --- ステージ1: 〜880px --- */
+/* ノーショー表示は全サイズで行間を詰め、ドット表示との高さ差（状態による予算の揺れ）を小さくする */
+.zone .noshow{line-height:1.05}
+@media (max-height:880px){
+  :root{--charH:100px;--boardTop:46px;--boardW:44px;--boardH:52px;--holeW:40px;--holeH:48px}
+  #bonusBar{margin-top:0;padding:1px 10px}
+  #timerBarOuter{height:3px}
+  #tabbar button{padding:6px 0 5px}
+  #chipBar{padding:2px 4px}
+  #playersRow{margin-top:2px}
+  #winZones{padding:1px}
+  #winZones .zone{padding:2px 3px 3px}
+}
+/* --- ステージ2: 〜820px --- */
+@media (max-height:820px){
+  :root{--charH:90px;--boardTop:41px;--boardW:42px;--boardH:47px;--holeW:38px;--holeH:45px;--dotS:11px}
+  #tabbar button{padding:6px 0 5px}
   #goldDisp{font-size:18px}
   #timerText{font-size:16px}
+}
+/* --- ステージ3: 〜760px（ブラウザUI表示時の標準iPhone相当） --- */
+@media (max-height:760px){
+  :root{--charH:82px;--boardTop:36px;--boardW:40px;--boardH:44px;--holeW:36px;--holeH:43px;--winFont:20px}
+  #topmenu{padding:1px 6px;gap:4px}
+  #topmenu button{padding:2px 1px;line-height:1.1}
+  #tabbar button{padding:5px 0 4px}
   #timerWrap{margin-top:1px}
-  #timerBarOuter{height:5px}
-  #salaryBtn{padding:3px 10px}
-  #battle{margin-top:0;padding-top:0}
-  #battleSides{margin-top:0}
-  .side .charWrap{height:64px}
-  .side img.char{height:100%;width:100%;max-width:none}
-  #boardBar{top:44px}
-  .zcol .zone .zname{font-size:16px}
-  .side .handName{height:16px;line-height:16px}
-  .side .holes{margin-top:0}
-  .side .holes .card.small{width:34px;height:37px}
-  .side .holes .face.front{font-size:15px}
-  .side .holes .face.front .suit{font-size:16px}
-  #vsBox{width:118px}
+  #bonusBar{margin-top:0;padding:1px 9px}
+  #winZones{padding:1px;gap:3px}
+  #winZones .zone{padding:2px 3px 3px}
+  .zcol h3{margin-bottom:2px;line-height:1.1}
+  .zcol.hand{padding:2px 4px 3px}
+  .zcol.hand .hgrid{gap:2px}
+  .hgrid .zone{padding:2px 3px 3px}
+  #playersRow{margin-top:3px}
+  #chipBar{margin-top:3px;padding:2px 4px}
+  .chip{padding:3px 0}
+  /* プレイヤー行はアバター+金額を横組みグリッドにして縦を圧縮（〜700pxのステージと同じ） */
+  #playersRow{margin-top:2px}
+  .pchip{display:grid;grid-template-columns:24px minmax(0,1fr);grid-template-rows:auto auto;column-gap:3px;width:68px;text-align:left}
+  .pava{grid-row:1/3;align-self:center;margin:0;width:24px;height:24px}
+  .pava .face0{width:24px;height:24px;font-size:13px}
+  .pava img.frameImg{inset:-3px;width:30px;height:30px}
+  .pbet,.pwin{min-height:0;line-height:1.1}
+}
+/* --- ステージ4: 〜700px（375×667級） --- */
+@media (max-height:700px){
+  :root{--charH:74px;--boardTop:32px;--boardW:36px;--boardH:40px;--holeW:34px;--holeH:38px;--dotS:10px;--dotGap:1px;--handNameH:16px;--winFont:19px;--zlLH:.93}
   #vsText{display:none}
+  #vsBox{width:112px}
   #phaseMsg{letter-spacing:-.06em;padding:0 2px;min-height:20px}
   #resultLine{padding:0 2px;min-height:20px;margin-top:2px}
-  #boardRow{gap:3px;flex-wrap:nowrap}
-  #boardRow .card{width:38px;height:44px}
+  .side .holes .face.front{font-size:15px}
+  .side .holes .face.front .suit{font-size:16px}
+  #boardRow{gap:3px}
   #boardRow .face.front{font-size:16px}
   #boardRow .face.front .suit{font-size:17px}
-  #bonusBar{margin-top:1px;padding:1px 9px}
-  #winZones{margin-top:1px;padding:2px;gap:3px}
-  #winZones .zone{padding:2px 3px 13px}
-  #winZones .zone .win{font-size:18px}
-  #winZones .zone .dots{bottom:2px;gap:1px}
-  #winZones .zone .dot{width:11px;height:11px;font-size:8px;line-height:11px}
-  #winZones .zone .noshow{bottom:1px;line-height:1}
+  #timerBarOuter{height:3px}
   .zone{line-height:1.08}
-  .zone .zamt{margin-top:0}
-  #lowerZones{margin-top:1px}
   .zone .mine,.zone .tot{line-height:1.0}
-  .zcol h3{margin-bottom:2px;line-height:1.05}
-  .zcol .zone{margin-bottom:3px;padding:2px 6px;gap:1px}
-  .zcol .zone .zlabel{line-height:1.05}
-  .zcol.hand{padding:2px 4px 2px}
-  .zcol.hand h3{margin-bottom:0}
-  .zcol.hand .hgrid{gap:1px;grid-template-rows:.86fr 1.02fr 1.02fr}
-  .zcol.hole .hgrid{grid-template-rows:1.18fr .91fr .91fr}
-  .hgrid .zone{padding:2px 3px 11px;gap:0}
-  .hgrid .zone .zl{line-height:.82}
-  .hgrid .zone .zmult{line-height:.8}
-  .hgrid .zone.hasMine .mine{font-size:17px}
-  .hgrid .zone .zamt{margin-top:0}
-  .hgrid .zone .noshow{line-height:1;bottom:1px}
-  .hgrid .zone .dots{bottom:1px;gap:1px}
-  .hgrid .zone .dot{width:10px;height:10px;font-size:8px;line-height:10px}
-  #chipBar{padding:2px 4px}
-  .zone.hasMine .mine{font-size:18px}
-  #winZones .zone.hasMine .mine{font-size:18px}
-  /* 低い画面ではチップバーのラベルを横並びにして1行分節約 */
-  #chipBar{display:flex;align-items:center;gap:6px}
-  #chipBar .lab{margin-bottom:0;flex:none}
-  #chipBar #chips{flex:1}
+  .hgrid .zone .zmult{line-height:.9}
+  /* プレイヤー行はアバター+金額を横組みグリッドにして縦を圧縮 */
   #playersRow{margin-top:2px}
+  .pchip{display:grid;grid-template-columns:24px minmax(0,1fr);grid-template-rows:auto auto;column-gap:3px;width:68px;text-align:left}
+  .pava{grid-row:1/3;align-self:center;margin:0;width:24px;height:24px}
+  .pava .face0{width:24px;height:24px;font-size:13px}
+  .pava img.frameImg{inset:-3px;width:30px;height:30px}
+  .pbet,.pwin{min-height:0;line-height:1.1}
+  #bonusBar{margin-top:2px;padding:1px 8px}
+  /* ホールカードはキャラ枠の下部に重ねて対戦エリアの縦を圧縮（顔には被らない高さ）。
+     左右の外側へ寄せ、中央のボードカード列とは横位置が重ならないようにする */
+  .side .holes{position:absolute;left:0;right:0;top:calc(var(--charH) - var(--holeH));margin-top:0;z-index:3}
+  .side.queen .holes{justify-content:flex-start;padding-left:2px}
+  .side.king .holes{justify-content:flex-end;padding-right:2px}
+  .pchip{min-width:0}
+  .zone .dots{padding-top:1px}
+  #tabbar button{padding:3px 0 2px}
+  .noshow{line-height:1.05}
+  #winZones{padding:1px}
+  .zcol h3{line-height:1.0}
+  .hgrid .zone .zmult{line-height:.85}
+  .zone .dots{padding-top:0}
+}
+/* --- ステージ5: 〜640px --- */
+@media (max-height:640px){
+  :root{--charH:60px;--boardTop:26px;--boardW:32px;--boardH:34px;--holeW:30px;--holeH:36px;--winFont:18px;--zlLH:.9}
+  #topmenu{padding:1px 5px;gap:3px}
+  #topmenu button{padding:1px 1px;line-height:1.05}
+  #tabbar button{padding:3px 0}
+  #timerWrap{display:none}
+  #salaryBtn{padding:1px 9px}
+  .zcol.hand .hgrid{gap:1px}
+  .hgrid .zone{padding:2px 2px 2px}
+  #chipBar{margin-top:2px;padding:0 3px}
+  .noshow{line-height:1.05}
+  #winZones{padding:1px}
+  .zcol h3{line-height:1.0}
+  #bonusBar{margin-top:0;padding:0 8px}
+  #tabbar button{padding:2px 0}
+  #chipBar{margin-top:1px}
+  #winZones{margin-top:0}
+  #playersRow{margin-top:1px}
+}
+/* --- ステージ6: 〜580px（高さ560級の最小画面） --- */
+@media (max-height:580px){
+  :root{--charH:38px;--boardTop:9px;--boardW:30px;--boardH:25px;--holeW:28px;--holeH:32px;--dotS:8px;--winFont:17px;--zlLH:.92}
+  #goldDisp{font-size:17px}
+  .zone.hasMine .mine{font-size:17px}
+  #winZones .zone.hasMine .mine{font-size:17px}
+  .hgrid .zone.hasMine .mine{font-size:16px}
+  .hgrid .zone .zl{letter-spacing:-.14em}
+  .zcol h3{margin-bottom:0}
+  #boardRow{gap:2px}
+  #winZones .zone{padding:1px 3px 2px}
+  .hgrid .zone{padding:1px 2px 2px}
+  .hgrid .zone .zmult{line-height:.85}
+  .zone .zamt{line-height:.95}
+  .zone .dots{padding-top:0}
+  .chip{height:22px}
+  #tabbar button{padding:1px 0;line-height:1.0}
+  .pbet,.pwin{line-height:1.0}
+  #salaryBtn{padding:1px 8px}
+  #bonusBar{margin-top:1px;padding:0 8px}
+  #playersRow{margin-top:1px}
+  #lowerZones{margin-top:0}
+  .zcol.hand{padding:1px 3px 2px}
+  .zcol.hand .hgrid{gap:1px}
+  #topmenu button{padding:0 1px}
+  #chipBar{padding:0 3px}
   .pava{width:22px;height:22px}
-  .pava .face0{width:22px;height:22px;font-size:13px}
-  .pava img.frameImg{inset:-4px;width:30px;height:30px}
-  /* 低い画面では原作どおりアバター＋金額のみ（名前は設定の参加者リストで表示） */
-  .pname{display:none}
-  .pbet,.pwin{min-height:11px;line-height:1.05}
-  #chipBar{margin-top:2px;padding:1px 3px}
-  #chipBar .lab{margin-bottom:1px;line-height:1.05}
-  .chip{padding:3px 0}
+  .pava .face0{width:22px;height:22px}
+  .hgrid .zone .zmult{line-height:.8}
+  .zone .zamt{line-height:.9}
+  #winZones{margin-top:0}
+  #winZones .zone .zmult{line-height:.85}
+}
+/* --- 幅のステージ: 〜350px（小型Android / iPhone SE系の幅） --- */
+@media (max-width:350px){
+  :root{--dotS:10px;--dotGap:1px;--boardW:30px;--holeW:30px}
+  #lowerZones{grid-template-columns:.7fr 1.3fr}
+  #view-main{padding:0 4px}
+  #vsBox{width:96px}
+  .hgrid .zone .zl{letter-spacing:-.14em}
+  .zcol.hole h3{letter-spacing:-.12em}
+  .zone .zamt{gap:2px}
+  .zone .mine,.zone .tot{letter-spacing:-.05em}
+  #playersRow{gap:0}
+  .pchip{min-width:0}
+  .pchip{width:62px;grid-template-columns:22px minmax(0,1fr)}
+  .pava{width:22px;height:22px}
+  .pava .face0{width:22px;height:22px}
+  .pava img.frameImg{inset:-3px;width:28px;height:28px}
+  /* 上メニューは文字の長いボタンへ幅を寄せ、全ボタンの文字が収まる配分にする */
+  #topmenu{gap:2px;padding:2px 4px}
+  #topmenu button{flex-grow:.9;letter-spacing:-.06em;padding-left:0;padding-right:0}
+  #topmenu button[data-modal="trend"]{flex-grow:1.5;letter-spacing:-.1em}
+  #topmenu button[data-modal="rules"]{flex-grow:1.2}
+  #topmenu button[data-modal="bonus"]{flex-grow:1.6;letter-spacing:-.04em}
+}
+@media (max-width:350px) and (max-height:580px){
+  :root{--dotS:9px}
 }
 /* 動きを減らす設定では演出を止める（画面酔い配慮） */
 @media (prefers-reduced-motion: reduce){
@@ -733,6 +846,27 @@ function load(){
   }catch(e){}
 }
 function fmt(n){ return Math.floor(n).toLocaleString('ja-JP'); }
+/* 大きな金額は原作準拠のK表記で圧縮し、狭いセルでも金額同士が重ならないようにする。
+   10,000以上が対象（10,000〜99,999は小数1桁まで、100,000以上は整数K）。ゾーン内の自分の額・合計と
+   他プレイヤーの金額・自分のベット合計に使う（所持ゴールドやプールは従来どおりフル表記） */
+function fmtAmt(n){
+  const v = Math.floor(n), a = Math.abs(v);
+  if(a >= 100000) return Math.round(v / 1000) + 'K';
+  if(a >= 10000){ const k = Math.round(v / 100) / 10; return (Number.isInteger(k) ? k : k.toFixed(1)) + 'K'; }
+  return fmt(v);
+}
+/* テキストが要素幅を超える場合にだけ横方向へ圧縮して必ず幅内に収める（役名・ノーショー・パネル見出し用）。
+   フォントサイズ自体は変えない。幅が取れない（非表示）ときは何もしない */
+function fitText(el){
+  if(!el) return;
+  el.style.transform = '';
+  const cw = el.clientWidth;
+  if(!cw) return;
+  const sw = el.scrollWidth;
+  if(sw > cw){
+    el.style.transform = 'scaleX(' + Math.max(.58, (cw - 1) / sw) + ')';
+  }
+}
 function $(id){ return document.getElementById(id); }
 
 /* ================= ポーカー判定 ================= */
@@ -966,6 +1100,7 @@ function showdown(){
   const hits = holeHits(G.qHole, G.kHole);
   $('handQ').textContent = handNameOf(qScore);
   $('handK').textContent = handNameOf(kScore);
+  fitText($('handQ')); fitText($('handK'));
   // ゾーン的中表示
   ['qw','tie','kw'].forEach(z => { if((z==='qw'&&winner==='Q')||(z==='tie'&&winner==='T')||(z==='kw'&&winner==='K')) markHit(z); });
   if(winner !== 'T') markHit(winZone);
@@ -1170,15 +1305,15 @@ function renderZones(){
     const mineEl = el.querySelector('.mine');
     const v = G.bets.player[z];
     /* ラベル文字は置かず、自分の額は色と大きさで、合計は淡い色で小さく区別する */
-    mineEl.textContent = fmt(v);
+    mineEl.textContent = fmtAmt(v);
     el.classList.toggle('hasMine', v > 0);
     if(prevMine[z] !== undefined && v > prevMine[z]){
       mineEl.classList.remove('pop'); void mineEl.offsetWidth; mineEl.classList.add('pop');
     }
     prevMine[z] = v;
-    el.querySelector('.tot').textContent = fmt(zoneTotal(z));
+    el.querySelector('.tot').textContent = fmtAmt(zoneTotal(z));
   });
-  $('myBetTotal').textContent = fmt(myBetTotal());
+  $('myBetTotal').textContent = fmtAmt(myBetTotal());
 }
 function renderNoShow(){ renderDots(); }
 /* ノーショー切り替え境界（2026-12-16 本人決定で訂正）：連続未的中が49局まではドット表示、50局目から「○局ノーショー」表示 */
@@ -1199,7 +1334,7 @@ function renderDots(){
    ['hw','dotsHW','noshowHW'],['tp','dotsTP','noshowTP'],['tsf','dotsTSF','noshowTSF'],['fh','dotsFH','noshowFH'],['big','dotsBIG','noshowBig']].forEach(([z, id, nsId]) => {
     const el = $(id), ns = nsId ? $(nsId) : null; if(!el) return;
     const noShowMode = zoneMissCount(z) >= NOSHOW_THRESHOLD;
-    if(ns){ ns.textContent = zoneMissCount(z) + '局ノーショー'; ns.style.display = noShowMode ? '' : 'none'; }
+    if(ns){ ns.textContent = zoneMissCount(z) + '局ノーショー'; ns.style.display = noShowMode ? '' : 'none'; if(noShowMode) fitText(ns); }
     el.style.display = noShowMode ? 'none' : '';
     if(noShowMode) return;
     const src = (z === 'qw' || z === 'tie' || z === 'kw') ? S.winDots : ((z === 'sc' || z === 'pair' || z === 'aa') ? S.holeDots : S.handDots);
@@ -1240,9 +1375,10 @@ function renderPlayers(){
     const won = G && G.botWon[i] !== null ? G.botWon[i] : null;
     div.innerHTML = '<div class="pava"><div class="face0" style="background:' + def.color + '">' + def.name[0] + '</div>' +
       (def.frame ? '<img class="frameImg" src="' + IMG[def.frame] + '" alt="">' : '') + '</div>' +
-      '<div class="pbet">' + (tot ? fmt(tot) : '') + '</div>' +
-      '<div class="pwin">' + (won !== null ? (won >= 0 ? '+' + fmt(won) : fmt(won)) : '') + '</div>';
+      '<div class="pbet">' + (tot ? fmtAmt(tot) : '') + '</div>' +
+      '<div class="pwin">' + (won !== null ? (won >= 0 ? '+' + fmtAmt(won) : fmtAmt(won)) : '') + '</div>';
     row.appendChild(div);
+    fitText(div.querySelector('.pbet')); fitText(div.querySelector('.pwin'));
   });
 }
 function coinShower(sideEl){
@@ -1595,9 +1731,24 @@ function init(){
   $('nameInput').addEventListener('change', () => { S.profile.name = $('nameInput').value.trim() || 'あなた'; renderSettings(); save(); });
   applyEquip();
   renderGold(); renderTickets(); renderMissions(); renderSettings(); renderNoShow(); renderDots();
+  fitStaticTexts();
   setInterval(renderSalary, 30000);
   startRound();
 }
+/* パネル見出しなど静的テキストの幅フィット（狭い画面で見出しがはみ出さないように） */
+function fitStaticTexts(){
+  document.querySelectorAll('.zcol h3').forEach(fitText);
+}
+/* 画面サイズが変わったら、幅フィットとドット/ノーショー表示をそのサイズで計算し直す */
+let resizeFitTimer = null;
+window.addEventListener('resize', () => {
+  if(resizeFitTimer) clearTimeout(resizeFitTimer);
+  resizeFitTimer = setTimeout(() => {
+    renderDots();
+    fitText($('handQ')); fitText($('handK'));
+    fitStaticTexts();
+  }, 120);
+});
 document.addEventListener('DOMContentLoaded', init);
 
 /* テスト用フック */
