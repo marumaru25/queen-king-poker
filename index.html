@@ -21,7 +21,7 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
      高さの段階ごとに下の変数を切り替える。boardTop + boardH ≦ charH を全段階で守り、
      ボードカードが役名・ホールカードの行に被らないようにしてある。 */
   --charH:108px;        /* キャラ枠の高さ */
-  --boardTop:50px;      /* 共通カード列の上位置 */
+  --boardTop:42px;      /* 共通カード列の上位置（2026-12-16 本人指示で各段階とも数px上げた） */
   --boardW:46px; --boardH:54px;   /* 共通カードの大きさ */
   --holeW:42px; --holeH:50px;     /* ホールカードの大きさ */
   --dotS:12px; --dotGap:1.5px;    /* 結果履歴ドットの径と間隔 */
@@ -96,6 +96,10 @@ body.theme-royal #app{background:linear-gradient(180deg,#3d2145 0%,#2c1735 60%,#
 /* キャラは大きく、上側のカードの後ろに置く。上端基準のクロップで顔と王冠は常に見える */
 .side .charWrap{position:relative;height:var(--charH)}
 .side img.char{width:100%;height:100%;object-fit:contain;object-position:top center;position:relative;z-index:2}
+/* キャラは端へ寄せる（女王＝左端／王＝右端）。枠内の余白分を外側へ寄せ、さらに数px外へ押し出して
+   画面の端に付ける。中央のボードカード列との重なりは端寄せでむしろ減る */
+.side.queen img.char{object-position:top left;transform:translateX(-5px)}
+.side.king img.char{object-position:top right;transform:translateX(5px)}
 /* 役名はキャラに重ねず、キャラの下に通常フローの1行として表示（空でも高さを予約してレイアウトを動かさない） */
 .side .handName{height:var(--handNameH);line-height:var(--handNameH);font-size:16px;color:#FFD968;font-weight:bold;
   text-align:center;white-space:nowrap;overflow:hidden;letter-spacing:-.04em}
@@ -107,7 +111,7 @@ body.theme-royal #app{background:linear-gradient(180deg,#3d2145 0%,#2c1735 60%,#
   background:conic-gradient(from 0deg,rgba(255,215,0,.35) 0 12deg,transparent 12deg 36deg,rgba(255,215,0,.35) 36deg 48deg,transparent 48deg 72deg,rgba(255,215,0,.35) 72deg 84deg,transparent 84deg 108deg,rgba(255,215,0,.35) 108deg 120deg,transparent 120deg 144deg,rgba(255,215,0,.35) 144deg 156deg,transparent 156deg 180deg,rgba(255,215,0,.35) 180deg 192deg,transparent 192deg 216deg,rgba(255,215,0,.35) 216deg 228deg,transparent 228deg 252deg,rgba(255,215,0,.35) 252deg 264deg,transparent 264deg 288deg,rgba(255,215,0,.35) 288deg 300deg,transparent 300deg 324deg,rgba(255,215,0,.35) 324deg 336deg,transparent 336deg 360deg)}
 .side.winner .rays{opacity:.8;animation:spin 14s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-#vsBox{text-align:center;width:124px;min-width:0;align-self:stretch;display:flex;flex-direction:column}
+#vsBox{text-align:center;width:108px;min-width:0;align-self:stretch;display:flex;flex-direction:column}
 #vsText{font-size:22px;font-weight:bold;color:#E6B34D;text-shadow:0 2px 0 #7a4d12;line-height:1.15}
 
 /* ===== カード ===== */
@@ -384,7 +388,7 @@ table.rank .num{text-align:right}
 /* ノーショー表示は全サイズで行間を詰め、ドット表示との高さ差（状態による予算の揺れ）を小さくする */
 .zone .noshow{line-height:1.05}
 @media (max-height:880px){
-  :root{--charH:100px;--boardTop:46px;--boardW:44px;--boardH:52px;--holeW:40px;--holeH:48px}
+  :root{--charH:100px;--boardTop:39px;--boardW:44px;--boardH:52px;--holeW:40px;--holeH:48px}
   #bonusBar{margin-top:0;padding:1px 10px}
   #timerBarOuter{height:3px}
   #tabbar button{padding:6px 0 5px}
@@ -395,14 +399,14 @@ table.rank .num{text-align:right}
 }
 /* --- ステージ2: 〜820px --- */
 @media (max-height:820px){
-  :root{--charH:90px;--boardTop:41px;--boardW:42px;--boardH:47px;--holeW:38px;--holeH:45px;--dotS:11px}
+  :root{--charH:90px;--boardTop:35px;--boardW:42px;--boardH:47px;--holeW:38px;--holeH:45px;--dotS:11px}
   #tabbar button{padding:6px 0 5px}
   #goldDisp{font-size:18px}
   #timerText{font-size:16px}
 }
 /* --- ステージ3: 〜760px（ブラウザUI表示時の標準iPhone相当） --- */
 @media (max-height:760px){
-  :root{--charH:82px;--boardTop:36px;--boardW:40px;--boardH:44px;--holeW:36px;--holeH:43px;--winFont:20px}
+  :root{--charH:82px;--boardTop:30px;--boardW:40px;--boardH:44px;--holeW:36px;--holeH:43px;--winFont:20px}
   #topmenu{padding:1px 6px;gap:4px}
   #topmenu button{padding:2px 1px;line-height:1.1}
   #tabbar button{padding:5px 0 4px}
@@ -427,9 +431,9 @@ table.rank .num{text-align:right}
 }
 /* --- ステージ4: 〜700px（375×667級） --- */
 @media (max-height:700px){
-  :root{--charH:74px;--boardTop:32px;--boardW:36px;--boardH:40px;--holeW:34px;--holeH:38px;--dotS:10px;--dotGap:1px;--handNameH:16px;--winFont:19px;--zlLH:.93}
+  :root{--charH:74px;--boardTop:27px;--boardW:36px;--boardH:40px;--holeW:34px;--holeH:38px;--dotS:10px;--dotGap:1px;--handNameH:16px;--winFont:19px;--zlLH:.93}
   #vsText{display:none}
-  #vsBox{width:112px}
+  #vsBox{width:104px}
   #phaseMsg{letter-spacing:-.06em;padding:0 2px;min-height:20px}
   #resultLine{padding:0 2px;min-height:20px;margin-top:2px}
   .side .holes .face.front{font-size:15px}
@@ -465,7 +469,7 @@ table.rank .num{text-align:right}
 }
 /* --- ステージ5: 〜640px --- */
 @media (max-height:640px){
-  :root{--charH:60px;--boardTop:26px;--boardW:32px;--boardH:34px;--holeW:30px;--holeH:36px;--winFont:18px;--zlLH:.9}
+  :root{--charH:60px;--boardTop:22px;--boardW:32px;--boardH:34px;--holeW:30px;--holeH:36px;--winFont:18px;--zlLH:.9}
   #topmenu{padding:1px 5px;gap:3px}
   #topmenu button{padding:1px 1px;line-height:1.05}
   #tabbar button{padding:3px 0}
@@ -485,7 +489,7 @@ table.rank .num{text-align:right}
 }
 /* --- ステージ6: 〜580px（高さ560級の最小画面） --- */
 @media (max-height:580px){
-  :root{--charH:38px;--boardTop:9px;--boardW:30px;--boardH:25px;--holeW:28px;--holeH:32px;--dotS:8px;--winFont:17px;--zlLH:.92}
+  :root{--charH:38px;--boardTop:6px;--boardW:30px;--boardH:25px;--holeW:28px;--holeH:32px;--dotS:8px;--winFont:17px;--zlLH:.92}
   #goldDisp{font-size:17px}
   .zone.hasMine .mine{font-size:17px}
   #winZones .zone.hasMine .mine{font-size:17px}
@@ -805,7 +809,11 @@ const MISSION_DEFS = [
 ];
 
 /* ================= 状態 ================= */
-const SAVE_KEY = 'queenKingPokerV1';
+/* セーブの版数。2026-12-16 の版から V2 に上げ、旧版（V1）で遊んだ端末の残高を引き継がず
+   全端末で所持金5,000から始まるようにした（本人の指示「最初の所持金は5000」）。
+   V2 のセーブは通常どおり保持される。版を上げたときだけ旧キーを消して初期化する */
+const SAVE_KEY = 'queenKingPokerV2';
+const OLD_SAVE_KEYS = ['queenKingPokerV1'];
 function todayStr(d){ d = d||new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function defaultState(){
   return {
@@ -840,6 +848,8 @@ let S = defaultState();
 function save(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }catch(e){} }
 function load(){
   try{
+    // 旧版セーブの初期化（この版への移行時のみ。V2 のセーブには触れない）
+    OLD_SAVE_KEYS.forEach(k => { try{ localStorage.removeItem(k); }catch(e){} });
     const raw = localStorage.getItem(SAVE_KEY);
     if(raw){ const p = JSON.parse(raw); const d = defaultState(); S = Object.assign(d, p); S.daily = Object.assign(d.daily, p.daily||{}); S.equip = Object.assign(d.equip, p.equip||{}); S.profile = Object.assign(d.profile, p.profile||{}); S.tickets = Object.assign(d.tickets, p.tickets||{}); S.handDots = Object.assign(d.handDots, p.handDots||{}); S.handNoShow = Object.assign(d.handNoShow, p.handNoShow||{}); S.holeDots = Object.assign(d.holeDots, p.holeDots||{}); S.holeNoShow = Object.assign(d.holeNoShow, p.holeNoShow||{}); S.winDots = Object.assign(d.winDots, p.winDots||{}); S.winNoShow = Object.assign(d.winNoShow, p.winNoShow||{});
     if(!p.handNoShow){ ['hw','tp','tsf','fh'].forEach(z => { const a = S.handDots[z] || []; let c = 0; for(let i = a.length - 1; i >= 0 && !a[i]; i--) c++; S.handNoShow[z] = c; }); } }
