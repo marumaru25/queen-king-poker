@@ -27,11 +27,15 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
   --dotS:12px; --dotGap:1.5px;    /* 結果履歴ドットの径と間隔 */
   --handNameH:18px;     /* 役名行の高さ */
   --winFont:22px;       /* 勝敗ゾーンの WIN の大きさ */
-  --zlLH:.94;           /* ゾーン名（・付き）の行間 */
+  --zlLH:1;             /* ゾーン名（・付き）の行間 */
+  /* ===== 文字スケール・余白スケール（2026-12-17 レビュー項目7で集約） =====
+     フォントサイズと余白はこのスケールで管理し、個別指定を増やさない */
+  --fs-base:16px; --fs-md:18px; --fs-lg:20px; --fs-xl:22px; --fs-2xl:24px;
+  --sp-xs:4px; --sp-sm:8px; --sp-md:12px; --sp-lg:16px; --sp-xl:24px;
 }
 body{
   font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;
-  background:#2a1a10;color:#FFF0D2;font-size:16px;
+  background:#2a1a10;color:#FFF0D2;font-size:var(--fs-base);
   letter-spacing:.02em;line-height:1.45;
   /* ページ自体は絶対にスクロールさせない（画面固定） */
   position:fixed;inset:0;width:100%;
@@ -44,7 +48,7 @@ html,body,button{touch-action:manipulation}
 #goldDisp,#poolDisp,.zone .zamt,.pgain,table.rank,#myBetTotal,#timerText{
   font-variant-numeric:tabular-nums lining-nums;font-feature-settings:"tnum" 1}
 button{transition:transform var(--dur-micro) var(--ease-out),box-shadow var(--dur-fast) var(--ease-soft),background var(--dur-fast) var(--ease-soft)}
-#app{width:100%;max-width:375px;margin:0 auto;height:100dvh;display:flex;flex-direction:column;
+#app{width:100%;max-width:430px;margin:0 auto;height:100dvh;display:flex;flex-direction:column;
   background:linear-gradient(180deg,#503323 0%,#3d2716 60%,#2e1c0e 100%);position:relative;overflow:hidden}
 body.theme-night #app{background:linear-gradient(180deg,#1d2440 0%,#141a30 60%,#0d1120 100%)}
 body.theme-royal #app{background:linear-gradient(180deg,#3d2145 0%,#2c1735 60%,#1e0f26 100%)}
@@ -98,7 +102,7 @@ body.cf-moon .face.front,body.cf-emerald .face.front,body.cf-royal .face.front{t
 #topmenu button[data-modal="trend"]{flex-grow:1.6}
 #topmenu button{
   flex:1 1 0;min-width:0;
-  font-size:16px;font-family:inherit;padding:3px 1px;line-height:1.15;border-radius:var(--r-s);border:1px solid var(--panel-line);
+  font-size:var(--fs-base);font-family:inherit;padding:9px 1px;line-height:1.15;border-radius:var(--r-s);border:1px solid var(--panel-line);
   background:linear-gradient(180deg,rgba(255,240,210,.14),rgba(255,240,210,.05));color:var(--cream);cursor:pointer;white-space:nowrap;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.14),var(--sh-soft)}
 #topmenu button:active{transform:scale(.96)}
@@ -109,7 +113,7 @@ body.cf-moon .face.front,body.cf-emerald .face.front,body.cf-royal .face.front{t
 #topmenu button[data-modal="bonus"]{flex-grow:1.6}
 /* ===== ビュー領域 ===== */
 #views{flex:1;min-height:0;overflow:hidden;position:relative;display:flex;flex-direction:column}
-.view{display:none;padding:0 12px 16px;height:100%;min-height:0}
+.view{display:none;padding:0 var(--sp-md) var(--sp-lg);height:100%;min-height:0}
 .view.active{display:block;overflow-y:auto;overflow-x:hidden;animation:viewIn var(--dur-fast) var(--ease-out)}
 /* メイン画面だけは内部も含めて一切スクロールさせず、全要素を画面内に収める */
 #view-main{padding:0 6px}
@@ -120,7 +124,7 @@ body.cf-moon .face.front,body.cf-emerald .face.front,body.cf-royal .face.front{t
   box-shadow:0 4px 14px rgba(0,0,0,.25);backdrop-filter:blur(3px)}
 #statusbar .row1{display:flex;justify-content:space-between;align-items:center;gap:6px;line-height:1.2}
 #goldDisp{font-weight:bold;color:#FFD968;font-size:19px;letter-spacing:.03em;text-shadow:0 1px 6px rgba(230,179,77,.35)}
-#poolDisp{font-size:16px;color:#E9CA91}
+#poolDisp{font-size:var(--fs-base);color:#E9CA91}
 #timerWrap{margin-top:2px}
 #timerText{text-align:center;font-weight:bold;font-size:17px;white-space:nowrap}
 #timerBarOuter{height:5px;background:#1c1108;border-radius:6px;overflow:hidden;border:1px solid #E6B34D}
@@ -128,14 +132,14 @@ body.cf-moon .face.front,body.cf-emerald .face.front,body.cf-royal .face.front{t
 /* フェーズ表示と結果は中央カラム（vsBox）の中に通常フローで置き、キャラには一切重ねない */
 #phaseMsg{margin-top:auto;white-space:nowrap;letter-spacing:-.04em;position:relative;z-index:7;
   background:rgba(20,10,4,.78);border:1px solid var(--panel-line);border-radius:10px;padding:1px 2px;
-  text-align:center;font-size:16px;color:#FFF0D2;font-weight:bold;line-height:1.2;min-height:22px}
+  text-align:center;font-size:var(--fs-base);color:#FFF0D2;font-weight:bold;line-height:1.2;min-height:22px}
 #phaseMsg:empty{visibility:hidden}
 /* ===== 対戦エリア（共通カードを一番上に、その下に左右キャラ＋各ホールカード） ===== */
 #battle{flex:none;margin-top:0;position:relative;padding:0;
   background:radial-gradient(ellipse 90% 80% at 50% 32%,rgba(255,217,104,.10),rgba(255,217,104,0) 65%);border-radius:var(--r-l)}
 /* 共通カードはキャラの身体の前に重ねて大きく並べる（顔にはかからない高さに置く） */
 #boardBar{position:absolute;left:0;right:0;top:var(--boardTop);z-index:6;display:flex;justify-content:center;pointer-events:none}
-#battleSides{display:grid;grid-template-columns:1fr auto 1fr;gap:4px;align-items:start;margin-top:0}
+#battleSides{display:grid;grid-template-columns:1fr auto 1fr;gap:var(--sp-xs);align-items:start;margin-top:0}
 .side{text-align:center;position:relative;min-width:0}
 /* キャラは大きく、上側のカードの後ろに置く。上端基準のクロップで顔と王冠は常に見える */
 .side .charWrap{position:relative;height:var(--charH)}
@@ -145,10 +149,10 @@ body.cf-moon .face.front,body.cf-emerald .face.front,body.cf-royal .face.front{t
 .side.queen img.char{object-position:top left;transform:translateX(-5px)}
 .side.king img.char{object-position:top right;transform:translateX(5px)}
 /* 役名はキャラに重ねず、キャラの下に通常フローの1行として表示（空でも高さを予約してレイアウトを動かさない） */
-.side .handName{height:var(--handNameH);line-height:var(--handNameH);font-size:16px;color:#FFD968;font-weight:bold;
+.side .handName{height:var(--handNameH);line-height:var(--handNameH);font-size:var(--fs-base);color:#FFD968;font-weight:bold;
   text-align:center;white-space:nowrap;overflow:hidden;letter-spacing:-.04em}
 .side .handName:empty{visibility:hidden}
-.side .holes{display:flex;gap:4px;justify-content:center;margin-top:0}
+.side .holes{display:flex;gap:var(--sp-xs);justify-content:center;margin-top:0}
 .side.dim{filter:grayscale(.85) brightness(.55)}
 .side.winner .char{filter:drop-shadow(0 0 14px #FFD968) drop-shadow(0 0 30px rgba(255,180,0,.7))}
 /* 公開時に的中したゾーンへ出る王冠マーク（2026-12-16 本人指示で追加→同日に本人訂正）。
@@ -164,27 +168,34 @@ body.cf-moon .face.front,body.cf-emerald .face.front,body.cf-royal .face.front{t
 /* ゾーンごとの払戻合計表示（2026-12-16 本人指示）：プレイヤーがベットして的中したゾーンの中にだけ、
    結果表示の間、そのゾーンの払戻合計（賭けた分×倍率＝賭けた分＋増えた分の合計）を1つの金額で出す。
    自分のベット額（左・金）や全員の合計（右・淡色）とは別要素の濃いピル表示にして、混ざらないようにする */
+/* 払戻ピルはベット額（.zamt）と同じ行に重ねて差し替え、結果表示のたびに
+   セルの高さが変わらないようにする（2026-12-17 レビュー項目10）。
+   .zrow をグリッドにして .zamt と .zpay を同じセルに置き、ピル表示中は .zamt を隠す */
+.zone .zrow{display:grid;width:100%}
+.zone .zrow>*{grid-area:1/1;min-width:0}
 .zone .zpay{display:none}
-.zone .zpay.on{display:block;text-align:center;font-weight:800;font-size:16px;line-height:1.0;
-  color:#FFD968;background:rgba(40,22,4,.9);border:1px solid #E6B34D;border-radius:6px;
-  padding:0 4px;margin-top:1px;white-space:nowrap}
+.zone .zpay.on{display:flex;align-items:center;justify-content:center;text-align:center;font-weight:800;font-size:var(--fs-base);line-height:1;
+  color:#FFD968;background:rgba(40,22,4,.92);box-shadow:inset 0 0 0 1px #E6B34D;border-radius:6px;
+  padding:0 4px;white-space:nowrap}
+.zone .zrow:has(.zpay.on) .zamt{visibility:hidden}
 /* 精算時に所持欄へ結果表示の間だけ出す合計払戻表示（所持ゴールド表示と一時的に入れ替える） */
 #goldPay{font-weight:bold;color:#FFD968;font-size:19px;letter-spacing:.03em;text-shadow:0 1px 6px rgba(230,179,77,.35)}
 .rays{position:absolute;inset:0;z-index:1;border-radius:50%;opacity:0;pointer-events:none;
   background:conic-gradient(from 0deg,rgba(255,215,0,.35) 0 12deg,transparent 12deg 36deg,rgba(255,215,0,.35) 36deg 48deg,transparent 48deg 72deg,rgba(255,215,0,.35) 72deg 84deg,transparent 84deg 108deg,rgba(255,215,0,.35) 108deg 120deg,transparent 120deg 144deg,rgba(255,215,0,.35) 144deg 156deg,transparent 156deg 180deg,rgba(255,215,0,.35) 180deg 192deg,transparent 192deg 216deg,rgba(255,215,0,.35) 216deg 228deg,transparent 228deg 252deg,rgba(255,215,0,.35) 252deg 264deg,transparent 264deg 288deg,rgba(255,215,0,.35) 288deg 300deg,transparent 300deg 324deg,rgba(255,215,0,.35) 324deg 336deg,transparent 336deg 360deg)}
-.side.winner .rays{opacity:.8;animation:spin 14s linear infinite}
+/* 勝者の光は回転させず、静止した光にする（2026-12-17 レビュー項目12：酔い対策） */
+.side.winner .rays{opacity:.8;animation:none}
 @keyframes spin{to{transform:rotate(360deg)}}
 #vsBox{text-align:center;width:108px;min-width:0;align-self:stretch;display:flex;flex-direction:column}
-#vsText{font-size:22px;font-weight:bold;color:#E6B34D;text-shadow:0 2px 0 #7a4d12;line-height:1.15}
+#vsText{font-size:var(--fs-xl);font-weight:bold;color:#E6B34D;text-shadow:0 2px 0 #7a4d12;line-height:1.15}
 
 /* ===== カード ===== */
-#boardRow{display:flex;flex-wrap:nowrap;justify-content:center;gap:4px}
+#boardRow{display:flex;flex-wrap:nowrap;justify-content:center;gap:var(--sp-xs)}
 #boardRow .card{width:var(--boardW);height:var(--boardH)}
 #boardRow .face.front{font-size:19px}
 #boardRow .face.front .suit{font-size:21px}
 .card{width:52px;height:72px;perspective:400px;flex:none}
 .card.small{width:var(--holeW);height:var(--holeH)}
-.card.small .face.front{font-size:18px}
+.card.small .face.front{font-size:var(--fs-md)}
 .card.small .face.front .suit{font-size:19px}
 .card-inner{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .55s}
 .card.flipped .card-inner{transform:rotateY(180deg)}
@@ -204,7 +215,7 @@ body.cb-img .face.back{background-image:var(--cbimg);background-size:cover;backg
 #bonusBar .bamt{font-weight:bold;color:#fff}
 /* ===== ベットゾーン ===== */
 .zone{font-family:inherit;text-align:left;width:100%;min-width:0;border-radius:var(--r-m);border:1px solid #b98f4e;cursor:pointer;
-  background:linear-gradient(180deg,#f8e7ba,#ecd09a);color:#5a4028;padding:4px 8px;font-size:16px;position:relative;line-height:1.15;
+  background:linear-gradient(180deg,#f8e7ba,#ecd09a);color:#5a4028;padding:4px 8px;font-size:var(--fs-base);position:relative;line-height:1.15;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.65),var(--sh-soft)}
 .zone:active{transform:scale(.97)}
 .zone .zname{font-weight:600;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;min-width:0}
@@ -214,15 +225,16 @@ body.cb-img .face.back{background-image:var(--cbimg);background-size:cover;backg
 .zone .mine,.zone .tot{min-width:0}
 #winZones .mine,#winZones .tot{white-space:nowrap}
 /* 金額はラベル文字なしで区別する：自分の額＝濃い金で大きく、合計＝淡い色で小さく */
-.zone .mine{font-weight:600;color:#a08b62;display:inline-block;font-size:16px;line-height:1.1}
-.zone .tot{color:#9a8560;font-size:16px;line-height:1.1;font-weight:500}
-.zone .zmult{font-size:16px}
-#winZones .zname{font-size:16px}
+.zone .mine{font-weight:600;color:#a08b62;display:inline-block;font-size:var(--fs-base);line-height:1.1}
+.zone .tot{color:#9a8560;font-size:var(--fs-base);line-height:1.1;font-weight:500}
+.zone .zmult{font-size:var(--fs-base)}
+#winZones .zname{font-size:var(--fs-base)}
 .zone .mine.pop{animation:pop var(--dur-fast) var(--ease-out)}
 /* 自分が賭けたゾーンは枠と背景で強く目立たせ、自分の額を大きく濃い金にする */
 .zone.hasMine{border-color:#E6B34D;background:linear-gradient(180deg,#fff3c4,#ffdf80);
   box-shadow:0 0 0 2px #E6B34D,inset 0 1px 0 rgba(255,255,255,.7),0 0 14px rgba(230,179,77,.55)}
-.zone.hasMine .mine{color:#8a4d00;font-size:19px}
+/* 自分の額はサイズを変えず（文字のガタつき防止、項目9）、色と太さだけで区別する */
+.zone.hasMine .mine{color:#8a4d00;font-weight:800}
 .zone.hasMine .tot{color:#6d5836}
 @keyframes pop{40%{transform:scale(1.16)}}
 .zone.hit{border-color:#FFD968;box-shadow:0 0 0 3px #FFD968,0 0 18px #FFD968;background:linear-gradient(180deg,#fff3c4,#ffe083)}
@@ -230,7 +242,7 @@ body.cb-img .face.back{background-image:var(--cbimg);background-size:cover;backg
 /* ===== 勝敗ゾーンは原作風：羊皮紙の横帯に3セル＋各セル内枠。WINは大きく赤／青、タイは茶。
    倍率は名前の下に朱色で中央寄せ。金額はその下に1行（自分の額＝左・濃い金で大きく／合計＝右・淡く小さく、ラベルなし）。
    セル最下部に結果履歴ドット7個（タイだけ50局連続で来なければ「○局ノーショー」に切替） ===== */
-#winZones{flex:none;display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin-top:0;
+#winZones{flex:none;display:grid;grid-template-columns:1fr 1fr 1fr;gap:var(--sp-xs);margin-top:0;
   background:linear-gradient(180deg,#f7e9c0,#edd69c);border:1px solid #a97e3f;border-radius:6px;
   padding:2px;box-shadow:inset 0 0 0 2px #f9edc6,inset 0 0 0 3px rgba(169,126,63,.7),0 2px 6px rgba(0,0,0,.25)}
 #winZones .zone{text-align:center;background:linear-gradient(180deg,#faefc8,#f1dda4);
@@ -238,7 +250,7 @@ body.cb-img .face.back{background-image:var(--cbimg);background-size:cover;backg
   box-shadow:inset 0 0 0 2px #faefc8,inset 0 0 0 3px rgba(146,110,58,.5);
   padding:2px 4px 3px;display:flex;flex-direction:column;align-items:center;overflow:hidden}
 #winZones .zone .zname{justify-content:center;align-items:baseline;flex-wrap:nowrap;gap:5px;line-height:1}
-#winZones .zone .who{font-size:16px;font-weight:600}
+#winZones .zone .who{font-size:var(--fs-base);font-weight:600}
 #winZones .zone.qwin .who{color:#a03a34}
 #winZones .zone.kwin .who{color:#33608f}
 #winZones .zone .win{font-size:var(--winFont);font-weight:800;letter-spacing:.03em;line-height:1}
@@ -247,9 +259,9 @@ body.cb-img .face.back{background-image:var(--cbimg);background-size:cover;backg
 #winZones .zone.tiew .win{color:#6e4f27}
 #winZones .zone .zmult{display:block;text-align:center;line-height:1;margin-top:0}
 /* 勝敗ゾーンも金額は1行に並べ、自分の額（左・大きく）と合計（右・淡く小さく）を色と大きさで区別 */
-#winZones .zone .zamt{flex-direction:row;justify-content:space-between;align-items:flex-end;gap:4px;width:100%;margin-top:0}
+#winZones .zone .zamt{flex-direction:row;justify-content:space-between;align-items:flex-end;gap:var(--sp-xs);width:100%;margin-top:0}
 #winZones .zone .mine,#winZones .zone .tot{line-height:1}
-#winZones .zone.hasMine .mine{font-size:19px}
+#winZones .zone.hasMine .mine{font-weight:800}
 #winZones .zone.hasMine{border-color:#E6B34D;background:linear-gradient(180deg,#fff3c4,#ffdf80);
   box-shadow:0 0 0 2px #E6B34D,inset 0 0 0 2px #fff3c4,inset 0 0 0 3px rgba(169,126,63,.5),0 0 14px rgba(230,179,77,.55)}
 #winZones .zone.hit{border-color:#FFD968;background:linear-gradient(180deg,#fff3c4,#ffe083);
@@ -261,25 +273,25 @@ body.cb-img .face.back{background-image:var(--cbimg);background-size:cover;backg
   background:rgba(146,110,58,.28);box-shadow:inset 0 -1px 2px rgba(0,0,0,.18)}
 #winZones .zone .dot.hit{background:#43a85c}
 #winZones .zone .dot.miss{background:#d26055}
-#winZones .zone .noshow{margin-top:auto;padding-top:1px;text-align:center;white-space:nowrap;letter-spacing:-.12em;line-height:1.05;align-self:stretch}
-#lowerZones{flex:1;min-height:0;display:grid;grid-template-columns:.8fr 1.2fr;gap:6px;margin-top:0}
+#winZones .zone .noshow{margin-top:auto;padding-top:1px;text-align:center;white-space:nowrap;letter-spacing:-.02em;line-height:1.05;align-self:stretch}
+#lowerZones{flex:1;min-height:0;display:grid;grid-template-columns:.75fr 1.25fr;gap:6px;margin-top:0}
 .zcol{display:flex;flex-direction:column;min-height:0;min-width:0}
-.zcol h3{flex:none;font-size:16px;color:#FFD968;margin-bottom:1px;text-align:center;line-height:1.05}
+.zcol h3{flex:none;font-size:var(--fs-base);color:#FFD968;margin-bottom:1px;text-align:center;line-height:1.05}
 /* ゾーンの高さはまず中身（2行／ノーショー付きは3行）に必要な分を確保し、余りだけを均等に配る */
 .zcol .zone{flex:1 1 auto;min-height:0;margin-bottom:5px;padding:3px 7px;display:flex;flex-direction:column;justify-content:center;gap:2px;overflow:hidden}
 .zcol .zone:last-child{margin-bottom:0}
 /* 下段ゾーンは「名前＋倍率（1行）／自分＋合計（1行）」の2段組み。各行は通常フローで絶対に重ねない */
-.zcol .zone .zname{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:nowrap;letter-spacing:-.04em;min-width:0;font-size:16px}
+.zcol .zone .zname{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:nowrap;letter-spacing:-.04em;min-width:0;font-size:var(--fs-base)}
 /* 正式名は略さず、長い名前は折り返して全文表示する */
 .zcol .zone .zlabel{white-space:normal;overflow-wrap:anywhere;line-height:1.0;min-width:0}
 .zcol .zone .zmult{flex:none}
 .zcol .zone .zamt{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:1px}
-.noshow{display:block;font-size:16px;color:#8d7a5c;font-weight:normal;line-height:1.05}
+.noshow{display:block;font-size:var(--fs-base);color:#8d7a5c;font-weight:normal;line-height:1.05}
 /* ===== 優勝者の手役は原作動画のまま再現：羊皮紙パネル＋二重線の内枠＋見出し飾り線 =====
    パネル全体が1枚の羊皮紙で、各セルにも内枠。名前は「・」付きで1行ずつ縦に積み、倍率は名前の下に中央寄せ。
    セル最下部には過去結果ドット7個（50局連続で来ていないゾーンはドットの代わりにノーショー表示） */
 .zcol.hand{background:linear-gradient(180deg,#f7e9c0,#edd69c);border:1px solid #a97e3f;border-radius:6px;overflow:hidden;
-  padding:2px 5px 3px;box-shadow:inset 0 0 0 2px #f9edc6,inset 0 0 0 3px rgba(169,126,63,.7),0 2px 6px rgba(0,0,0,.25)}
+  padding:2px 3px 3px;box-shadow:inset 0 0 0 2px #f9edc6,inset 0 0 0 3px rgba(169,126,63,.7),0 2px 6px rgba(0,0,0,.25)}
 .zcol.hand h3{color:#6e4f27;font-weight:700;display:flex;align-items:center;gap:7px;margin-bottom:1px}
 .zcol.hand h3::before,.zcol.hand h3::after{content:"";flex:1;border-top:1px solid rgba(146,110,58,.75)}
 /* 行の最小サイズは min-content を保証する（2026-12-17 潰れ修正で方式変更）：
@@ -288,19 +300,19 @@ body.cb-img .face.back{background-image:var(--cbimg);background-size:cover;backg
    収まることは、セル内容の圧縮と各ステージの寸法調整で担保する。
    パネルの overflow:hidden は保険として残す */
 .zcol.hand .hgrid{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(min-content,.92fr) minmax(min-content,1.1fr) minmax(min-content,1.1fr);gap:2px}
-.hgrid .zone{flex:none;margin-bottom:0;padding:2px 3px 2px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:0;overflow:hidden;
+.hgrid .zone{flex:none;margin-bottom:0;padding:2px 1px 2px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:0;overflow:hidden;
   background:linear-gradient(180deg,#faefc8,#f1dda4);border:1px solid rgba(146,110,58,.9);border-radius:5px;
   box-shadow:inset 0 0 0 2px #faefc8,inset 0 0 0 3px rgba(146,110,58,.5)}
 .hgrid .zone.wide{grid-column:1/-1}
 .hgrid .zone .zname{display:flex;justify-content:center;align-items:flex-start}
 .hgrid .zone .zlabel{display:flex;flex-direction:column;align-items:flex-start}
-.hgrid .zone .zl{display:block;white-space:nowrap;font-size:16px;font-weight:600;line-height:var(--zlLH);letter-spacing:-.12em}
+.hgrid .zone .zl{display:block;white-space:nowrap;font-size:var(--fs-base);font-weight:600;line-height:var(--zlLH);letter-spacing:-.05em}
 .hgrid .zone .zl .b{font-size:11px;letter-spacing:0;margin-right:-4px;vertical-align:2px}
-.hgrid .zone .zmult{display:block;text-align:center;line-height:.88}
+.hgrid .zone .zmult{display:block;text-align:center;line-height:.95}
 .hgrid .zone .zamt{width:100%;margin-top:0}
 .hgrid .zone .mine,.hgrid .zone .tot{line-height:1}
-.hgrid .zone.hasMine .mine{font-size:18px}
-.hgrid .zone .noshow{text-align:center;margin-top:auto;padding-top:1px;white-space:nowrap;letter-spacing:-.12em;align-self:stretch}
+.hgrid .zone.hasMine .mine{font-weight:800}
+.hgrid .zone .noshow{text-align:center;margin-top:auto;padding-top:1px;white-space:nowrap;letter-spacing:-.02em;align-self:stretch}
 /* 過去結果ドット（的中＝緑✓／外れ＝赤✗／記録なし＝淡い丸）。通常フローの最終行として置き、金額行とは重ならない */
 .hgrid .zone .dots{margin-top:auto;padding-top:1px;display:flex;justify-content:center;gap:var(--dotGap)}
 .hgrid .zone .dot{width:var(--dotS);height:var(--dotS);border-radius:50%;flex:none;font-size:9px;font-weight:bold;line-height:var(--dotS);text-align:center;color:#fff;
@@ -326,10 +338,10 @@ body.cb-img .face.back{background-image:var(--cbimg);background-size:cover;backg
 /* 下のプレイヤーはアイコン重視（2026-12-16 本人指示）：アイコンを大きくし、数字は1つだけ
    アイコンの下中央に重ねて出す（アイコンの下側が少し隠れてもよい）。
    数字は「累計の増えた分」だけ。今賭けている額の数字は下行には出さない */
-.pchip{position:relative;width:66px;text-align:center;font-size:16px}
+.pchip{position:relative;width:66px;text-align:center;font-size:var(--fs-base)}
 .pava{position:relative;width:54px;height:54px;margin:0 auto}
 .pava .face0{width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;
-  font-weight:bold;font-size:22px;color:#fff;border:2px solid #E6B34D}
+  font-weight:bold;font-size:var(--fs-xl);color:#fff;border:2px solid #E6B34D}
 .pava img.frameImg{position:absolute;inset:-7px;width:68px;height:68px;pointer-events:none}
 .pgain{position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);z-index:3;white-space:nowrap;
   background:rgba(20,10,4,.9);border:1px solid #E6B34D;border-radius:50px;padding:0 8px;
@@ -338,11 +350,11 @@ body.cb-img .face.back{background-image:var(--cbimg);background-size:cover;backg
 #chipBar{flex:none;background:rgba(38,24,12,.97);padding:2px 4px;margin-top:3px;border-top:2px solid #E6B34D;border-radius:0 0 var(--r-m) var(--r-m);
   display:flex;align-items:center;gap:6px}
 /* 自分のベット合計はラベルなしの金数字で、チップの左に大きく出す */
-#chipBar .lab{font-size:16px;margin-bottom:0;line-height:1.15;flex:none;display:flex;justify-content:flex-end}
+#chipBar .lab{font-size:var(--fs-base);margin-bottom:0;line-height:1.15;flex:none;display:flex;justify-content:flex-end}
 #myBetTotal{font-size:19px;font-weight:bold;color:#FFD968;text-shadow:0 1px 6px rgba(230,179,77,.35)}
 #chipBar #chips{flex:1}
-#chips{display:flex;justify-content:space-between;gap:4px}
-.chip{flex:1;min-width:0;font-family:inherit;font-size:16px;font-weight:bold;padding:4px 0;line-height:1.1;border-radius:50px;cursor:pointer;
+#chips{display:flex;justify-content:space-between;gap:var(--sp-xs)}
+.chip{flex:1;min-width:0;font-family:inherit;font-size:var(--fs-base);font-weight:bold;padding:8px 0;line-height:1.1;border-radius:50px;cursor:pointer;
   border:3px dashed rgba(255,255,255,.75);color:#fff;background:#398F7E;box-shadow:var(--sh-soft)}
 .chip[data-v="100"]{background:#4087BC}.chip[data-v="500"]{background:#8e44ad}
 .chip[data-v="1000"]{background:#c0392b}.chip[data-v="5000"]{background:#b8860b}
@@ -358,14 +370,19 @@ body.chip-img .chip[data-v="500"]{background-image:var(--chip500)}
 body.chip-img .chip[data-v="1000"]{background-image:var(--chip1000)}
 body.chip-img .chip[data-v="5000"]{background-image:var(--chip5000)}
 body.chip-img .chip.sel{filter:drop-shadow(0 3px 5px rgba(0,0,0,.55))}
-#salaryBtn{font-family:inherit;font-size:16px;font-weight:bold;border-radius:50px;border:1px solid rgba(255,255,255,.4);
-  background:linear-gradient(180deg,#4c9473,#2f6b4c);color:#fff;padding:3px 10px;line-height:1.2;cursor:pointer;
+#salaryBtn{font-family:inherit;font-size:var(--fs-base);font-weight:bold;border-radius:50px;border:1px solid rgba(255,255,255,.4);
+  background:linear-gradient(180deg,#4c9473,#2f6b4c);color:#fff;padding:8px 12px;line-height:1.2;cursor:pointer;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.3),var(--sh-soft)}
 #salaryBtn:active{transform:scale(.96)}
 #salaryBtn:disabled{opacity:.45;box-shadow:none}
+/* 受け取れる時だけ金枠で目立たせる（2026-12-17 レビュー項目19）。枠の太さは変えず大きさは不変 */
+#salaryBtn.ready,.claimBtn.ready{border-color:#FFD968;box-shadow:0 0 0 2px rgba(255,217,104,.45),0 0 12px rgba(255,217,104,.7)}
+/* 下タブの小さな金色の丸印（受け取れるものがある時だけ。点滅なし、項目19） */
+#tabbar .tabDot{position:absolute;top:5px;right:calc(50% - 30px);width:10px;height:10px;border-radius:50%;
+  background:#FFD968;box-shadow:0 0 6px rgba(255,217,104,.85);display:none;pointer-events:none}
 /* ===== 下タブ ===== */
 #tabbar{display:flex;background:rgba(24,14,6,.92);border-top:1px solid var(--panel-line);z-index:30}
-#tabbar button{flex:1;font-family:inherit;font-size:16px;font-weight:bold;padding:6px 0 5px;background:none;border:none;color:#cdb287;cursor:pointer;position:relative}
+#tabbar button{flex:1;font-family:inherit;font-size:var(--fs-base);font-weight:bold;padding:10px 0 9px;line-height:1.25;background:none;border:none;color:#cdb287;cursor:pointer;position:relative}
 #tabbar button::after{content:"";position:absolute;left:50%;bottom:5px;width:22px;height:3px;border-radius:2px;background:#FFD968;
   transform:translateX(-50%) scaleX(0);transition:transform var(--dur-med) var(--ease-out)}
 #tabbar button.on{color:#FFD968}
@@ -376,15 +393,15 @@ body.chip-img .chip.sel{filter:drop-shadow(0 3px 5px rgba(0,0,0,.55))}
    マシンのダイヤル（まわすところ）を実際に回す（タップ／ドラッグで回転）。
    回すと同一画面のまま カプセル落下→タップで開く の本格アニメーションへつながる。
    ボックス切り替えは左右端の矢印とスワイプ。ボックス名と所持券は常時表示 */
-.gStage1{margin-top:12px;background:linear-gradient(180deg,#2b1b0e,#1a0f06);border:1px solid var(--panel-line);
+.gStage1{margin-top:var(--sp-md);background:linear-gradient(180deg,#2b1b0e,#1a0f06);border:1px solid var(--panel-line);
   border-radius:var(--r-l);padding:14px 10px 16px;box-shadow:var(--sh-soft);text-align:center}
 #view-gacha.active .gStage1{animation:cardIn var(--dur-med) var(--ease-out) backwards}
 @keyframes cardIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .gHead h3{font-size:21px;color:#FFD968;letter-spacing:.04em}
-.gHead p{font-size:16px;margin:4px 0;color:var(--cream)}
+.gHead p{font-size:var(--fs-base);margin:4px 0;color:var(--cream)}
 .gHead .haveRow{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap}
 .gHead img.timgS{width:54px;border-radius:6px;filter:drop-shadow(0 2px 5px rgba(0,0,0,.35))}
-.gHead .ticketCnt{font-size:18px}
+.gHead .ticketCnt{font-size:var(--fs-md)}
 /* ボックスごとのテーマ色（装飾＝ピンク、プレミアム＝紫。ゴールドは通常パネル） */
 .gStage1.boxDeco{border:2px solid #e58bb1;background:linear-gradient(180deg,#5a2740,#331626)}
 .gStage1.boxPrem{border:2px solid #9a6bff;background:linear-gradient(180deg,#3c2266,#201238)}
@@ -396,7 +413,7 @@ body.chip-img .chip.sel{filter:drop-shadow(0 3px 5px rgba(0,0,0,.55))}
 /* 券なしでもマシンは通常の色のまま表示する（2026-12-17 本人指示）。回せない仕様と
    「券がありません」バッジ（.gNoTix）は従来どおり維持 */
 .gNoTix{position:absolute;left:50%;top:36%;transform:translate(-50%,-50%);z-index:8;background:rgba(30,8,8,.88);
-  color:#ffb3b3;border:1px solid #c9504c;border-radius:999px;padding:2px 14px;font-size:16px;font-weight:bold;white-space:nowrap}
+  color:#ffb3b3;border:1px solid #c9504c;border-radius:999px;padding:2px 14px;font-size:var(--fs-base);font-weight:bold;white-space:nowrap}
 .gArrow{position:absolute;top:50%;transform:translateY(-50%);z-index:9;width:42px;height:66px;border-radius:12px;
   border:1px solid var(--panel-line);background:rgba(20,10,4,.72);color:#FFD968;font-size:30px;font-weight:bold;
   font-family:inherit;cursor:pointer;line-height:1;padding:0}
@@ -416,10 +433,10 @@ body.chip-img .chip.sel{filter:drop-shadow(0 3px 5px rgba(0,0,0,.55))}
 .drawBtn:disabled{opacity:.45;box-shadow:none}
 .ticketCnt{font-weight:bold;color:#FFD968}
 /* ===== ミッション ===== */
-.mission{background:var(--panel);border:1px solid var(--panel-line);border-radius:var(--r-m);padding:14px;margin-top:12px;box-shadow:var(--sh-soft)}
+.mission{background:var(--panel);border:1px solid var(--panel-line);border-radius:var(--r-m);padding:14px;margin-top:var(--sp-md);box-shadow:var(--sh-soft)}
 .mission h3{font-size:17px;color:#FFD968}
-.mission p{font-size:16px;margin:3px 0}
-.claimBtn{font-family:inherit;font-size:16px;font-weight:bold;padding:10px 18px;border-radius:50px;border:1px solid rgba(255,255,255,.4);
+.mission p{font-size:var(--fs-base);margin:3px 0}
+.claimBtn{font-family:inherit;font-size:var(--fs-base);font-weight:bold;padding:10px 18px;border-radius:50px;border:1px solid rgba(255,255,255,.4);
   background:linear-gradient(180deg,#4c9473,#2f6b4c);color:#fff;cursor:pointer;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.3),var(--sh-soft)}
 .claimBtn:active{transform:scale(.96)}
@@ -429,69 +446,73 @@ body.chip-img .chip.sel{filter:drop-shadow(0 3px 5px rgba(0,0,0,.55))}
 .rewardRow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0 2px}
 .rewardLbl{font-weight:bold}
 .rewardChip{display:inline-flex;align-items:center;gap:5px;background:rgba(0,0,0,.28);border:1px solid var(--gold);
-  border-radius:999px;padding:2px 10px 2px 3px;font-weight:bold;color:#FFD968;font-size:16px}
+  border-radius:999px;padding:2px 10px 2px 3px;font-weight:bold;color:#FFD968;font-size:var(--fs-base)}
 .rewardChip img{width:40px;height:27px;object-fit:cover;border-radius:999px}
 .progInner{height:100%;background:#E6B34D}
+/* ガチャのかけら進捗バー（2026-12-17 レビュー項目20）：あと何個で装飾券と交換かが分かる */
+.shardBar{display:inline-block;width:64px;height:6px;background:#1c1108;border:1px solid rgba(230,179,77,.5);
+  border-radius:3px;overflow:hidden;vertical-align:middle;margin:0 2px}
+#shardFill{display:block;height:100%;background:#E6B34D;width:0}
 /* ===== 設定・プロフィール ===== */
-.setCard{background:var(--panel);border:1px solid var(--panel-line);border-radius:var(--r-m);padding:14px;margin-top:12px;box-shadow:var(--sh-soft)}
+.setCard{background:var(--panel);border:1px solid var(--panel-line);border-radius:var(--r-m);padding:14px;margin-top:var(--sp-md);box-shadow:var(--sh-soft)}
 .setCard h3{font-size:17px;color:#FFD968;margin-bottom:8px}
-#profHead{display:flex;align-items:center;gap:12px}
+#profHead{display:flex;align-items:center;gap:var(--sp-md)}
 /* プロフィール欄の所持ガチャ券（券の絵＋枚数、2026-12-17 本人指示） */
-#profTickets{display:flex;flex-direction:column;gap:8px;margin-top:12px}
-.ptItem{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.25);
+#profTickets{display:flex;flex-direction:column;gap:var(--sp-sm);margin-top:var(--sp-md)}
+.ptItem{display:flex;align-items:center;gap:var(--sp-sm);background:rgba(0,0,0,.25);
   border:1px solid var(--panel-line);border-radius:var(--r-m);padding:6px 8px}
 .ptItem img{width:44px;height:30px;object-fit:cover;border-radius:6px;flex:none}
 .ptItem b{color:#FFD968;margin-left:auto;white-space:nowrap}
 #profAva{position:relative;width:74px;height:74px;flex:none}
 #profAva .face0{width:74px;height:74px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:bold;color:#fff;border:2px solid #E6B34D}
 #profAva img{position:absolute;inset:-9px;width:92px;height:92px;pointer-events:none}
-input[type=text]{font-size:16px;font-family:inherit;padding:9px;border-radius:8px;border:2px solid #a97e3f;width:100%;background:#FFF8E7;color:#222}
-select{font-size:16px;font-family:inherit;padding:9px;border-radius:8px;width:100%;background:#FFF8E7;color:#222}
-.colorRow{display:flex;gap:8px;margin-top:8px}
+input[type=text]{font-size:var(--fs-base);font-family:inherit;padding:9px;border-radius:8px;border:2px solid #a97e3f;width:100%;background:#FFF8E7;color:#222}
+select{font-size:var(--fs-base);font-family:inherit;padding:9px;border-radius:8px;width:100%;background:#FFF8E7;color:#222}
+.colorRow{display:flex;gap:var(--sp-sm);margin-top:8px}
 .colorDot{width:40px;height:40px;border-radius:50%;border:3px solid transparent;cursor:pointer}
 .colorDot.sel{border-color:#FFD968}
-.decoGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.decoItem{background:rgba(255,240,210,.1);border:2px solid #a97e3f;border-radius:10px;padding:8px;text-align:center;font-size:16px}
+.decoGrid{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-sm)}
+.decoItem{background:rgba(255,240,210,.1);border:2px solid #a97e3f;border-radius:10px;padding:8px;text-align:center;font-size:var(--fs-base)}
 .decoItem img{width:64px;height:64px;object-fit:contain}
 .decoItem img.cbThumb{width:52px;height:72px;object-fit:cover;border-radius:5px}
 .cbPrev img{width:150px;max-width:60vw;border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.45)}
 /* チッププレビュー（セット5枚を横並びで見せる） */
-.chipPrev{display:flex;gap:4px;justify-content:center;align-items:center;margin:12px auto 6px;width:100%;max-width:346px;box-sizing:border-box}
+.chipPrev{display:flex;gap:var(--sp-xs);justify-content:center;align-items:center;margin:12px auto 6px;width:100%;max-width:346px;box-sizing:border-box}
 .chipPrev img{flex:1 1 0;min-width:0;height:auto;aspect-ratio:7/3;object-fit:contain;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
 .chipCss{flex:1 1 0;min-width:0;max-width:52px;aspect-ratio:1/1;height:auto;border-radius:50%;background:radial-gradient(circle at 35% 35%,#f4f6fa,#8d99ae 65%,#6e7a8d);
   border:4px dashed #e8ecf3;color:#223;font-weight:bold;font-size:15px;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
 .decoItem .eq{display:inline-block;margin-top:4px;font-weight:bold;color:#8effa1}
-.decoItem button{font-family:inherit;font-size:16px;padding:6px 12px;border-radius:8px;border:2px solid #E6B34D;background:#6b4527;color:#FFF0D2;cursor:pointer;margin-top:4px}
+.decoItem button{font-family:inherit;font-size:var(--fs-base);padding:6px 12px;border-radius:8px;border:2px solid #E6B34D;background:#6b4527;color:#FFF0D2;cursor:pointer;margin-top:4px}
 .decoItem.locked{opacity:.45}
 /* ===== モーダル ===== */
 #modalOverlay{position:absolute;inset:0;background:rgba(0,0,0,.65);display:none;z-index:50}
 #modalOverlay.open{display:block}
 #modalPanel{position:absolute;left:0;right:0;bottom:0;max-height:82%;overflow-y:auto;overflow-x:hidden;
-  background:linear-gradient(180deg,#5a3d22,#3d2716);border-top:2px solid var(--gold);border-radius:var(--r-l) var(--r-l) 0 0;padding:16px 14px 22px;
+  background:linear-gradient(180deg,#5a3d22,#3d2716);border-top:2px solid var(--gold);border-radius:var(--r-l) var(--r-l) 0 0;padding:var(--sp-lg) 14px 22px;
   box-shadow:0 -8px 30px rgba(0,0,0,.45)}
 #modalOverlay.open #modalPanel{animation:sheetIn var(--dur-med) var(--ease-out)}
 @keyframes sheetIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 #modalPanel h2{font-size:19px;color:#FFD968;margin-bottom:8px}
 #modalPanel h3{font-size:17px;color:#FFD968;margin:10px 0 4px}
-#modalPanel p,#modalPanel li{font-size:16px;line-height:1.5}
+#modalPanel p,#modalPanel li{font-size:var(--fs-base);line-height:1.5}
 #modalPanel ul{padding-left:20px}
-#modalClose{position:sticky;top:0;float:right;font-family:inherit;font-size:16px;font-weight:bold;padding:8px 14px;border-radius:10px;
+#modalClose{position:sticky;top:0;float:right;font-family:inherit;font-size:var(--fs-base);font-weight:bold;padding:8px 14px;border-radius:10px;
   border:2px solid #E6B34D;background:#8e2432;color:#fff;cursor:pointer;z-index:2}
-table.rank{width:100%;border-collapse:collapse;font-size:16px}
+table.rank{width:100%;border-collapse:collapse;font-size:var(--fs-base)}
 table.rank td,table.rank th{padding:6px 4px;border-bottom:1px solid rgba(230,179,77,.4);text-align:left}
 table.rank .num{text-align:right}
-.histItem{display:flex;justify-content:space-between;padding:7px 2px;border-bottom:1px solid rgba(230,179,77,.35);font-size:16px}
+.histItem{display:flex;justify-content:space-between;padding:7px 2px;border-bottom:1px solid rgba(230,179,77,.35);font-size:var(--fs-base)}
 .histItem .win{color:#8effa1;font-weight:bold}
 .histItem .lose{color:#ff9d9d;font-weight:bold}
 /* ===== トレンド（原作レイアウト再現、2026-12-16 本人指示） =====
    木の看板見出し＋左右の矢印プレート（女王 勝／王 勝）＋時系列プレートのリスト。
    女王が勝った局は左に赤、王が勝った局は右に青、タイは中央に茶。各プレートに勝者の役名。
    公開された役の履歴を勝者の色と同時に表示する。最新は上が NEW タグ付き */
-.trendSign{position:relative;text-align:center;font-size:20px;font-weight:bold;color:#FFF3D6;letter-spacing:.14em;
+.trendSign{position:relative;text-align:center;font-size:var(--fs-lg);font-weight:bold;color:#FFF3D6;letter-spacing:.14em;
   background:linear-gradient(180deg,#b3814a,#96682f 55%,#7d5525);border:3px solid #5f3f1a;border-radius:8px;
   padding:7px 10px;box-shadow:inset 0 2px 0 rgba(255,235,190,.55),inset 0 -3px 0 rgba(60,35,5,.45),0 3px 8px rgba(0,0,0,.35);
   text-shadow:0 1px 2px rgba(60,35,5,.6)}
-.trendHead{display:flex;gap:10px;margin-top:12px}
+.trendHead{display:flex;gap:10px;margin-top:var(--sp-md)}
 .thead{flex:1;display:flex;align-items:center;gap:7px;padding:5px 10px;color:#fff;font-weight:bold;font-size:17px;
   box-shadow:var(--sh-soft);min-width:0}
 .thead.q{background:linear-gradient(90deg,#b23a3a,#c9504c);clip-path:polygon(0 0,calc(100% - 18px) 0,100% 50%,calc(100% - 18px) 100%,0 100%);padding-right:20px}
@@ -501,16 +522,16 @@ table.rank .num{text-align:right}
 .trendList{margin-top:6px}
 .trow{position:relative;padding:8px 0}
 .trow::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:2px dashed rgba(233,202,145,.4)}
-.tplate{position:relative;display:inline-block;padding:8px 16px;color:#fff;font-weight:bold;font-size:16px;border-radius:6px;
+.tplate{position:relative;display:inline-block;padding:8px 16px;color:#fff;font-weight:bold;font-size:var(--fs-base);border-radius:6px;
   box-shadow:var(--sh-soft);max-width:72%;white-space:nowrap}
 .trow.q{text-align:left}.trow.q .tplate{background:linear-gradient(180deg,#c9504c,#a02c38);margin-left:13%}
 .trow.k{text-align:right}.trow.k .tplate{background:linear-gradient(180deg,#4a90c4,#33608f);margin-right:13%}
 .trow.t{text-align:center}.trow.t .tplate{background:linear-gradient(180deg,#8a6a42,#6e4f27)}
 .newTag{position:absolute;left:0;top:50%;transform:translateY(-50%);z-index:2;background:#E6B34D;color:#5a3405;
-  font-weight:bold;font-size:16px;padding:2px 8px;border-radius:4px;box-shadow:var(--sh-soft)}
+  font-weight:bold;font-size:var(--fs-base);padding:2px 8px;border-radius:4px;box-shadow:var(--sh-soft)}
 .trow.k .newTag{left:auto;right:0}
 /* ===== ルール（絵付き、2026-12-16 本人指示で作り替え） ===== */
-.ruleRow{display:flex;gap:10px;align-items:flex-start;margin-top:12px}
+.ruleRow{display:flex;gap:10px;align-items:flex-start;margin-top:var(--sp-md)}
 .ruleRow img{width:64px;height:64px;object-fit:contain;flex:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.3))}
 .ruleRow h3{margin-top:0}
 .ruleDots{width:64px;flex:none;display:flex;gap:5px;justify-content:center;padding-top:4px}
@@ -519,11 +540,11 @@ table.rank .num{text-align:right}
 .dotDemo.hit{background:#43a85c}.dotDemo.miss{background:#d26055}
 .zoneChips{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
 .zchip{background:linear-gradient(180deg,#f8e7ba,#ecd09a);color:#5a4028;border:1px solid #b98f4e;border-radius:8px;
-  padding:3px 9px;font-weight:600;font-size:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.65)}
+  padding:3px 9px;font-weight:600;font-size:var(--fs-base);box-shadow:inset 0 1px 0 rgba(255,255,255,.65)}
 .zchip b{color:#c2503a}
 /* ===== ミッションのタブ（デイリー／常設、2026-12-16 本人指示） ===== */
 .mtabs{display:flex;gap:6px;margin-top:10px}
-.mtab{flex:1;font-family:inherit;font-size:16px;font-weight:bold;padding:9px 0;border-radius:10px;cursor:pointer;
+.mtab{flex:1;font-family:inherit;font-size:var(--fs-base);font-weight:bold;padding:9px 0;border-radius:10px;cursor:pointer;
   border:1px solid var(--panel-line);background:rgba(255,240,210,.06);color:#cdb287;box-shadow:var(--sh-soft)}
 .mtab.on{background:linear-gradient(180deg,#cf4450,#a02c38);color:#fff;border-color:rgba(255,255,255,.45)}
 /* ===== フレームプレビュー（未所持もタップで見られる、2026-12-16 本人指示） ===== */
@@ -532,37 +553,42 @@ table.rank .num{text-align:right}
 .fpFace{width:130px;height:130px;border-radius:50%;display:flex;align-items:center;justify-content:center;
   font-size:52px;font-weight:bold;color:#fff;border:2px solid #E6B34D}
 .fpAva img{position:absolute;inset:-16px;width:162px;height:162px;pointer-events:none}
-.fpName{font-size:18px;font-weight:bold;color:#FFD968}
+.fpName{font-size:var(--fs-md);font-weight:bold;color:#FFD968}
 /* ===== ガチャ演出（ねこ勤怠と同水準のアニメーション、2026-12-16 本人指示） =====
    ハンドルを回す→カプセルが落ちて取り出し口に出る→タップで開いて中身が出る */
 /* マシン本体・カプセル演出はガチャ画面（#view-gacha）内の .gMachine を使う。
    旧オーバーレイ #gachaStage は廃止し、同一画面の流れに統合した（2026-12-17） */
-.gMachine.rumble .gMachineImg{animation:machineRumble .24s ease-in-out infinite}
+.gMachine.rumble .gMachineImg{animation:machineRumble .24s ease-in-out 5}
 @keyframes machineRumble{0%,100%{transform:translateY(0) rotate(0deg)}25%{transform:translateY(.7px) rotate(.16deg)}75%{transform:translateY(-.7px) rotate(-.16deg)}}
 .gHandle{position:absolute;left:50.5%;top:64%;width:20%;aspect-ratio:1;transform:translate(-50%,-50%) rotate(0deg);
   cursor:pointer;z-index:4;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35));
   touch-action:none;user-select:none;-webkit-user-select:none;-webkit-user-drag:none}
 /* 引ける状態のときだけ、ダイヤルが小さく揺れて「回せる」ことを伝える（小さな動きのみ） */
-.gHandle.hint{animation:handleHint 1.8s ease-in-out infinite}
-@keyframes handleHint{0%,100%{transform:translate(-50%,-50%) rotate(-8deg)}50%{transform:translate(-50%,-50%) rotate(8deg)}}
+.gHandle.hint{animation:handleHint 1.8s ease-in-out 3}
+@keyframes handleHint{0%,100%{transform:translate(-50%,-50%) rotate(0deg)}25%{transform:translate(-50%,-50%) rotate(-8deg)}75%{transform:translate(-50%,-50%) rotate(8deg)}}
 .gHandle.spin{transition:transform 1.2s cubic-bezier(.25,.7,.3,1);transform:translate(-50%,-50%) rotate(360deg)}
 .gCapFall{position:absolute;left:50%;top:34%;width:21%;z-index:5;display:none;transform:translate(-50%,-50%)}
 .gCapFall img{width:100%;display:block}
 .gCapFall.drop{display:block;animation:capsuleFall 1.15s cubic-bezier(.3,.6,.4,1) both}
+/* 落下は top ではなく transform だけで表現する（2026-12-17 レビュー項目16）：
+   top のアニメーションは毎フレーム再レイアウトが走りカクつくため。
+   translateY の % はカプセル自身の高さ比。マシン枠（aspect 1199/1312）に対し
+   カプセル幅21%・正方形画像なので、枠の高さ＝カプセル高さの約5.21個分。
+   旧 top 34%→84.4% の移動（枠の50.4%分）は translateY で -50%→+212.6% に相当する */
 @keyframes capsuleFall{
-  0%{top:34%;transform:translate(-50%,-50%) rotate(-32deg) scale(.96,1.05);opacity:0}
+  0%{transform:translate(-50%,-50%) rotate(-32deg) scale(.96,1.05);opacity:0}
   10%{opacity:1}
-  40%{top:66%;transform:translate(-50%,-50%) rotate(9deg) scale(.98,1.03)}
-  55%{top:84.4%;transform:translate(-50%,-50%) rotate(13deg) scale(1.09,.87)}
-  68%{top:77%;transform:translate(-50%,-50%) rotate(-7deg) scale(.96,1.05)}
-  82%{top:84.4%;transform:translate(-50%,-50%) rotate(3deg) scale(1.04,.94)}
-  92%{top:81.5%;transform:translate(-50%,-50%) rotate(-2deg) scale(.99,1.01)}
-  100%{top:84.4%;transform:translate(-50%,-50%) rotate(0deg) scale(1)}}
+  40%{transform:translate(-50%,116.7%) rotate(9deg) scale(.98,1.03)}
+  55%{transform:translate(-50%,212.6%) rotate(13deg) scale(1.09,.87)}
+  68%{transform:translate(-50%,174.1%) rotate(-7deg) scale(.96,1.05)}
+  82%{transform:translate(-50%,212.6%) rotate(3deg) scale(1.04,.94)}
+  92%{transform:translate(-50%,197.5%) rotate(-2deg) scale(.99,1.01)}
+  100%{transform:translate(-50%,212.6%) rotate(0deg) scale(1)}}
 .gCapOut{position:absolute;left:50%;top:84.4%;width:21%;aspect-ratio:1;transform:translate(-50%,-50%);z-index:6;cursor:pointer}
 .gCapOut img.capHalf{position:absolute;inset:0;width:100%;height:100%}
 .gCapOut img.capHalf.top{clip-path:inset(0 0 51% 0)}
 .gCapOut img.capHalf.bot{clip-path:inset(49% 0 0 0)}
-.gCapOut.wait{animation:capPulse 1s ease-in-out infinite}
+.gCapOut.wait{animation:capPulse 1s ease-in-out 3}
 @keyframes capPulse{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-56%) scale(1.05)}}
 .gCapOut.opening img.capHalf.top{animation:capOpenTop .74s cubic-bezier(.25,.7,.35,1) both}
 .gCapOut.opening img.capHalf.bot{animation:capOpenBot .74s cubic-bezier(.25,.7,.35,1) both}
@@ -580,22 +606,22 @@ table.rank .num{text-align:right}
 .gPrize.show{display:block;animation:prizePop .52s cubic-bezier(.2,.9,.3,1.2) both}
 @keyframes prizePop{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}60%{opacity:1;transform:translate(-50%,-58%) scale(1.06)}
   100%{opacity:1;transform:translate(-50%,-56%) scale(1)}}
-.gMsg{margin-top:10px;font-size:16px;font-weight:bold;color:var(--cream);min-height:24px}
+.gMsg{margin-top:10px;font-size:var(--fs-base);font-weight:bold;color:var(--cream);min-height:24px}
 .gResult{font-size:17px;min-height:24px}
 .gResult .gRName{font-weight:bold;color:#FFD968}
-.gBtns{display:flex;gap:8px;margin-top:8px}
+.gBtns{display:flex;gap:var(--sp-sm);margin-top:8px}
 .gBtns .drawBtn{margin-top:0}
 .drawBtn.sub{background:linear-gradient(180deg,#6b4527,#4c2f18)}
 /* ===== 演出 ===== */
 #banner{position:absolute;inset:0;display:none;align-items:center;justify-content:center;z-index:40;pointer-events:none}
 #banner.open{display:flex}
 #banner .btxt{background:rgba(20,10,4,.88);border:2px solid var(--gold);border-radius:var(--r-l);padding:18px 22px;
-  font-size:24px;font-weight:bold;color:#FFD968;text-align:center;box-shadow:var(--sh-lift)}
+  font-size:var(--fs-2xl);font-weight:bold;color:#FFD968;text-align:center;box-shadow:var(--sh-lift)}
 #banner.open .btxt{animation:bannerIn var(--dur-fast) var(--ease-out)}
 @keyframes bannerIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
 #resultLine{margin-top:4px;white-space:nowrap;position:relative;z-index:7;
   background:rgba(20,10,4,.82);border:1px solid var(--panel-line);border-radius:10px;padding:1px 2px;
-  text-align:center;font-size:16px;font-weight:bold;line-height:1.2;min-height:22px}
+  text-align:center;font-size:var(--fs-base);font-weight:bold;line-height:1.2;min-height:22px}
 #resultLine:empty{visibility:hidden}
 /* 中央の合体表示（「3,380 +1,880」等）は2026-12-16 本人再訂正で撤去。
    的中時の金額はゾーンごとの払戻表示（.zpay）と所持欄の結果表示中表示（#goldPay）に移した。
@@ -604,10 +630,10 @@ table.rank .num{text-align:right}
   background:radial-gradient(circle at 35% 35%,#fff3b0,#E6B34D 60%,#9c7414);border:2px solid #9c7414;animation:fall linear forwards}
 .confetti{position:absolute;width:9px;height:15px;z-index:5;pointer-events:none;animation:fall linear forwards}
 .spark{position:absolute;width:10px;height:10px;border-radius:50%;z-index:5;pointer-events:none;background:#fff3b0;animation:burst .8s ease-out forwards}
-@keyframes fall{to{transform:translateY(150px) rotate(340deg);opacity:0}}
+@keyframes fall{to{transform:translateY(60px) rotate(340deg);opacity:0}}
 @keyframes burst{to{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
 #toast{position:absolute;left:50%;transform:translateX(-50%);bottom:120px;z-index:60;background:rgba(20,10,4,.92);
-  border:2px solid #E6B34D;color:#FFF0D2;border-radius:12px;padding:10px 16px;font-size:16px;display:none;max-width:92%;text-align:center}
+  border:2px solid #E6B34D;color:#FFF0D2;border-radius:12px;padding:10px 16px;font-size:var(--fs-base);display:none;max-width:92%;text-align:center}
 #toast.open{display:block;animation:toastIn var(--dur-fast) var(--ease-out)}
 @keyframes toastIn{from{opacity:0;transform:translate(-50%,6px)}to{opacity:1;transform:translate(-50%,0)}}
 /* ===== 高さステージ制：高さ560〜950pxのどのスマホでも破綻しない流動レイアウト =====
@@ -623,7 +649,7 @@ table.rank .num{text-align:right}
   :root{--charH:100px;--boardTop:39px;--boardW:44px;--boardH:52px;--holeW:40px;--holeH:48px}
   #bonusBar{margin-top:0;padding:0 10px}
   #timerBarOuter{height:3px}
-  #tabbar button{padding:5px 0 4px}
+  #tabbar button{padding:9px 0 8px}
   #chipBar{padding:1px 4px}
   #playersRow{margin-top:9px}
   #winZones{padding:1px}
@@ -632,28 +658,30 @@ table.rank .num{text-align:right}
 /* --- ステージ2: 〜820px --- */
 @media (max-height:820px){
   :root{--charH:84px;--boardTop:32px;--boardW:42px;--boardH:45px;--holeW:38px;--holeH:45px;--dotS:10px;--handNameH:16px}
-  #tabbar button{padding:5px 0 4px}
-  #goldDisp{font-size:18px}
-  #goldPay{font-size:18px}
-  #timerText{font-size:16px}
+  #tabbar button{padding:9px 0 8px}
+  #goldDisp{font-size:var(--fs-md)}
+  #goldPay{font-size:var(--fs-md)}
+  #timerText{font-size:var(--fs-base)}
 }
 /* --- ステージ3: 〜760px（ブラウザUI表示時の標準iPhone相当） --- */
 @media (max-height:760px){
   :root{--charH:72px;--boardTop:28px;--boardW:40px;--boardH:44px;--holeW:36px;--holeH:43px;--winFont:20px;--dotS:10px;--handNameH:16px}
-  #topmenu{padding:1px 6px;gap:4px}
-  #topmenu button{padding:1px 1px;line-height:1.1}
-  #tabbar button{padding:4px 0 3px}
-  #timerWrap{display:none}
+  #topmenu{padding:1px 6px;gap:var(--sp-xs)}
+  #topmenu button{padding:6px 1px;line-height:1.1}
+  #tabbar button{padding:8px 0 7px}
+  /* 低い画面でもタイマーバーは消さず、ステータスバー下端の2pxバーとして出す（項目11） */
+  #timerWrap{display:block;margin-top:1px}
+  #timerBarOuter{height:2px;border:none}
   #bonusBar{margin-top:0;padding:1px 9px}
   #winZones{padding:1px;gap:3px}
   #winZones .zone{padding:1px 3px 2px}
   .zcol h3{margin-bottom:0;line-height:1.1}
-  .zcol.hand{padding:1px 4px 2px}
+  .zcol.hand{padding:1px 3px 2px}
   .zcol.hand .hgrid{gap:2px}
-  .hgrid .zone{padding:1px 3px 2px}
+  .hgrid .zone{padding:1px 1px 2px}
   #playersRow{margin-top:8px}
   #chipBar{margin-top:3px;padding:2px 4px}
-  .chip{padding:2px 0}
+  .chip{padding:6px 0}
   /* プレイヤー行はアバター+金額を横組みグリッドにして縦を圧縮（〜700pxのステージと同じ） */
   #playersRow{margin-top:8px}
   .pava{width:46px;height:46px}
@@ -662,11 +690,11 @@ table.rank .num{text-align:right}
 }
 /* --- ステージ3b: 〜730px（ステージ3下端の予算不足を補う中間段階） --- */
 @media (max-height:730px){
-  :root{--charH:62px;--boardTop:24px;--boardH:38px;--zlLH:.9}
-  #salaryBtn{padding:1px 9px;line-height:1.05}
+  :root{--charH:62px;--boardTop:24px;--boardH:38px;--zlLH:.95}
+  #salaryBtn{padding:6px 11px;line-height:1.2}
   #winZones .zone .win{font-size:19px}
   #winZones .zone{padding:1px 3px 1px}
-  .chip{padding:1px 0}
+  .chip{padding:6px 0}
   #chipBar{margin-top:2px}
   .pava{width:44px;height:44px}
   .pava .face0{width:44px;height:44px}
@@ -674,7 +702,7 @@ table.rank .num{text-align:right}
 }
 /* --- ステージ4: 〜700px（375×667級） --- */
 @media (max-height:700px){
-  :root{--charH:58px;--boardTop:17px;--boardW:36px;--boardH:36px;--holeW:34px;--holeH:34px;--dotS:9px;--dotGap:1px;--handNameH:16px;--winFont:19px;--zlLH:.9}
+  :root{--charH:54px;--boardTop:15px;--boardW:36px;--boardH:34px;--holeW:34px;--holeH:34px;--dotS:9px;--dotGap:1px;--handNameH:16px;--winFont:19px;--zlLH:.95}
   /* 低い画面ではゾーン内の王冠マークを少し小さくする */
   .zone .zoneCrown{width:23px}
   #vsText{display:none}
@@ -683,21 +711,20 @@ table.rank .num{text-align:right}
   #resultLine{padding:0 2px;min-height:0;margin-top:2px}
   #resultLine:empty{display:none}
   .side .holes .face.front{font-size:15px}
-  .side .holes .face.front .suit{font-size:16px}
+  .side .holes .face.front .suit{font-size:var(--fs-base)}
   #boardRow{gap:3px}
-  #boardRow .face.front{font-size:16px}
+  #boardRow .face.front{font-size:var(--fs-base)}
   #boardRow .face.front .suit{font-size:17px}
-  #timerBarOuter{height:3px}
+  #timerBarOuter{height:2px}
   .zone{line-height:1.08}
   .zone .mine,.zone .tot{line-height:1.0}
   .hgrid .zone .zmult{line-height:.9}
   /* プレイヤー行はアバター+金額を横組みグリッドにして縦を圧縮 */
-  #playersRow{margin-top:8px}
+  #playersRow{margin-top:6px;padding-bottom:5px}
   .pava{width:42px;height:42px}
-  .pava .face0{width:42px;height:42px;font-size:18px}
+  .pava .face0{width:42px;height:42px;font-size:var(--fs-md)}
   .pava img.frameImg{inset:-6px;width:54px;height:54px}
   #bonusBar{margin-top:0;padding:0 8px}
-  #timerWrap{display:none}
   #statusbar .row1{line-height:1.05}
   /* ホールカードはキャラ枠の下部に重ねて対戦エリアの縦を圧縮（顔には被らない高さ）。
      左右の外側へ寄せ、中央のボードカード列とは横位置が重ならないようにする */
@@ -706,80 +733,76 @@ table.rank .num{text-align:right}
   .side.king .holes{justify-content:flex-end;padding-right:2px}
   .pchip{min-width:0}
   .zone .dots{padding-top:1px}
-  #tabbar button{padding:3px 0 2px}
+  #tabbar button{padding:8px 0 7px}
   .noshow{line-height:1.05}
   #winZones{padding:1px}
   .zcol h3{line-height:1.0}
-  .hgrid .zone .zmult{line-height:.85}
+  .hgrid .zone .zmult{line-height:.9}
   .zone .dots{padding-top:0}
 }
 /* --- ステージ5: 〜640px --- */
 @media (max-height:640px){
-  :root{--charH:50px;--boardTop:15px;--boardW:32px;--boardH:30px;--holeW:30px;--holeH:32px;--winFont:18px;--zlLH:.85;--dotS:9px;--handNameH:16px}
+  :root{--charH:46px;--boardTop:13px;--boardW:32px;--boardH:28px;--holeW:30px;--holeH:32px;--winFont:18px;--zlLH:.9;--dotS:9px;--handNameH:16px}
   #topmenu{padding:1px 5px;gap:3px}
-  #topmenu button{padding:1px 1px;line-height:1.05}
-  #tabbar button{padding:3px 0}
-  #timerWrap{display:none}
+  #topmenu button{padding:5px 1px;line-height:1.05}
+  #tabbar button{padding:7px 0 6px}
   #phaseMsg{min-height:18px}
   #resultLine{line-height:1.05}
-  #salaryBtn{padding:1px 9px}
+  #salaryBtn{padding:5px 10px}
   .zcol.hand .hgrid{gap:1px}
-  .hgrid .zone{padding:2px 2px 2px}
+  .hgrid .zone{padding:2px 1px 2px}
   #chipBar{margin-top:2px;padding:0 3px}
   .noshow{line-height:1.05}
   #winZones{padding:1px}
   .zcol h3{line-height:1.0}
   #bonusBar{margin-top:0;padding:0 8px}
-  #tabbar button{padding:2px 0}
+  #tabbar button{padding:7px 0 6px}
   #chipBar{margin-top:0}
   #winZones{margin-top:0}
   #playersRow{margin-top:8px}
 }
 /* --- ステージ5b: 〜620px（ステージ5下端の予算不足を補う中間段階） --- */
 @media (max-height:620px){
-  :root{--charH:40px;--boardTop:13px;--boardH:23px;--holeH:30px;--dotS:8px;--zlLH:.8}
-  #salaryBtn{padding:1px 9px;line-height:1.05}
+  :root{--charH:40px;--boardTop:13px;--boardH:23px;--holeH:30px;--dotS:8px;--zlLH:.85}
+  #salaryBtn{padding:5px 10px;line-height:1.2}
   #goldDisp{font-size:17px}
-  .chip{padding:0}
-  #tabbar button{padding:1px 0}
+  .chip{padding:5px 0}
+  #tabbar button{padding:7px 0 6px}
   .pava{width:40px;height:40px}
   .pava .face0{width:40px;height:40px;font-size:17px}
   .pava img.frameImg{inset:-5px;width:50px;height:50px}
   #winZones .zone{padding:1px 3px 1px}
-  .hgrid .zone{padding:1px 2px 1px}
-  #topmenu button{padding:0 1px}
+  .hgrid .zone{padding:1px 1px 1px}
+  #topmenu button{padding:3px 1px}
 }
 /* --- ステージ6: 〜580px（高さ560級の最小画面） --- */
 @media (max-height:580px){
-  :root{--charH:24px;--boardTop:1px;--boardW:30px;--boardH:21px;--holeW:28px;--holeH:30px;--dotS:8px;--winFont:17px;--zlLH:.8}
+  :root{--charH:24px;--boardTop:1px;--boardW:30px;--boardH:21px;--holeW:28px;--holeH:30px;--dotS:8px;--winFont:17px;--zlLH:.85}
   #goldDisp{font-size:17px}
   #goldPay{font-size:17px}
-  .zone.hasMine .mine{font-size:17px}
-  #winZones .zone.hasMine .mine{font-size:17px}
-  .hgrid .zone.hasMine .mine{font-size:16px}
-  .hgrid .zone .zl{letter-spacing:-.14em}
+  .hgrid .zone .zl{letter-spacing:-.06em}
   .zcol h3{margin-bottom:0;line-height:1.0}
   #boardRow{gap:2px}
   #winZones .zone{padding:1px 3px 1px}
-  .hgrid .zone{padding:1px 2px 1px}
+  .hgrid .zone{padding:1px 1px 1px}
   .hgrid .zone .zmult{line-height:.85}
   .zone .zamt{line-height:.95}
   .zone .dots{padding-top:0}
-  .chip{height:20px}
-  #tabbar button{padding:0;line-height:1.0}
+  .chip{padding:4px 0}
+  #tabbar button{padding:6px 0 5px;line-height:1.25}
   .pava{width:40px;height:40px}
   .pava .face0{width:40px;height:40px;font-size:17px}
   .pava img.frameImg{inset:-5px;width:50px;height:50px}
-  #salaryBtn{padding:1px 8px}
+  #salaryBtn{padding:4px 10px}
   #bonusBar{margin-top:0;padding:0 8px}
-  #playersRow{margin-top:7px}
+  #playersRow{margin-top:5px;padding-bottom:5px}
   #lowerZones{margin-top:0}
   .zcol.hand{padding:1px 3px 1px}
   .zcol.hand .hgrid{gap:1px}
-  #topmenu button{padding:0 1px}
+  #topmenu button{padding:4px 1px}
   #chipBar{padding:0 3px}
   .pgain{line-height:1.3}
-  .hgrid .zone .zmult{line-height:.8}
+  .hgrid .zone .zmult{line-height:.85}
   .zone .zamt{line-height:.9}
   #winZones{margin-top:0;padding:1px}
   #phaseMsg{min-height:16px}
@@ -792,14 +815,14 @@ table.rank .num{text-align:right}
   #lowerZones{grid-template-columns:.7fr 1.3fr}
   #view-main{padding:0 4px}
   #vsBox{width:96px}
-  .hgrid .zone .zl{letter-spacing:-.14em}
-  .zcol.hole h3{letter-spacing:-.12em}
+  .hgrid .zone .zl{letter-spacing:-.13em}
+  .zcol.hole h3{letter-spacing:-.06em}
   .zone .zamt{gap:2px}
   .zone .mine,.zone .tot{letter-spacing:-.05em}
   #playersRow{gap:0}
   .pchip{min-width:0;width:60px}
   .pava{width:42px;height:42px}
-  .pava .face0{width:42px;height:42px;font-size:18px}
+  .pava .face0{width:42px;height:42px;font-size:var(--fs-md)}
   .pava img.frameImg{inset:-5px;width:52px;height:52px}
   /* 上メニューは文字の長いボタンへ幅を寄せ、全ボタンの文字が収まる配分にする */
   #topmenu{gap:2px;padding:2px 4px}
@@ -835,10 +858,10 @@ table.rank .num{text-align:right}
 }
 #gachaResult{text-align:center}
 #gachaResult img.cap{width:150px}
-#gachaResult .rname{font-size:20px;font-weight:bold;color:#FFD968;margin-top:6px}
+#gachaResult .rname{font-size:var(--fs-lg);font-weight:bold;color:#FFD968;margin-top:6px}
 .rarity{font-weight:bold}
 .r0{color:#cfd8dc}.r1{color:#7fd4ff}.r2{color:#d99aff}.r3{color:#ffb35c}.r4{color:#ff6b9d}
-.presenceItem{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:16px}
+.presenceItem{display:flex;align-items:center;gap:var(--sp-sm);padding:5px 0;font-size:var(--fs-base)}
 </style>
 </head>
 <body>
@@ -895,28 +918,28 @@ table.rank .num{text-align:right}
       </div>
 
       <div id="winZones">
-        <button class="zone qwin" data-zone="qw"><span class="zname"><span class="who">女王</span><span class="win">WIN</span></span><span class="zmult">x2</span><span class="zamt"><span class="mine">0</span><span class="tot">0</span></span><span class="zpay"></span><span class="dots" id="dotsQW"></span></button>
-        <button class="zone tiew" data-zone="tie"><span class="zname"><span class="win">タイ</span></span><span class="zmult">x20</span><span class="zamt"><span class="mine">0</span><span class="tot">0</span></span><span class="zpay"></span><span class="dots" id="dotsTIE"></span><span class="noshow" id="noshowTIE" style="display:none"></span></button>
-        <button class="zone kwin" data-zone="kw"><span class="zname"><span class="who">王</span><span class="win">WIN</span></span><span class="zmult">x2</span><span class="zamt"><span class="mine">0</span><span class="tot">0</span></span><span class="zpay"></span><span class="dots" id="dotsKW"></span></button>
+        <button class="zone qwin" data-zone="qw"><span class="zname"><span class="who">女王</span><span class="win">WIN</span></span><span class="zmult">x2</span><span class="zrow"><span class="zamt"><span class="mine">0</span><span class="tot">0</span></span><span class="zpay"></span></span><span class="dots" id="dotsQW"></span></button>
+        <button class="zone tiew" data-zone="tie"><span class="zname"><span class="win">タイ</span></span><span class="zmult">x20</span><span class="zrow"><span class="zamt"><span class="mine">0</span><span class="tot">0</span></span><span class="zpay"></span></span><span class="dots" id="dotsTIE"></span><span class="noshow" id="noshowTIE" style="display:none"></span></button>
+        <button class="zone kwin" data-zone="kw"><span class="zname"><span class="who">王</span><span class="win">WIN</span></span><span class="zmult">x2</span><span class="zrow"><span class="zamt"><span class="mine">0</span><span class="tot">0</span></span><span class="zpay"></span></span><span class="dots" id="dotsKW"></span></button>
       </div>
 
       <div id="lowerZones">
         <div class="zcol hand hole">
           <h3>女王・王のカード</h3>
           <div class="hgrid">
-          <button class="zone" data-zone="sc"><span class="zname"><span class="zlabel"><span class="zl"><span class="b">・</span>スーテッド</span><span class="zl"><span class="b">・</span>コネクター</span><span class="zl"><span class="b">・</span>スーコネ</span></span></span><span class="zmult">x1.66</span><span class="zamt"><span class="mine">0</span><span class="tot">0</span></span><span class="zpay"></span><span class="dots" id="dotsSC"></span><span class="noshow" id="noshowSC" style="display:none"></span></button>
-          <button class="zone" data-zone="pair"><span class="zname"><span class="zlabel"><span class="zl">ペア</span></span></span><span class="zmult">x8.5</span><span class="zamt"><span class="mine">0</span><span class="tot">0</span></span><span class="zpay"></span><span class="dots" id="dotsPAIR"></span><span class="noshow" id="noshowPAIR" style="display:none"></span></button>
-          <button class="zone" data-zone="aa"><span class="zname"><span class="zlabel"><span class="zl">AA</span></span></span><span class="zmult">x100</span><span class="zamt"><span class="mine">0</span><span class="tot">0</span></span><span class="zpay"></span><span class="dots" id="dotsAA"></span><span class="noshow" id="noshowAA" style="display:none"></span></button>
+          <button class="zone" data-zone="sc"><span class="zname"><span class="zlabel"><span class="zl"><span class="b">・</span>スーテッド</span><span class="zl"><span class="b">・</span>コネクター</span><span class="zl"><span class="b">・</span>スーコネ</span></span></span><span class="zmult">x1.66</span><span class="zrow"><span class="zamt"><span class="mine">0</span><span class="tot">0</span></span><span class="zpay"></span></span><span class="dots" id="dotsSC"></span><span class="noshow" id="noshowSC" style="display:none"></span></button>
+          <button class="zone" data-zone="pair"><span class="zname"><span class="zlabel"><span class="zl">ペア</span></span></span><span class="zmult">x8.5</span><span class="zrow"><span class="zamt"><span class="mine">0</span><span class="tot">0</span></span><span class="zpay"></span></span><span class="dots" id="dotsPAIR"></span><span class="noshow" id="noshowPAIR" style="display:none"></span></button>
+          <button class="zone" data-zone="aa"><span class="zname"><span class="zlabel"><span class="zl">AA</span></span></span><span class="zmult">x100</span><span class="zrow"><span class="zamt"><span class="mine">0</span><span class="tot">0</span></span><span class="zpay"></span></span><span class="dots" id="dotsAA"></span><span class="noshow" id="noshowAA" style="display:none"></span></button>
           </div>
         </div>
         <div class="zcol hand">
           <h3>優勝者の手役</h3>
           <div class="hgrid">
-          <button class="zone" data-zone="hw"><span class="zname"><span class="zlabel"><span class="zl"><span class="b">・</span>ハイカード</span><span class="zl"><span class="b">・</span>ワンペア</span></span></span><span class="zmult">x2.2</span><span class="zamt"><span class="mine">0</span><span class="tot">0</span></span><span class="zpay"></span><span class="dots" id="dotsHW"></span><span class="noshow" id="noshowHW" style="display:none"></span></button>
-          <button class="zone" data-zone="tp"><span class="zname"><span class="zlabel"><span class="zl">ツーペア</span></span></span><span class="zmult">x3.1</span><span class="zamt"><span class="mine">0</span><span class="tot">0</span></span><span class="zpay"></span><span class="dots" id="dotsTP"></span><span class="noshow" id="noshowTP" style="display:none"></span></button>
-          <button class="zone" data-zone="tsf"><span class="zname"><span class="zlabel"><span class="zl"><span class="b">・</span>スリーカード</span><span class="zl"><span class="b">・</span>ストレート</span><span class="zl"><span class="b">・</span>フラッシュ</span></span></span><span class="zmult">x4.7</span><span class="zamt"><span class="mine">0</span><span class="tot">0</span></span><span class="zpay"></span><span class="dots" id="dotsTSF"></span><span class="noshow" id="noshowTSF" style="display:none"></span></button>
-          <button class="zone" data-zone="fh"><span class="zname"><span class="zlabel"><span class="zl">フルハウス</span></span></span><span class="zmult">x20</span><span class="zamt"><span class="mine">0</span><span class="tot">0</span></span><span class="zpay"></span><span class="dots" id="dotsFH"></span><span class="noshow" id="noshowFH" style="display:none"></span></button>
-          <button class="zone wide" data-zone="big"><span class="zname"><span class="zlabel"><span class="zl"><span class="b">・</span>フォーカード</span><span class="zl"><span class="b">・</span>ストレートフラッシュ</span><span class="zl"><span class="b">・</span>ロイヤルフラッシュ</span></span></span><span class="zmult">x248</span><span class="zamt"><span class="mine">0</span><span class="tot">0</span></span><span class="zpay"></span><span class="dots" id="dotsBIG" style="display:none"></span><span class="noshow" id="noshowBig">0局ノーショー</span></button>
+          <button class="zone" data-zone="hw"><span class="zname"><span class="zlabel"><span class="zl"><span class="b">・</span>ハイカード</span><span class="zl"><span class="b">・</span>ワンペア</span></span></span><span class="zmult">x2.2</span><span class="zrow"><span class="zamt"><span class="mine">0</span><span class="tot">0</span></span><span class="zpay"></span></span><span class="dots" id="dotsHW"></span><span class="noshow" id="noshowHW" style="display:none"></span></button>
+          <button class="zone" data-zone="tp"><span class="zname"><span class="zlabel"><span class="zl">ツーペア</span></span></span><span class="zmult">x3.1</span><span class="zrow"><span class="zamt"><span class="mine">0</span><span class="tot">0</span></span><span class="zpay"></span></span><span class="dots" id="dotsTP"></span><span class="noshow" id="noshowTP" style="display:none"></span></button>
+          <button class="zone" data-zone="tsf"><span class="zname"><span class="zlabel"><span class="zl"><span class="b">・</span>スリーカード</span><span class="zl"><span class="b">・</span>ストレート</span><span class="zl"><span class="b">・</span>フラッシュ</span></span></span><span class="zmult">x4.7</span><span class="zrow"><span class="zamt"><span class="mine">0</span><span class="tot">0</span></span><span class="zpay"></span></span><span class="dots" id="dotsTSF"></span><span class="noshow" id="noshowTSF" style="display:none"></span></button>
+          <button class="zone" data-zone="fh"><span class="zname"><span class="zlabel"><span class="zl">フルハウス</span></span></span><span class="zmult">x20</span><span class="zrow"><span class="zamt"><span class="mine">0</span><span class="tot">0</span></span><span class="zpay"></span></span><span class="dots" id="dotsFH"></span><span class="noshow" id="noshowFH" style="display:none"></span></button>
+          <button class="zone wide" data-zone="big"><span class="zname"><span class="zlabel"><span class="zl"><span class="b">・</span>フォーカード</span><span class="zl"><span class="b">・</span>ストレートフラッシュ</span><span class="zl"><span class="b">・</span>ロイヤルフラッシュ</span></span></span><span class="zmult">x248</span><span class="zrow"><span class="zamt"><span class="mine">0</span><span class="tot">0</span></span><span class="zpay"></span></span><span class="dots" id="dotsBIG" style="display:none"></span><span class="noshow" id="noshowBig">0局なし</span></button>
           </div>
         </div>
       </div>
@@ -939,12 +962,12 @@ table.rank .num{text-align:right}
     <section class="view" id="view-gacha">
       <div class="gStage1 boxGold" id="gStage1">
         <div class="gHead">
-          <h3 id="selBoxName">ゴールドボックス</h3>
+          <h3 id="selBoxName">ゴールドガチャ</h3>
           <p id="selBoxDesc">ゴールド 100〜5,000 が当たる</p>
-          <p class="haveRow"><img class="timgS" id="selTicketImg" alt="ゴールド券"><span id="selTicketName">ゴールド券</span> <span class="ticketCnt" id="cntSel">0</span>枚<span id="selShardWrap" style="display:none">　かけら <span class="ticketCnt" id="cntShard">0</span>個</span></p>
+          <p class="haveRow"><img class="timgS" id="selTicketImg" alt="ゴールド券"><span id="selTicketName">ゴールド券</span> <span class="ticketCnt" id="cntSel">0</span>枚<span id="selShardWrap" style="display:none">　かけら <span class="ticketCnt" id="cntShard">0</span>個<span class="shardBar"><span id="shardFill"></span></span><span id="shardNext"></span></span></p>
         </div>
         <div class="gMachineWrap" id="gMachineWrap">
-          <button class="gArrow prev" id="gPrevBtn" type="button" aria-label="前のボックス">‹</button>
+          <button class="gArrow prev" id="gPrevBtn" type="button" aria-label="前のガチャ">‹</button>
           <div class="gMachine" id="gMachine">
             <img class="gMachineImg" id="gMachineImg" alt="ガチャマシン" draggable="false">
             <img class="gHandle" id="gHandleImg" alt="" draggable="false">
@@ -957,7 +980,7 @@ table.rank .num{text-align:right}
             <div class="gPrize" id="gPrize"><img id="gPrizeImg" alt=""></div>
             <div class="gNoTix" id="gNoTix" style="display:none">券がありません</div>
           </div>
-          <button class="gArrow next" id="gNextBtn" type="button" aria-label="次のボックス">›</button>
+          <button class="gArrow next" id="gNextBtn" type="button" aria-label="次のガチャ">›</button>
         </div>
         <div class="gDots" id="gDots"><span data-dot="gold" class="on"></span><span data-dot="deco"></span><span data-dot="prem"></span></div>
         <div class="gMsg" id="gMsg"></div>
@@ -1059,8 +1082,8 @@ table.rank .num{text-align:right}
 
   <nav id="tabbar">
     <button data-view="main" class="on">メイン</button>
-    <button data-view="gacha">ガチャ</button>
-    <button data-view="mission">ミッション</button>
+    <button data-view="gacha">ガチャ<span class="tabDot"></span></button>
+    <button data-view="mission">ミッション<span class="tabDot"></span></button>
     <button data-view="settings">設定</button>
   </nav>
 </div>
@@ -1347,7 +1370,8 @@ function defaultState(){
     bots: BOT_DEFS.map(b => ({gold: 50000, totalProfit: 0, gainTotal: 0})),
     daily: {date: todayStr(), profits: {player:0, bot0:0, bot1:0, bot2:0, bot3:0}, missions: {}, winStreak: 0, betTotal: 0, winZoneHits: 0},
     perm: {counts: {}, claimed: {}},   // 常設ミッションの累計カウントと受取済み
-    usedCodes: []             // 隠しコード報酬で使用済みのコード（同じコードは1回だけ使える）
+    usedCodes: [],            // 隠しコード報酬で使用済みのコード（同じコードは1回だけ使える）
+    live: null                // 対局中の保存（再読み込み時にその局を精算まで進めるため。精算後は null）
   };
 }
 let S = defaultState();
@@ -1503,8 +1527,10 @@ function startRound(){
     botWon: S.bots.map(()=>null),
     deadline: Date.now() + T.bet,
     tickInt: null,
-    settled: false
+    settled: false,
+    holeRevealed: false
   };
+  persistLive();
   clearHits();
   hideCrowns();
   cancelGoldFlash();
@@ -1520,12 +1546,79 @@ function startRound(){
   tickTimer();
   later(endBetting, T.bet);
 }
+/* ================= 対局の保存と復元（2026-12-17 レビュー項目1） =================
+   対局中（ベット受付〜精算まで）の状態をセーブに残す。再読み込みされても
+   賭けたゴールドが消えず、その局は精算まで進む。単純返金はしない
+   （手札を見てから再読み込みで取り消す抜け道になるため） */
+function persistLive(){
+  if(!G){ S.live = null; return; }
+  S.live = {
+    qHole: G.qHole, kHole: G.kHole, board: G.board,
+    betsPlayer: G.bets.player, betsBots: G.bets.bots,
+    holeRevealed: !!G.holeRevealed
+  };
+  save();
+}
+/* 保存済みの対局を復元し、公開→精算まで進める。復元したら true を返す */
+function restoreLiveRound(){
+  const live = S.live;
+  if(!live || !live.qHole || !live.betsPlayer) return false;
+  const anyBet = betTotalOf(live.betsPlayer) > 0 || (live.betsBots || []).some(b => betTotalOf(b) > 0);
+  if(!anyBet && !live.holeRevealed){ S.live = null; return false; }
+  G = {
+    phase: 'reveal',
+    qHole: live.qHole, kHole: live.kHole, board: live.board,
+    bets: {player: live.betsPlayer, bots: live.betsBots},
+    botWon: S.bots.map(() => null),
+    deadline: Date.now(),
+    tickInt: null,
+    settled: false,
+    holeRevealed: !!live.holeRevealed
+  };
+  clearHits();
+  hideCrowns();
+  cancelGoldFlash();
+  renderBattle(false);
+  renderZones();
+  renderPlayers();
+  $('resultLine').textContent = ''; $('resultLine').style.transform = ''; $('resultLine').style.color = '';
+  $('handQ').textContent = ''; $('handK').textContent = '';
+  $('sideQ').className = 'side queen'; $('sideK').className = 'side king';
+  $('timerText').textContent = '終了';
+  $('timerBar').style.width = '0%';
+  setPhaseMsg('');
+  later(() => {
+    flipHoles();
+    later(() => {
+      if(!G) return;
+      const hits = holeHits(G.qHole, G.kHole);
+      Object.keys(hits).forEach(z => { if(hits[z]) markHit(z); });
+      if(!G.holeRevealed){
+        G.holeRevealed = true;
+        pushHoleDots(hits);
+        persistLive();
+      }
+      renderDots();
+      later(() => {
+        flipBoardRest();
+        later(showdown, showdownDelay());
+      }, T.hole);
+    }, FAST ? 60 : 620);
+  }, 500);
+  return true;
+}
 function tickTimer(){
   if(!G) return;
   const remain = Math.max(0, G.deadline - Date.now());
   if(G.phase === 'bet'){
+    /* 裏に回ってタイマーが遅れても、締切を過ぎたらその場で締め切る（項目2） */
+    if(remain <= 0){ endBetting(); return; }
     $('timerText').textContent = Math.ceil(remain/1000) + '秒';
     $('timerBar').style.width = (remain / T.bet * 100) + '%';
+    /* 残り5秒を切ったら数字とバーの色を一度だけ変える（点滅はしない、項目11） */
+    const low = remain <= 5000;
+    $('timerText').style.color = low ? '#ff9d9d' : '';
+    $('timerBar').style.background = low ? 'linear-gradient(90deg,#ff6b5c,#ff9d5c)' : '';
   }
 }
 function setPhaseMsg(t){ $('phaseMsg').textContent = t; }
@@ -1539,12 +1632,14 @@ function myBetTotal(){ return Object.values(G.bets.player).reduce((a,b)=>a+b,0);
 
 function placeBet(who, zone, amount){
   if(!G || G.phase !== 'bet') return false;
+  /* 締切判定はフェーズだけでなく時刻でも行う（裏に回ってタイマーが遅れた場合の対策、項目2） */
+  if(Date.now() >= G.deadline) return false;
   if(who === 'player'){
     if(S.gold < amount) return false;
     S.gold -= amount;
     G.bets.player[zone] += amount;
     S.lastBetAt = Date.now();
-    renderGold(); renderZones(); save();
+    renderGold(); renderZones(); persistLive();
     return true;
   } else {
     const bot = S.bots[who];
@@ -1552,7 +1647,7 @@ function placeBet(who, zone, amount){
     if(amount <= 0) return false;
     bot.gold -= amount;
     G.bets.bots[who][zone] += amount;
-    renderZones(); renderPlayers();
+    renderZones(); renderPlayers(); persistLive();
     return true;
   }
 }
@@ -1592,23 +1687,29 @@ function endBetting(){
   clearHits();
   if(G.tickInt){ clearInterval(G.tickInt); G.tickInt = null; }
   $('timerText').textContent = '終了';
+  $('timerText').style.color = '';
   $('timerBar').style.width = '0%';
+  $('timerBar').style.background = '';
   showBanner('選択完了 スタート');
   setPhaseMsg('');
   later(()=>{
     flipHoles();
-    const hits = holeHits(G.qHole, G.kHole);
-    Object.keys(hits).forEach(z => { if(hits[z]) markHit(z); });
-    /* 結果履歴ドットも王冠と同じ瞬間に更新する（2026-12-16 本人指示「成立したゾーンを
-       王冠にするのと同時にチェックマークも更新！」）：ホールカード系は公開の瞬間に
-       最新ドット（✓／✗）と連続未的中数を反映する */
-    pushHoleDots(hits);
-    renderDots();
-    save();
+    /* 王冠と結果履歴ドットは、ホールカードのめくり（0.55秒＋1枚ごとの時間差）が
+       終わってから出す。めくる前に結果が見えてしまうのを防ぐ（2026-12-17 レビュー項目13）。
+       ドットは従来どおり王冠と同じ瞬間に更新する（2026-12-16 本人指示） */
+    later(()=>{
+      if(!G) return;
+      const hits = holeHits(G.qHole, G.kHole);
+      Object.keys(hits).forEach(z => { if(hits[z]) markHit(z); });
+      G.holeRevealed = true;
+      pushHoleDots(hits);
+      renderDots();
+      persistLive();
+    }, FAST ? 60 : 620);
     setPhaseMsg('');
     later(()=>{
       flipBoardRest();
-      later(showdown, T.board);
+      later(showdown, showdownDelay());
     }, T.hole);
   }, T.banner);
 }
@@ -1827,6 +1928,7 @@ function showdown(){
      次局 startRound の cancelGoldFlash で結果表示の終了と一緒に所持表示へ戻る） */
   if(myPay > 0) flashGoldPayout(myPay);
   renderGold(); renderPlayers(); renderNoShow(); renderDots();
+  S.live = null; // 精算済み。以後は新しい局の保存に任せる（二重精算防止）
   save();
   later(startRound, T.result);
 }
@@ -1933,11 +2035,23 @@ function renderBattle(faceUpAll){
   const hk = $('holesK'); hk.innerHTML = '';
   G.kHole.forEach(c => hk.appendChild(cardEl(c, faceUpAll, true)));
 }
+/* カードをめくる時間差（2026-12-17 レビュー項目14）：1枚ごとに約90msずらし、
+   最後の1枚は少し長めに待たせる。延びた分は showdownDelay() でショーダウンまでの
+   待ち時間に足し、全体の流れは変えない */
+const FLIP_STAG = FAST ? 0 : 90, FLIP_LAST = FAST ? 0 : 160;
+function flipStagger(els){
+  els.forEach((el, i) => {
+    const inner = el.querySelector('.card-inner');
+    if(inner) inner.style.transitionDelay = (i * FLIP_STAG + (i === els.length - 1 ? FLIP_LAST : 0)) + 'ms';
+    el.classList.add('flipped');
+  });
+}
+function showdownDelay(){ return T.board + 3 * FLIP_STAG + FLIP_LAST; }
 function flipHoles(){
-  document.querySelectorAll('#holesQ .card, #holesK .card').forEach(el => el.classList.add('flipped'));
+  flipStagger([...document.querySelectorAll('#holesQ .card, #holesK .card')]);
 }
 function flipBoardRest(){
-  document.querySelectorAll('#boardRow .card').forEach(el => el.classList.add('flipped'));
+  flipStagger([...document.querySelectorAll('#boardRow .card')].filter(el => !el.classList.contains('flipped')));
 }
 const prevMine = {};
 function renderZones(){
@@ -1976,7 +2090,7 @@ function renderDots(){
    ['hw','dotsHW','noshowHW'],['tp','dotsTP','noshowTP'],['tsf','dotsTSF','noshowTSF'],['fh','dotsFH','noshowFH'],['big','dotsBIG','noshowBig']].forEach(([z, id, nsId]) => {
     const el = $(id), ns = nsId ? $(nsId) : null; if(!el) return;
     const noShowMode = zoneMissCount(z) >= NOSHOW_THRESHOLD;
-    if(ns){ ns.textContent = zoneMissCount(z) + '局ノーショー'; ns.style.display = noShowMode ? '' : 'none'; if(noShowMode) fitText(ns); }
+    if(ns){ ns.textContent = zoneMissCount(z) + '局なし'; ns.style.display = noShowMode ? '' : 'none'; if(noShowMode) fitText(ns); }
     el.style.display = noShowMode ? 'none' : '';
     if(noShowMode) return;
     const src = (z === 'qw' || z === 'tie' || z === 'kw') ? S.winDots : ((z === 'sc' || z === 'pair' || z === 'aa') ? S.holeDots : S.handDots);
@@ -2083,7 +2197,7 @@ function spawnWinParticles(container, fx){
 function coinShower(sideEl){
   const fx = S.equip.winfx;
   if(NEW_FX.includes(fx)){ spawnWinParticles(sideEl.querySelector('.charWrap'), fx); return; }
-  for(let i = 0; i < 16; i++){
+  for(let i = 0; i < 8; i++){
     const c = document.createElement('div');
     if(fx === 'confetti' && i % 3 === 0){
       c.className = 'confetti';
@@ -2109,11 +2223,36 @@ function coinShower(sideEl){
 }
 let toastTimer = null;
 let toastDeferred = null; // ガチャ演出中はトーストをためておき、結果表示でまとめて出す
+/* 通知のキュー（2026-12-17 レビュー項目4）：通知が重なっても前の通知を上書きせず、
+   配列に積んで順番に1つずつ表示する */
+let toastQueue = [];
+let toastShowing = false;
 function toast(msg){
   if(toastDeferred){ toastDeferred.push(msg); return; }
+  toastQueue.push(msg);
+  pumpToast();
+}
+function pumpToast(){
+  if(toastShowing) return;
+  const msg = toastQueue.shift();
+  if(msg === undefined) return;
+  toastShowing = true;
   const t = $('toast'); t.textContent = msg; t.classList.add('open');
   if(toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(()=> t.classList.remove('open'), 3200);
+  toastTimer = setTimeout(() => {
+    t.classList.remove('open');
+    toastShowing = false;
+    if(toastQueue.length) setTimeout(pumpToast, 200);
+  }, 3200);
+}
+/* ガチャ画面を離れるとき、たまっていた通知を通常のキューへ流し直す（項目3：
+   演出の途中で離脱しても通知が消えたり、以降の通知が全部ため込まれたままに
+   なったりしないようにする） */
+function flushDeferredToasts(){
+  if(!toastDeferred) return;
+  const msgs = toastDeferred;
+  toastDeferred = null;
+  msgs.forEach(m => toast(m));
 }
 
 /* ================= 時給 ================= */
@@ -2123,14 +2262,14 @@ function salaryReady(){ return Date.now() - S.salaryStart >= SALARY_MS; }
 function renderSalary(){
   const ready = salaryReady();
   const b = $('salaryBtn');
-  if(b){ b.disabled = !ready; b.textContent = ready ? '時給 ' + fmt(salaryAmount()) : '時給'; }
+  if(b){ b.disabled = !ready; b.textContent = ready ? '時給 ' + fmt(salaryAmount()) : '時給'; b.classList.toggle('ready', ready); }
   const info = $('salaryInfo');
   if(info){
     const remain = SALARY_MS - (Date.now() - S.salaryStart);
     const remainMin = Math.max(0, Math.ceil(remain / 60000));
     info.textContent = ready ? '時給 ' + fmt(salaryAmount()) + '（UP +' + S.salaryBonus + '）'
       : 'あと ' + Math.floor(remainMin / 60) + '時間' + (remainMin % 60) + '分';
-    const b2 = $('salaryBtn2'); if(b2) b2.disabled = !ready;
+    const b2 = $('salaryBtn2'); if(b2){ b2.disabled = !ready; b2.classList.toggle('ready', ready); }
   }
 }
 function claimSalary(){
@@ -2202,9 +2341,9 @@ function salaryUpItem(amt){
    （落下・つぶれ・跳ね返り＋コツン音）→ タップでカプセルが開く（上下に割れて光があふれる
    ＋ポン音）→ 中身がポップして出る（レア度でチャイム）。即時表示はしない */
 const GACHA_BOX_INFO = {
-  gold: {name: 'ゴールドボックス', img: 'gacha_gold', capFilter: 'hue-rotate(38deg) saturate(1.35) brightness(1.05)'},
-  deco: {name: '装飾ボックス', img: 'gacha_deco', capFilter: 'hue-rotate(275deg) saturate(1.25)'},
-  prem: {name: 'プレミアムボックス', img: 'gacha_prem', capFilter: ''}
+  gold: {name: 'ゴールドガチャ', img: 'gacha_gold', capFilter: 'hue-rotate(38deg) saturate(1.35) brightness(1.05)'},
+  deco: {name: '装飾ガチャ', img: 'gacha_deco', capFilter: 'hue-rotate(275deg) saturate(1.25)'},
+  prem: {name: 'プレミアムガチャ', img: 'gacha_prem', capFilter: ''}
 };
 /* ガチャのボックス情報（絵・テーマ色はボックスごとに切り替える） */
 let selGachaBox = 'gold';
@@ -2253,6 +2392,9 @@ function updateGachaControls(){
   const n = S.tickets[selGachaBox];
   $('cntSel').textContent = n;
   $('cntShard').textContent = S.shards;
+  /* かけらの進捗バーと「あと○個で装飾券」（項目20）。かけら3個で装飾券1枚に自動交換される */
+  const sf = $('shardFill'); if(sf) sf.style.width = (S.shards / 3 * 100) + '%';
+  const sn = $('shardNext'); if(sn) sn.textContent = 'あと' + (3 - S.shards) + '個で装飾券';
   const no = n <= 0;
   $('gMachine').classList.toggle('noTix', no);
   $('gNoTix').style.display = no ? '' : 'none';
@@ -2269,6 +2411,9 @@ function pickGachaBoxIfNeeded(){
   if(alt) selGachaBox = alt;
 }
 function enterGachaView(){
+  /* 演出の途中で他の画面へ移って戻ってきても、演出状態と結果表示を保持する
+     （2026-12-17 レビュー項目3）。idle のときだけ初期化し直す */
+  if(gachaAnim && gachaAnim.phase !== 'idle'){ updateGachaControls(); return; }
   pickGachaBoxIfNeeded();
   setupGachaMachine();
 }
@@ -2448,6 +2593,19 @@ function renderProfTickets(){
 function renderTickets(){
   renderProfTickets();
   updateGachaControls();
+  renderTabBadges();
+}
+/* 下タブの丸印（2026-12-17 レビュー項目19）：ミッションに受け取れるものがある時と、
+   ガチャ券を1枚以上持っている時だけ、対応するタブに小さな金色の丸を出す（点滅なし） */
+function renderTabBadges(){
+  const md = document.querySelector('#tabbar button[data-view="mission"] .tabDot');
+  if(md){
+    let ready = Object.values(S.daily.missions || {}).some(m => m.done && !m.claimed);
+    if(!ready && S.perm) ready = PERM_MISSION_DEFS.some(def => !S.perm.claimed[def.id] && permProgress(def.id) >= def.target);
+    md.style.display = ready ? 'block' : 'none';
+  }
+  const gd = document.querySelector('#tabbar button[data-view="gacha"] .tabDot');
+  if(gd) gd.style.display = (S.tickets.gold + S.tickets.deco + S.tickets.prem) > 0 ? 'block' : 'none';
 }
 
 /* ================= ミッション描画 =================
@@ -2516,6 +2674,7 @@ function renderMissions(){
   if(td) td.classList.toggle('on', missionTab === 'daily');
   if(tp) tp.classList.toggle('on', missionTab === 'perm');
   $('streakDisp').textContent = S.streak + '日目';
+  renderTabBadges();
 }
 
 /* ================= 隠しコード報酬（2026-12-17 本人指示） =================
@@ -2825,7 +2984,7 @@ function renderPresence(){
 }
 
 /* ================= モーダル ================= */
-function openModal(html){ $('modalBody').innerHTML = html; $('modalOverlay').classList.add('open'); }
+function openModal(html){ $('modalBody').innerHTML = html; $('modalOverlay').classList.add('open'); $('modalPanel').scrollTop = 0; }
 function closeModal(){ $('modalOverlay').classList.remove('open'); }
 function rankRows(profits, totals){
   const names = {player: S.profile.name + '（あなた）'};
@@ -2882,7 +3041,7 @@ function showModal(kind){
       '<p style="margin-top:7px">優勝者の手役（勝った側の役で判定。タイのときは全部はずれ）</p><div class="zoneChips"><span class="zchip">ハイカード・ワンペア <b>x2.2</b></span><span class="zchip">ツーペア <b>x3.1</b></span><span class="zchip">スリーカード・ストレート・フラッシュ <b>x4.7</b></span><span class="zchip">フルハウス <b>x20</b></span><span class="zchip">フォーカード以上 <b>x248</b></span></div>' +
       '<p style="margin-top:7px">配当は「賭けた分 × 倍率」が戻ります。当たったゾーンには払戻額が出て、合計は所持欄に結果表示の間だけ出ます。</p>' +
       '<div class="ruleRow"><img src="' + IMG.crown + '" alt="王冠"><div><h3>王冠マーク</h3><p>公開で成立したゾーンには王冠マークが出ます。自分が賭けて当てたかどうかは関係ありません。タイのときは、タイ＋成立したホールカード系＋タイになった役のセルに出ます。</p></div></div>' +
-      '<div class="ruleRow"><div class="ruleDots"><span class="dotDemo hit">✓</span><span class="dotDemo miss">✗</span></div><div><h3>結果ドット</h3><p>各ゾーンの下の丸は過去の結果（右が最新）。緑の✓＝出た、赤の✗＝出なかった。50局連続で出ていないゾーンは「○局ノーショー」表示になります。</p></div></div>' +
+      '<div class="ruleRow"><div class="ruleDots"><span class="dotDemo hit">✓</span><span class="dotDemo miss">✗</span></div><div><h3>結果ドット</h3><p>各ゾーンの下の丸は過去の結果（右が最新）。緑の✓＝出た、赤の✗＝出なかった。50局連続で出ていないゾーンは「○局なし」表示になります。</p></div></div>' +
       '<div class="ruleRow"><img src="' + IMG.tgold + '" alt="ガチャ券"><div><h3>BONUS・時給・ガチャ</h3><p>BONUSには、強い役賞（勝者に10,000以上賭けてフォーカード以上でプールを山分け）と、毎日の純利益TOP3賞があります。時給は6時間ごとに受け取り式。ガチャ券はログイン・ミッション・ランキング入賞でもらえます。</p></div></div>');
   } else if(kind === 'bonus'){
     openModal('<h2>BONUS</h2><p>プール <b>' + fmt(S.pool) + '</b></p><p>全ベットの1%が貯まります。</p>' +
@@ -2904,6 +3063,7 @@ function init(){
   $('modalClose').onclick = closeModal;
   $('modalOverlay').addEventListener('click', e => { if(e.target === $('modalOverlay')) closeModal(); });
   document.querySelectorAll('#tabbar button').forEach(b => b.onclick = () => {
+    if(b.dataset.view !== 'gacha') flushDeferredToasts();
     document.querySelectorAll('#tabbar button').forEach(x => x.classList.remove('on'));
     b.classList.add('on');
     document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
@@ -2918,7 +3078,7 @@ function init(){
     c.classList.add('sel');
   });
   document.querySelectorAll('.zone').forEach(z => z.onclick = () => {
-    if(!G || G.phase !== 'bet'){ toast('ベット終了'); return; }
+    if(!G || G.phase !== 'bet' || Date.now() >= G.deadline){ toast('ベット終了'); return; }
     if(!placeBet('player', z.dataset.zone, selectedChip)) toast('ゴールド不足');
   });
   $('salaryBtn').onclick = claimSalary;
@@ -2965,7 +3125,9 @@ function init(){
   renderGold(); renderTickets(); renderMissions(); renderSettings(); renderNoShow(); renderDots();
   fitStaticTexts();
   setInterval(renderSalary, 30000);
-  startRound();
+  /* 対局中の再読み込み対策（項目1）：保存済みの対局があれば復元して精算まで進め、
+     なければ通常どおり新しい局を始める */
+  if(!restoreLiveRound()) startRound();
 }
 /* パネル見出しなど静的テキストの幅フィット（狭い画面で見出しがはみ出さないように） */
 function fitStaticTexts(){
@@ -2980,6 +3142,10 @@ window.addEventListener('resize', () => {
     fitText($('handQ')); fitText($('handK'));
     fitStaticTexts();
   }, 120);
+});
+/* 裏に回っている間に締切を過ぎていたら、表に戻った瞬間にベットを締め切る（項目2） */
+document.addEventListener('visibilitychange', () => {
+  if(document.visibilityState === 'visible' && G && G.phase === 'bet' && Date.now() >= G.deadline) endBetting();
 });
 document.addEventListener('DOMContentLoaded', init);
 
