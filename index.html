@@ -181,6 +181,13 @@ body.cf-moon .face.front,body.cf-emerald .face.front,body.cf-royal .face.front{t
   opacity:.5;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))}
 .side .handName:empty{visibility:hidden}
 .side .holes{display:flex;gap:var(--sp-xs);justify-content:center;margin-top:0}
+/* ホールカードは両サイド少し端へ寄せ、中央タイトル「HOLDEM CASINO」の末尾の O まで
+   カードに隠れず見えるようにする（2026-12-18 本人指示）。タイトルの位置・大きさは
+   変えず、動かすのはホールカードの位置だけ。最も余白の小さい幅351px×高さ881px〜でも
+   カード端は画面端から内側に収まる（検証で全サイズ実測）。
+   高さ≤700px段階は .holes が絶対配置＋外寄せ済みなので、そちらで transform を解除する */
+.side.queen .holes{transform:translateX(-8px)}
+.side.king .holes{transform:translateX(8px)}
 .side.dim{filter:grayscale(.85) brightness(.55)}
 .side.winner .char{filter:drop-shadow(0 0 14px #FFD968) drop-shadow(0 0 30px rgba(255,180,0,.7))}
 /* 公開時に的中したゾーンへ出る王冠マーク（2026-12-16 本人指示で追加→同日に本人訂正）。
@@ -761,8 +768,9 @@ table.rank .num{text-align:right}
 /* --- ステージ4: 〜700px（375×667級） --- */
 @media (max-height:700px){
   :root{--charH:54px;--boardTop:14px;--boardW:39px;--boardH:40px;--holeW:34px;--holeH:38px;--dotS:9px;--dotGap:1px;--handNameH:16px;--winFont:19px;--zlLH:.95;--titleFs:21px;--titleBtm:6px;
-    /* この段階からホールカードは外寄せ（女王=左端+2px／王=右端-2px）になるため、
-       タイトルの空き幅は「内側カード端＝2*holeW+6」が基準になる */
+    /* この段階からホールカードは外寄せ（女王=左端／王=右端、2026-12-18に余白0まで寄せた）
+       になるため、タイトルの空き幅は「内側カード端＝2*holeW+4」が基準になる
+       （--titleSide 自体は従来どおりで、カードとの間隔が 3px→5px に広がる） */
     --titleSide:calc(2*var(--holeW) + 9px);--titleFsF:calc((100vw - 30px - 4*var(--holeW))/10)}
   /* 低い画面ではゾーン内の王冠マークを少し小さくする */
   .zone .zoneCrown{width:23px}
@@ -795,8 +803,10 @@ table.rank .num{text-align:right}
   /* ホールカードはキャラ枠の下部に重ねて対戦エリアの縦を圧縮（顔には被らない高さ）。
      左右の外側へ寄せ、中央のボードカード列とは横位置が重ならないようにする */
   .side .holes{position:absolute;left:0;right:0;top:calc(var(--charH) - var(--holeH));margin-top:0;z-index:3}
-  .side.queen .holes{justify-content:flex-start;padding-left:2px}
-  .side.king .holes{justify-content:flex-end;padding-right:2px}
+  /* transform の解除は通常ステージの .side.queen/.king .holes（特異度 0-3-0）より
+     強い指定で書くこと（.side .holes だけでは負けてカードが画面端からはみ出す） */
+  .side.queen .holes{justify-content:flex-start;padding-left:0;transform:none}
+  .side.king .holes{justify-content:flex-end;padding-right:0;transform:none}
   .pchip{min-width:0}
   .zone .dots{padding-top:1px}
   #tabbar button{padding:8px 0 7px}
