@@ -24,7 +24,16 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
   --boardTop:42px;      /* 共通カード列の上位置（2026-12-16 本人指示で各段階とも数px上げた） */
   --boardW:50px; --boardH:59px;   /* 共通カードの大きさ（2026-12-17 数字切れ修正で拡大） */
   --holeW:46px; --holeH:54px;     /* ホールカードの大きさ（同上） */
-  --titleFs:27px; --titleBtm:23px; /* 中央タイトル HOLDEM CASINO の大きさと下位置 */
+  --titleFs:17px; --titleBtm:23px; /* 中央タイトル HOLDEM CASINO の大きさ上限と下位置 */
+  /* タイトルを左右ホールカードの間の空き幅に完全収納する（2026-12-18 本人指示）。
+     --titleSide: タイトルボックスの左右インセット（＝内側ホールカード端＋安全3px）。
+       高さ>700px段階はホールカードが各サイド列の中央寄せなので、空き幅の左端は
+       battle幅の25% − (vsBox108+gap8)/4 + holeW + 2 + 3 = 25% − 24px + holeW。
+     --titleFsF: 空き幅（battle幅/2 + 54 − 2*holeW）から逆算したフォントサイズ（÷10＝
+       Georgia系太字「HOLDEM CASINO」の実測em幅 約9.7＋安全率）。実際のサイズは
+       min(--titleFs, --titleFsF) で決まり、広い画面ではステージ上限が効く */
+  --titleSide:calc(25% - 24px + var(--holeW));
+  --titleFsF:calc((50vw + 42px - 2*var(--holeW))/10);
   --dotS:12px; --dotGap:1.5px;    /* 結果履歴ドットの径と間隔 */
   --handNameH:18px;     /* 役名行の高さ */
   --winFont:22px;       /* 勝敗ゾーンの WIN の大きさ */
@@ -49,7 +58,10 @@ html,body,button{touch-action:manipulation}
 #goldDisp,#poolDisp,.zone .zamt,.pgain,table.rank,#timerText{
   font-variant-numeric:tabular-nums lining-nums;font-feature-settings:"tnum" 1}
 button{transition:transform var(--dur-micro) var(--ease-out),box-shadow var(--dur-fast) var(--ease-soft),background var(--dur-fast) var(--ease-soft)}
-#app{width:100%;max-width:430px;margin:0 auto;height:100dvh;display:flex;flex-direction:column;
+#app{width:100%;max-width:430px;margin:0 auto;height:100dvh;height:100svh;display:flex;flex-direction:column;
+  /* 下部切れ対策（2026-12-18 本人実機で発生）：svhでブラウザUI表示中でも収まる高さにし、
+     セーフエリア分は内側に確保してタブバーがホームインジケータ等に隠れないようにする */
+  padding-bottom:env(safe-area-inset-bottom,0px);
   background:linear-gradient(180deg,#503323 0%,#3d2716 60%,#2e1c0e 100%);position:relative;overflow:hidden}
 body.theme-night #app{background:linear-gradient(180deg,#1d2440 0%,#141a30 60%,#0d1120 100%)}
 body.theme-royal #app{background:linear-gradient(180deg,#3d2145 0%,#2c1735 60%,#1e0f26 100%)}
@@ -98,7 +110,7 @@ body.cf-moon .face.front,body.cf-emerald .face.front,body.cf-royal .face.front{t
 #fxDemo{position:relative;height:170px;overflow:hidden;background:rgba(0,0,0,.28);border-radius:10px;border:1px solid var(--panel-line)}
 #fxDemo .charWrap{position:relative;height:100%}
 /* ===== 上固定メニュー ===== */
-#topmenu{display:flex;gap:6px;padding:2px 6px;background:rgba(0,0,0,.28);z-index:30}
+#topmenu{display:flex;flex:none;gap:6px;padding:2px 6px;background:rgba(0,0,0,.28);z-index:30}
 /* 「トレンド」は4文字で幅が必要。広めに取って隣のボタンとくっついて見えないようにする */
 #topmenu button[data-modal="trend"]{flex-grow:1.6}
 #topmenu button{
@@ -156,10 +168,14 @@ body.cf-moon .face.front,body.cf-emerald .face.front,body.cf-royal .face.front{t
    結果表示より下のレイヤーで白っぽい半透明のウォーターマークとして常時表示する。
    #battle の最初の子として置き z-index:0。#phaseMsg/#resultLine（z7）・共通カード（z6）・
    キャラ絵（z2）・役名（z2）・ホールカード（後続DOM＋変換レイヤー）のすべてより下に描く。
-   pointer-events:none でタップ操作は一切妨げない ===== */
-#gameTitle{position:absolute;left:0;right:0;bottom:var(--titleBtm);z-index:0;text-align:center;pointer-events:none;
+   pointer-events:none でタップ操作は一切妨げない。
+   （2026-12-18 本人指示）タイトル全体が左右ホールカードの間に収まるよう、ボックス幅を
+   空き幅に制約（--titleSide）し、フォントサイズも空き幅連動（--titleFsF）にした。
+   高さ≤700px段階はホールカードが外寄せになるため、その段階で --titleSide/--titleFsF を
+   差し替える。勝敗バンドが上に重なるのは従来どおり ===== */
+#gameTitle{position:absolute;left:var(--titleSide);right:var(--titleSide);bottom:var(--titleBtm);z-index:0;text-align:center;pointer-events:none;
   font-family:Georgia,'Hiragino Mincho ProN','Yu Mincho','Times New Roman',serif;font-weight:700;
-  font-size:var(--titleFs);letter-spacing:.16em;white-space:nowrap;
+  font-size:min(var(--titleFs),var(--titleFsF));letter-spacing:.08em;white-space:nowrap;
   background:linear-gradient(180deg,rgba(255,253,245,.98) 0%,rgba(255,238,175,.95) 38%,rgba(230,179,77,.92) 62%,rgba(255,244,200,.97) 100%);
   -webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;
   opacity:.5;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))}
@@ -392,7 +408,7 @@ body.chip-img .chip.sel{filter:drop-shadow(0 3px 5px rgba(0,0,0,.55))}
 #tabbar .tabDot{position:absolute;top:5px;right:calc(50% - 30px);width:10px;height:10px;border-radius:50%;
   background:#FFD968;box-shadow:0 0 6px rgba(255,217,104,.85);display:none;pointer-events:none}
 /* ===== 下タブ ===== */
-#tabbar{display:flex;background:rgba(24,14,6,.92);border-top:1px solid var(--panel-line);z-index:30}
+#tabbar{display:flex;flex:none;background:rgba(24,14,6,.92);border-top:1px solid var(--panel-line);z-index:30}
 #tabbar button{flex:1;font-family:inherit;font-size:var(--fs-base);font-weight:bold;padding:10px 0 9px;line-height:1.25;background:none;border:none;color:#cdb287;cursor:pointer;position:relative}
 #tabbar button::after{content:"";position:absolute;left:50%;bottom:5px;width:22px;height:3px;border-radius:2px;background:#FFD968;
   transform:translateX(-50%) scaleX(0);transition:transform var(--dur-med) var(--ease-out)}
@@ -495,6 +511,29 @@ select{font-size:var(--fs-base);font-family:inherit;padding:9px;border-radius:8p
 .decoItem .eq{display:inline-block;margin-top:4px;font-weight:bold;color:#8effa1}
 .decoItem button{font-family:inherit;font-size:var(--fs-base);padding:6px 12px;border-radius:8px;border:2px solid #E6B34D;background:#6b4527;color:#FFF0D2;cursor:pointer;margin-top:4px}
 .decoItem.locked{opacity:.45}
+/* 装飾一覧の種類見出しと未所持表示（2026-12-18：所持のみ表示・種類ごとにまとめる） */
+.decoTypeHead{grid-column:1/-1;font-size:17px;font-weight:bold;color:#FFD968;margin-top:8px;border-bottom:1px solid rgba(230,179,77,.35);padding-bottom:2px}
+.decoNone{grid-column:1/-1;color:var(--ink-dim);font-size:var(--fs-base);padding:2px 0 2px 2px}
+/* ===== ガチャの「中身」小窓と排出一覧（2026-12-18 本人指示：ガチャごとに専用の窓） ===== */
+.prizeMini{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.25);border:1px solid var(--panel-line);
+  border-radius:10px;padding:6px 10px;margin-top:8px;cursor:pointer}
+.prizeMini .pmThumbs{display:flex;gap:4px;align-items:center}
+.prizeMini .pmThumbs img{width:26px;height:26px;object-fit:contain}
+.prizeMini .pmLabel{flex:1;font-weight:bold;color:#FFF0D2}
+.prizeMini .pmGo{color:#FFD968;font-weight:bold;white-space:nowrap}
+.pzRow{display:flex;align-items:center;gap:10px;padding:7px 2px;border-bottom:1px solid rgba(230,179,77,.18)}
+.pzRow img{width:40px;height:40px;object-fit:contain;flex:none}
+.pzRow .pzName{flex:1}
+.pzRow .pzPct{color:#FFD968;font-weight:bold;white-space:nowrap}
+.pzGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 8px;margin:6px 0 12px}
+.pzItem{text-align:center}
+.pzItem img{width:48px;height:48px;object-fit:contain}
+.pzItem img.cbThumb{width:40px;height:56px;object-fit:cover;border-radius:4px}
+.pzItem .pzNm{font-size:var(--fs-base);line-height:1.3;margin-top:2px;word-break:break-all}
+.pzItem .pzPc{color:#FFD968;font-weight:bold}
+.pzSwatch{display:block;width:48px;height:48px;margin:0 auto;border-radius:8px;border:1px solid rgba(230,179,77,.4)}
+.pzTile{display:flex;width:48px;height:48px;margin:0 auto;border-radius:8px;border:1px solid rgba(230,179,77,.4);
+  background:rgba(255,240,210,.12);align-items:center;justify-content:center;font-weight:bold;color:#FFD968;padding:2px;box-sizing:border-box}
 /* ===== モーダル ===== */
 #modalOverlay{position:absolute;inset:0;background:rgba(0,0,0,.65);display:none;z-index:50}
 #modalOverlay.open{display:block}
@@ -657,7 +696,7 @@ table.rank .num{text-align:right}
 /* ノーショー表示は全サイズで行間を詰め、ドット表示との高さ差（状態による予算の揺れ）を小さくする */
 .zone .noshow{line-height:1.05}
 @media (max-height:880px){
-  :root{--charH:100px;--boardTop:39px;--boardW:48px;--boardH:57px;--holeW:44px;--holeH:52px;--titleFs:26px}
+  :root{--charH:100px;--boardTop:41px;--boardW:48px;--boardH:57px;--holeW:44px;--holeH:52px;--titleFs:17px}
   #bonusBar{margin-top:0;padding:0 10px}
   #timerBarOuter{height:3px}
   #tabbar button{padding:9px 0 8px}
@@ -668,7 +707,7 @@ table.rank .num{text-align:right}
 }
 /* --- ステージ2: 〜820px --- */
 @media (max-height:820px){
-  :root{--charH:84px;--boardTop:32px;--boardW:46px;--boardH:50px;--holeW:42px;--holeH:49px;--dotS:10px;--handNameH:16px;--titleFs:24px;--titleBtm:19px}
+  :root{--charH:84px;--boardTop:34px;--boardW:46px;--boardH:50px;--holeW:42px;--holeH:49px;--dotS:10px;--handNameH:16px;--titleFs:17px;--titleBtm:19px}
   #tabbar button{padding:9px 0 8px}
   #goldDisp{font-size:var(--fs-md)}
   #goldPay{font-size:var(--fs-md)}
@@ -676,9 +715,11 @@ table.rank .num{text-align:right}
 }
 /* --- ステージ3: 〜760px（ブラウザUI表示時の標準iPhone相当） --- */
 @media (max-height:760px){
-  :root{--charH:74px;--boardTop:26px;--boardW:44px;--boardH:48px;--holeW:40px;--holeH:47px;--winFont:20px;--dotS:10px;--handNameH:16px;--titleFs:23px;--titleBtm:20px}
+  :root{--charH:74px;--boardTop:26px;--boardW:44px;--boardH:48px;--holeW:40px;--holeH:47px;--winFont:20px;--dotS:10px;--handNameH:16px;--titleFs:18px;--titleBtm:20px}
   /* 共通カードの数字・スートがカード内に収まるよう、この段階から表面の文字を少しだけ小さくする */
   #boardRow .face.front{font-size:18px}
+  /* VSが共通カード列に切られないよう、この段階からVSを少し小さくして隙間を確保する（2026-12-18） */
+  #vsText{font-size:19px}
   #boardRow .face.front .suit{font-size:19px}
   #topmenu{padding:1px 6px;gap:var(--sp-xs)}
   #topmenu button{padding:6px 1px;line-height:1.1}
@@ -704,7 +745,8 @@ table.rank .num{text-align:right}
 }
 /* --- ステージ3b: 〜730px（ステージ3下端の予算不足を補う中間段階） --- */
 @media (max-height:730px){
-  :root{--charH:64px;--boardTop:20px;--boardH:44px;--zlLH:.95;--titleFs:22px;--titleBtm:18px}
+  :root{--charH:64px;--boardTop:20px;--boardH:44px;--zlLH:.95;--titleFs:18px;--titleBtm:18px}
+  #vsText{font-size:16px}
   #boardRow .face.front{font-size:17px}
   #boardRow .face.front .suit{font-size:18px}
   #salaryBtn{padding:6px 11px;line-height:1.2}
@@ -718,10 +760,18 @@ table.rank .num{text-align:right}
 }
 /* --- ステージ4: 〜700px（375×667級） --- */
 @media (max-height:700px){
-  :root{--charH:54px;--boardTop:14px;--boardW:39px;--boardH:40px;--holeW:34px;--holeH:38px;--dotS:9px;--dotGap:1px;--handNameH:16px;--winFont:19px;--zlLH:.95;--titleFs:21px;--titleBtm:6px}
+  :root{--charH:54px;--boardTop:14px;--boardW:39px;--boardH:40px;--holeW:34px;--holeH:38px;--dotS:9px;--dotGap:1px;--handNameH:16px;--winFont:19px;--zlLH:.95;--titleFs:21px;--titleBtm:6px;
+    /* この段階からホールカードは外寄せ（女王=左端+2px／王=右端-2px）になるため、
+       タイトルの空き幅は「内側カード端＝2*holeW+6」が基準になる */
+    --titleSide:calc(2*var(--holeW) + 9px);--titleFsF:calc((100vw - 30px - 4*var(--holeW))/10)}
   /* 低い画面ではゾーン内の王冠マークを少し小さくする */
   .zone .zoneCrown{width:23px}
-  #vsText{display:none}
+  /* VSは消さず、盤面上部中央にピル型バッジとしてカードより上のレイヤーで常時表示する
+     （2026-12-18 本人指示：VSが完全に表示されること。この段階以下は盤面が詰まっており
+     通常配置では共通カード列と重なるため、絶対配置＋濃い背景で必ず読める形にする） */
+  #vsText{font-size:16px;position:absolute;top:1px;left:50%;transform:translateX(-50%);z-index:8;
+    background:rgba(26,15,5,.85);border:1px solid rgba(230,179,77,.55);border-radius:999px;
+    padding:0 12px;line-height:1.3;white-space:nowrap}
   #vsBox{width:104px}
   #phaseMsg{letter-spacing:-.06em;padding:0 2px;min-height:18px}
   #resultLine{padding:0 2px;min-height:0;margin-top:2px}
@@ -857,6 +907,11 @@ table.rank .num{text-align:right}
 }
 @media (max-width:350px) and (max-height:580px){
   :root{--dotS:9px}
+}
+/* 幅350以下×高さ701以上：vsBoxが96px・盤面の左右余白が4pxずつになるため、
+   タイトルの空き幅計算もこの組み合わせ専用に差し替える（ホールカードは中央寄せのまま） */
+@media (max-width:350px) and (min-height:701px){
+  :root{--titleSide:calc(25% - 21px + var(--holeW));--titleFsF:calc((50vw + 38px - 2*var(--holeW))/10)}
 }
 /* 幅350以下×高さ620以下（小型機の最難関コーナー）：幅ステージ側の増分を相殺する */
 @media (max-width:350px) and (min-height:581px) and (max-height:620px){
@@ -1009,6 +1064,24 @@ table.rank .num{text-align:right}
           <button class="gArrow next" id="gNextBtn" type="button" aria-label="次のガチャ">›</button>
         </div>
         <div class="gDots" id="gDots"><span data-dot="gold" class="on"></span><span data-dot="deco"></span><span data-dot="prem"></span></div>
+        <!-- ガチャごとの「中身」小窓（2026-12-18 本人指示・補足：ガチャごとに専用の小窓を持たせ、
+             タップでそのガチャの排出一覧だけを大きく開く。1つの共通窓で切り替える形にはしない。
+             表示されるのは選択中のガチャの小窓だけ） -->
+        <div class="prizeMini" id="prizeMini-gold">
+          <span class="pmThumbs" id="pmThumbs-gold"></span>
+          <span class="pmLabel">ゴールドガチャの中身</span>
+          <span class="pmGo">全部見る ›</span>
+        </div>
+        <div class="prizeMini" id="prizeMini-deco" style="display:none">
+          <span class="pmThumbs" id="pmThumbs-deco"></span>
+          <span class="pmLabel">装飾ガチャの中身</span>
+          <span class="pmGo">全部見る ›</span>
+        </div>
+        <div class="prizeMini" id="prizeMini-prem" style="display:none">
+          <span class="pmThumbs" id="pmThumbs-prem"></span>
+          <span class="pmLabel">プレミアムガチャの中身</span>
+          <span class="pmGo">全部見る ›</span>
+        </div>
         <div class="gMsg" id="gMsg"></div>
         <div class="gResult" id="gResult"></div>
         <div class="gBtns">
@@ -2361,6 +2434,67 @@ function salaryUpItem(amt){
   S.salaryBonus = Math.min(1000, S.salaryBonus + amt);
   return '給料UP +' + amt;
 }
+/* ===== ガチャの排出一覧（2026-12-18 本人指示・補足：ガチャごとに専用の窓にする。
+   小窓はガチャ画面に各ガチャ1つずつあり、タップするとそのガチャから出るものだけを
+   画像＋確率つきで大きく開く。1つの共通窓で切り替える形にはしない。
+   確率は GOLD_BOX と rollBox の実装値と必ず一致させること） ===== */
+function pzDecoThumb(d){
+  if(d.img) return '<img class="' + (d.type === 'cardback' ? 'cbThumb' : '') + '" src="' + IMG[d.img] + '" alt="">';
+  if(d.type === 'theme') return '<span class="pzSwatch themeSw tv-' + d.val + '"></span>';
+  if(d.type === 'title') return '<span class="pzTile">「' + d.val + '」</span>';
+  return '<span class="pzTile">' + d.name.replace(/^[^・]*・/, '') + '</span>';
+}
+function showPrizeGold(){
+  let html = '<h2>ゴールドガチャの中身</h2><p>ゴールド券1枚で1回。出るのはゴールドだけです。</p>';
+  GOLD_BOX.forEach(([amt, p]) => {
+    html += '<div class="pzRow"><img src="' + IMG.tgold + '" alt=""><span class="pzName">ゴールド ' + fmt(amt) + '</span><span class="pzPct">' + p + '%</span></div>';
+  });
+  openModal(html);
+}
+function showPrizeDeco(){
+  const RATES = [[0,45],[1,30],[2,17],[3,6],[4,2]]; // rollBox('deco') のレア度確率と一致させること
+  let html = '<h2>装飾ガチャの中身</h2><p>装飾券1枚で1回。かぶった装飾は「かけら」になり、3個たまると装飾券1枚に変わります。</p>';
+  RATES.forEach(([rar, p]) => {
+    const pool = DECO_POOL[rar];
+    html += '<h3><span class="rarity r' + rar + '">' + RARITY_NAMES[rar] + '</span>　' + p + '%（1個あたり約' + (p / pool.length).toFixed(2) + '%）</h3><div class="pzGrid">';
+    pool.forEach(id => { html += '<div class="pzItem">' + pzDecoThumb(DECO[id]) + '<div class="pzNm">' + DECO[id].name + '</div></div>'; });
+    html += '</div>';
+  });
+  openModal(html);
+}
+function showPrizePrem(){
+  // rollBox('prem') の分岐と一致：レア40/スーパーレア32/ウルトラレア20/レジェンドレア8、
+  // レア〜ウルトラレアの内訳は半々、レジェンドレアの内訳は 34%/33%/33%
+  const row = (imgHtml, name, pct) => '<div class="pzRow">' + imgHtml + '<span class="pzName">' + name + '</span><span class="pzPct">' + pct + '</span></div>';
+  const im = k => '<img src="' + IMG[k] + '" alt="">';
+  const tile = '<span class="pzTile" style="width:40px;height:40px;margin:0;flex:none">給料UP</span>';
+  const royalSw = '<span class="pzSwatch themeSw tv-royal" style="width:40px;height:40px;flex:none"></span>';
+  let html = '<h2>プレミアムガチャの中身</h2><p>プレミアム券1枚で1回。レア以上が必ず出ます。</p>';
+  html += '<h3><span class="rarity r1">レア</span>　40%</h3>';
+  html += row(im('tgold'), 'ゴールド 1,000', '20%');
+  html += row(im('tdeco'), '装飾券×2', '20%');
+  html += '<h3><span class="rarity r2">スーパーレア</span>　32%</h3>';
+  html += row(im('tgold'), 'ゴールド 3,000', '16%');
+  html += row(im('tgold'), 'ゴールド券×1', '16%');
+  html += '<h3><span class="rarity r3">ウルトラレア</span>　20%</h3>';
+  html += row(tile, '給料UP +100', '10%');
+  html += row(royalSw, 'テーブルテーマ・王宮', '10%');
+  html += '<p>※テーブルテーマ・王宮を持っているときは、給料UP +100 になります。</p>';
+  html += '<h3><span class="rarity r4">レジェンドレア</span>　8%</h3>';
+  html += row(tile, '給料UP +300', '約2.7%');
+  html += row(im('tgold'), 'ゴールド券×2', '約2.6%');
+  html += row(im('f_crown'), '王冠フレーム', '約2.6%');
+  html += '<p>※王冠フレームを持っているときは、ゴールド 5,000 になります。給料UPが上限のときも、ゴールド 5,000 になります。</p>';
+  openModal(html);
+}
+/* 小窓のサムネイル（各ガチャの代表アイテム）を一度だけセットする */
+function fillPrizeMiniThumbs(){
+  const set = (id, keys) => { const el = $(id); if(!el || el.dataset.done) return; el.dataset.done = '1';
+    el.innerHTML = keys.map(k => '<img src="' + IMG[k] + '" alt="">').join(''); };
+  set('pmThumbs-gold', ['tgold']);
+  set('pmThumbs-deco', ['f_ribbon', 'cb_rose', 'f_crown']);
+  set('pmThumbs-prem', ['f_crown', 'tprem', 'tgold']);
+}
 /* ===== ガチャ演出ステージ（ねこ勤怠のガチャと同じ流れ・同水準のアニメーション） =====
    ハンドルを回す（回転＋本体の揺れ＋カチカチ音）→ カプセルが落ちて取り出し口に出る
    （落下・つぶれ・跳ね返り＋コツン音）→ タップでカプセルが開く（上下に割れて光があふれる
@@ -2407,6 +2541,9 @@ function setupGachaMachine(){
   $('gHandleImg').src = IMG.handle;
   ['gCapFallImg', 'gCapTop', 'gCapBot'].forEach(id => { $(id).src = IMG.cap1; $(id).style.filter = info.capFilter; });
   document.querySelectorAll('#gDots span').forEach(d => d.classList.toggle('on', d.dataset.dot === selGachaBox));
+  /* 「中身」小窓は選択中のガチャ専用のものだけを表示する（2026-12-18） */
+  ['gold','deco','prem'].forEach(b => { const m = $('prizeMini-' + b); if(m) m.style.display = b === selGachaBox ? '' : 'none'; });
+  fillPrizeMiniThumbs();
   resetGachaStageVisual();
   $('gResult').textContent = '';
   $('gAgainBtn').style.display = 'none';
@@ -2812,24 +2949,36 @@ function renderSettings(){
   fillSelect($('frameSelect'), ownedOfType('frame').map(id => [id, DECO[id].name]), S.equip.frame, v => { S.equip.frame = v || null; });
   fillSelect($('titleSelect'), ownedOfType('title').map(id => [DECO[id].val, DECO[id].val]), S.equip.title, v => { S.equip.title = v || null; });
   fillSelect($('plateSelect'), ownedOfType('plate').map(id => [DECO[id].val, DECO[id].val]), S.equip.plate, v => { S.equip.plate = v || null; });
-  // 装飾グリッド
+  // 装飾グリッド（2026-12-18 本人指示：所持しているものだけを、種類ごとにまとめて表示する。
+  // 未所持は出さない。種類の中はレア度順（同レア度は DECO 定義順）でそろえる。
+  // 所持0の種類は見出し＋「まだありません」だけ出す。タッププレビューと装備は従来どおり）
   const grid = $('decoGrid'); grid.innerHTML = '';
-  Object.keys(DECO).forEach(id => {
-    const d = DECO[id], owned = !!S.owned[id];
-    const div = document.createElement('div'); div.className = 'decoItem' + (owned ? '' : ' locked');
-    let inner = (d.img ? '<img class="' + (d.type === 'cardback' ? 'cbThumb' : (d.type === 'plate' ? 'plThumb' : '')) + '" src="' + IMG[d.img] + '" alt="">' : '') +
-      '<div>' + d.name + '</div><div class="rarity r' + d.rarity + '">' + RARITY_NAMES[d.rarity] + '</div>';
-    if(!owned) inner += '<div>未所持</div>';
-    else if(isEquipped(id)) inner += '<div class="eq">装備中</div>';
-    if(d.type === 'frame'){ div.style.cursor = 'pointer'; div.onclick = () => showFramePreview(id); }
-    else if(d.type === 'cardback'){ div.style.cursor = 'pointer'; div.onclick = () => showCardbackPreview(id); }
-    else if(d.type === 'chip'){ div.style.cursor = 'pointer'; div.onclick = () => showChipPreview(id); }
-    else if(d.type === 'plate'){ div.style.cursor = 'pointer'; div.onclick = () => showPlatePreview(id); }
-    else if(d.type === 'title'){ div.style.cursor = 'pointer'; div.onclick = () => showTitlePreview(id); }
-    else if(d.type === 'theme'){ div.style.cursor = 'pointer'; div.onclick = () => showThemePreview(id); }
-    else if(d.type === 'winfx'){ div.style.cursor = 'pointer'; div.onclick = () => showWinfxPreview(id); }
-    else if(d.type === 'cardface'){ div.style.cursor = 'pointer'; div.onclick = () => showCardfacePreview(id); }
-    div.innerHTML = inner; grid.appendChild(div);
+  const DECO_TYPE_ORDER = [['frame','フレーム'],['cardback','カード裏'],['chip','チップ'],['plate','名前プレート'],['title','称号'],['theme','テーブルテーマ'],['winfx','WIN演出'],['cardface','カード表面']];
+  DECO_TYPE_ORDER.forEach(([type, label]) => {
+    const head = document.createElement('div'); head.className = 'decoTypeHead'; head.textContent = label;
+    grid.appendChild(head);
+    const ids = Object.keys(DECO).filter(id => DECO[id].type === type && S.owned[id])
+      .sort((a, b) => DECO[a].rarity - DECO[b].rarity);
+    if(!ids.length){
+      const none = document.createElement('div'); none.className = 'decoNone'; none.textContent = 'まだありません';
+      grid.appendChild(none); return;
+    }
+    ids.forEach(id => {
+      const d = DECO[id];
+      const div = document.createElement('div'); div.className = 'decoItem';
+      let inner = (d.img ? '<img class="' + (d.type === 'cardback' ? 'cbThumb' : (d.type === 'plate' ? 'plThumb' : '')) + '" src="' + IMG[d.img] + '" alt="">' : '') +
+        '<div>' + d.name + '</div><div class="rarity r' + d.rarity + '">' + RARITY_NAMES[d.rarity] + '</div>';
+      if(isEquipped(id)) inner += '<div class="eq">装備中</div>';
+      if(d.type === 'frame'){ div.style.cursor = 'pointer'; div.onclick = () => showFramePreview(id); }
+      else if(d.type === 'cardback'){ div.style.cursor = 'pointer'; div.onclick = () => showCardbackPreview(id); }
+      else if(d.type === 'chip'){ div.style.cursor = 'pointer'; div.onclick = () => showChipPreview(id); }
+      else if(d.type === 'plate'){ div.style.cursor = 'pointer'; div.onclick = () => showPlatePreview(id); }
+      else if(d.type === 'title'){ div.style.cursor = 'pointer'; div.onclick = () => showTitlePreview(id); }
+      else if(d.type === 'theme'){ div.style.cursor = 'pointer'; div.onclick = () => showThemePreview(id); }
+      else if(d.type === 'winfx'){ div.style.cursor = 'pointer'; div.onclick = () => showWinfxPreview(id); }
+      else if(d.type === 'cardface'){ div.style.cursor = 'pointer'; div.onclick = () => showCardfacePreview(id); }
+      div.innerHTML = inner; grid.appendChild(div);
+    });
   });
   renderProfTickets();
   renderPresence();
@@ -3113,6 +3262,9 @@ function init(){
   setupGachaMachine();
   $('gPrevBtn').onclick = () => switchGachaBox(-1);
   $('gNextBtn').onclick = () => switchGachaBox(1);
+  $('prizeMini-gold').onclick = () => showPrizeGold();
+  $('prizeMini-deco').onclick = () => showPrizeDeco();
+  $('prizeMini-prem').onclick = () => showPrizePrem();
   document.querySelectorAll('#gDots span').forEach(d => d.onclick = () => selectGachaBox(d.dataset.dot));
   const gHandleEl = $('gHandleImg');
   gHandleEl.addEventListener('pointerdown', onDialDown);
