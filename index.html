@@ -22,8 +22,9 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
      ボードカードが役名・ホールカードの行に被らないようにしてある。 */
   --charH:108px;        /* キャラ枠の高さ */
   --boardTop:42px;      /* 共通カード列の上位置（2026-12-16 本人指示で各段階とも数px上げた） */
-  --boardW:46px; --boardH:54px;   /* 共通カードの大きさ */
-  --holeW:42px; --holeH:50px;     /* ホールカードの大きさ */
+  --boardW:50px; --boardH:59px;   /* 共通カードの大きさ（2026-12-17 数字切れ修正で拡大） */
+  --holeW:46px; --holeH:54px;     /* ホールカードの大きさ（同上） */
+  --titleFs:27px; --titleBtm:23px; /* 中央タイトル HOLDEM CASINO の大きさと下位置 */
   --dotS:12px; --dotGap:1.5px;    /* 結果履歴ドットの径と間隔 */
   --handNameH:18px;     /* 役名行の高さ */
   --winFont:22px;       /* 勝敗ゾーンの WIN の大きさ */
@@ -45,7 +46,7 @@ body{
    manipulation はパン（スクロール）とピンチを残し、ダブルタップズームだけを無効化する */
 html,body,button{touch-action:manipulation}
 /* 数字は等幅でそろえる（Fontshare式：数字の格上げ） */
-#goldDisp,#poolDisp,.zone .zamt,.pgain,table.rank,#myBetTotal,#timerText{
+#goldDisp,#poolDisp,.zone .zamt,.pgain,table.rank,#timerText{
   font-variant-numeric:tabular-nums lining-nums;font-feature-settings:"tnum" 1}
 button{transition:transform var(--dur-micro) var(--ease-out),box-shadow var(--dur-fast) var(--ease-soft),background var(--dur-fast) var(--ease-soft)}
 #app{width:100%;max-width:430px;margin:0 auto;height:100dvh;display:flex;flex-direction:column;
@@ -150,7 +151,18 @@ body.cf-moon .face.front,body.cf-emerald .face.front,body.cf-royal .face.front{t
 .side.king img.char{object-position:top right;transform:translateX(5px)}
 /* 役名はキャラに重ねず、キャラの下に通常フローの1行として表示（空でも高さを予約してレイアウトを動かさない） */
 .side .handName{height:var(--handNameH);line-height:var(--handNameH);font-size:var(--fs-base);color:#FFD968;font-weight:bold;
-  text-align:center;white-space:nowrap;overflow:hidden;letter-spacing:-.04em}
+  text-align:center;white-space:nowrap;overflow:hidden;letter-spacing:-.04em;position:relative;z-index:2}
+/* ===== 中央タイトル（2026-12-17 本人指示）：共通カードの下・勝敗バンド（#phaseMsg）の帯に、
+   結果表示より下のレイヤーで白っぽい半透明のウォーターマークとして常時表示する。
+   #battle の最初の子として置き z-index:0。#phaseMsg/#resultLine（z7）・共通カード（z6）・
+   キャラ絵（z2）・役名（z2）・ホールカード（後続DOM＋変換レイヤー）のすべてより下に描く。
+   pointer-events:none でタップ操作は一切妨げない ===== */
+#gameTitle{position:absolute;left:0;right:0;bottom:var(--titleBtm);z-index:0;text-align:center;pointer-events:none;
+  font-family:Georgia,'Hiragino Mincho ProN','Yu Mincho','Times New Roman',serif;font-weight:700;
+  font-size:var(--titleFs);letter-spacing:.16em;white-space:nowrap;
+  background:linear-gradient(180deg,rgba(255,253,245,.98) 0%,rgba(255,238,175,.95) 38%,rgba(230,179,77,.92) 62%,rgba(255,244,200,.97) 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;
+  opacity:.5;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))}
 .side .handName:empty{visibility:hidden}
 .side .holes{display:flex;gap:var(--sp-xs);justify-content:center;margin-top:0}
 .side.dim{filter:grayscale(.85) brightness(.55)}
@@ -349,9 +361,8 @@ body.cb-img .face.back{background-image:var(--cbimg);background-size:cover;backg
 /* ===== チップバー ===== */
 #chipBar{flex:none;background:rgba(38,24,12,.97);padding:2px 4px;margin-top:3px;border-top:2px solid #E6B34D;border-radius:0 0 var(--r-m) var(--r-m);
   display:flex;align-items:center;gap:6px}
-/* 自分のベット合計はラベルなしの金数字で、チップの左に大きく出す */
-#chipBar .lab{font-size:var(--fs-base);margin-bottom:0;line-height:1.15;flex:none;display:flex;justify-content:flex-end}
-#myBetTotal{font-size:19px;font-weight:bold;color:#FFD968;text-shadow:0 1px 6px rgba(230,179,77,.35)}
+/* 左端のベット合計数字は2026-12-17 本人指示で削除。チップバーは #chips だけで構成し、
+   5つのチップは常に均等幅の固定レイアウトにする（ベット額の桁数で幅が変わらない） */
 #chipBar #chips{flex:1}
 #chips{display:flex;justify-content:space-between;gap:var(--sp-xs)}
 .chip{flex:1;min-width:0;font-family:inherit;font-size:var(--fs-base);font-weight:bold;padding:8px 0;line-height:1.1;border-radius:50px;cursor:pointer;
@@ -646,7 +657,7 @@ table.rank .num{text-align:right}
 /* ノーショー表示は全サイズで行間を詰め、ドット表示との高さ差（状態による予算の揺れ）を小さくする */
 .zone .noshow{line-height:1.05}
 @media (max-height:880px){
-  :root{--charH:100px;--boardTop:39px;--boardW:44px;--boardH:52px;--holeW:40px;--holeH:48px}
+  :root{--charH:100px;--boardTop:39px;--boardW:48px;--boardH:57px;--holeW:44px;--holeH:52px;--titleFs:26px}
   #bonusBar{margin-top:0;padding:0 10px}
   #timerBarOuter{height:3px}
   #tabbar button{padding:9px 0 8px}
@@ -657,7 +668,7 @@ table.rank .num{text-align:right}
 }
 /* --- ステージ2: 〜820px --- */
 @media (max-height:820px){
-  :root{--charH:84px;--boardTop:32px;--boardW:42px;--boardH:45px;--holeW:38px;--holeH:45px;--dotS:10px;--handNameH:16px}
+  :root{--charH:84px;--boardTop:32px;--boardW:46px;--boardH:50px;--holeW:42px;--holeH:49px;--dotS:10px;--handNameH:16px;--titleFs:24px;--titleBtm:19px}
   #tabbar button{padding:9px 0 8px}
   #goldDisp{font-size:var(--fs-md)}
   #goldPay{font-size:var(--fs-md)}
@@ -665,7 +676,10 @@ table.rank .num{text-align:right}
 }
 /* --- ステージ3: 〜760px（ブラウザUI表示時の標準iPhone相当） --- */
 @media (max-height:760px){
-  :root{--charH:72px;--boardTop:28px;--boardW:40px;--boardH:44px;--holeW:36px;--holeH:43px;--winFont:20px;--dotS:10px;--handNameH:16px}
+  :root{--charH:74px;--boardTop:26px;--boardW:44px;--boardH:48px;--holeW:40px;--holeH:47px;--winFont:20px;--dotS:10px;--handNameH:16px;--titleFs:23px;--titleBtm:20px}
+  /* 共通カードの数字・スートがカード内に収まるよう、この段階から表面の文字を少しだけ小さくする */
+  #boardRow .face.front{font-size:18px}
+  #boardRow .face.front .suit{font-size:19px}
   #topmenu{padding:1px 6px;gap:var(--sp-xs)}
   #topmenu button{padding:6px 1px;line-height:1.1}
   #tabbar button{padding:8px 0 7px}
@@ -690,7 +704,9 @@ table.rank .num{text-align:right}
 }
 /* --- ステージ3b: 〜730px（ステージ3下端の予算不足を補う中間段階） --- */
 @media (max-height:730px){
-  :root{--charH:62px;--boardTop:24px;--boardH:38px;--zlLH:.95}
+  :root{--charH:64px;--boardTop:20px;--boardH:44px;--zlLH:.95;--titleFs:22px;--titleBtm:18px}
+  #boardRow .face.front{font-size:17px}
+  #boardRow .face.front .suit{font-size:18px}
   #salaryBtn{padding:6px 11px;line-height:1.2}
   #winZones .zone .win{font-size:19px}
   #winZones .zone{padding:1px 3px 1px}
@@ -702,7 +718,7 @@ table.rank .num{text-align:right}
 }
 /* --- ステージ4: 〜700px（375×667級） --- */
 @media (max-height:700px){
-  :root{--charH:54px;--boardTop:15px;--boardW:36px;--boardH:34px;--holeW:34px;--holeH:34px;--dotS:9px;--dotGap:1px;--handNameH:16px;--winFont:19px;--zlLH:.95}
+  :root{--charH:54px;--boardTop:14px;--boardW:39px;--boardH:40px;--holeW:34px;--holeH:38px;--dotS:9px;--dotGap:1px;--handNameH:16px;--winFont:19px;--zlLH:.95;--titleFs:21px;--titleBtm:6px}
   /* 低い画面ではゾーン内の王冠マークを少し小さくする */
   .zone .zoneCrown{width:23px}
   #vsText{display:none}
@@ -711,10 +727,10 @@ table.rank .num{text-align:right}
   #resultLine{padding:0 2px;min-height:0;margin-top:2px}
   #resultLine:empty{display:none}
   .side .holes .face.front{font-size:15px}
-  .side .holes .face.front .suit{font-size:var(--fs-base)}
-  #boardRow{gap:3px}
+  .side .holes .face.front .suit{font-size:var(--fs-base);line-height:1}
+  #boardRow{gap:2px}
   #boardRow .face.front{font-size:var(--fs-base)}
-  #boardRow .face.front .suit{font-size:17px}
+  #boardRow .face.front .suit{font-size:17px;line-height:1}
   #timerBarOuter{height:2px}
   .zone{line-height:1.08}
   .zone .mine,.zone .tot{line-height:1.0}
@@ -742,7 +758,9 @@ table.rank .num{text-align:right}
 }
 /* --- ステージ5: 〜640px --- */
 @media (max-height:640px){
-  :root{--charH:46px;--boardTop:13px;--boardW:32px;--boardH:28px;--holeW:30px;--holeH:32px;--winFont:18px;--zlLH:.9;--dotS:9px;--handNameH:16px}
+  :root{--charH:46px;--boardTop:11px;--boardW:36px;--boardH:36px;--holeW:32px;--holeH:37px;--winFont:18px;--zlLH:.9;--dotS:9px;--handNameH:16px;--titleFs:19px;--titleBtm:5px}
+  #boardRow .face.front{font-size:15px;line-height:1}
+  #boardRow .face.front .suit{font-size:16px;line-height:1}
   #topmenu{padding:1px 5px;gap:3px}
   #topmenu button{padding:5px 1px;line-height:1.05}
   #tabbar button{padding:7px 0 6px}
@@ -763,7 +781,9 @@ table.rank .num{text-align:right}
 }
 /* --- ステージ5b: 〜620px（ステージ5下端の予算不足を補う中間段階） --- */
 @media (max-height:620px){
-  :root{--charH:40px;--boardTop:13px;--boardH:23px;--holeH:30px;--dotS:8px;--zlLH:.85}
+  :root{--charH:40px;--boardTop:8px;--boardH:34px;--holeH:35px;--dotS:8px;--zlLH:.85;--titleFs:18px;--titleBtm:4px}
+  #boardRow .face.front{font-size:15px}
+  #boardRow .face.front .suit{font-size:15px}
   #salaryBtn{padding:5px 10px;line-height:1.2}
   #goldDisp{font-size:17px}
   .chip{padding:5px 0}
@@ -777,7 +797,11 @@ table.rank .num{text-align:right}
 }
 /* --- ステージ6: 〜580px（高さ560級の最小画面） --- */
 @media (max-height:580px){
-  :root{--charH:24px;--boardTop:1px;--boardW:30px;--boardH:21px;--holeW:28px;--holeH:30px;--dotS:8px;--winFont:17px;--zlLH:.85}
+  :root{--charH:24px;--boardTop:0px;--boardW:32px;--boardH:32px;--holeW:28px;--holeH:30px;--dotS:8px;--winFont:17px;--zlLH:.85;--titleFs:16px;--titleBtm:3px}
+  #boardRow .face.front{font-size:13px}
+  #boardRow .face.front .suit{font-size:14px}
+  .side .holes .face.front{font-size:13px;line-height:1}
+  .side .holes .face.front .suit{font-size:13px;line-height:1}
   #goldDisp{font-size:17px}
   #goldPay{font-size:17px}
   .hgrid .zone .zl{letter-spacing:-.06em}
@@ -811,7 +835,7 @@ table.rank .num{text-align:right}
 }
 /* --- 幅のステージ: 〜350px（小型Android / iPhone SE系の幅） --- */
 @media (max-width:350px){
-  :root{--dotS:10px;--dotGap:1px;--boardW:30px;--holeW:30px}
+  :root{--dotS:10px;--dotGap:1px;--boardW:33px;--holeW:30px}
   #lowerZones{grid-template-columns:.7fr 1.3fr}
   #view-main{padding:0 4px}
   #vsBox{width:96px}
@@ -836,7 +860,9 @@ table.rank .num{text-align:right}
 }
 /* 幅350以下×高さ620以下（小型機の最難関コーナー）：幅ステージ側の増分を相殺する */
 @media (max-width:350px) and (min-height:581px) and (max-height:620px){
-  :root{--charH:37px;--boardTop:12px;--boardH:22px}
+  :root{--charH:37px;--boardTop:7px;--boardH:30px}
+  #boardRow .face.front{font-size:13px}
+  #boardRow .face.front .suit{font-size:13px}
   #topmenu{padding:1px 4px}
   .pava{width:40px;height:40px}
   .pava .face0{width:40px;height:40px;font-size:17px}
@@ -890,6 +916,7 @@ table.rank .num{text-align:right}
       </div>
 
       <div id="battle">
+        <div id="gameTitle">HOLDEM CASINO</div>
         <div id="boardBar">
           <div id="boardRow"></div>
         </div>
@@ -947,7 +974,6 @@ table.rank .num{text-align:right}
       <div id="playersRow"></div>
 
       <div id="chipBar">
-        <div class="lab"><span id="myBetTotal">0</span></div>
         <div id="chips">
           <button class="chip sel" data-v="50">50</button>
           <button class="chip" data-v="100">100</button>
@@ -2069,7 +2095,6 @@ function renderZones(){
     prevMine[z] = v;
     el.querySelector('.tot').textContent = fmtAmt(zoneTotal(z));
   });
-  $('myBetTotal').textContent = fmtAmt(myBetTotal());
 }
 function renderNoShow(){ renderDots(); }
 /* ノーショー切り替え境界（2026-12-16 本人決定で訂正）：連続未的中が49局まではドット表示、50局目から「○局ノーショー」表示 */
