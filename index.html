@@ -7,6 +7,12 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+/* 長押し選択の禁止（2026-12-18 本人指示、福笑いと同じ）：保存画像など必要な場所以外は
+   全画面で文字・要素を長押し選択できないようにする。コード入力欄・名前入力欄など
+   入力が必要な場所だけは使えるままにする */
+body{-webkit-touch-callout:none}
+body,body *{-webkit-user-select:none;user-select:none}
+body input,body textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 /* ===== デザイントークン（Kage式：サイズ・余白・動きを数値で統一） ===== */
 :root{
   --gold:#E6B34D; --gold-soft:rgba(230,179,77,.45); --cream:#FFF0D2; --parch:#E9CA91;
@@ -82,6 +88,23 @@ body.theme-gold #app,.themeSw.tv-gold{background:linear-gradient(180deg,#6e5518 
 .themeSw.tv-night{background:linear-gradient(180deg,#1d2440 0%,#141a30 60%,#0d1120 100%)}
 .themeSw.tv-royal{background:linear-gradient(180deg,#3d2145 0%,#2c1735 60%,#1e0f26 100%)}
 .themeSw{height:74px;border-radius:10px;border:1px solid var(--panel-line);display:flex;align-items:center;justify-content:center;color:#FFF0D2;font-weight:bold;text-shadow:0 1px 3px rgba(0,0,0,.65)}
+/* テーブルテーマは盤面にも連動（review59）: BONUSバー=--th-bar、羊皮紙マット=--th-mat1/2、枠=--th-acc。
+   テーマ未装備時は変数が未定義で従来色のまま */
+body.theme-night,.themeSw.tv-night{--th-bar:linear-gradient(90deg,#232a4d,#2e3866,#232a4d);--th-mat1:#e9e7db;--th-mat2:#d9d5c3;--th-acc:#7a86b8}
+body.theme-royal,.themeSw.tv-royal{--th-bar:linear-gradient(90deg,#4a2a5e,#5f3876,#4a2a5e);--th-mat1:#f3e6f2;--th-mat2:#e6cfe4;--th-acc:#a87fb8}
+body.theme-sakura,.themeSw.tv-sakura{--th-bar:linear-gradient(90deg,#8a4258,#a85670,#8a4258);--th-mat1:#fbe9e4;--th-mat2:#f5d3cb;--th-acc:#d89aab}
+body.theme-ocean,.themeSw.tv-ocean{--th-bar:linear-gradient(90deg,#14405e,#1d5a80,#14405e);--th-mat1:#e4eff5;--th-mat2:#cbdfeb;--th-acc:#7ba7c4}
+body.theme-emerald,.themeSw.tv-emerald{--th-bar:linear-gradient(90deg,#17573a,#22734e,#17573a);--th-mat1:#e6f2e2;--th-mat2:#cfe5c8;--th-acc:#6fa287}
+body.theme-sunset,.themeSw.tv-sunset{--th-bar:linear-gradient(90deg,#7a3a20,#9c5228,#7a3a20);--th-mat1:#fbeedd;--th-mat2:#f5d9b8;--th-acc:#d89a6a}
+body.theme-candy,.themeSw.tv-candy{--th-bar:linear-gradient(90deg,#6e3460,#8f4a7d,#6e3460);--th-mat1:#fbe7f3;--th-mat2:#f3cfe4;--th-acc:#d88fb8}
+body.theme-galaxy,.themeSw.tv-galaxy{--th-bar:linear-gradient(90deg,#35206b,#4a2f96,#35206b);--th-mat1:#e9e5f7;--th-mat2:#d3cbf0;--th-acc:#9a86d8}
+body.theme-wafuu,.themeSw.tv-wafuu{--th-bar:linear-gradient(90deg,#4a5a28,#61743a,#4a5a28);--th-mat1:#f0efdd;--th-mat2:#dddcbc;--th-acc:#a8a86a}
+body.theme-rose,.themeSw.tv-rose{--th-bar:linear-gradient(90deg,#6e2438,#8f3049,#6e2438);--th-mat1:#fbe7ea;--th-mat2:#f2ccd4;--th-acc:#cf8296}
+body.theme-ice,.themeSw.tv-ice{--th-bar:linear-gradient(90deg,#2e5a70,#407a94,#2e5a70);--th-mat1:#e7f2f5;--th-mat2:#cfe4ea;--th-acc:#8fb8c8}
+body.theme-gold,.themeSw.tv-gold{--th-bar:linear-gradient(90deg,#6e5518,#8f7122,#6e5518);--th-mat1:#faf0d2;--th-mat2:#f0dfa8;--th-acc:#c8a24a}
+.themeSw{position:relative;overflow:hidden}
+.themeSw::before{content:'';position:absolute;left:0;right:0;bottom:15px;height:13px;background:linear-gradient(180deg,var(--th-mat1,transparent),var(--th-mat2,transparent))}
+.themeSw::after{content:'';position:absolute;left:0;right:0;bottom:0;height:15px;background:var(--th-bar,transparent)}
 /* 名前プレート（絵）をプロフィールとプレイヤー表示で名前の後ろに出す */
 #profPlate.hasPlate{display:inline-block;min-width:200px;max-width:100%;text-align:center;background-size:cover;background-position:center;border-radius:8px;padding:10px 24px;font-weight:bold;text-shadow:0 1px 2px rgba(255,255,255,.55)}
 #profPlate.hasPlate.plateDark{text-shadow:0 1px 3px rgba(0,0,0,.75)}
@@ -111,6 +134,7 @@ body.cf-moon .face.front,body.cf-emerald .face.front,body.cf-royal .face.front{t
 @keyframes fxTwinkle{0%{transform:scale(.4);opacity:0}30%{opacity:1}to{transform:scale(1.15) translateY(16px);opacity:0}}
 @keyframes fxAuroraMove{0%{transform:translateY(0) skewX(-8deg);opacity:0}30%{opacity:.9}to{transform:translateY(26px) skewX(8deg);opacity:0}}
 #fxDemo{position:relative;height:170px;overflow:hidden;background:rgba(0,0,0,.28);border-radius:10px;border:1px solid var(--panel-line)}
+#fxDemo .side{position:relative;height:100%}
 #fxDemo .charWrap{position:relative;height:100%}
 /* ===== 上固定メニュー ===== */
 #topmenu{display:flex;flex:none;gap:6px;padding:2px 6px;background:rgba(0,0,0,.28);z-index:30}
@@ -247,7 +271,7 @@ body.cf-moon .face.front,body.cf-emerald .face.front,body.cf-royal .face.front{t
    デフォルト（上の .face.back のCSS模様）は変更しない（2026-12-17 本人指示） */
 body.cb-img .face.back{background-image:var(--cbimg);background-size:cover;background-position:center;border-color:#E6B34D}
 /* ===== BONUSバー ===== */
-#bonusBar{flex:none;margin-top:0;background:linear-gradient(90deg,#71222d,#93303d,#71222d);border:1px solid var(--gold-soft);border-radius:var(--r-m);
+#bonusBar{flex:none;margin-top:0;background:var(--th-bar,linear-gradient(90deg,#71222d,#93303d,#71222d));border:1px solid var(--gold-soft);border-radius:var(--r-m);
   padding:0 10px;display:flex;justify-content:space-between;align-items:center;box-shadow:var(--sh-soft);line-height:1.05}
 #bonusBar .bname{font-weight:bold;color:#FFD968}
 #bonusBar .bamt{font-weight:bold;color:#fff}
@@ -281,7 +305,7 @@ body.cb-img .face.back{background-image:var(--cbimg);background-size:cover;backg
    倍率は名前の下に朱色で中央寄せ。金額はその下に1行（自分の額＝左・濃い金で大きく／合計＝右・淡く小さく、ラベルなし）。
    セル最下部に結果履歴ドット7個（タイだけ50局連続で来なければ「○局ノーショー」に切替） ===== */
 #winZones{flex:none;display:grid;grid-template-columns:1fr 1fr 1fr;gap:var(--sp-xs);margin-top:0;
-  background:linear-gradient(180deg,#f7e9c0,#edd69c);border:1px solid #a97e3f;border-radius:6px;
+  background:linear-gradient(180deg,var(--th-mat1,#f7e9c0),var(--th-mat2,#edd69c));border:1px solid var(--th-acc,#a97e3f);border-radius:6px;
   padding:2px;box-shadow:inset 0 0 0 2px #f9edc6,inset 0 0 0 3px rgba(169,126,63,.7),0 2px 6px rgba(0,0,0,.25)}
 #winZones .zone{text-align:center;background:linear-gradient(180deg,#faefc8,#f1dda4);
   border:1px solid rgba(146,110,58,.9);border-radius:5px;
@@ -331,7 +355,7 @@ body.cb-img .face.back{background-image:var(--cbimg);background-size:cover;backg
 /* ===== 優勝者の手役は原作動画のまま再現：羊皮紙パネル＋二重線の内枠＋見出し飾り線 =====
    パネル全体が1枚の羊皮紙で、各セルにも内枠。名前は「・」付きで1行ずつ縦に積み、倍率は名前の下に中央寄せ。
    セル最下部には過去結果ドット7個（50局連続で来ていないゾーンはドットの代わりにノーショー表示） */
-.zcol.hand{background:linear-gradient(180deg,#f7e9c0,#edd69c);border:1px solid #a97e3f;border-radius:6px;overflow:hidden;
+.zcol.hand{background:linear-gradient(180deg,var(--th-mat1,#f7e9c0),var(--th-mat2,#edd69c));border:1px solid var(--th-acc,#a97e3f);border-radius:6px;overflow:hidden;
   padding:2px 3px 3px;box-shadow:inset 0 0 0 2px #f9edc6,inset 0 0 0 3px rgba(169,126,63,.7),0 2px 6px rgba(0,0,0,.25)}
 .zcol.hand h3{color:#6e4f27;font-weight:700;display:flex;align-items:center;gap:7px;margin-bottom:1px}
 .zcol.hand h3::before,.zcol.hand h3::after{content:"";flex:1;border-top:1px solid rgba(146,110,58,.75)}
@@ -420,6 +444,8 @@ body.chip-img .chip.sel{filter:drop-shadow(0 3px 5px rgba(0,0,0,.55))}
 /* 下タブの小さな金色の丸印（受け取れるものがある時だけ。点滅なし、項目19） */
 #tabbar .tabDot{position:absolute;top:5px;right:calc(50% - 30px);width:10px;height:10px;border-radius:50%;
   background:#FFD968;box-shadow:0 0 6px rgba(255,217,104,.85);display:none;pointer-events:none}
+/* ミッションタブの通知は赤（2026-12-18 本人指示：ログイン報酬の未受け取りも知らせる） */
+#tabbar button[data-view="mission"] .tabDot{background:#e5323e;box-shadow:0 0 6px rgba(229,50,62,.85)}
 /* ===== 下タブ ===== */
 #tabbar{display:flex;flex:none;background:rgba(24,14,6,.92);border-top:1px solid var(--panel-line);z-index:30}
 #tabbar button{flex:1;font-family:inherit;font-size:var(--fs-base);font-weight:bold;padding:10px 0 9px;line-height:1.25;background:none;border:none;color:#cdb287;cursor:pointer;position:relative}
@@ -500,8 +526,15 @@ body.chip-img .chip.sel{filter:drop-shadow(0 3px 5px rgba(0,0,0,.55))}
 .lbCell img{width:42px;height:28px;object-fit:contain;display:block;margin:3px auto 1px}
 .lbCell .lbName{font-size:13.5px;font-weight:bold;color:#3A2410;line-height:1.3}
 .lbCell .lbNone{font-size:13.5px;color:#A08B62;padding:12px 0 9px}
-.lbCell.done{opacity:.6}
+.lbCell.done{opacity:.55;filter:saturate(.3)}
 .lbCell .lbCheck{position:absolute;top:-8px;right:-5px;background:#2f6b4c;color:#fff;font-size:11.5px;font-weight:bold;border-radius:999px;padding:1px 7px;box-shadow:var(--sh-soft)}
+.lbCell .lbMiss{position:absolute;top:-8px;right:-5px;background:#8d8578;color:#fff;font-size:11.5px;font-weight:bold;border-radius:999px;padding:1px 7px;box-shadow:var(--sh-soft)}
+.lbCell .lbGlyph{display:flex;align-items:center;justify-content:center;width:42px;height:28px;margin:3px auto 1px;font-size:19px;color:#d06ba8}
+.lbCell.ready{cursor:pointer}
+.lbClaimBtn{font-family:inherit;font-size:13.5px;font-weight:bold;margin-top:4px;padding:5px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.4);
+  background:linear-gradient(180deg,#4c9473,#2f6b4c);color:#fff;cursor:pointer;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),var(--sh-soft)}
+.lbClaimBtn:active{transform:scale(.95)}
 .lbCell.today{border-color:var(--gold);background:#FFF3C4;box-shadow:0 0 0 2px rgba(230,179,77,.5),0 0 12px rgba(230,179,77,.6)}
 .lbCell .lbTodayTag{position:absolute;top:-8px;left:-5px;background:#c22f3d;color:#fff;font-size:11.5px;font-weight:bold;border-radius:999px;padding:1px 7px;box-shadow:var(--sh-soft)}
 /* ガチャのかけら進捗バー（2026-12-17 レビュー項目20）：あと何個で装飾券と交換かが分かる */
@@ -1500,17 +1533,17 @@ table.rank .num{text-align:right}
 
     <!-- ================= ミッション ================= -->
     <section class="view" id="view-mission">
+      <div class="mission">
+        <h3>ログイン報酬</h3>
+        <div id="loginBoard"></div>
+        <p style="margin-top:9px">ログイン <span id="streakDisp">1日目</span>（<span id="lbWeek">1</span>週目・7日ごとに繰り返し）</p>
+      </div>
       <div class="mtabs">
         <button class="mtab on" id="mtabDaily" type="button">デイリー</button>
         <button class="mtab" id="mtabPerm" type="button">常設</button>
       </div>
       <div id="missionList"></div>
       <div id="missionListPerm" style="display:none"></div>
-      <div class="mission">
-        <h3>ログイン報酬</h3>
-        <div id="loginBoard"></div>
-        <p style="margin-top:9px">ログイン <span id="streakDisp">1日目</span>（7日ごとに繰り返し）</p>
-      </div>
       <div class="mission">
         <h3>券の入手</h3>
         <p>・ミッション達成</p>
@@ -1624,7 +1657,7 @@ const RARITY_NAMES = ['ノーマル','レア','スーパーレア','ウルトラ
 /* フレーム絵ごとの内円ジオメトリ（2026-12-18 review53 で全71種を実測）：
    [中心x, 中心y, 内円の直径/絵の幅]。CSS変数 --fcx/--fcy/--fw として渡し、
    表示側（.pava / #profAva / .fpAva の各CSS）で内円がアイコンの円に一致するよう合わせる */
-const FRAME_GEO = {f_aurora:[0.496,0.489,0.756],f_crown:[0.499,0.52,0.6688],f_flower:[0.497,0.495,0.7193],f_gold:[0.498,0.5,0.7604],f_pearl:[0.499,0.496,0.7632],f_ribbon:[0.499,0.517,0.722],ff_autumn_f:[0.477,0.468,0.4474],ff_autumn_m:[0.47,0.478,0.458],ff_bear:[0.539,0.577,0.556],ff_birthday:[0.509,0.516,0.5026],ff_butterfly:[0.499,0.443,0.4928],ff_cage_blue:[0.507,0.5,0.4966],ff_cage_gold:[0.509,0.508,0.4942],ff_candy:[0.5,0.451,0.5339],ff_carnival:[0.489,0.502,0.5586],ff_cat:[0.495,0.458,0.5883],ff_cloud:[0.498,0.555,0.6157],ff_crystal:[0.519,0.516,0.5379],ff_dance:[0.497,0.475,0.5274],ff_devil:[0.493,0.513,0.5324],ff_dokidoki:[0.476,0.494,0.4793],ff_dream:[0.511,0.514,0.5198],ff_fatearrow:[0.525,0.475,0.6832],ff_feather:[0.501,0.473,0.6382],ff_flame:[0.495,0.507,0.5323],ff_fortune:[0.555,0.53,0.4657],ff_fox:[0.492,0.496,0.4957],ff_galaxy:[0.495,0.493,0.5344],ff_giftking:[0.484,0.501,0.7711],ff_goodnight:[0.553,0.438,0.6028],ff_gothicrose:[0.482,0.512,0.4392],ff_heart:[0.502,0.505,0.6238],ff_heartlink:[0.489,0.498,0.4924],ff_lily:[0.498,0.516,0.5303],ff_lovearrow:[0.512,0.481,0.5217],ff_lovewreath:[0.491,0.516,0.6126],ff_luckyring:[0.498,0.496,0.485],ff_melody:[0.486,0.49,0.5057],ff_memorial:[0.502,0.466,0.4773],ff_milkyway:[0.501,0.502,0.5824],ff_mystic:[0.497,0.507,0.5114],ff_neon:[0.506,0.526,0.5203],ff_oath:[0.491,0.494,0.5523],ff_palace:[0.484,0.48,0.4742],ff_palace_f:[0.488,0.482,0.4694],ff_passion:[0.496,0.502,0.5196],ff_phoenix:[0.499,0.502,0.469],ff_romanheart:[0.513,0.51,0.4954],ff_roseprince:[0.51,0.492,0.4794],ff_roseprincess:[0.497,0.488,0.4938],ff_sakura:[0.53,0.518,0.4261],ff_salvation:[0.514,0.449,0.4659],ff_shopping:[0.479,0.474,0.5845],ff_shortcake:[0.495,0.49,0.5619],ff_snowflake:[0.504,0.491,0.5537],ff_spark:[0.482,0.476,0.612],ff_spring:[0.494,0.523,0.49],ff_star:[0.499,0.485,0.6501],ff_starfantasy:[0.53,0.466,0.6918],ff_starrynight:[0.483,0.498,0.541],ff_swan:[0.503,0.451,0.493],ff_sweet_f:[0.512,0.483,0.439],ff_sweet_m:[0.496,0.483,0.4363],ff_sweetburst:[0.486,0.504,0.4422],ff_sweetparty:[0.467,0.498,0.4522],ff_tiger:[0.496,0.422,0.5357],ff_valen:[0.496,0.481,0.6947],ff_warmth:[0.488,0.461,0.5289],ff_water:[0.497,0.502,0.5165],ff_wonder:[0.49,0.504,0.4704],ff_wreath:[0.502,0.501,0.4927]};
+const FRAME_GEO = {f_aurora:[0.488,0.489,0.7711],f_crown:[0.499,0.52,0.6688],f_flower:[0.499,0.495,0.739],f_gold:[0.498,0.5,0.7604],f_pearl:[0.497,0.498,0.7881],f_ribbon:[0.501,0.513,0.7399],ff_autumn_f:[0.469,0.46,0.4864],ff_autumn_m:[0.47,0.454,0.5005],ff_bear:[0.555,0.585,0.5768],ff_birthday:[0.509,0.516,0.5026],ff_butterfly:[0.499,0.443,0.4928],ff_cage_blue:[0.505,0.496,0.5102],ff_cage_gold:[0.509,0.502,0.5028],ff_candy:[0.508,0.467,0.5606],ff_carnival:[0.481,0.502,0.5739],ff_cat:[0.495,0.454,0.6044],ff_cloud:[0.498,0.561,0.628],ff_crystal:[0.519,0.516,0.5379],ff_dance:[0.497,0.475,0.5274],ff_devil:[0.493,0.513,0.543],ff_dokidoki:[0.476,0.496,0.4817],ff_dream:[0.511,0.514,0.5198],ff_fatearrow:[0.525,0.475,0.6832],ff_feather:[0.501,0.473,0.6382],ff_flame:[0.495,0.507,0.5323],ff_fortune:[0.541,0.538,0.4865],ff_fox:[0.492,0.496,0.4957],ff_galaxy:[0.495,0.493,0.5344],ff_giftking:[0.484,0.501,0.7711],ff_goodnight:[0.553,0.438,0.6028],ff_gothicrose:[0.482,0.534,0.4763],ff_heart:[0.508,0.501,0.6425],ff_heartlink:[0.489,0.498,0.4924],ff_lily:[0.518,0.526,0.5501],ff_lovearrow:[0.512,0.481,0.5217],ff_lovewreath:[0.485,0.558,0.6711],ff_luckyring:[0.502,0.5,0.4995],ff_melody:[0.486,0.49,0.5057],ff_memorial:[0.502,0.466,0.4773],ff_milkyway:[0.501,0.502,0.5824],ff_mystic:[0.497,0.507,0.5114],ff_neon:[0.502,0.522,0.5281],ff_oath:[0.493,0.5,0.5715],ff_palace:[0.49,0.462,0.5134],ff_palace_f:[0.504,0.474,0.4976],ff_passion:[0.486,0.506,0.5442],ff_phoenix:[0.491,0.506,0.49],ff_romanheart:[0.513,0.51,0.4954],ff_roseprince:[0.528,0.492,0.5104],ff_roseprincess:[0.521,0.52,0.5012],ff_sakura:[0.526,0.514,0.4656],ff_salvation:[0.514,0.449,0.4659],ff_shopping:[0.453,0.46,0.6107],ff_shortcake:[0.503,0.492,0.5926],ff_snowflake:[0.504,0.491,0.5537],ff_spark:[0.482,0.476,0.612],ff_spring:[0.52,0.533,0.4973],ff_star:[0.505,0.479,0.6744],ff_starfantasy:[0.53,0.466,0.6918],ff_starrynight:[0.483,0.498,0.541],ff_swan:[0.511,0.449,0.5078],ff_sweet_f:[0.508,0.497,0.4522],ff_sweet_m:[0.496,0.483,0.4363],ff_sweetburst:[0.486,0.506,0.4444],ff_sweetparty:[0.469,0.506,0.4769],ff_tiger:[0.496,0.422,0.5357],ff_valen:[0.496,0.481,0.6947],ff_warmth:[0.488,0.461,0.5289],ff_water:[0.499,0.5,0.5293],ff_wonder:[0.482,0.482,0.5021],ff_wreath:[0.502,0.501,0.4927]};
 function frameVarStyle(imgKey){ const g = FRAME_GEO[imgKey]; return g ? '--fcx:' + g[0] + ';--fcy:' + g[1] + ';--fw:' + g[2] : ''; }
 function applyFrameGeo(el, imgKey){ const g = FRAME_GEO[imgKey]; if(!g) return; el.style.setProperty('--fcx', g[0]); el.style.setProperty('--fcy', g[1]); el.style.setProperty('--fw', g[2]); }
 const DECO = {
@@ -1857,6 +1890,7 @@ function permProgress(id){
 const SAVE_KEY = 'queenKingPokerV2';
 const OLD_SAVE_KEYS = ['queenKingPokerV1'];
 function todayStr(d){ d = d||new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function daysAgoStr(n){ const d = new Date(); d.setDate(d.getDate() - n); return todayStr(d); }
 function defaultState(){
   return {
     gold: 5000,
@@ -1869,6 +1903,7 @@ function defaultState(){
     salaryStart: Date.now(),
     salaryBonus: 0,          // 給料UP合計（最大1000）
     streak: 0, lastLogin: '',
+    loginClaimDates: [],     // ログイン報酬を受け取った日付（YYYY-MM-DD）の記録。今日分が入っていなければ未受け取り
     noShowAA: 0, noShowBig: 0,
     handDots: {hw:[], tp:[], tsf:[], fh:[], big:[]},   // 手役ゾーンごとの過去結果（true=的中／false=外れ、古い順・最大7件。右端が最新）
     handNoShow: {hw:0, tp:0, tsf:0, fh:0},   // 手役ゾーンの連続未的中数（フォー以上は noShowBig が同じ役目）。50以上でドットの代わりにノーショー表示
@@ -2495,10 +2530,10 @@ function rolloverIfNeeded(){
   const y = new Date(); y.setDate(y.getDate()-1);
   if(S.lastLogin === todayStr(y)) S.streak += 1; else S.streak = 1;
   S.lastLogin = today;
-  const cyc = ((S.streak - 1) % 7) + 1;
-  if(cyc === 1){ S.tickets.gold += 1; toast('ログイン' + S.streak + '日目 ゴールド券×1'); }
-  else if(cyc === 3){ S.tickets.deco += 1; toast('ログイン' + S.streak + '日目 装飾券×1'); }
-  else if(cyc === 7){ S.tickets.prem += 1; toast('ログイン' + S.streak + '日目 プレミアム券×1'); }
+  // ログイン報酬は自動付与しない（2026-12-18 本人指示）：ボードで受け取る形にしたため、
+  // ここでは受け取り記録の掃除だけ行い、受け取り自体は claimLoginReward で行う
+  pruneLoginClaims();
+  toast('ログイン' + S.streak + '日目！ ログイン報酬を受け取ってね');
   S.daily = {date: today, profits: {player:0, bot0:0, bot1:0, bot2:0, bot3:0}, missions: pickMissions(today), winStreak: 0, betTotal: 0, winZoneHits: 0};
   renderTickets(); renderMissions();
   save();
@@ -2898,12 +2933,17 @@ function pzDecoThumb(d){
   if(d.type === 'cardset') return '<span class="pzTile">絵<br>準備中</span>';
   return '<span class="pzTile">' + d.name.replace(/^[^・]*・/, '') + '</span>';
 }
-/* ガチャ窓からプレビューを開いたときの「一覧に戻る」用フック。
-   プレビューのフッター（decoPrevFoot 等）に prizeBackFn があれば戻るボタンを出す */
+/* ガチャ窓の一覧からプレビューを開いたときの戻り先（現在の窓の一覧関数）。
+   プレビュー内のボタンではなく、右上の「閉じる」ボタンで一覧へ戻る（2026-12-18 本人指示：
+   閉じるボタンの場所と見た目を全モーダルで統一し、プレビューの閉じるはプレビューだけを閉じる） */
 let prizeBackFn = null;
-function prizeBackGo(){ const f = prizeBackFn; prizeBackFn = null; if(f) f(); }
+let previewBackFn = null;   // プレビュー表示中だけ入る戻り先（一覧の再表示関数）
+let savedListScroll = 0;    // 一覧のスクロール位置（プレビューから戻るとき復元する）
+let modalScrollRestore = null;
 function prizeTap(id){
   const d = DECO[id]; if(!d) return;
+  savedListScroll = $('modalPanel').scrollTop;
+  previewBackFn = prizeBackFn;
   const t = d.type;
   if(t === 'frame') showFramePreview(id);
   else if(t === 'cardset') showCardsetPreview(id);
@@ -3241,12 +3281,14 @@ function renderTickets(){
   updateGachaControls();
   renderTabBadges();
 }
-/* 下タブの丸印（2026-12-17 レビュー項目19）：ミッションに受け取れるものがある時と、
-   ガチャ券を1枚以上持っている時だけ、対応するタブに小さな金色の丸を出す（点滅なし） */
+/* 下タブの丸印（2026-12-17 レビュー項目19／2026-12-18 本人指示で変更）：
+   ミッションタブは赤い丸で、今日のログイン報酬が未受け取りの時か、
+   受け取れるミッションがある時だけ出す。ガチャは券を1枚以上持っている時だけ金の丸 */
 function renderTabBadges(){
   const md = document.querySelector('#tabbar button[data-view="mission"] .tabDot');
   if(md){
-    let ready = Object.values(S.daily.missions || {}).some(m => m.done && !m.claimed);
+    let ready = S.streak > 0 && !loginTodayClaimed();
+    if(!ready) ready = Object.values(S.daily.missions || {}).some(m => m.done && !m.claimed);
     if(!ready && S.perm) ready = PERM_MISSION_DEFS.some(def => !S.perm.claimed[def.id] && permProgress(def.id) >= def.target);
     md.style.display = ready ? 'block' : 'none';
   }
@@ -3323,25 +3365,72 @@ function renderMissions(){
   renderLoginBoard();
   renderTabBadges();
 }
-/* ログイン報酬ボード：7日サイクルの各日の報酬と状態（受け取り済み／今日／まだ）を
-   セルで並べる。報酬はログイン処理で付与済みのため、今日のセルは「今日＋✓済」で出す */
-const LOGIN_REWARDS = {1: {img: 'tgold', name: 'ゴールド券×1'}, 3: {img: 'tdeco', name: '装飾券×1'}, 7: {img: 'tprem', name: 'プレミアム券×1'}};
+/* ログイン報酬ボード（2026-12-18 本人指示で作り替え）：
+   7日サイクルで全ての日に報酬があり、7日終わったら翌週も同じボードを繰り返す。
+   受け取りは自動付与ではなく、ボードの今日のセルの「受け取る」ボタン／セルタップ。
+   受け取り済みの日は薄く（彩度・明度を落とす）、まだもらっていない今日のセルだけ
+   柔らかく光る（強い点滅・無限ループの激しいアニメーションはしない）。
+   受け取り記録は S.loginClaimDates（日付文字列の配列）で持つ */
+const LOGIN_REWARDS = {
+  1: {img: 'tgold', name: 'ゴールド券×1', ticket: 'gold', n: 1},
+  2: {img: 'fx_ic_golddust', name: 'ゴールド 300', gold: 300},
+  3: {img: 'tdeco', name: '装飾券×1', ticket: 'deco', n: 1},
+  4: {img: 'fx_ic_golddust', name: 'ゴールド 500', gold: 500},
+  5: {glyph: '◆', name: 'かけら×1', shards: 1},
+  6: {img: 'fx_ic_golddust', name: 'ゴールド 800', gold: 800},
+  7: {img: 'tprem', name: 'プレミアム券×1', ticket: 'prem', n: 1}
+};
+function loginCycleDay(){ return S.streak > 0 ? ((S.streak - 1) % 7) + 1 : 0; }
+function loginDateForDay(d){ return daysAgoStr(loginCycleDay() - d); }
+function loginClaimedOn(ds){ return Array.isArray(S.loginClaimDates) && S.loginClaimDates.indexOf(ds) >= 0; }
+function loginTodayClaimed(){ return loginClaimedOn(todayStr()); }
+function pruneLoginClaims(){
+  if(!Array.isArray(S.loginClaimDates)) S.loginClaimDates = [];
+  const keep = {}; for(let i = 0; i < 8; i++) keep[daysAgoStr(i)] = true;
+  S.loginClaimDates = S.loginClaimDates.filter(ds => keep[ds]);
+}
+function claimLoginReward(){
+  const cyc = loginCycleDay(); if(!cyc || loginTodayClaimed()) return;
+  const rw = LOGIN_REWARDS[cyc]; if(!rw) return;
+  if(rw.ticket) S.tickets[rw.ticket] += rw.n;
+  if(rw.gold) S.gold += rw.gold;
+  let extra = '';
+  if(rw.shards){
+    S.shards += rw.shards;
+    if(S.shards >= 3){ S.shards -= 3; S.tickets.deco += 1; extra = '（かけら3個たまったので装飾券×1に交換）'; }
+  }
+  if(!Array.isArray(S.loginClaimDates)) S.loginClaimDates = [];
+  S.loginClaimDates.push(todayStr());
+  pruneLoginClaims();
+  toast('ログイン報酬 ' + rw.name + ' もらえた！' + extra);
+  renderGold(); renderTickets(); renderMissions(); save();
+}
 function renderLoginBoard(){
   const el = $('loginBoard'); if(!el) return;
-  const cyc = S.streak > 0 ? ((S.streak - 1) % 7) + 1 : 0;
+  const cyc = loginCycleDay();
+  const wk = $('lbWeek'); if(wk) wk.textContent = S.streak > 0 ? Math.floor((S.streak - 1) / 7) + 1 : 1;
   let html = '<div class="lbGrid">';
   for(let d = 1; d <= 7; d++){
     const rw = LOGIN_REWARDS[d];
-    const st = (cyc && d < cyc) ? 'done' : (d === cyc ? 'today' : 'todo');
-    html += '<div class="lbCell ' + st + '">' +
-      (st === 'today' ? '<span class="lbTodayTag">今日</span>' : '') +
-      (st !== 'todo' ? '<span class="lbCheck">✓済</span>' : '') +
-      '<div class="lbDay">' + d + '日目</div>' +
-      (rw ? '<img src="' + IMG[rw.img] + '" alt="' + rw.name + '"><div class="lbName">' + rw.name + '</div>'
-          : '<div class="lbNone">報酬なし</div>') +
+    let st, badge = '';
+    if(d < cyc){
+      st = 'done';
+      badge = loginClaimedOn(loginDateForDay(d)) ? '<span class="lbCheck">✓済</span>' : '<span class="lbMiss">終了</span>';
+    } else if(d === cyc){
+      if(loginTodayClaimed()){ st = 'done'; badge = '<span class="lbCheck">✓済</span>'; }
+      else { st = 'today ready'; badge = '<span class="lbTodayTag">今日</span>'; }
+    } else st = 'todo';
+    const icon = rw.img ? '<img src="' + IMG[rw.img] + '" alt="' + rw.name + '">'
+                        : '<span class="lbGlyph">' + rw.glyph + '</span>';
+    html += '<div class="lbCell ' + st + '"' + (st.indexOf('ready') >= 0 ? ' id="lbTodayCell"' : '') + '>' + badge +
+      '<div class="lbDay">' + d + '日目</div>' + icon +
+      '<div class="lbName">' + rw.name + '</div>' +
+      (st.indexOf('ready') >= 0 ? '<button class="lbClaimBtn" type="button">受け取る</button>' : '') +
       '</div>';
   }
   el.innerHTML = html + '</div>';
+  const cell = $('lbTodayCell');
+  if(cell) cell.onclick = () => claimLoginReward();
 }
 
 /* ================= 隠しコード報酬（2026-12-17 本人指示） =================
@@ -3422,6 +3511,9 @@ function applyEquip(){
   if(S.equip.chip === 'silver') document.body.classList.add('chip-silver');
 }
 function renderSettings(){
+  // 再構築で一覧のスクロール位置が巻き戻らないよう、描き直し前後で保持する（2026-12-18 本人指示）
+  const vsEl = $('view-settings');
+  const keepScroll = vsEl ? vsEl.scrollTop : 0;
   // アイコン写真（アップロード済みなら写真、なければ色＋頭文字）
   const pf0 = $('profFace');
   if(S.profile.photo){
@@ -3513,6 +3605,7 @@ function renderSettings(){
   renderProfTickets();
   renderPresence();
   renderSalary();
+  if(vsEl) vsEl.scrollTop = keepScroll;
 }
 function ownedOfType(type){ return Object.keys(DECO).filter(id => DECO[id].type === type && S.owned[id]); }
 function isEquipped(id){
@@ -3554,7 +3647,6 @@ function showFramePreview(id){
   } else {
     html += '<p style="margin-top:8px">未所持（ガチャで入手できます）</p>';
   }
-  if(prizeBackFn) html += '<p style="margin-top:8px"><button class="claimBtn" onclick="prizeBackGo()">一覧に戻る</button></p>';
   html += '</div>';
   openModal(html);
   /* 内円の小さいフレームは絵が大きくはみ出すので、はみ出し分だけ上下に余白を確保し
@@ -3606,7 +3698,6 @@ function showChipPreview(id){
   if(S.equip.chip !== 'default'){
     html += '<p style="margin-top:8px"><button class="claimBtn" onclick="resetChip()">デフォルトに戻す</button></p>';
   }
-  if(prizeBackFn) html += '<p style="margin-top:8px"><button class="claimBtn" onclick="prizeBackGo()">一覧に戻る</button></p>';
   html += '</div>';
   openModal(html);
 }
@@ -3622,7 +3713,6 @@ function decoPrevFoot(id, resetFn, isDef){
       : '<p style="margin-top:8px"><button class="claimBtn" onclick="equipFromPreview(\'' + id + '\')">装備する</button></p>';
   } else html += '<p style="margin-top:8px">未所持（ガチャで入手できます）</p>';
   if(resetFn && !isDef) html += '<p style="margin-top:8px"><button class="claimBtn" onclick="' + resetFn + '()">デフォルトに戻す</button></p>';
-  if(prizeBackFn) html += '<p style="margin-top:8px"><button class="claimBtn" onclick="prizeBackGo()">一覧に戻る</button></p>';
   return html + '</div>';
 }
 function equipFromPreview(id){
@@ -3659,8 +3749,10 @@ function showWinfxPreview(id){
 }
 function runFxDemo(val){
   const demo = $('fxDemo'); if(!demo) return;
+  demo.querySelectorAll('.side').forEach(s => s.remove());
   const side = document.createElement('div'); side.className = 'side';
-  const wrap = demo.querySelector('.charWrap'); wrap.innerHTML = '';
+  const wrap = demo.querySelector('.charWrap') || document.createElement('div');
+  wrap.className = 'charWrap'; wrap.innerHTML = '';
   side.appendChild(wrap); demo.appendChild(side);
   const old = S.equip.winfx; S.equip.winfx = val;
   coinShower(side);
@@ -3690,8 +3782,22 @@ function renderPresence(){
 }
 
 /* ================= モーダル ================= */
-function openModal(html){ $('modalBody').innerHTML = html; $('modalOverlay').classList.add('open'); $('modalPanel').scrollTop = 0; }
-function closeModal(){ $('modalOverlay').classList.remove('open'); prizeBackFn = null; }
+function openModal(html){
+  $('modalBody').innerHTML = html;
+  $('modalOverlay').classList.add('open');
+  $('modalPanel').scrollTop = (modalScrollRestore !== null) ? modalScrollRestore : 0;
+  modalScrollRestore = null;
+}
+function closeModal(){ $('modalOverlay').classList.remove('open'); prizeBackFn = null; previewBackFn = null; }
+/* 右上の「閉じる」ボタン（全モーダル共通の1個だけ）：プレビュー表示中は
+   プレビューだけを閉じて一覧に戻り、それ以外はモーダル自体を閉じる */
+function modalCloseTap(){
+  if(previewBackFn){
+    const f = previewBackFn; previewBackFn = null;
+    modalScrollRestore = savedListScroll;
+    f();
+  } else closeModal();
+}
 function rankRows(profits, totals){
   const names = {player: S.profile.name + '（あなた）'};
   BOT_DEFS.forEach((b, i) => names['bot' + i] = b.name);
@@ -3759,14 +3865,29 @@ function showModal(kind){
 /* ================= 初期化 ================= */
 function init(){
   load();
+  // 旧セーブ移行判定：受け取り記録（loginClaimDates）がないセーブは旧版で、
+  // 旧版はログイン時に自動付与していたため、今サイクルの経過日は受け取り済みとして移行する
+  let loginMigrate = false;
+  try{ const raw0 = localStorage.getItem(SAVE_KEY); if(raw0){ const p0 = JSON.parse(raw0); loginMigrate = !Array.isArray(p0.loginClaimDates); } }catch(e){}
+  const hadLoginToday = (S.lastLogin === todayStr());
   // 初回（lastLogin空）はログイン処理を通す
   if(!S.lastLogin){ S.lastLogin = todayStr(); S.streak = 1; }
   rolloverIfNeeded();
+  if(loginMigrate){
+    if(!Array.isArray(S.loginClaimDates)) S.loginClaimDates = [];
+    const cycM = loginCycleDay();
+    for(let d = 1; d <= cycM; d++){
+      if(d === cycM && !hadLoginToday) break;   // 今日分は旧版でもまだ付与されていない
+      const ds = daysAgoStr(cycM - d);
+      if(S.loginClaimDates.indexOf(ds) < 0) S.loginClaimDates.push(ds);
+    }
+    pruneLoginClaims(); renderTabBadges(); save();
+  }
   if(!Object.keys(S.daily.missions).length) S.daily.missions = pickMissions(S.daily.date);
   $('imgQ').src = IMG.queen;
   $('imgK').src = IMG.king;
   document.querySelectorAll('#topmenu button').forEach(b => b.onclick = () => showModal(b.dataset.modal));
-  $('modalClose').onclick = closeModal;
+  $('modalClose').onclick = modalCloseTap;
   $('modalOverlay').addEventListener('click', e => { if(e.target === $('modalOverlay')) closeModal(); });
   document.querySelectorAll('#tabbar button').forEach(b => b.onclick = () => {
     if(b.dataset.view !== 'gacha') flushDeferredToasts();
