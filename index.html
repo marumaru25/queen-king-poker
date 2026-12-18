@@ -161,8 +161,11 @@ body.cf-moon .face.front,body.cf-emerald .face.front,body.cf-royal .face.front{t
 
 
 @keyframes fallDemo{0%{transform:translateY(0) rotate(0deg);opacity:0}15%{opacity:1}70%{opacity:1}to{transform:translateY(46px) rotate(340deg);opacity:0}}
-/* デモ枠の左上に演出名タグを常時表示（review64: どこの演出か分かるように） */
-#fxDemo .fxNameTag{position:absolute;top:8px;left:8px;z-index:8;background:rgba(20,10,4,.72);border:1px solid rgba(230,179,77,.65);color:#FFD968;font-weight:bold;font-size:15px;line-height:1.3;padding:3px 10px;border-radius:999px;pointer-events:none}
+/* 演出名は盤面の上に通常フローで置く不透明なバーで常時表示（review66 で作り替え）。
+   review64/65 のタグは盤面左上に重ねる方式で、女王の勝者の光・髪に半透明の地が
+   透けて読みにくく、長い名前は中央の VS（z-index:8・後方DOM）に右端を覆われた。
+   バーは盤面より前のフロー＋z-index:20 で、盤面・キャラ・粒子に隠れる余地がない */
+#fxDemo .fxNameBar{position:relative;z-index:20;background:#140a04;color:#FFD968;font-weight:bold;font-size:16px;line-height:1.35;padding:7px 12px;border-bottom:1px solid rgba(230,179,77,.65);text-align:left}
 /* 称号タイル（review64）: 48px四方の箱に全文を詰めてはみ出していたため、横長バナーにする */
 .pzTile.titleTile{width:100%;height:34px;font-size:12px;letter-spacing:-.06em;white-space:nowrap;padding:2px 3px}
 /* 設定グリッドの称号（review64）: テキストだけの装飾なので行を横幅いっぱいにし、
@@ -445,7 +448,7 @@ body.cb-img .face.back{background-image:var(--cbimg);background-size:cover;backg
 /* 下のプレイヤーはアイコン重視（2026-12-16 本人指示）：アイコンを大きくし、数字は1つだけ
    アイコンの下中央に重ねて出す（アイコンの下側が少し隠れてもよい）。
    数字は「累計の増えた分」だけ。今賭けている額の数字は下行には出さない */
-.pchip{position:relative;width:66px;text-align:center;font-size:var(--fs-base)}
+.pchip{position:relative;width:66px;text-align:center;font-size:var(--fs-base);cursor:pointer}
 .pava{position:relative;width:54px;height:54px;margin:0 auto}
 .pava .face0{width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;
   font-weight:bold;font-size:var(--fs-xl);color:#fff;border:2px solid #E6B34D}
@@ -726,6 +729,16 @@ table.rank .num{text-align:right}
 /* ===== フレームプレビュー（未所持もタップで見られる、2026-12-16 本人指示） ===== */
 .framePrev{text-align:center}
 .fpAva{position:relative;width:130px;height:130px;margin:12px auto 6px}
+/* プロフィールモーダル（review66）：フレーム無しの大きい素顔と、統計の行 */
+.pfBig{width:130px;height:130px;border-radius:50%;margin:0 auto;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:48px;color:#fff;border:2px solid #E6B34D;background-size:cover;background-position:center}
+.profMTitle{text-align:center;color:#FFD968;font-weight:bold;font-size:16px;margin-top:8px}
+.profMName{text-align:center;font-size:21px;font-weight:bold;margin-top:2px}
+.profMName .plateName{font-size:19px}
+.profStats{margin:14px auto 4px;max-width:340px;text-align:left}
+.profStat{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 12px;border:1px solid rgba(230,179,77,.4);border-radius:10px;background:rgba(0,0,0,.25);margin-top:8px}
+.profStat .psLabel{color:#E9CA91;font-size:15px}
+.profStat .psVal{color:#FFD968;font-weight:bold;font-size:19px}
+.profStat.col{flex-direction:column;align-items:flex-start;gap:2px}
 .fpFace{width:130px;height:130px;border-radius:50%;display:flex;align-items:center;justify-content:center;
   font-size:52px;font-weight:bold;color:#fff;border:2px solid #E6B34D}
 .fpName{font-size:var(--fs-md);font-weight:bold;color:#FFD968}
@@ -1666,10 +1679,10 @@ const SUIT_CH = ['♠','♥','♦','♣'];
 const RANK_CH = {11:'J',12:'Q',13:'K',14:'A'};
 /* ボットは4人（2026-12-16 本人指示「4人までにしよう」で5人から削減。外したのはサクラ） */
 const BOT_DEFS = [
-  {name:'ルナ', color:'#8e44ad', frame:'f_ribbon'},
-  {name:'コタロウ', color:'#4087BC', frame:null},
-  {name:'ミミ', color:'#e56b9f', frame:'f_pearl'},
-  {name:'ダイゴ', color:'#c0392b', frame:null}
+  {name:'ルナ', color:'#8e44ad', frame:'f_ribbon', title:'テーブルの華', plate:'パールリボン'},
+  {name:'コタロウ', color:'#4087BC', frame:null, title:'勝負師', plate:'銀の月'},
+  {name:'ミミ', color:'#e56b9f', frame:'f_pearl', title:'幸運の使者', plate:'ピンクハート'},
+  {name:'ダイゴ', color:'#c0392b', frame:null, title:'夜の常連客', plate:'木の看板'}
 ];
 const AVA_COLORS = ['#BC4546','#4087BC','#8e44ad','#3f9e6b','#c77b29','#e56b9f'];
 const RARITY_NAMES = ['ノーマル','レア','スーパーレア','ウルトラレア','レジェンドレア'];
@@ -1933,6 +1946,19 @@ const SAVE_KEY = 'queenKingPokerV2';
 const OLD_SAVE_KEYS = ['queenKingPokerV1'];
 function todayStr(d){ d = d||new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function daysAgoStr(n){ const d = new Date(); d.setDate(d.getDate() - n); return todayStr(d); }
+/* プロフィール統計の追加項目（review67）の初期値と移行ヘルパー。
+   rounds=ベットした局数（総対局数）／hitRounds=1つ以上のゾーンが的中した局数／
+   totalBet=総ベット額／zoneHits=ゾーン別の的中回数／curStreak=現在の連勝数（内部用）／
+   maxStreak=連勝記録／winGold=総勝ちゴールド（的中ゾーンの払戻累計）／
+   loseGold=総負けゴールド（外れたゾーンへのベット累計） */
+function emptyPStats(){ return {rounds:0, hitRounds:0, totalBet:0, zoneHits:{}, curStreak:0, maxStreak:0, winGold:0, loseGold:0}; }
+function normPStats(o){
+  const d = emptyPStats();
+  if(!o || typeof o !== 'object') return d;
+  ['rounds','hitRounds','totalBet','curStreak','maxStreak','winGold','loseGold'].forEach(k => { if(typeof o[k] === 'number') d[k] = o[k]; });
+  if(o.zoneHits && typeof o.zoneHits === 'object') d.zoneHits = o.zoneHits;
+  return d;
+}
 function defaultState(){
   return {
     gold: 5000,
@@ -1958,7 +1984,11 @@ function defaultState(){
     history: [],             // {time,winner,qHand,kHand,bet,pay,net}
     results: [],             // 'Q'|'K'|'T'
     totalProfit: 0,
-    bots: BOT_DEFS.map(b => ({gold: 50000, totalProfit: 0, gainTotal: 0})),
+    /* プロフィール統計（review66）：最高所持ゴールド／1回での最高獲得ゴールド／
+       増えた分だけの累計（下部プレイヤー行の自分の数字用。ボットの gainTotal と同じ数え方）。
+       最高所持の初期値は導入時点の所持ゴールド（新規は開始額 5,000） */
+    stats: {maxGold: 5000, maxWin: 0, gainTotal: 0, rounds: 0, hitRounds: 0, totalBet: 0, zoneHits: {}, curStreak: 0, maxStreak: 0, winGold: 0, loseGold: 0},
+    bots: BOT_DEFS.map(b => ({gold: 50000, totalProfit: 0, gainTotal: 0, maxGold: 50000, maxWin: 0, pstats: emptyPStats()})),
     daily: {date: todayStr(), profits: {player:0, bot0:0, bot1:0, bot2:0, bot3:0}, missions: {}, winStreak: 0, betTotal: 0, winZoneHits: 0},
     perm: {counts: {}, claimed: {}},   // 常設ミッションの累計カウントと受取済み
     usedCodes: [],            // 隠しコード報酬で使用済みのコード（同じコードは1回だけ使える）
@@ -1966,7 +1996,14 @@ function defaultState(){
   };
 }
 let S = defaultState();
-function save(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }catch(e){} }
+function save(){
+  /* 最高所持ゴールドの記録（review66）：ゴールドが増える経路（精算・給料・ガチャ・
+     ログイン報酬・隠しコード・BONUS・日次賞）はすべて save() で終わるため、保存直前に
+     現在値と比較する単一フックで取りこぼさない。減る方向では何もしない */
+  if(S.stats && S.gold > S.stats.maxGold) S.stats.maxGold = S.gold;
+  if(Array.isArray(S.bots)) S.bots.forEach(b => { if(typeof b.maxGold !== 'number' || b.gold > b.maxGold) b.maxGold = b.gold; });
+  try{ localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }catch(e){}
+}
 function load(){
   try{
     // 旧版セーブの初期化（この版への移行時のみ。V2 のセーブには触れない）
@@ -1980,8 +2017,20 @@ function load(){
       const sb = savedBots[i] || {};
       return {gold: typeof sb.gold === 'number' ? sb.gold : 50000,
               totalProfit: typeof sb.totalProfit === 'number' ? sb.totalProfit : 0,
-              gainTotal: typeof sb.gainTotal === 'number' ? sb.gainTotal : 0};
+              gainTotal: typeof sb.gainTotal === 'number' ? sb.gainTotal : 0,
+              maxGold: typeof sb.maxGold === 'number' ? sb.maxGold : (typeof sb.gold === 'number' ? sb.gold : 50000),
+              maxWin: typeof sb.maxWin === 'number' ? sb.maxWin : 0,
+              pstats: normPStats(sb.pstats)};
     });
+    // プロフィール統計の移行（review66）：旧セーブには無いので、導入時点の所持ゴールドを
+    // 最高所持の初期値として開始する（過去分は遡れない）
+    if(!S.stats || typeof S.stats !== 'object') S.stats = {maxGold: S.gold, maxWin: 0, gainTotal: 0};
+    if(typeof S.stats.maxGold !== 'number') S.stats.maxGold = S.gold;
+    if(typeof S.stats.maxWin !== 'number') S.stats.maxWin = 0;
+    if(typeof S.stats.gainTotal !== 'number') S.stats.gainTotal = 0;
+    // プロフィール統計の追加項目（review67）：旧セーブには無いので、導入時点を 0 から開始する
+    ['rounds','hitRounds','totalBet','curStreak','maxStreak','winGold','loseGold'].forEach(k => { if(typeof S.stats[k] !== 'number') S.stats[k] = 0; });
+    if(!S.stats.zoneHits || typeof S.stats.zoneHits !== 'object') S.stats.zoneHits = {};
     if(S.daily && S.daily.profits) delete S.daily.profits.bot4;
     // 差し替えで削除されたカード裏（ピーコックフェザー／プリンセスティアラ／ドレストルソー）の後始末（2026-12-17）。
     // 旧セーブに残っていても壊れないよう、所持情報を消し、装備中だった場合はデフォルトに戻す
@@ -2417,6 +2466,45 @@ function payoutFor(bets, winner, hits, winZone){
   return pay;
 }
 function betTotalOf(bets){ return Object.values(bets).reduce((a,b)=>a+b,0); }
+/* プロフィール統計の集計（review67 本人採用項目）：精算のたびに、その人のベットから
+   総対局数／的中した局／総ベット額／ゾーン別的中回数／連勝／総勝ち・総負けゴールドを加算する。
+   ベットしなかった局は「参加」に数えない（的中率・連勝もベットした局だけで数える）。
+   総勝ちは的中ゾーンの払戻（賭けた分×倍率）の累計で、BONUS山分けは含めない
+   （review66 の maxWin と同じ扱い）。総負けは外れたゾーンにベットした金額の累計 */
+function recordPStats(st, bets, winner, hits, winZone){
+  if(!st || !bets) return;
+  const total = betTotalOf(bets);
+  if(total <= 0) return;
+  st.rounds = (st.rounds || 0) + 1;
+  st.totalBet = (st.totalBet || 0) + total;
+  if(!st.zoneHits || typeof st.zoneHits !== 'object') st.zoneHits = {};
+  let anyHit = false;
+  Object.keys(bets).forEach(z => {
+    const b = bets[z]; if(!b) return;
+    if(zoneHit(z, winner, hits, winZone)){
+      anyHit = true;
+      st.winGold = (st.winGold || 0) + Math.round(b * MULT[z]);
+      st.zoneHits[z] = (st.zoneHits[z] || 0) + 1;
+    } else {
+      st.loseGold = (st.loseGold || 0) + b;
+    }
+  });
+  if(anyHit){
+    st.hitRounds = (st.hitRounds || 0) + 1;
+    st.curStreak = (st.curStreak || 0) + 1;
+    if(st.curStreak > (st.maxStreak || 0)) st.maxStreak = st.curStreak;
+  } else {
+    st.curStreak = 0;
+  }
+}
+/* 1番当たったゾーンの表示文（的中回数が一番多いゾーンの正式名＋回数。無ければ「まだなし」） */
+function topZoneText(st){
+  if(!st || !st.zoneHits) return 'まだなし';
+  let best = null, bestN = 0;
+  Object.keys(st.zoneHits).forEach(z => { if((st.zoneHits[z] || 0) > bestN){ bestN = st.zoneHits[z]; best = z; } });
+  if(!best) return 'まだなし';
+  return (ZONE_NAMES[best] || best) + '（' + bestN + '回）';
+}
 
 function showdown(){
   if(!G || G.settled) return;
@@ -2462,6 +2550,15 @@ function showdown(){
   const myNet = myPay - myBet;
   S.daily.profits.player += myNet;
   S.totalProfit += myNet;
+  /* プロフィール統計（review66）：1回の最高払戻（この局の払戻合計 myPay）と、
+     自分の「増えた分だけの累計」（ボットの gainTotal と同じ数え方で、下部プレイヤー行の
+     自分の数字に使う）。BONUS山分けは払戻に含めない（ボットの gainTotal と同じ扱い） */
+  if(S.stats){
+    if(myPay > S.stats.maxWin) S.stats.maxWin = myPay;
+    if(myNet > 0) S.stats.gainTotal = (S.stats.gainTotal || 0) + myNet;
+    /* プロフィール統計の追加項目（review67）：この局のベットから集計する */
+    recordPStats(S.stats, G.bets.player, winner, hits, winZone);
+  }
   S.bots.forEach((bot, i)=>{
     const bb = betTotalOf(G.bets.bots[i]);
     const bp = payoutFor(G.bets.bots[i], winner, hits, winZone);
@@ -2473,6 +2570,10 @@ function showdown(){
     /* 増えた分だけの累計（2026-12-16 本人指示：下部プレイヤー行の表示用。
        その局で増えた分だけを足し、減った分は引かない。資金補充・BONUS山分けは数えない） */
     if(bp - bb > 0) bot.gainTotal = (bot.gainTotal || 0) + (bp - bb);
+    /* プロフィール統計（review66）：ボットの1回の最高払戻 */
+    if(bp > (bot.maxWin || 0)) bot.maxWin = bp;
+    /* プロフィール統計の追加項目（review67）：自分と同じルールで集計する */
+    recordPStats(bot.pstats, G.bets.bots[i], winner, hits, winZone);
     if(bot.gold < 1000) bot.gold = 50000; // ボットの資金補充（表示用）
   });
   // BONUS 強い役賞
@@ -2749,6 +2850,16 @@ function renderGold(){
 }
 function renderPlayers(){
   const row = $('playersRow'); row.innerHTML = '';
+  /* 自分＋ボット4人の全員がタップでプロフィールを開く（review66 本人指示）。
+     自分のアイコンは装備中のフレーム・写真・色をそのまま使い、数字はボットと同じ
+     「増えた分だけの累計」を出す（並びは自分が左端） */
+  const me = document.createElement('div'); me.className = 'pchip';
+  const myFrame = (S.equip.frame && DECO[S.equip.frame]) ? frameStageHTML(DECO[S.equip.frame].img, frameFaceHTML(S.profile.photo, S.profile.color, (S.profile.name || 'あ')[0])) : '';
+  me.innerHTML = '<div class="pava">' +
+    (myFrame || '<div class="face0" style="' + (S.profile.photo ? 'background-image:url(' + S.profile.photo + ');background-size:cover;background-position:center' : 'background:' + S.profile.color) + '">' + (S.profile.photo ? '' : (S.profile.name || 'あ')[0]) + '</div>') +
+    '<div class="pgain">' + fmtAmt(S.stats ? (S.stats.gainTotal || 0) : 0) + '</div></div>';
+  me.onclick = () => showPlayerProfile('me');
+  row.appendChild(me);
   S.bots.forEach((bot, i) => {
     const def = BOT_DEFS[i];
     const div = document.createElement('div'); div.className = 'pchip';
@@ -2759,8 +2870,77 @@ function renderPlayers(){
       (def.frame ? frameStageHTML(def.frame, frameFaceHTML(null, def.color, def.name[0]))
                  : '<div class="face0" style="background:' + def.color + '">' + def.name[0] + '</div>') +
       '<div class="pgain">' + fmtAmt(bot.gainTotal || 0) + '</div></div>';
+    div.onclick = () => showPlayerProfile(i);
     row.appendChild(div);
   });
+}
+/* プレイヤーのプロフィール（review66 本人指示）：盤面下のプレイヤー行のアイコンを
+   タップすると開く。必須項目は アイコン（フレーム装備時はフレーム付き）／名前／
+   最高所持ゴールド／1回での最高獲得ゴールド。自分のプロフィールでは装備中の
+   称号と名前プレートも一緒に見せる（設定のプロフィール欄と同じ見せ方）。
+   review67 で本人が採用した追加項目（総対局数／ベット的中率／連勝記録／
+   1番当たったゾーン／総ベット額／総勝ちゴールド／総負けゴールド）も全員分出す。
+   ボットの称号・名前プレートは BOT_DEFS の固定割り当て（表示用）を同じ見せ方で出す */
+function showPlayerProfile(who){
+  let frameKey = null, photo = null, color = '#888', letter = '?', maxGold = 0, maxWin = 0;
+  let titleHtml = '', nameHtml = '', pstats = null;
+  if(who === 'me'){
+    photo = S.profile.photo; color = S.profile.color; letter = (S.profile.name || 'あ')[0];
+    if(S.equip.frame && DECO[S.equip.frame]) frameKey = DECO[S.equip.frame].img;
+    maxGold = S.stats ? S.stats.maxGold : S.gold;
+    maxWin = S.stats ? (S.stats.maxWin || 0) : 0;
+    pstats = S.stats;
+    if(S.equip.title) titleHtml = '<div class="profMTitle">「' + S.equip.title + '」</div>';
+    const plId = Object.keys(DECO).find(id => DECO[id].type === 'plate' && DECO[id].val === S.equip.plate);
+    if(plId && DECO[plId].img && IMG[DECO[plId].img]){
+      nameHtml = '<div class="profMName"><span class="plateName' + (DECO[plId].pd ? ' plateDark' : '') + '" style="background-image:url(' + IMG[DECO[plId].img] + ');color:' + (DECO[plId].pc || '#E9CA91') + '">' + S.profile.name + '</span></div>';
+    } else {
+      nameHtml = '<div class="profMName">' + S.profile.name + '</div>';
+    }
+  } else {
+    const def = BOT_DEFS[who], bot = S.bots[who]; if(!def || !bot) return;
+    color = def.color; letter = def.name[0]; frameKey = def.frame;
+    maxGold = (typeof bot.maxGold === 'number') ? bot.maxGold : bot.gold;
+    maxWin = bot.maxWin || 0;
+    pstats = bot.pstats;
+    /* ボットの称号・名前プレートは BOT_DEFS の固定割り当てを表示用に出す（review67）。
+       見せ方は自分のプロフィールと同じ（称号は名前の上に「」付き、名前はプレート絵の上） */
+    if(def.title) titleHtml = '<div class="profMTitle">「' + def.title + '」</div>';
+    const bPlId = Object.keys(DECO).find(id => DECO[id].type === 'plate' && DECO[id].val === def.plate);
+    if(bPlId && DECO[bPlId].img && IMG[DECO[bPlId].img]){
+      nameHtml = '<div class="profMName"><span class="plateName' + (DECO[bPlId].pd ? ' plateDark' : '') + '" style="background-image:url(' + IMG[DECO[bPlId].img] + ');color:' + (DECO[bPlId].pc || '#E9CA91') + '">' + def.name + '</span></div>';
+    } else {
+      nameHtml = '<div class="profMName">' + def.name + '</div>';
+    }
+  }
+  let ava;
+  if(frameKey && FRAME_M[frameKey] && FRAME_MASK[frameKey]) ava = frameStageHTML(frameKey, frameFaceHTML(photo, color, letter));
+  else ava = '<div class="pfBig" style="' + (photo ? 'background-image:url(' + photo + ')' : 'background:' + color) + '">' + (photo ? '' : letter) + '</div>';
+  const ps = normPStats(pstats);
+  const rateTxt = ps.rounds > 0 ? (ps.hitRounds / ps.rounds * 100).toFixed(1) + '%' : 'まだなし';
+  const html = '<h2>プロフィール</h2><div class="framePrev"><div class="fpAva">' + ava + '</div>' + titleHtml + nameHtml +
+    '<div class="profStats">' +
+    '<div class="profStat"><span class="psLabel">最高所持ゴールド</span><span class="psVal">' + fmt(maxGold) + '</span></div>' +
+    '<div class="profStat"><span class="psLabel">1回での最高獲得ゴールド</span><span class="psVal">' + fmt(maxWin) + '</span></div>' +
+    '<div class="profStat"><span class="psLabel">総対局数</span><span class="psVal">' + fmt(ps.rounds) + '局</span></div>' +
+    '<div class="profStat"><span class="psLabel">ベット的中率</span><span class="psVal">' + rateTxt + '</span></div>' +
+    '<div class="profStat"><span class="psLabel">連勝記録</span><span class="psVal">' + fmt(ps.maxStreak) + '連勝</span></div>' +
+    '<div class="profStat col"><span class="psLabel">1番当たったゾーン</span><span class="psVal">' + topZoneText(ps) + '</span></div>' +
+    '<div class="profStat"><span class="psLabel">総ベット額</span><span class="psVal">' + fmt(ps.totalBet) + '</span></div>' +
+    '<div class="profStat"><span class="psLabel">総勝ちゴールド</span><span class="psVal">' + fmt(ps.winGold) + '</span></div>' +
+    '<div class="profStat"><span class="psLabel">総負けゴールド</span><span class="psVal">' + fmt(ps.loseGold) + '</span></div>' +
+    '</div></div>';
+  openModal(html);
+  /* フレームの絵がアイコン枠より大きくはみ出す分だけ上下に余白を確保する
+     （フレームプレビューと同じ処理。名前や統計に絵が被らないように） */
+  if(frameKey){
+    const fpEl = document.querySelector('.fpAva');
+    if(fpEl){
+      const L = 130 / frameEqD(frameKey), ov = Math.max(0, Math.ceil((L - 130) / 2));
+      fpEl.style.marginTop = ov + 'px';
+      fpEl.style.marginBottom = (ov + 4) + 'px';
+    }
+  }
 }
 const NEW_FX = ['bubbles','snow','petals','hearts','stars','feathers','golddust','rainbow','jackpot','aurora'];
 /* 追加WIN演出のパーティクル（小さく短い動きのみ。酔い対策で大きな動きは入れない） */
@@ -3794,7 +3974,7 @@ function showWinfxPreview(id){
   const d = DECO[id]; if(!d || d.type !== 'winfx') return;
   /* 見出しとデモ枠内タグに演出名を常時出す（review64: 開いた瞬間も再生中も、
      いま見ているのがどの演出か分かるように） */
-  const stage = '<div id="fxDemo"><div class="fxNameTag">' + d.name + '</div><div class="fxBoard" id="fxBoard"></div><div class="fxCap">実際の対局で勝ったとき、勝った側のキャラのまわりに出る演出です（プレビューは女王が勝った場面）</div></div><p style="margin-top:8px"><button class="claimBtn" onclick="startFxDemoLoop(\'' + d.val + '\')">演出を見る</button></p>';
+  const stage = '<div id="fxDemo"><div class="fxNameBar">' + d.name + '</div><div class="fxBoard" id="fxBoard"></div><div class="fxCap">実際の対局で勝ったとき、勝った側のキャラのまわりに出る演出です（プレビューは女王が勝った場面）</div></div><p style="margin-top:8px"><button class="claimBtn" onclick="startFxDemoLoop(\'' + d.val + '\')">演出を見る</button></p>';
   openModal('<h2>WIN演出 プレビュー「' + decoShortName(d) + '」</h2><div class="framePrev">' + stage + decoPrevFoot(id, 'resetWinfx', S.equip.winfx === 'default'));
   /* 開いた瞬間から自動で再生し、開いている間は穏やかに繰り返す（review61）。
      以前はボタン押下で1回・約2秒だけの再生で、実機では「見れない」と感じた */
