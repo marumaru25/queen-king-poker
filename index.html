@@ -141,9 +141,34 @@ body.cf-moon .face.front,body.cf-emerald .face.front,body.cf-royal .face.front{t
 @keyframes fxFallSpin{0%{transform:translateY(-6px) rotate(0deg);opacity:0}15%{opacity:1}to{transform:translateY(125px) rotate(320deg);opacity:0}}
 @keyframes fxTwinkle{0%{transform:scale(.4);opacity:0}30%{opacity:1}to{transform:scale(1.15) translateY(16px);opacity:0}}
 @keyframes fxAuroraMove{0%{transform:translateY(0) skewX(-8deg);opacity:0}30%{opacity:.9}to{transform:translateY(26px) skewX(8deg);opacity:0}}
-#fxDemo{position:relative;height:170px;overflow:hidden;background:rgba(0,0,0,.28);border-radius:10px;border:1px solid var(--panel-line)}
-#fxDemo .side{position:relative;height:100%}
-#fxDemo .charWrap{position:relative;height:100%}
+#fxDemo{position:relative;width:100%;overflow:hidden;background:rgba(0,0,0,.28);border-radius:10px;border:1px solid var(--panel-line);text-align:left}
+/* review65: プレビューは演出だけの枠ではなく、実際の対局盤面（#battle の複製）を
+   そのまま置く。背景は本編の盤面と同じ（テーマのフェルト＋アプリの地色）を
+   buildFxBoard が computed style から写す */
+#fxDemo .fxBoard{position:relative;padding:8px 4px 10px;background-size:cover;background-position:center}
+#fxDemo .fxBoard #battle{pointer-events:none}
+#fxDemo .fxCap{padding:7px 10px 9px;font-size:13px;line-height:1.5;color:#E9CA91;background:rgba(0,0,0,.38)}
+
+
+/* WIN演出デモ専用の見え方（review64）: 本編のコインはキャラ列(約96px幅)前提の
+   小さい絵・長い落下で、広いデモ枠では左下に固まってすぐ消えて見えた。
+   デモ内だけ絵を大きくし、フェードインして見える時間を長くする（本編は無変更） */
+
+/* 短命な粒子はデモ内だけ寿命をループ周期(2.35秒)に合わせて伸ばし、
+   見えない時間帯を作らない（review64追加: ハート1.5秒→2.25秒 等。本編は無変更） */
+
+
+
+
+@keyframes fallDemo{0%{transform:translateY(0) rotate(0deg);opacity:0}15%{opacity:1}70%{opacity:1}to{transform:translateY(46px) rotate(340deg);opacity:0}}
+/* デモ枠の左上に演出名タグを常時表示（review64: どこの演出か分かるように） */
+#fxDemo .fxNameTag{position:absolute;top:8px;left:8px;z-index:8;background:rgba(20,10,4,.72);border:1px solid rgba(230,179,77,.65);color:#FFD968;font-weight:bold;font-size:15px;line-height:1.3;padding:3px 10px;border-radius:999px;pointer-events:none}
+/* 称号タイル（review64）: 48px四方の箱に全文を詰めてはみ出していたため、横長バナーにする */
+.pzTile.titleTile{width:100%;height:34px;font-size:12px;letter-spacing:-.06em;white-space:nowrap;padding:2px 3px}
+/* 設定グリッドの称号（review64）: テキストだけの装飾なので行を横幅いっぱいにし、
+   長い称号が途中で折り返して崩れて見えるのを防ぐ */
+.decoItem.titleItem{grid-column:1/-1}
+.decoItem.titleItem .dnN{white-space:nowrap}
 /* ===== 上固定メニュー ===== */
 #topmenu{display:flex;flex:none;gap:6px;padding:2px 6px;background:rgba(0,0,0,.28);z-index:30}
 /* 「トレンド」は4文字で幅が必要。広めに取って隣のボタンとくっついて見えないようにする */
@@ -2946,7 +2971,7 @@ function pzDecoThumb(d){
   const ik = decoImg(d);
   if(ik) return '<img class="' + (d.type === 'cardset' ? 'cbThumb' : (d.type === 'plate' ? 'pzPlate' : (d.type === 'winfx' ? 'pzIcon' : ''))) + '" src="' + IMG[ik] + '" alt="">';
   if(d.type === 'theme'){ const fk = 'felt_' + d.val; if(IMG[fk]) return '<span class="pzSwatch themeSw tv-' + d.val + ' feltTile"><img class="feltThumb" src="' + IMG[fk] + '" alt=""></span>'; return '<span class="pzSwatch themeSw tv-' + d.val + '"></span>'; }
-  if(d.type === 'title') return '<span class="pzTile">「' + d.val + '」</span>';
+  if(d.type === 'title') return '<span class="pzTile titleTile">' + d.val + '</span>';
   if(d.type === 'winfx') return '<span class="pzTile fxGlyph">' + (FX_GLYPHS[d.val] || '✦') + '</span>';
   if(d.type === 'cardset') return '<span class="pzTile">絵<br>準備中</span>';
   return '<span class="pzTile">' + d.name.replace(/^[^・]*・/, '') + '</span>';
@@ -3612,6 +3637,7 @@ function renderSettings(){
     ids.forEach(id => {
       const d = DECO[id];
       const div = document.createElement('div'); div.className = 'decoItem';
+      if(type === 'title') div.classList.add('titleItem');
       const thumbKey = decoImg(d);
       let inner = (thumbKey ? '<img class="' + (d.type === 'cardset' ? 'cbThumb' : (d.type === 'plate' ? 'plThumb' : '')) + '" src="' + IMG[thumbKey] + '" alt="">' : (d.type === 'theme' && IMG['felt_' + d.val] ? '<img class="feltSetImg" src="' + IMG['felt_' + d.val] + '" alt="">' : '')) +
         '<div>' + decoNameHtml(d) + '</div><div class="rarity r' + d.rarity + '">' + RARITY_NAMES[d.rarity] + '</div>';
@@ -3766,26 +3792,59 @@ function showThemePreview(id){
 function resetTheme(){ S.equip.theme = 'default'; applyEquip(); renderSettings(); save(); closeModal(); }
 function showWinfxPreview(id){
   const d = DECO[id]; if(!d || d.type !== 'winfx') return;
-  const stage = '<div id="fxDemo"><div class="charWrap"></div></div><p style="margin-top:8px"><button class="claimBtn" onclick="startFxDemoLoop(\'' + d.val + '\')">演出を見る</button></p>';
-  openModal('<h2>WIN演出 プレビュー</h2><div class="framePrev">' + stage + decoPrevFoot(id, 'resetWinfx', S.equip.winfx === 'default'));
+  /* 見出しとデモ枠内タグに演出名を常時出す（review64: 開いた瞬間も再生中も、
+     いま見ているのがどの演出か分かるように） */
+  const stage = '<div id="fxDemo"><div class="fxNameTag">' + d.name + '</div><div class="fxBoard" id="fxBoard"></div><div class="fxCap">実際の対局で勝ったとき、勝った側のキャラのまわりに出る演出です（プレビューは女王が勝った場面）</div></div><p style="margin-top:8px"><button class="claimBtn" onclick="startFxDemoLoop(\'' + d.val + '\')">演出を見る</button></p>';
+  openModal('<h2>WIN演出 プレビュー「' + decoShortName(d) + '」</h2><div class="framePrev">' + stage + decoPrevFoot(id, 'resetWinfx', S.equip.winfx === 'default'));
   /* 開いた瞬間から自動で再生し、開いている間は穏やかに繰り返す（review61）。
      以前はボタン押下で1回・約2秒だけの再生で、実機では「見れない」と感じた */
+  buildFxBoard();
   startFxDemoLoop(d.val);
 }
+/* WIN演出プレビュー用に、実際の対局盤面（#battle）をそのまま複製して
+   「女王が勝った場面」の見た目にする（review65）。演出だけを切り出した
+   作り物の枠ではなく、本編の盤面・キャラ・カードごとの再現にして、
+   演出が盤面のどこに出るか見て分かるようにする。複製側の id は本編CSS
+   （#boardRow 等のIDセレクタ）に必要なので残す。本編の要素は文書順で
+   モーダルより先にあるため $('...') は常に本編側を指す */
+function buildFxBoard(){
+  const host = $('fxBoard'); if(!host) return;
+  const battle = $('battle'); if(!battle) return;
+  const clone = battle.cloneNode(true);
+  /* 複製時点で本編に出ていた粒子は、消去タイマーが本編側の要素にしか
+     紐づいていないため、複製側に残すと消えなくなる。除去しておく */
+  clone.querySelectorAll('.coin,.confetti,.spark,.fxp').forEach(e => e.remove());
+  const q = clone.querySelector('.side.queen'), k = clone.querySelector('.side.king');
+  if(q){ q.classList.add('winner'); q.classList.remove('dim'); }
+  if(k){ k.classList.add('dim'); k.classList.remove('winner'); }
+  /* 演出が出るのはショーダウンの瞬間なので、全カードを表向きにそろえる */
+  clone.querySelectorAll('.card').forEach(c => c.classList.add('flipped'));
+  const pm = clone.querySelector('#phaseMsg'); if(pm) pm.textContent = '女王 WIN';
+  const rl = clone.querySelector('#resultLine'); if(rl) rl.textContent = '';
+  const hq = clone.querySelector('#handQ'); if(hq && !hq.textContent.trim()) hq.textContent = 'ツーペア';
+  /* 盤面の背景（テーマのフェルト絵＋アプリの地色グラデーション）を本編と同じにする */
+  const layers = [];
+  const vm = $('view-main');
+  if(vm){ const f = getComputedStyle(vm).backgroundImage; if(f && f !== 'none') layers.push(f); }
+  const ap = $('app');
+  if(ap){ const g = getComputedStyle(ap).backgroundImage; if(g && g !== 'none') layers.push(g); }
+  if(layers.length) host.style.backgroundImage = layers.join(', ');
+  host.innerHTML = '';
+  host.appendChild(clone);
+}
 function runFxDemo(val){
-  const demo = $('fxDemo'); if(!demo) return;
-  demo.querySelectorAll('.side').forEach(s => s.remove());
-  const side = document.createElement('div'); side.className = 'side';
-  const wrap = demo.querySelector('.charWrap') || document.createElement('div');
-  wrap.className = 'charWrap'; wrap.innerHTML = '';
-  side.appendChild(wrap); demo.appendChild(side);
+  const host = $('fxBoard'); if(!host) return;
+  const side = host.querySelector('.side.queen'); if(!side) return;
+  /* 前回分の粒子だけ掃除する（キャラ・カード・盤面は残す） */
+  side.querySelectorAll('.coin,.confetti,.spark,.fxp').forEach(e => e.remove());
   const old = S.equip.winfx; S.equip.winfx = val;
   coinShower(side);
   S.equip.winfx = old;
 }
 /* WIN演出プレビューの繰り返し再生（review61）: 1回の再生は約2.3秒で終わるため、
-   プレビューを開いている間は 2.8秒周期で穏やかに再生し直す。激しい点滅や
-   高速ループはしない（画面酔い対策）。モーダルを開き直す／閉じると止まる */
+   プレビューを開いている間は穏やかに再生し直す。激しい点滅や
+   高速ループはしない（画面酔い対策）。モーダルを開き直す／閉じると止まる
+   （review64: 周期を粒子の寿命2.3秒に合わせ、枠が空に見える時間を作らない） */
 let fxDemoTimer = null;
 function stopFxDemo(){ if(fxDemoTimer){ clearInterval(fxDemoTimer); fxDemoTimer = null; } }
 function startFxDemoLoop(val){
@@ -3794,7 +3853,7 @@ function startFxDemoLoop(val){
   fxDemoTimer = setInterval(() => {
     if(!document.getElementById('fxDemo')){ stopFxDemo(); return; }
     runFxDemo(val);
-  }, 2800);
+  }, 2350);
 }
 function resetWinfx(){ S.equip.winfx = 'default'; applyEquip(); renderSettings(); save(); closeModal(); }
 function renderPresence(){
