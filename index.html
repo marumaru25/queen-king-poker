@@ -677,6 +677,23 @@ select{font-size:var(--fs-base);font-family:inherit;padding:9px;border-radius:8p
 #modalPanel ul{padding-left:20px}
 #modalClose{position:sticky;top:0;float:right;font-family:inherit;font-size:var(--fs-base);font-weight:bold;padding:8px 14px;border-radius:10px;
   border:2px solid #E6B34D;background:#8e2432;color:#fff;cursor:pointer;z-index:2}
+/* ===== 写真の編集（切り取り） review68 ===== */
+#cropOverlay{position:absolute;inset:0;background:rgba(0,0,0,.65);display:none;z-index:56}
+#cropOverlay.open{display:block}
+#cropPanel{position:absolute;left:0;right:0;bottom:0;max-height:94%;overflow-y:auto;overflow-x:hidden;
+  background:linear-gradient(180deg,#5a3d22,#3d2716);border-top:2px solid var(--gold);border-radius:var(--r-l) var(--r-l) 0 0;padding:var(--sp-lg) 14px 22px;
+  box-shadow:0 -8px 30px rgba(0,0,0,.45)}
+#cropPanel h2{font-size:19px;color:#FFD968;margin-bottom:8px}
+#cropStage{position:relative;width:min(78vw,300px);aspect-ratio:1/1;margin:8px auto 0;background:#111;
+  border-radius:12px;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#cropImg{position:absolute;left:0;top:0;z-index:1;max-width:none;-webkit-user-drag:none;user-select:none;pointer-events:none}
+#cropGuide{position:absolute;inset:0;z-index:3;border-radius:50%;border:2px solid rgba(255,217,104,.95);
+  box-shadow:0 0 0 999px rgba(0,0,0,.55);pointer-events:none}
+#cropZoomRow{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:var(--fs-base)}
+#cropZoomRow input[type=range]{flex:1;height:34px;accent-color:#E6B34D}
+#cropHint{font-size:var(--fs-base);line-height:1.5;margin-top:8px;color:#E9CA91}
+#cropBtns{display:flex;gap:10px;margin-top:12px}
+#cropBtns .claimBtn{flex:1;padding:12px 0}
 table.rank{width:100%;border-collapse:collapse;font-size:var(--fs-base)}
 table.rank td,table.rank th{padding:6px 4px;border-bottom:1px solid rgba(230,179,77,.4);text-align:left}
 table.rank .num{text-align:right}
@@ -1394,6 +1411,23 @@ table.rank .num{text-align:right}
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
   .side.winner .rays{animation:none}
 }
+/* 例外（review68）: WIN演出プレビューの中だけは「動きを減らす」設定でも粒子を
+   本来の長さで再生する。設定が有効だと粒子が生成されても .01ms で最終コマ
+   （透明）に飛び、プレビューが「再生されない」状態になっていたため。
+   本人が見たくて開くプレビュー限定で、本編盤面の演出には適用しない */
+@media (prefers-reduced-motion: reduce){
+  #fxDemo .fxBubble{animation:fxRise 1.6s ease-out forwards!important}
+  #fxDemo .fxSnow{animation:fxFallSway 1.9s linear forwards!important}
+  #fxDemo .fxPetal{animation:fxFallSpin 1.8s linear forwards!important}
+  #fxDemo .fxHeart{animation:fxRise 1.5s ease-out forwards!important}
+  #fxDemo .fxStar{animation:fxFallSpin 1.6s linear forwards!important}
+  #fxDemo .fxFeather{animation:fxFallSway 2s linear forwards!important}
+  #fxDemo .fxDust{animation:fxTwinkle 1.2s ease-out forwards!important}
+  #fxDemo .fxAurora{animation:fxAuroraMove 1.9s ease-in-out forwards!important}
+  #fxDemo .coin{animation:fall 1.4s linear forwards!important}
+  #fxDemo .confetti{animation:fall 1.4s linear forwards!important}
+  #fxDemo .spark{animation:burst .8s ease-out forwards!important}
+}
 #gachaResult{text-align:center}
 #gachaResult img.cap{width:150px}
 #gachaResult .rname{font-size:var(--fs-lg);font-weight:bold;color:#FFD968;margin-top:6px}
@@ -1650,6 +1684,25 @@ table.rank .num{text-align:right}
     <div id="modalPanel">
       <button id="modalClose">閉じる</button>
       <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <div id="cropOverlay">
+    <div id="cropPanel">
+      <h2>写真の編集</h2>
+      <div id="cropStage">
+        <img id="cropImg" alt="" draggable="false">
+        <div id="cropGuide"></div>
+      </div>
+      <div id="cropZoomRow">
+        <span>拡大</span>
+        <input type="range" id="cropZoom" min="100" max="300" step="1" value="100">
+      </div>
+      <p id="cropHint">ドラッグで位置を動かせます。ピンチでも拡大・縮小できます。丸の中がアイコンに入ります。</p>
+      <div id="cropBtns">
+        <button class="claimBtn" id="cropCancel" type="button">やめる</button>
+        <button class="claimBtn" id="cropOk" type="button">決定</button>
+      </div>
     </div>
   </div>
 
@@ -4029,6 +4082,14 @@ let fxDemoTimer = null;
 function stopFxDemo(){ if(fxDemoTimer){ clearInterval(fxDemoTimer); fxDemoTimer = null; } }
 function startFxDemoLoop(val){
   stopFxDemo();
+  /* 「演出を見る」を押したとき盤面がモーダルの表示範囲の外にあると、
+     再生していても目に入らないため、盤面が見える位置までスクロールする
+     （review68。開いた直後の自動再生では盤面が既に見えているので動かない） */
+  const demo = document.getElementById('fxDemo'), panel = $('modalPanel');
+  if(demo && panel){
+    const dr = demo.getBoundingClientRect(), pr = panel.getBoundingClientRect();
+    if(dr.top < pr.top || dr.bottom > pr.bottom) demo.scrollIntoView({block:'center'});
+  }
   runFxDemo(val);
   fxDemoTimer = setInterval(() => {
     if(!document.getElementById('fxDemo')){ stopFxDemo(); return; }
@@ -4075,6 +4136,64 @@ function modalCloseTap(){
     modalScrollRestore = savedListScroll;
     f();
   } else closeModal();
+}
+/* ================= 写真の編集（切り取り） =================
+   アップロードした写真を、その場で円形アイコンの見え方に合わせて
+   位置と拡大を調整してから設定する（review68）。決定で 512x512 に
+   切り取って保存し、セーブが肥大化しないようにする */
+let cropState = null;   // {img, url, s0, z, x, y, W}
+function openCropEditor(file){
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    $('cropImg').src = url;
+    $('cropOverlay').classList.add('open');
+    /* ステージ幅は表示後に確定するので、次のフレームで初期配置を計算する */
+    requestAnimationFrame(() => {
+      const W = $('cropStage').clientWidth;
+      if(!W){ closeCropEditor(); return; }
+      const s0 = Math.max(W / img.naturalWidth, W / img.naturalHeight);
+      cropState = {img: img, url: url, s0: s0, z: 1,
+        x: (W - img.naturalWidth * s0) / 2, y: (W - img.naturalHeight * s0) / 2, W: W};
+      $('cropZoom').value = 100;
+      layoutCropImg();
+    });
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); toast('画像を読み込めませんでした'); };
+  img.src = url;
+}
+function layoutCropImg(){
+  const cs = cropState; if(!cs) return;
+  const dw = cs.img.naturalWidth * cs.s0 * cs.z, dh = cs.img.naturalHeight * cs.s0 * cs.z;
+  cs.x = Math.min(0, Math.max(cs.W - dw, cs.x));
+  cs.y = Math.min(0, Math.max(cs.W - dh, cs.y));
+  const im = $('cropImg');
+  im.style.width = dw + 'px'; im.style.height = dh + 'px';
+  im.style.transform = 'translate(' + cs.x + 'px,' + cs.y + 'px)';
+}
+function cropZoomTo(z2, ax, ay){
+  const cs = cropState; if(!cs) return;
+  z2 = Math.min(3, Math.max(1, z2));
+  const s1 = cs.s0 * cs.z, s2 = cs.s0 * z2;
+  const ix = (ax - cs.x) / s1, iy = (ay - cs.y) / s1;
+  cs.x = ax - ix * s2; cs.y = ay - iy * s2; cs.z = z2;
+  $('cropZoom').value = Math.round(z2 * 100);
+  layoutCropImg();
+}
+function closeCropEditor(){
+  $('cropOverlay').classList.remove('open');
+  if(cropState){ URL.revokeObjectURL(cropState.url); cropState = null; }
+  $('cropImg').removeAttribute('src');
+}
+function applyCropEditor(){
+  const cs = cropState; if(!cs) return;
+  const out = 512, cv = document.createElement('canvas'); cv.width = out; cv.height = out;
+  const ctx = cv.getContext('2d');
+  const s = cs.s0 * cs.z;
+  ctx.drawImage(cs.img, -cs.x / s, -cs.y / s, cs.W / s, cs.W / s, 0, 0, out, out);
+  S.profile.photo = cv.toDataURL('image/jpeg', 0.85);
+  closeCropEditor();
+  renderSettings(); save(); toast('アイコン写真を設定しました');
 }
 function rankRows(profits, totals){
   const names = {player: S.profile.name + '（あなた）'};
@@ -4212,22 +4331,47 @@ function init(){
     const f = e.target.files && e.target.files[0];
     e.target.value = '';
     if(!f) return;
-    const rd = new FileReader();
-    rd.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const cv = document.createElement('canvas'); cv.width = 160; cv.height = 160;
-        const ctx = cv.getContext('2d');
-        const s = Math.min(img.width, img.height);
-        ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 160, 160);
-        S.profile.photo = cv.toDataURL('image/jpeg', 0.82);
-        renderSettings(); save(); toast('アイコン写真を設定しました');
-      };
-      img.src = rd.result;
-    };
-    rd.readAsDataURL(f);
+    /* そのまま入れず、編集画面（位置・拡大の調整）を挟む（review68） */
+    openCropEditor(f);
   });
   $('photoRemove').onclick = () => { S.profile.photo = null; renderSettings(); save(); };
+  /* 写真の編集: ドラッグで移動、2本指ピンチで拡大・縮小、スライダーでも拡大 */
+  const cStage = $('cropStage'), cPtrs = new Map();
+  let cPinchD = 0;
+  cStage.addEventListener('pointerdown', e => {
+    if(!cropState) return;
+    try{ cStage.setPointerCapture(e.pointerId); }catch(_){ }
+    cPtrs.set(e.pointerId, {x: e.clientX, y: e.clientY});
+    if(cPtrs.size === 2){ const v = [...cPtrs.values()]; cPinchD = Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y); }
+    e.preventDefault();
+  });
+  cStage.addEventListener('pointermove', e => {
+    if(!cropState || !cPtrs.has(e.pointerId)) return;
+    const prev = cPtrs.get(e.pointerId);
+    cPtrs.set(e.pointerId, {x: e.clientX, y: e.clientY});
+    if(cPtrs.size === 1){
+      cropState.x += e.clientX - prev.x; cropState.y += e.clientY - prev.y;
+      layoutCropImg();
+    } else if(cPtrs.size === 2){
+      const v = [...cPtrs.values()];
+      const d = Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y);
+      if(cPinchD > 0 && d > 0){
+        const r = cStage.getBoundingClientRect();
+        cropZoomTo(cropState.z * d / cPinchD, (v[0].x + v[1].x) / 2 - r.left, (v[0].y + v[1].y) / 2 - r.top);
+      }
+      cPinchD = d;
+    }
+    e.preventDefault();
+  });
+  const cPtrEnd = e => { cPtrs.delete(e.pointerId); if(cPtrs.size < 2) cPinchD = 0; };
+  cStage.addEventListener('pointerup', cPtrEnd);
+  cStage.addEventListener('pointercancel', cPtrEnd);
+  $('cropZoom').addEventListener('input', e => {
+    if(!cropState) return;
+    cropZoomTo(e.target.value / 100, cropState.W / 2, cropState.W / 2);
+  });
+  $('cropOk').onclick = applyCropEditor;
+  $('cropCancel').onclick = closeCropEditor;
   $('nameInput').addEventListener('change', () => { S.profile.name = $('nameInput').value.trim() || 'あなた'; renderSettings(); save(); });
   applyEquip();
   renderGold(); renderTickets(); renderMissions(); renderSettings(); renderNoShow(); renderDots();
