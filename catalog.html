@@ -31,29 +31,33 @@ h1{font-size:19px;margin:0;color:#ffd977;letter-spacing:.04em;white-space:nowrap
 #wrap{max-width:430px;margin:0 auto;padding:0 10px}
 #typeSummary{font-size:16px;background:#33200f;border:1px solid #8a6428;border-radius:10px;padding:8px 10px;margin:12px 0 2px}
 .r0{color:#cfd4d8}.r1{color:#7ec3ff}.r2{color:#c99aff}.r3{color:#ff9d5c}.r4{color:#ffe14d}
-.card{background:#2b1a0e;border:1.5px solid #6e4d1f;border-radius:14px;padding:12px 10px;margin-top:12px}
+#list{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.card{background:#2b1a0e;border:1.5px solid #6e4d1f;border-radius:12px;padding:10px 8px;text-align:center}
+.card.wide{grid-column:1/-1}
 .card.changed{border-color:#e9b64f;box-shadow:0 0 0 1px #e9b64f inset}
-.imgArea{position:relative;background:#201105;border-radius:10px;min-height:120px;display:flex;align-items:center;justify-content:center;gap:8px;padding:14px 8px;cursor:pointer;flex-wrap:wrap}
-.imgArea img{border-radius:6px}
-.imgArea.frame img{height:min(72vw,290px);max-width:92%;object-fit:contain}
-.imgArea.cardset img{height:min(64vw,270px);max-width:47%;object-fit:contain}
-.imgArea.chip img{height:56px;max-width:31%;object-fit:contain}
-.imgArea.plate img{width:100%}
-.imgArea.theme img{height:min(86vw,330px);max-width:100%;object-fit:contain}
-.imgArea.winfx img{height:180px;max-width:92%;object-fit:contain}
-.titleText{font-size:27px;font-weight:bold;color:#ffe9a8;text-align:center;padding:20px 6px}
-.noimg{font-size:16px;color:#caa96a;padding:34px 0}
-.hint{position:absolute;left:8px;bottom:8px;font-size:13px;background:rgba(0,0,0,.62);color:#ffe9a8;border-radius:999px;padding:4px 10px;pointer-events:none}
-.zoomBtn{position:absolute;right:8px;bottom:8px;width:46px;height:46px;border-radius:50%;border:1.5px solid #8a6428;background:rgba(20,10,2,.78);color:#ffd977;font-size:20px;cursor:pointer;line-height:1}
-.name{font-size:18px;font-weight:bold;margin:10px 0 2px;word-break:break-all}
+.imgArea{position:relative;display:flex;justify-content:center;align-items:flex-end;gap:6px;min-height:96px;flex-wrap:wrap}
+.imgArea.chip{min-height:44px;align-items:center}
+.imgArea img{max-width:100%;border-radius:6px}
+.imgArea.frame img{height:110px;width:110px;object-fit:contain}
+.imgArea.cardset img{height:104px;max-width:48%;object-fit:contain}
+.imgArea.chip img{height:30px;max-width:31%;object-fit:contain}
+.imgArea.plate img{width:92%}
+.imgArea.theme img{height:120px;object-fit:contain}
+.imgArea.winfx img{height:84px;width:84px;object-fit:contain}
+.titleText{font-size:19px;font-weight:bold;color:#ffe9a8;min-height:96px;display:flex;align-items:center;justify-content:center;padding:0 4px}
+.noimg{font-size:16px;color:#caa96a;min-height:96px;display:flex;align-items:center;justify-content:center}
+.zoomBtn{position:absolute;right:4px;bottom:4px;width:46px;height:46px;border-radius:50%;border:1.5px solid #8a6428;background:rgba(20,10,2,.78);color:#ffd977;font-size:20px;cursor:pointer;line-height:1}
+.name{font-size:16px;font-weight:bold;margin:8px 0 2px;word-break:break-all}
 .chgBadge{display:none;font-size:13px;background:#e9b64f;color:#2b170b;border-radius:999px;padding:2px 9px;font-weight:bold;margin-left:8px;vertical-align:2px}
-.cur{font-size:16px;margin:0 0 10px}
-.cur b{font-size:19px}
-/* ===== レア度ボタン（大きく） ===== */
-.rbtns{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
-.rbtns button{height:54px;font-size:17px;border-radius:10px;border:2px solid #6e4d1f;background:#1c0f08;color:#f5e7c8;cursor:pointer;padding:0 2px;white-space:nowrap}
-.rbtns button:nth-child(1),.rbtns button:nth-child(2),.rbtns button:nth-child(3){grid-column:span 2}
-.rbtns button:nth-child(4),.rbtns button:nth-child(5){grid-column:span 3}
+.cur{font-size:16px;margin:0 0 8px}
+.cur b{font-size:17px}
+/* ===== レア度ボタン（大きく・高さ54px維持） ===== */
+.rbtns{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.rbtns button{height:54px;font-size:16px;border-radius:10px;border:2px solid #6e4d1f;background:#1c0f08;color:#f5e7c8;cursor:pointer;padding:2px 4px;white-space:normal;line-height:1.2;display:flex;align-items:center;justify-content:center;text-align:center}
+.rbtns button:last-child{grid-column:1/-1}
+.card.wide .rbtns,#lbBtns{grid-template-columns:repeat(6,1fr)}
+.card.wide .rbtns button:nth-child(1),.card.wide .rbtns button:nth-child(2),.card.wide .rbtns button:nth-child(3),#lbBtns button:nth-child(1),#lbBtns button:nth-child(2),#lbBtns button:nth-child(3){grid-column:span 2}
+.card.wide .rbtns button:nth-child(4),.card.wide .rbtns button:nth-child(5),#lbBtns button:nth-child(4),#lbBtns button:nth-child(5){grid-column:span 3}
 .rbtns button:active{transform:scale(.97)}
 .rbtns button.sel0{background:#4a4f52;border-color:#cfd4d8;color:#fff;font-weight:bold}
 .rbtns button.sel1{background:#174a7d;border-color:#7ec3ff;color:#fff;font-weight:bold}
@@ -93,7 +97,7 @@ footer{font-size:16px;color:#caa96a;text-align:center;margin-top:26px}
 <div id="progressText"></div>
 </div>
 <div id="progressBar"><div id="progressFill"></div></div>
-<p class="howto">種類ごとに分けたよ。絵をタップしても、ボタンでもレア度を変えられます。決めたら下のボタンで結果をコピーして、まるに貼ってください。</p>
+<p class="howto">種類ごとに分けたよ。ボタンでレア度を変えられます。🔍で絵を大きく見られます。決めたら下のボタンで結果をコピーして、まるに貼ってください。</p>
 <nav id="tabs"></nav>
 </div>
 </header>
@@ -185,11 +189,10 @@ const list = document.getElementById("list");
 list.innerHTML = "";
 for(const it of ITEMS.filter(x=>x.type===activeType)){
 const card = document.createElement("div");
-card.className = "card";
+card.className = "card" + ((it.type === "plate" || it.type === "title") ? " wide" : "");
 card._item = it;
 card.innerHTML =
-'<div class="imgArea '+it.type+'" data-cycle="'+it.id+'">' + imgsHTML(it) +
-'<span class="hint">タップでレア度変更</span>' +
+'<div class="imgArea '+it.type+'">' + imgsHTML(it) +
 (it.imgs.length? '<button type="button" class="zoomBtn" data-zoom="'+it.id+'" aria-label="大きく見る">🔍</button>': '') +
 '</div>' +
 '<div class="name">'+it.name+'<span class="chgBadge">変更済み</span></div>' +
@@ -242,8 +245,6 @@ const rb = e.target.closest(".rb");
 if(rb){ setRarity(rb.dataset.id, +rb.dataset.r); return;}
 const tb = e.target.closest(".tabBtn");
 if(tb){ activeType = tb.dataset.type; renderList(); window.scrollTo(0,0); return;}
-const ia = e.target.closest("[data-cycle]");
-if(ia){ const id = ia.dataset.cycle; setRarity(id, (cur(id)+1) % RARITY.length); return;}
 if(e.target.id === "lightbox") closeLB();
 });
 document.getElementById("lbClose").addEventListener("click", closeLB);
