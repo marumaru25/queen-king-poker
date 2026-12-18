@@ -1670,7 +1670,7 @@ table.rank .num{text-align:right}
       <div class="setCard">
         <h3>コード入力</h3>
         <div style="display:flex;gap:8px;align-items:center">
-          <input type="text" id="codeInput" autocomplete="off" autocapitalize="characters" maxlength="4" placeholder="4文字のコード" style="flex:1;min-width:0;letter-spacing:.35em;text-transform:uppercase">
+          <input type="text" id="codeInput" autocomplete="off" autocapitalize="characters" maxlength="20" placeholder="コードを入力" style="flex:1;min-width:0;letter-spacing:.35em;text-transform:uppercase">
           <button class="claimBtn" id="codeBtn" type="button">受け取る</button>
         </div>
         <p id="codeMsg" style="margin-top:8px;min-height:24px;font-weight:bold"></p>
@@ -2045,6 +2045,7 @@ function defaultState(){
     daily: {date: todayStr(), profits: {player:0, bot0:0, bot1:0, bot2:0, bot3:0}, missions: {}, winStreak: 0, betTotal: 0, winZoneHits: 0},
     perm: {counts: {}, claimed: {}},   // 常設ミッションの累計カウントと受取済み
     usedCodes: [],            // 隠しコード報酬で使用済みのコード（同じコードは1回だけ使える）
+    rescue: {date: todayStr(), count: 0},  // 特別コード（あにゃさま〜・review69）の当日使用回数。日付が変われば0に戻る
     live: null                // 対局中の保存（再読み込み時にその局を精算まで進めるため。精算後は null）
   };
 }
@@ -2100,6 +2101,8 @@ function load(){
     if(S.equip.cardset !== 'default' && !Object.keys(DECO).some(id => DECO[id].type === 'cardset' && DECO[id].val === S.equip.cardset)) S.equip.cardset = 'default';
     // 隠しコード報酬の使用済みリスト（旧セーブには無いので用意する）
     if(!Array.isArray(S.usedCodes)) S.usedCodes = [];
+    // 特別コード（review69）の当日使用回数（旧セーブには無いので用意する）
+    if(!S.rescue || typeof S.rescue !== 'object' || typeof S.rescue.count !== 'number' || typeof S.rescue.date !== 'string') S.rescue = {date: todayStr(), count: 0};
   }catch(e){}
 }
 function fmt(n){ return Math.floor(n).toLocaleString('ja-JP'); }
@@ -3728,9 +3731,22 @@ const SECRET_CODES = {
   'UNYW': true
 };
 const CODE_REWARD_AMOUNTS = [1000, 2000, 3000];
+/* 特別コード（review69・本人仕様）：日本語フレーズそのものがコード。
+   所持ゴールドが50未満のときだけ使えて300ゴールドもらえる。1日10回まで。
+   既存の4文字コード（1コード1回・ランダム付与）とは別枠の仕組みで、
+   使用回数は S.rescue（日付＋回数）に記録し、日付が変わればリセットされる */
+const RESCUE_CODE = 'あにゃさまたすけてください';
+const RESCUE_AMOUNT = 300;
+const RESCUE_GOLD_LIMIT = 50;
+const RESCUE_DAILY_LIMIT = 10;
 function redeemCode(){
   const inp = $('codeInput'), msg = $('codeMsg');
   const show = (text, color) => { msg.textContent = text; msg.style.color = color || ''; };
+  /* 特別コード（日本語フレーズ）の照合を4文字コードより先に行う。
+     NFKC正規化（半角カナ→全角など）＋空白（全角スペース含む）をすべて取り除いて比べ、
+     入力方法の揺れで使えない事故が起きないようにする */
+  const jp = (inp.value || '').normalize('NFKC').replace(/[\s　]+/g, '');
+  if(jp === RESCUE_CODE){ redeemRescueCode(show, inp); return; }
   const code = (inp.value || '').trim().toUpperCase();
   if(!/^[A-Z0-9]{4}$/.test(code)){ show('4文字のコードを入力してください', '#ff9d9d'); return; }
   if(S.usedCodes.includes(code)){ show('使用済みです', '#ff9d9d'); return; }
@@ -3741,6 +3757,20 @@ function redeemCode(){
   inp.value = '';
   show(fmt(amt) + 'ゴールド もらえた！', '#8effa1');
   toast(fmt(amt) + 'ゴールド もらえた！');
+  renderGold(); save();
+}
+/* 特別コードの受け取り（review69）：所持ゴールド50未満のときだけ・1日10回まで */
+function redeemRescueCode(show, inp){
+  if(S.gold >= RESCUE_GOLD_LIMIT){ show('所持ゴールドが50未満のときだけ使えます', '#ff9d9d'); return; }
+  const today = todayStr();
+  if(!S.rescue || S.rescue.date !== today) S.rescue = {date: today, count: 0};
+  if(S.rescue.count >= RESCUE_DAILY_LIMIT){ show('今日はもう10回使いました（1日10回まで）', '#ff9d9d'); return; }
+  S.rescue.count++;
+  S.gold += RESCUE_AMOUNT;
+  inp.value = '';
+  const left = RESCUE_DAILY_LIMIT - S.rescue.count;
+  show(fmt(RESCUE_AMOUNT) + 'ゴールド もらえた！（今日はあと' + left + '回使えるよ）', '#8effa1');
+  toast(fmt(RESCUE_AMOUNT) + 'ゴールド もらえた！');
   renderGold(); save();
 }
 
@@ -4309,6 +4339,12 @@ function init(){
   $('salaryBtn2').onclick = claimSalary;
   $('codeBtn').onclick = redeemCode;
   $('codeInput').addEventListener('keydown', e => { if(e.key === 'Enter') redeemCode(); });
+  /* 日本語フレーズを打つときは、4文字コード用の字間・大文字化スタイルを外して読みやすくする */
+  $('codeInput').addEventListener('input', e => {
+    const jp = /[^\x00-\x7F]/.test(e.target.value);
+    e.target.style.letterSpacing = jp ? 'normal' : '.35em';
+    e.target.style.textTransform = jp ? 'none' : 'uppercase';
+  });
   setupGachaMachine();
   $('gPrevBtn').onclick = () => switchGachaBox(-1);
   $('gNextBtn').onclick = () => switchGachaBox(1);
