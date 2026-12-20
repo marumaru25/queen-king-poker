@@ -3124,7 +3124,7 @@ function mpSaveState(){
 
 /* ---- 同期トランスポート（Firebase / 検証用ローカル中継 / オフライン） ---- */
 const MP = {
-  mode: 'off', offset: 0, granted: false, others: {}, rankings: {}, syncedRound: 0,
+  mode: 'off', offset: 0, granted: false, others: {}, rankings: {}, bettors: {}, syncedRound: 0,
   _probed: false, _lastProbeAt: 0, _probing: false,
   offsetKnown: false, clockReady: false, storageOk: true, saveLost: false, _visit: null, _fbRetryAt: 0, _watching: false,
   clientId: null, _grantDone: false, _fb: null, _fbRoundOff: null, _ws: null, _store: {},
@@ -3459,6 +3459,8 @@ function mpOnRoundBets(n, all){
     if(cid === MP.clientId) return;
     const z = (all[cid] && all[cid].z) || {};
     Object.keys(others).forEach(k => others[k] += (z[k] || 0));
+    /* 設定「今賭けている人」用：ベットした実プレイヤーの検出時刻を記録する（review118） */
+    if(Object.keys(z).some(k => (z[k] || 0) > 0)) MP.bettors[cid] = MP.serverNow();
   });
   G.bets.others = others;
   /* 再読み込み等で自分のベットが DB にだけある場合は、残高を再び引かずに復元する */
@@ -6292,6 +6294,12 @@ function renderPresence(){
   const now = Date.now();
   const items = [];
   if(now - S.lastBetAt < 5 * 60 * 1000 && S.lastBetAt > 0) items.push({name: S.profile.name + '（あなた）', color: S.profile.color, photo: S.profile.photo, me: true});
+  /* 直近5分以内にベットしたオンラインの実プレイヤーも出す（review118） */
+  const snow = MP.serverNow();
+  MP.othersList().forEach(o => {
+    if(MP.bettors[o.cid] && snow - MP.bettors[o.cid] < 5 * 60 * 1000)
+      items.push({name: o.name || 'プレイヤー', color: o.color || '#888888', photo: o.photo || null, me: false});
+  });
   /* みんな版はボットなし（review111）：参加者表示は実プレイヤーだけ */
   if(!items.length) list.innerHTML = '<p>誰もいません</p>';
   items.forEach(it => {
@@ -6449,10 +6457,10 @@ function showModal(kind){
       '<p style="margin-top:7px">配当は「賭けた分 × 倍率」が戻ります。当たったゾーンには払戻額が出て、合計は所持欄に結果表示の間だけ出ます。</p>' +
       '<div class="ruleRow"><img src="' + IMG.crown + '" alt="王冠"><div><h3>王冠マーク</h3><p>公開で成立したゾーンには王冠マークが出ます。自分が賭けて当てたかどうかは関係ありません。タイのときは、タイ＋成立したホールカード系＋タイになった役のセルに出ます。</p></div></div>' +
       '<div class="ruleRow"><div class="ruleDots"><span class="dotDemo hit">✓</span><span class="dotDemo miss">✗</span></div><div><h3>結果ドット</h3><p>各ゾーンの下の丸は過去の結果（右が最新）。緑の✓＝出た、赤の✗＝出なかった。50局連続で出ていないゾーンは「○局なし」表示になります。</p></div></div>' +
-      '<div class="ruleRow"><img src="' + IMG.tgold + '" alt="ガチャ券"><div><h3>BONUS・時給・ガチャ</h3><p>BONUSには、強い役賞（勝者に10,000以上賭けてフォーカード以上でプールを山分け）と、毎日の純利益TOP3賞があります。時給は6時間ごとに受け取り式。ガチャ券はログイン・ミッション・ランキング入賞でもらえます。</p></div></div>');
+      '<div class="ruleRow"><img src="' + IMG.tgold + '" alt="ガチャ券"><div><h3>BONUS・時給・ガチャ</h3><p>BONUSには、強い役賞（勝者に10,000以上賭けてフォーカード以上でプールから賞金）と、毎日の純利益TOP3賞があります。時給は6時間ごとに受け取り式。ガチャ券はログイン・ミッション・ランキング入賞でもらえます。</p></div></div>');
   } else if(kind === 'bonus'){
-    openModal('<h2>BONUS</h2><p>プール <b>' + fmt(S.pool) + '</b></p><p>全ベットの1%が貯まります。</p>' +
-      '<h3>強い役賞（その場で決算）</h3><p>勝者に10,000以上賭けていて、勝者の役が…</p><ul><li>ロイヤルフラッシュ：プールの20%</li><li>ストレートフラッシュ：プールの10%</li><li>フォーカード：プールの5%</li></ul><p>条件を満たした人たちで、賭けた額の割合に応じて分けます。</p>' +
+    openModal('<h2>BONUS</h2><p>プール <b>' + fmt(S.pool) + '</b></p><p>あなたのベットの1%が貯まります。</p>' +
+      '<h3>強い役賞（その場で決算）</h3><p>勝者に10,000以上賭けていて、勝者の役が…</p><ul><li>ロイヤルフラッシュ：プールの20%</li><li>ストレートフラッシュ：プールの10%</li><li>フォーカード：プールの5%</li></ul><p>条件を満たすと、プールのその割合がもらえます。</p>' +
       '<h3>純利益TOP3賞（毎日24時決算）</h3><p>その日の純利益TOP3がプールの20%を、純利益の割合に応じて分けます。入賞すると券ももらえます（1位プレミアム券、2位装飾券、3位ゴールド券×2）。</p>');
   }
 }
