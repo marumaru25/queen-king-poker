@@ -2930,11 +2930,17 @@ function load(){
     if(!S.testPlay || typeof S.testPlay !== 'object' || typeof S.testPlay.last !== 'number') S.testPlay = {last: 0};  // 【テスト用・review113】
   }catch(e){}
 }
-/* 100万以上の金額はM表記にする（review121・金額表示の全箇所共通）。
-   小数1桁までで、末尾が .0 なら整数のみ（1,000,000→「1M」、1,300,000→「1.3M」、12,500,000→「12.5M」）。
-   100万未満は従来どおり全桁表記 */
+/* 100万以上の金額はM表記、10億以上の金額はB表記にする（review121・review122・金額表示の全箇所共通。
+   ただしBONUSプールの残高だけは fmtPool で常時全桁表示）。
+   小数1桁までで、末尾が .0 なら整数のみ（1,000,000→「1M」、1,300,000→「1.3M」、12,500,000→「12.5M」、
+   1,000,000,000→「1B」、2,500,000,000→「2.5B」）。100万未満は従来どおり全桁表記 */
 function fmtMil(v){
-  const m = Math.sign(v) * Math.round(Math.abs(v) / 100000) / 10;
+  const a = Math.abs(v);
+  if(a >= 1000000000){
+    const b = Math.sign(v) * Math.round(a / 100000000) / 10;
+    return (Number.isInteger(b) ? b : b.toFixed(1)) + 'B';
+  }
+  const m = Math.sign(v) * Math.round(a / 100000) / 10;
   return (Number.isInteger(m) ? m : m.toFixed(1)) + 'M';
 }
 function fmt(n){
@@ -2944,10 +2950,12 @@ function fmt(n){
 }
 /* 回数・連勝など「金額でない数」専用（M表記にせず、常に従来どおり全桁で出す） */
 function fmtCnt(n){ return Math.floor(n).toLocaleString('ja-JP'); }
+/* BONUSプールの残高専用（review122：プールだけはK/M/B表記を使わず、常時全桁表示にする） */
+function fmtPool(n){ return Math.floor(n).toLocaleString('ja-JP'); }
 /* 大きな金額は原作準拠のK表記で圧縮し、狭いセルでも金額同士が重ならないようにする。
    10,000以上が対象（10,000〜99,999は小数1桁まで、100,000以上は整数K）。ゾーン内の自分の額・合計と
    他プレイヤーの金額・自分のベット合計に使う（所持ゴールドやプールは従来どおりフル表記）。
-   ただし100万以上は review121 で fmt と共通のM表記にする */
+   ただし100万以上は review121 で fmt と共通のM表記、10億以上は review122 でB表記にする */
 function fmtAmt(n){
   const v = Math.floor(n), a = Math.abs(v);
   if(a >= 1000000) return fmtMil(v);
@@ -4574,7 +4582,7 @@ function cancelGoldFlash(){
 }
 function renderGold(){
   if(goldPayActive){
-    $('poolDisp').textContent = fmt(S.pool);
+    $('poolDisp').textContent = fmtPool(S.pool);
     renderSalary();
     return;
   }
@@ -4594,7 +4602,7 @@ function renderGold(){
     };
     goldTween = requestAnimationFrame(step);
   }
-  $('poolDisp').textContent = fmt(S.pool);
+  $('poolDisp').textContent = fmtPool(S.pool);
   renderSalary();
 }
 function renderPlayers(){
@@ -6655,7 +6663,7 @@ function showModal(kind){
       '<div class="ruleRow"><div class="ruleDots"><span class="dotDemo hit">✓</span><span class="dotDemo miss">✗</span></div><div><h3>結果ドット</h3><p>各ゾーンの下の丸は過去の結果（右が最新）。緑の✓＝出た、赤の✗＝出なかった。50局連続で出ていないゾーンは「○局なし」表示になります。</p></div></div>' +
       '<div class="ruleRow"><img src="' + IMG.tgold + '" alt="ガチャ券"><div><h3>BONUS・時給・ガチャ</h3><p>BONUSには、強い役賞（勝者に10,000以上賭けてフォーカード以上でプールから賞金）と、毎日の純利益TOP3賞があります。時給は6時間ごとに受け取り式。ガチャ券はログイン・ミッション・ランキング入賞でもらえます。</p></div></div>');
   } else if(kind === 'bonus'){
-    openModal('<h2>BONUS</h2><p>プール <b>' + fmt(S.pool) + '</b></p><p>あなたのベットの1%が貯まります。</p>' +
+    openModal('<h2>BONUS</h2><p>プール <b>' + fmtPool(S.pool) + '</b></p><p>あなたのベットの1%が貯まります。</p>' +
       '<h3>強い役賞（その場で決算）</h3><p>勝者に10,000以上賭けていて、勝者の役が…</p><ul><li>ロイヤルフラッシュ：プールの20%</li><li>ストレートフラッシュ：プールの10%</li><li>フォーカード：プールの5%</li></ul><p>条件を満たすと、プールのその割合がもらえます。</p>' +
       '<h3>純利益TOP3賞（毎日24時決算）</h3><p>その日の純利益TOP3がプールの20%を、純利益の割合に応じて分けます。入賞すると券ももらえます（1位プレミアム券、2位装飾券、3位ゴールド券×2）。</p>');
   }
