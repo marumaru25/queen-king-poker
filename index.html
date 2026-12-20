@@ -3734,9 +3734,10 @@ function mpRoundOutcome(n){
   mpOutcomeCache.set(n, o);
   return o;
 }
-/* 手役ゾーン z がその局で「成立」したか（ドットとノーショー数で共用。配当の判定とは別物） */
+/* 手役ゾーン z がその局で「成立」したか（ドットとノーショー数で共用。配当の判定とは別物）。
+   review116：タイの局ではタイになった役のゾーンが「優勝者の手役」として成立する（zoneHit と同じ扱い） */
 function handHitFor(o, z){
-  return o.winner !== 'T' && o.winZone === z;
+  return o.winZone === z;
 }
 let dotsSyncedKey = '';
 function syncDots(){
@@ -3819,7 +3820,9 @@ function zoneHit(z, winner, hits, winZone){
   if(z==='kw') return winner==='K';
   if(z==='tie') return winner==='T';
   if(hits[z] !== undefined) return hits[z];
-  return winner !== 'T' && winZone === z;
+  /* review116（2026-12-20 本人決定）：タイ時はタイになった役のゾーンも的中。
+     winZone はタイの局ではタイになった役のゾーンを指す */
+  return winZone === z;
 }
 /* 1ゾーン分の払戻（賭けた分×倍率）。賭けていない・外れたゾーンは0 */
 function zonePayoutOf(bets, z, winner, hits, winZone){
@@ -3888,12 +3891,12 @@ function showdown(){
   fitText($('handQ')); fitText($('handK'));
   // ゾーン的中表示
   ['qw','tie','kw'].forEach(z => { if((z==='qw'&&winner==='Q')||(z==='tie'&&winner==='T')||(z==='kw'&&winner==='K')) markHit(z); });
-  if(winner !== 'T') markHit(winZone);
-  /* タイのときの手役パネル：両者が作った役（同点になった役）のセルにだけ王冠を出す
+  markHit(winZone);
+  /* タイのときの手役パネル：両者が作った役（同点になった役）のセルに王冠を出す
      （2026-12-16 本人再訂正。「タイは全ゾーンに王冠」は同日中に撤回）。
-     配当仕様は変更しない（タイ時はタイx20のみ的中・手役ゾーンは配当なし）。
-     王冠は表示だけなので、的中ハイライト（.hit）は付けない */
-  if(winner === 'T') addCrown(handZoneOf(qScore));
+     review116（2026-12-20 本人決定）で配当ルール変更：タイになった役のゾーンは
+     的中（配当あり）になったため、タイ時も上の markHit(winZone) で的中ハイライト
+     （.hit）と王冠の両方が付く（winZone はタイになった役のゾーン） */
   /* 結果履歴ドットも王冠と同じ瞬間に更新する（2026-12-16 本人指示）：
      勝敗・手役の最新ドット（✓／✗）と連続未的中数を、上の markHit と同時に反映する */
   pushWinHandDots(winner, winZone, winScore);
@@ -6263,7 +6266,7 @@ function showModal(kind){
       '<h3>ベットゾーンと倍率</h3>' +
       '<p>勝敗</p><div class="zoneChips"><span class="zchip">女王 WIN <b>x2</b></span><span class="zchip">タイ <b>x20</b></span><span class="zchip">王 WIN <b>x2</b></span></div>' +
       '<p style="margin-top:7px">女王・王のカード（どちらかの手札2枚で判定）</p><div class="zoneChips"><span class="zchip">スーテッド・コネクター・スーコネ <b>x1.66</b></span><span class="zchip">ペア <b>x8.5</b></span><span class="zchip">AA <b>x100</b></span></div>' +
-      '<p style="margin-top:7px">優勝者の手役（勝った側の役で判定。タイのときは全部はずれ）</p><div class="zoneChips"><span class="zchip">ハイカード・ワンペア <b>x2.2</b></span><span class="zchip">ツーペア <b>x3.1</b></span><span class="zchip">スリーカード・ストレート・フラッシュ <b>x4.7</b></span><span class="zchip">フルハウス <b>x20</b></span><span class="zchip">フォーカード以上 <b>x248</b></span></div>' +
+      '<p style="margin-top:7px">優勝者の手役（勝った側の役で判定。タイのときは、タイになった役が的中）</p><div class="zoneChips"><span class="zchip">ハイカード・ワンペア <b>x2.2</b></span><span class="zchip">ツーペア <b>x3.1</b></span><span class="zchip">スリーカード・ストレート・フラッシュ <b>x4.7</b></span><span class="zchip">フルハウス <b>x20</b></span><span class="zchip">フォーカード以上 <b>x248</b></span></div>' +
       '<p style="margin-top:7px">配当は「賭けた分 × 倍率」が戻ります。当たったゾーンには払戻額が出て、合計は所持欄に結果表示の間だけ出ます。</p>' +
       '<div class="ruleRow"><img src="' + IMG.crown + '" alt="王冠"><div><h3>王冠マーク</h3><p>公開で成立したゾーンには王冠マークが出ます。自分が賭けて当てたかどうかは関係ありません。タイのときは、タイ＋成立したホールカード系＋タイになった役のセルに出ます。</p></div></div>' +
       '<div class="ruleRow"><div class="ruleDots"><span class="dotDemo hit">✓</span><span class="dotDemo miss">✗</span></div><div><h3>結果ドット</h3><p>各ゾーンの下の丸は過去の結果（右が最新）。緑の✓＝出た、赤の✗＝出なかった。50局連続で出ていないゾーンは「○局なし」表示になります。</p></div></div>' +
