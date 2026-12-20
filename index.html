@@ -917,11 +917,16 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
    ハンドルを回す→カプセルが落ちて取り出し口に出る→タップで開いて中身が出る */
 /* マシン本体・カプセル演出はガチャ画面（#view-gacha）内の .gMachine を使う。
    旧オーバーレイ #gachaStage は廃止し、同一画面の流れに統合した（2026-12-17） */
-.gMachine.rumble .gMachineImg{animation:machineRumble .24s ease-in-out 5}
-@keyframes machineRumble{0%,100%{transform:translateY(0) rotate(0deg)}25%{transform:translateY(.7px) rotate(.16deg)}75%{transform:translateY(-.7px) rotate(-.16deg)}}
+/* マシンの微振動（machineRumble）は廃止（review144・review142案2）：
+   目に見えない微細な動きの割に大きな画像の再描画コストが高く、カクつきの主因だった */
 .gHandle{position:absolute;left:50.5%;top:64%;width:20%;aspect-ratio:1;transform:translate(-50%,-50%) rotate(0deg);
-  cursor:pointer;z-index:4;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35));
+  cursor:pointer;z-index:4;
   touch-action:none;user-select:none;-webkit-user-select:none;-webkit-user-drag:none}
+/* ダイヤルの影は回転要素から分離した静止レイヤー（review144・review142案1）：
+   filter 付き要素は WebKit で回転のたびに再描画されカクつくため */
+.gHandleShadow{position:absolute;left:50.5%;top:64%;width:21%;aspect-ratio:1;transform:translate(-50%,-40%);
+  border-radius:50%;background:radial-gradient(circle,rgba(0,0,0,.40) 0%,rgba(0,0,0,.20) 55%,rgba(0,0,0,0) 72%);
+  z-index:3;pointer-events:none}
 /* 引ける状態のときだけ、ダイヤルが小さく揺れて「回せる」ことを伝える（小さな動きのみ） */
 .gHandle.hint{animation:handleHint 1.8s ease-in-out 3}
 @keyframes handleHint{0%,100%{transform:translate(-50%,-50%) rotate(0deg)}25%{transform:translate(-50%,-50%) rotate(-8deg)}75%{transform:translate(-50%,-50%) rotate(8deg)}}
@@ -979,8 +984,12 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
 .gPullBtn:disabled{opacity:.45;cursor:default;transform:none}
 .gPullNote{font-size:14px;color:#d8c9a8;margin-top:6px;min-height:18px;text-align:center}
 #gPrizeNew{position:absolute;top:-8px;right:-10px;background:#ff5277;color:#fff;font-size:13px;font-weight:bold;padding:2px 9px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.45);z-index:8}
-.gRainbow{animation:gRainbowHue 3.2s linear infinite}
-@keyframes gRainbowHue{from{filter:drop-shadow(0 0 16px rgba(255,140,180,.9)) hue-rotate(0deg)}to{filter:drop-shadow(0 0 16px rgba(255,140,180,.9)) hue-rotate(360deg)}}
+/* レジェンドの光（review144・review142案5）：filter のアニメーションはやめ、
+   静止した drop-shadow（JS 側で付与）＋光レイヤーの opacity 明滅で表現する */
+.gPrize.rainbow::after{content:'';position:absolute;inset:-16%;border-radius:50%;z-index:-1;pointer-events:none;
+  background:radial-gradient(circle,rgba(255,140,180,.55) 0%,rgba(170,200,255,.30) 45%,rgba(170,255,210,0) 72%);
+  animation:gRainbowPulse 1.6s ease-in-out infinite}
+@keyframes gRainbowPulse{0%,100%{opacity:.5}50%{opacity:1}}
 .gGrid10{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:12px}
 .gCell{aspect-ratio:1;border-radius:10px;overflow:hidden;background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.18);cursor:pointer;padding:2px;display:flex;align-items:center;justify-content:center;font-family:inherit}
 .gCell img{max-width:100%;max-height:100%;object-fit:contain;display:block}
@@ -2111,6 +2120,7 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
           <button class="gArrow prev" id="gPrevBtn" type="button" aria-label="前のガチャ">‹</button>
           <div class="gMachine" id="gMachine">
             <img class="gMachineImg" id="gMachineImg" alt="ガチャマシン" draggable="false">
+            <div class="gHandleShadow"></div>
             <img class="gHandle" id="gHandleImg" alt="" draggable="false">
             <div class="gCapFall" id="gCapFall"><img id="gCapFallImg" alt=""></div>
             <div class="gCapOut" id="gCapOut" style="display:none">
@@ -2220,6 +2230,13 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
         <input type="text" id="nameInput" maxlength="10">
         <p style="margin-top:8px">色</p>
         <div class="colorRow" id="colorRow"></div>
+        <p style="margin-top:8px">名前の色</p>
+        <div class="colorRow" id="nameColorRow"></div>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap">
+          <input type="color" id="nameColorPick" value="#fff0d2" style="width:54px;height:38px;padding:0;border:1px solid rgba(255,240,210,.35);border-radius:8px;background:none;cursor:pointer">
+          <span>好きな色を自由に選べます</span>
+          <button class="claimBtn sub" id="nameColorReset" type="button">もとの色に戻す</button>
+        </div>
         <p style="margin-top:8px">フレーム</p>
         <select id="frameSelect"></select>
         <p style="margin-top:8px">称号</p>
@@ -2238,6 +2255,7 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
 
       <div class="setCard">
         <h3>今賭けている人</h3>
+        <p class="frCardNote">タップするとプロフィールが開きます。フレンド申請もプロフィールからできます</p>
         <div id="presenceList"></div>
       </div>
 
@@ -2385,6 +2403,8 @@ const BOT_DEFS = [
   {name:'ダイゴ', color:'#c0392b', frame:null, title:'夜の常連客', plate:'木の看板'}
 ];
 const AVA_COLORS = ['#BC4546','#4087BC','#8e44ad','#3f9e6b','#c77b29','#e56b9f'];
+/* 名前の色プリセット（review143）。自由選択はカラーピッカーで可能 */
+const NAME_COLORS = ['#fff0d2','#ffd968','#ff9dc6','#ff8a7a','#ffb066','#8fe3b0','#7fd4ff','#9be7ff','#c9a7ff','#ffffff'];
 const RARITY_NAMES = ['ノーマル','レア','スーパーレア','ウルトラレア','レジェンドレア'];
 /* フレーム表示方式（2026-12-18 review62 で作り替え。Claude・ChatGPT・Gemini 3者の一致案）：
    「円を開口にぴったり合わせる」発想をやめ、アイコンとフレームを同じボックス・
@@ -2938,7 +2958,7 @@ function defaultState(){
     shards: 0,
     owned: {},               // decoId -> true
     equip: {frame:null, cardset:'default', chip:'default', theme:'default', winfx:'default', title:null, plate:null},
-    profile: {name:'あなた', color:'#BC4546', photo:null},   // photo: アイコン写真（dataURL、端末からアップロード）
+    profile: {name:'あなた', color:'#BC4546', photo:null, nameColor:null},   // photo: アイコン写真（dataURL、端末からアップロード）／nameColor: 名前の色（review143、未設定は null＝従来色）
     salaryStart: Date.now(),
     salaryBonus: 0,          // 給料UP合計（最大30000）
     streak: 0, lastLogin: '',
@@ -3383,7 +3403,7 @@ const MP = {
     /* 写真は保存時点で上限以下へ正規化される（encodeIconPhoto／normalizeProfilePhoto、
        review125）。この上限判定は旧セーブ等の保険として残す */
     const photo = (S.profile.photo && S.profile.photo.length <= 120000) ? S.profile.photo : null;
-    return { name: S.profile.name || 'あなた', color: S.profile.color || '#BC4546', photo: photo,
+    return { name: S.profile.name || 'あなた', color: S.profile.color || '#BC4546', photo: photo, ncolor: (S.profile && ncValid(S.profile.nameColor)) || null,
       pid: (M && M.pid) || null, // フレンド検索用プレイヤーID（review134）
       frame: frameImg, title: S.equip.title || null, plate: S.equip.plate || null,
       gain: S.stats ? (S.stats.gainTotal || 0) : 0,
@@ -3712,6 +3732,22 @@ function mpDayStr(ms){
 }
 function mpTodayStr(){ return mpDayStr(); }
 function mpEsc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c])); }
+/* 名前の色（review143 本人指示）：自分の名前の色を自由に変えられる。
+   S.profile.nameColor に #RRGGBB で保存し、公開データにも ncolor として載せる。
+   未設定（null）の人は従来どおりの表示色のまま（スタイルを付けない）。
+   色が選ばれた名前には、色の明るさに合わせた縁取りの影を付け、
+   背景に近い色を選んでも名前が読めるようにする（色の自由度は制限しない） */
+function ncValid(c){ return (typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c)) ? c.toLowerCase() : null; }
+function myNameColor(){ return ncValid(S.profile && S.profile.nameColor); }
+function ncShadow(c){
+  const r = parseInt(c.slice(1,3),16), g = parseInt(c.slice(3,5),16), b = parseInt(c.slice(5,7),16);
+  const lum = (0.299*r + 0.587*g + 0.114*b) / 255;
+  const edge = lum < 0.45 ? 'rgba(255,244,214,.95)' : 'rgba(24,12,2,.88)';
+  return '-1px 0 0 ' + edge + ',1px 0 0 ' + edge + ',0 -1px 0 ' + edge + ',0 1px 0 ' + edge + ',0 0 4px ' + edge;
+}
+function ncStyleAttr(c){ c = ncValid(c); return c ? ('color:' + c + ';text-shadow:' + ncShadow(c)) : ''; }
+/* 名前テキストを色つき span で包む（色が無ければ中身をそのまま返す） */
+function ncSpan(c, inner){ const st = ncStyleAttr(c); return st ? '<span style="' + st + '">' + inner + '</span>' : inner; }
 /* 自分の純利益を「サーバー日」の当日分へ加算する。日が変わっていたら、
    前日分を決算用に退避（rankSettle）してから当日分を 0 に戻す */
 function mpRankAddNet(net){
@@ -3727,7 +3763,7 @@ function mpRankAddNet(net){
 function mpRankPayload(){
   const p = MP.presencePayload();
   const today = mpTodayStr();
-  return { name: p.name, color: p.color, photo: p.photo, frame: p.frame, title: p.title, plate: p.plate,
+  return { name: p.name, color: p.color, photo: p.photo, ncolor: p.ncolor || null, frame: p.frame, title: p.title, plate: p.plate,
     pid: (M && M.pid) || null, // フレンド検索用プレイヤーID（review134）
     giftOut: S.stats ? (S.stats.giftOut || 0) : 0,
     giftIn: S.stats ? (S.stats.giftIn || 0) : 0,
@@ -3777,16 +3813,16 @@ function mpRankRows(kind){
     if(isMe) seenMe = true;
     if(kind === 'day'){
       if(e.day !== today) return;
-      rows.push({cid: cid, name: e.name || 'プレイヤー', profit: e.dayProfit || 0, me: isMe, photo: e.photo || null, color: e.color || '#888', frame: e.frame || null});
+      rows.push({cid: cid, name: e.name || 'プレイヤー', profit: e.dayProfit || 0, me: isMe, photo: e.photo || null, color: e.color || '#888', ncolor: e.ncolor || null, frame: e.frame || null});
     } else {
-      rows.push({cid: cid, name: e.name || 'プレイヤー', profit: e.total || 0, me: isMe, photo: e.photo || null, color: e.color || '#888', frame: e.frame || null});
+      rows.push({cid: cid, name: e.name || 'プレイヤー', profit: e.total || 0, me: isMe, photo: e.photo || null, color: e.color || '#888', ncolor: e.ncolor || null, frame: e.frame || null});
     }
   });
   if(MP.clientId && !seenMe && myRounds >= RANK_MIN_ROUNDS){
     const mine = kind === 'day' ? ((M && M.rankDay === today) ? (M.rankDayProfit || 0) : 0) : (S.totalProfit || 0);
     const myFrame = (S.equip && S.equip.frame && DECO[S.equip.frame]) ? DECO[S.equip.frame].img : null;
     rows.push({cid: MP.clientId, name: (S.profile && S.profile.name) || 'あなた', profit: mine, me: true,
-      photo: (S.profile && S.profile.photo) || null, color: (S.profile && S.profile.color) || '#888', frame: myFrame});
+      photo: (S.profile && S.profile.photo) || null, color: (S.profile && S.profile.color) || '#888', ncolor: (S.profile && ncValid(S.profile.nameColor)) || null, frame: myFrame});
   }
   rows.sort((a, b) => (b.profit - a.profit) || (a.cid < b.cid ? -1 : (a.cid > b.cid ? 1 : 0)));
   rows.forEach((r, i) => { r.rank = i + 1; });
@@ -4243,6 +4279,7 @@ function friendPlayerInfo(cid){
     cid: cid,
     name: (o && o.name) || (rk && rk.name) || (local && local.name) || 'プレイヤー',
     color: (o && o.color) || (rk && rk.color) || '#888',
+    ncolor: (o && o.ncolor) || (rk && rk.ncolor) || null,
     photo: (o && o.photo) || (rk && rk.photo) || null,
     pid: (o && o.pid) || (rk && rk.pid) || null,
     total: rk ? (rk.total || 0) : null,
@@ -4262,7 +4299,7 @@ function friendRowHtml(info, btnsHtml){
     (info.pid ? '　ID ' + info.pid : '');
   const who = friendProfileWho(info);
   return '<div class="frRow"' + (who ? ' onclick="showPlayerProfile(\'' + who + '\')"' : '') + '>' + face +
-    '<div class="frMain"><div class="frName">' + mpEsc(info.name) + (mpIsFriend(info.cid) ? ' <span class="frMark">♥</span>' : '') + '</div>' +
+    '<div class="frMain"><div class="frName">' + ncSpan(info.ncolor, mpEsc(info.name)) + (mpIsFriend(info.cid) ? ' <span class="frMark">♥</span>' : '') + '</div>' +
     '<div class="frSub">' + sub + '</div></div>' +
     '<div class="frBtns">' + btnsHtml + '</div></div>';
 }
@@ -5502,9 +5539,9 @@ function renderPlayers(){
 function showPlayerProfile(who){
   let frameKey = null, photo = null, color = '#888', letter = '?', maxGold = 0, maxWin = 0;
   let targetCid = null, rkEntry = null; // フレンド操作の対象と、オフライン相手のランキング公開データ（review134）
-  let titleHtml = '', nameHtml = '', pstats = null;
+  let titleHtml = '', nameHtml = '', pstats = null, ncolor = null;
   if(who === 'me'){
-    photo = S.profile.photo; color = S.profile.color; letter = (S.profile.name || 'あ')[0];
+    photo = S.profile.photo; color = S.profile.color; letter = (S.profile.name || 'あ')[0]; ncolor = myNameColor();
     if(S.equip.frame && DECO[S.equip.frame]) frameKey = DECO[S.equip.frame].img;
     maxGold = S.stats ? S.stats.maxGold : S.gold;
     maxWin = S.stats ? (S.stats.maxWin || 0) : 0;
@@ -5512,14 +5549,14 @@ function showPlayerProfile(who){
     if(S.equip.title) titleHtml = '<div class="profMTitle">「' + S.equip.title + '」</div>';
     const plId = Object.keys(DECO).find(id => DECO[id].type === 'plate' && DECO[id].val === S.equip.plate);
     if(plId && DECO[plId].img && IMG[DECO[plId].img]){
-      nameHtml = '<div class="profMName"><span class="plateName' + (DECO[plId].pd ? ' plateDark' : '') + '" style="background-image:url(' + IMG[DECO[plId].img] + ');color:' + (DECO[plId].pc || '#E9CA91') + '">' + S.profile.name + '</span></div>';
+      nameHtml = '<div class="profMName"><span class="plateName' + (DECO[plId].pd ? ' plateDark' : '') + '" style="background-image:url(' + IMG[DECO[plId].img] + ');' + (ncValid(ncolor) ? ncStyleAttr(ncolor) : ('color:' + (DECO[plId].pc || '#E9CA91'))) + '">' + S.profile.name + '</span></div>';
     } else {
-      nameHtml = '<div class="profMName">' + S.profile.name + '</div>';
+      nameHtml = '<div class="profMName">' + ncSpan(ncolor, S.profile.name) + '</div>';
     }
   } else if(typeof who === 'string' && who.indexOf('net:') === 0){
     const o = MP.others[who.slice(4)]; if(!o) return;
     targetCid = who.slice(4);
-    photo = o.photo || null; color = o.color || '#888'; letter = (o.name || 'あ')[0]; frameKey = o.frame || null;
+    photo = o.photo || null; color = o.color || '#888'; letter = (o.name || 'あ')[0]; frameKey = o.frame || null; ncolor = o.ncolor || null;
     maxGold = o.maxGold || 0; maxWin = o.maxWin || 0; pstats = o.pstats || null;
     /* 譲渡の累計（review129）：presence の pstats に無い場合はランキング公開データ側で補完する。
        どちらにも無い相手（旧版）は normPStats の初期値 0 で表示する */
@@ -5533,22 +5570,22 @@ function showPlayerProfile(who){
     if(o.title) titleHtml = '<div class="profMTitle">「' + o.title + '」</div>';
     const oPlId = o.plate ? Object.keys(DECO).find(id => DECO[id].type === 'plate' && DECO[id].val === o.plate) : null;
     if(oPlId && DECO[oPlId].img && IMG[DECO[oPlId].img]){
-      nameHtml = '<div class="profMName"><span class="plateName' + (DECO[oPlId].pd ? ' plateDark' : '') + '" style="background-image:url(' + IMG[DECO[oPlId].img] + ');color:' + (DECO[oPlId].pc || '#E9CA91') + '">' + (o.name || 'あなた') + '</span></div>';
+      nameHtml = '<div class="profMName"><span class="plateName' + (DECO[oPlId].pd ? ' plateDark' : '') + '" style="background-image:url(' + IMG[DECO[oPlId].img] + ');' + (ncValid(ncolor) ? ncStyleAttr(ncolor) : ('color:' + (DECO[oPlId].pc || '#E9CA91'))) + '">' + (o.name || 'あなた') + '</span></div>';
     } else {
-      nameHtml = '<div class="profMName">' + (o.name || 'あなた') + '</div>';
+      nameHtml = '<div class="profMName">' + ncSpan(ncolor, (o.name || 'あなた')) + '</div>';
     }
   } else if(typeof who === 'string' && who.indexOf('rk:') === 0){
     /* オフラインの相手（フレンド一覧・検索から開く）：ランキング公開データで出せる範囲のプロフィール（review134） */
     const rkCid = who.slice(3);
     const e = (MP.rankings && MP.rankings[rkCid]) || null; if(!e) return;
     targetCid = rkCid; rkEntry = e;
-    photo = e.photo || null; color = e.color || '#888'; letter = (e.name || 'あ')[0]; frameKey = e.frame || null;
+    photo = e.photo || null; color = e.color || '#888'; letter = (e.name || 'あ')[0]; frameKey = e.frame || null; ncolor = e.ncolor || null;
     if(e.title) titleHtml = '<div class="profMTitle">「' + e.title + '」</div>';
     const ePlId = e.plate ? Object.keys(DECO).find(id => DECO[id].type === 'plate' && DECO[id].val === e.plate) : null;
     if(ePlId && DECO[ePlId].img && IMG[DECO[ePlId].img]){
-      nameHtml = '<div class="profMName"><span class="plateName' + (DECO[ePlId].pd ? ' plateDark' : '') + '" style="background-image:url(' + IMG[DECO[ePlId].img] + ');color:' + (DECO[ePlId].pc || '#E9CA91') + '">' + (e.name || 'あなた') + '</span></div>';
+      nameHtml = '<div class="profMName"><span class="plateName' + (DECO[ePlId].pd ? ' plateDark' : '') + '" style="background-image:url(' + IMG[DECO[ePlId].img] + ');' + (ncValid(ncolor) ? ncStyleAttr(ncolor) : ('color:' + (DECO[ePlId].pc || '#E9CA91'))) + '">' + (e.name || 'あなた') + '</span></div>';
     } else {
-      nameHtml = '<div class="profMName">' + (e.name || 'あなた') + '</div>';
+      nameHtml = '<div class="profMName">' + ncSpan(ncolor, (e.name || 'あなた')) + '</div>';
     }
   } else {
     return; /* みんな版はボットなし（review111）：プロフィールは自分と実プレイヤーだけ */
@@ -5577,10 +5614,12 @@ function showPlayerProfile(who){
     '<div class="profStat"><span class="psLabel">総受取ゴールド</span><span class="psVal">' + fmt(ps.giftIn) + '</span></div>' +
     ((typeof who === 'string' && who.indexOf('net:') === 0 && (MP.others[who.slice(4)] || {}).pid)
       ? '<div class="profStat"><span class="psLabel">プレイヤーID</span><span class="psVal">' + MP.others[who.slice(4)].pid + '</span></div>' : '');
+  /* 譲渡・フレンド操作ボタンは統計より上（名前の直下）に出す（review143 追加指示）。
+     見た目・動作・表示条件は従来どおり（自分には出ない） */
   const html = '<h2>プロフィール</h2><div class="framePrev"><div class="fpAva">' + ava + '</div>' + titleHtml + nameHtml +
-    '<div class="profStats">' + statsRows + '</div>' +
     (targetCid
       ? '<button class="claimBtn" style="width:100%;margin-top:12px" onclick="openGiftModal(\'' + targetCid + '\')">ゴールドを渡す</button>' + friendButtonsHtml(targetCid, who) : '') +
+    '<div class="profStats">' + statsRows + '</div>' +
     ((who === 'me' && M && M.pid) ? '<div class="profMyPid">あなたのID：' + M.pid + '</div>' : '') +
     '</div>';
   profileOpenWho = who;
@@ -6193,14 +6232,13 @@ function sfxChime(rar){
 }
 function resetGachaStageVisual(){
   const h = $('gHandleImg');
-  h.classList.remove('spin'); h.style.transform = '';
-  $('gMachine').classList.remove('rumble');
-  $('gCapFall').classList.remove('drop');
+  h.classList.remove('spin'); h.style.transform = ''; h.style.willChange = '';
+  const cf = $('gCapFall'); cf.classList.remove('drop'); cf.style.display = '';
   const out = $('gCapOut');
   out.classList.remove('wait', 'opening'); out.style.display = 'none';
-  $('gPrize').classList.remove('show');
+  $('gPrize').classList.remove('show', 'rainbow');
   const pn = $('gPrizeNew'); if(pn) pn.style.display = 'none';
-  const pi = $('gPrizeImg'); pi.style.filter = ''; pi.classList.remove('gRainbow');
+  const pi = $('gPrizeImg'); pi.style.filter = '';
   const gl = document.querySelector('#gCapOut .gGlowEl'); if(gl){ gl.style.background = ''; gl.style.opacity = ''; }
 }
 /* 互換用（テストフック等）：ボックスを指定してガチャ画面のマシンをセットする。
@@ -6266,23 +6304,28 @@ function gachaPull(count, pay, confirmed){
   const upIdx = (box === 'deco' && count === 10) ? Math.floor(Math.random() * 10) : -1;
   for(let i = 0; i < count; i++) results.push(rollResult(box, i === upIdx));
   gachaAnim = {box: box, phase: 'turning', result: results[0], results: results, count: count, pay: pay};
-  renderTickets(); renderGold(); renderSettings(); save();
+  renderTickets(); renderGold();
+  /* save() と renderSettings() は結果表示の後にずらす（review144・review142案3）：
+     演出冒頭の同期処理が turning の引っかかりに加担していた */
   $('gMsg').textContent = 'ガチャガチャ…';
   updateGachaControls();
   const h = $('gHandleImg');
   h.classList.remove('spin'); void h.offsetWidth;
+  h.style.willChange = 'transform';
   requestAnimationFrame(() => requestAnimationFrame(() => h.classList.add('spin')));
-  $('gMachine').classList.add('rumble');
   sfxTicks();
   gLater(() => {
     if(!gachaAnim) return;
-    $('gMachine').classList.remove('rumble');
+    h.style.willChange = '';
     gachaAnim.phase = 'dropping';
-    $('gCapFall').classList.add('drop');
+    /* カプセルの表示だけ先行させ、アニメーション開始を次のフレームに分ける（review144） */
+    const cf = $('gCapFall');
+    cf.style.display = 'block';
+    requestAnimationFrame(() => requestAnimationFrame(() => { if(gachaAnim && gachaAnim.phase === 'dropping') cf.classList.add('drop'); }));
     gLater(() => {
       if(!gachaAnim) return;
       sfxClunk();
-      $('gCapFall').classList.remove('drop');
+      cf.classList.remove('drop'); cf.style.display = '';
       gachaAnim.phase = 'wait';
       const out = $('gCapOut');
       out.style.display = ''; out.classList.add('wait');
@@ -6323,8 +6366,8 @@ function setGachaGlow(key, upgrade){
 function gachaSkip(){
   if(!gachaAnim || gachaAnim.phase === 'revealed') return;
   gachaTimers.forEach(clearTimeout); gachaTimers = [];
-  $('gMachine').classList.remove('rumble');
-  $('gCapFall').classList.remove('drop');
+  const cf = $('gCapFall'); cf.classList.remove('drop'); cf.style.display = '';
+  $('gHandleImg').style.willChange = '';
   finishGachaReveal();
 }
 function gachaOpenCapsule(){
@@ -6338,29 +6381,28 @@ function gachaOpenCapsule(){
   const key = gachaAnim.count === 10 ? bestGlowKey(gachaAnim.results) : resultGlowKey(gachaAnim.result);
   setGachaGlow(key, typeof key === 'number' && key >= 2);
   $('gMsg').textContent = '';
+  buildGachaRevealDOM(); /* 開封アニメーションの裏で結果DOMを先行構築する（review144） */
   gLater(() => finishGachaReveal(), gDur(760));
 }
-/* 結果の表示（1回＝ステージに大きく、10連＝結果グリッドのモーダル） */
-function finishGachaReveal(){
-  if(!gachaAnim || gachaAnim.phase === 'revealed') return;
-  gachaAnim.phase = 'revealed';
-  const out = $('gCapOut');
-  out.style.display = 'none'; out.classList.remove('wait', 'opening');
+/* 結果DOMの先行構築（review144・review142案3）：開封アニメーションの裏で
+   結果のDOM（ステージの景品・結果文・もう1回ボタン・結果オーバーレイの中身）を
+   見えないまま組み立てておき、reveal 時は表示切替だけにする。
+   スキップ時など未構築のまま reveal された場合は finishGachaReveal から呼ばれる */
+function buildGachaRevealDOM(){
+  if(!gachaAnim || gachaAnim.domBuilt) return;
+  gachaAnim.domBuilt = true;
   const box = gachaAnim.box, results = gachaAnim.results, res = gachaAnim.result;
   lastGachaResults = results; lastGachaBox = box;
-  $('gResult').classList.add('hasRes');
   if(gachaAnim.count === 10){
-    /* ステージには一番レアなものを大きく出し、グリッドはモーダルで開く */
+    /* ステージには一番レアなものを大きく出す（表示は reveal 時） */
     let best = results[0], bestRank = -1;
     results.forEach(r => { const k = resultGlowKey(r); const rank = k === 'shard' ? 0.5 : (k === 'gold' ? 0 : k); if(rank > bestRank){ bestRank = rank; best = r; } });
-    showStagePrize(best);
-    sfxChime(best.rar || 0);
+    gachaAnim.best = best;
+    prepareStagePrize(best);
     $('gResult').innerHTML = '<span class="gRName">' + gachaSummaryText(box, results) + '</span>';
     toastDeferred = null;
-    showGachaResults();
   } else {
-    showStagePrize(res);
-    sfxChime(res.rar || 0);
+    prepareStagePrize(res);
     let html = '';
     if(res.rar !== null && res.rar !== undefined) html += '<span class="rarity r' + res.rar + '">' + RARITY_NAMES[res.rar] + '</span> ';
     const resDeco = res.decoId ? DECO[res.decoId] : null;
@@ -6370,17 +6412,37 @@ function finishGachaReveal(){
     if(toastDeferred && toastDeferred.length) html += '<div>' + toastDeferred.map(o => o.m).join('／') + '</div>';
     toastDeferred = null;
     $('gResult').innerHTML = html;
-    showGachaSingle(res);
   }
   const agLbl1 = gachaPayLabel(box, 1), agLbl10 = gachaPayLabel(box, 10);
   $('gAgainBtn').innerHTML = '<span>もう1回</span><span class="dbCost">' + (agLbl1 || '&nbsp;') + '</span>';
   $('gAgain10Btn').innerHTML = '<span>もう10連</span><span class="dbCost">' + (agLbl10 || '&nbsp;') + '</span>';
   $('gAgainBtn').style.display = gachaAnyPay(box, 1) ? '' : 'none';
   $('gAgain10Btn').style.display = gachaAnyPay(box, 10) ? '' : 'none';
-  updateGachaControls();
+  /* 結果オーバーレイも中身だけ先に作る（.open は付けない） */
+  gResPrebuild = true;
+  if(gachaAnim.count === 10) showGachaResults(); else showGachaSingle(res);
+  gResPrebuild = false;
 }
-/* ステージ中央に結果の絵を大きく出す（絵がないものは仮タイルにフォールバック） */
-function showStagePrize(res){
+/* 結果の表示（1回＝ステージに大きく、10連＝結果グリッドのモーダル）。
+   DOM は buildGachaRevealDOM で構築済みのため、ここは表示切替と音だけ */
+function finishGachaReveal(){
+  if(!gachaAnim || gachaAnim.phase === 'revealed') return;
+  buildGachaRevealDOM();
+  gachaAnim.phase = 'revealed';
+  const out = $('gCapOut');
+  out.style.display = 'none'; out.classList.remove('wait', 'opening');
+  $('gResult').classList.add('hasRes');
+  const res = gachaAnim.count === 10 ? gachaAnim.best : gachaAnim.result;
+  $('gPrize').classList.add('show');
+  sfxChime((res && res.rar) || 0);
+  gResShow();
+  updateGachaControls();
+  /* 演出冒頭から後回しにした保存と設定再描画は、結果が見えてから行う（review144） */
+  setTimeout(() => { save(); renderSettings(); }, 0);
+}
+/* ステージ中央の結果の絵を用意する（絵がないものは仮タイルにフォールバック）。
+   .show は付けない＝見せるのは reveal 時（review144で表示と分離） */
+function prepareStagePrize(res){
   const pim = $('gPrizeImg');
   let src = null;
   if(res.shard) src = IMG.shard;
@@ -6390,12 +6452,19 @@ function showStagePrize(res){
   pim.style.display = '';
   pim.classList.toggle('fxCropImg', !!(res.decoId && DECO[res.decoId] && DECO[res.decoId].type === 'winfx' && FX_GLYPHS[DECO[res.decoId].val]));
   const pk = resultGlowKey(res);
-  if(pk === 4 && !REDUCED) pim.classList.add('gRainbow');
-  else {
+  if(pk === 4 && !REDUCED){
+    /* レジェンドの光：静止した drop-shadow＋光レイヤーの明滅（review144） */
+    pim.style.filter = 'drop-shadow(0 0 16px rgba(255,140,180,.9)) drop-shadow(0 4px 10px rgba(0,0,0,.4))';
+    $('gPrize').classList.add('rainbow');
+  } else {
     const shadows = {0: 'rgba(232,236,239,.8)', 1: 'rgba(127,212,255,.85)', 2: 'rgba(217,154,255,.85)', 3: 'rgba(255,217,104,.9)', shard: 'rgba(255,217,104,.9)', gold: 'rgba(255,223,126,.85)'};
     pim.style.filter = 'drop-shadow(0 0 16px ' + (shadows[pk] || shadows.gold) + ') drop-shadow(0 4px 10px rgba(0,0,0,.4))';
   }
   $('gPrizeNew').style.display = (res.decoId && res.isNew === true) ? '' : 'none';
+}
+/* ステージ中央に結果の絵を大きく出す */
+function showStagePrize(res){
+  prepareStagePrize(res);
   $('gPrize').classList.add('show');
 }
 /* 10連結果の集計（かけら数は「直接出た分＋かぶり変換分」） */
@@ -6470,8 +6539,16 @@ function grSalaryHtml(res){
   if(!res || res.salTotal === null || res.salTotal === undefined) return '';
   return '<div class="gDetailStat">お給料 合計 ' + fmt(res.salTotal) + '（6時間ごと）</div>';
 }
+/* 先行構築モード（review144）：true の間 openGRes は中身だけ作って表示しない */
+let gResPrebuild = false;
 function openGRes(html){
   $('gResBody').innerHTML = html;
+  if(gResPrebuild) return;
+  $('gResOverlay').classList.add('open');
+  $('gResScroll').scrollTop = 0;
+}
+/* 先行構築した結果オーバーレイを表示へ切り替える */
+function gResShow(){
   $('gResOverlay').classList.add('open');
   $('gResScroll').scrollTop = 0;
 }
@@ -7002,6 +7079,20 @@ function renderSettings(){
     d.style.background = c; d.onclick = () => { S.profile.color = c; renderSettings(); save(); };
     cr.appendChild(d);
   });
+  // 名前の色（review143）：プリセット＋自由選択。未設定なら従来色のまま
+  const ncr = $('nameColorRow');
+  if(ncr){
+    ncr.innerHTML = '';
+    NAME_COLORS.forEach(c => {
+      const d = document.createElement('div'); d.className = 'colorDot' + (myNameColor() === c ? ' sel' : '');
+      d.style.background = c; d.onclick = () => { S.profile.nameColor = c; save(); MP.publishPresence(); MP.publishRanking(); renderSettings(); };
+      ncr.appendChild(d);
+    });
+    const ncpEl = $('nameColorPick'); if(ncpEl) ncpEl.value = myNameColor() || '#FFF0D2';
+    const rstEl = $('nameColorReset'); if(rstEl) rstEl.onclick = () => { S.profile.nameColor = null; save(); MP.publishPresence(); MP.publishRanking(); renderSettings(); };
+  }
+  const pnd = $('profNameDisp');
+  if(pnd){ const nc = myNameColor(); pnd.style.color = nc || ''; pnd.style.textShadow = nc ? ncShadow(nc) : ''; }
   // セレクト類
   fillSelect($('frameSelect'), ownedOfType('frame').map(id => [id, DECO[id].name]), S.equip.frame, v => { S.equip.frame = v || null; });
   fillSelect($('titleSelect'), ownedOfType('title').map(id => [DECO[id].val, DECO[id].val]), S.equip.title, v => { S.equip.title = v || null; });
@@ -7414,12 +7505,12 @@ function renderPresence(){
   list.innerHTML = '';
   const now = Date.now();
   const items = [];
-  if(now - S.lastBetAt < 5 * 60 * 1000 && S.lastBetAt > 0) items.push({name: S.profile.name + '（あなた）', color: S.profile.color, photo: S.profile.photo, me: true});
+  if(now - S.lastBetAt < 5 * 60 * 1000 && S.lastBetAt > 0) items.push({name: S.profile.name + '（あなた）', color: S.profile.color, ncolor: (S.profile && ncValid(S.profile.nameColor)) || null, photo: S.profile.photo, me: true});
   /* 直近5分以内にベットしたオンラインの実プレイヤーも出す（review118） */
   const snow = MP.serverNow();
   MP.othersList().forEach(o => {
     if(MP.bettors[o.cid] && snow - MP.bettors[o.cid] < 5 * 60 * 1000)
-      items.push({name: o.name || 'プレイヤー', color: o.color || '#888888', photo: o.photo || null, me: false});
+      items.push({name: o.name || 'プレイヤー', color: o.color || '#888888', ncolor: o.ncolor || null, photo: o.photo || null, me: false, cid: o.cid});
   });
   /* みんな版はボットなし（review111）：参加者表示は実プレイヤーだけ */
   if(!items.length) list.innerHTML = '<p>誰もいません</p>';
@@ -7427,12 +7518,15 @@ function renderPresence(){
     const d = document.createElement('div'); d.className = 'presenceItem';
     const faceStyle = 'width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;color:#fff;flex:none;' +
       (it.photo ? 'background-image:url(' + it.photo + ');background-size:cover;background-position:center' : 'background:' + it.color);
-    let nameHtml = '<span>' + it.name + '</span>';
+    let nameHtml = '<span>' + ncSpan(it.ncolor, it.name) + '</span>';
     if(it.me){
       const pId = Object.keys(DECO).find(x => DECO[x].type === 'plate' && DECO[x].val === S.equip.plate);
-      if(pId && DECO[pId].img && IMG[DECO[pId].img]) nameHtml = '<span class="plateName' + (DECO[pId].pd ? ' plateDark' : '') + '" style="background-image:url(' + IMG[DECO[pId].img] + ');color:' + (DECO[pId].pc || '#E9CA91') + '">' + it.name + '</span>';
+      if(pId && DECO[pId].img && IMG[DECO[pId].img]) nameHtml = '<span class="plateName' + (DECO[pId].pd ? ' plateDark' : '') + '" style="background-image:url(' + IMG[DECO[pId].img] + ');' + (ncValid(it.ncolor) ? ncStyleAttr(it.ncolor) : ('color:' + (DECO[pId].pc || '#E9CA91'))) + '">' + it.name + '</span>';
     }
     d.innerHTML = '<div class="face0" style="' + faceStyle + '">' + (it.photo ? '' : it.name[0]) + '</div>' + nameHtml;
+    /* タップでプロフィールが開く（フレンド申請はプロフィールから。review144追加指示） */
+    d.style.cursor = 'pointer';
+    d.onclick = () => showPlayerProfile(it.me ? 'me' : 'net:' + it.cid);
     list.appendChild(d);
   });
 }
@@ -7574,19 +7668,22 @@ function rankAvaHTML(r){
   }
   return '<span class="rkAva"><span class="face0" style="' + (r.photo ? 'background-image:url(' + r.photo + ');background-size:cover;background-position:center' : 'background:' + (r.color || '#888')) + '">' + (r.photo ? '' : letter) + '</span></span>';
 }
-function rankRows(rows, allRows){
+function rankRows(rows, allRows, kind){
   /* ランキング表（review117）：行は mpRankRows が共有データから作る。
-     山分け% はプラス利益の合計に対する割合（従来どおり。全行基準で計算し、
-     表示を上位だけに絞っても割合が変わらないようにする） */
+     山分け% は本日ランキングだけに出す（review144 本人指示：山分けは
+     BONUSプールから本日TOP3だけ。累計は順位と純利益だけの表にする）。
+     本日分の山分け% はプラス利益の合計に対する割合（従来どおり。全行基準で
+     計算し、表示を上位だけに絞っても割合が変わらないようにする） */
+  const showShare = kind !== 'all';
   const base = allRows || rows;
   const posSum = base.reduce((a,r) => a + Math.max(0, r.profit), 0);
-  let html = '<table class="rank"><tr><th>順位</th><th>名前</th><th style="text-align:right">純利益</th><th style="text-align:right">山分け%</th><th></th></tr>';
+  let html = '<table class="rank"><tr><th>順位</th><th>名前</th><th style="text-align:right">純利益</th>' + (showShare ? '<th style="text-align:right">山分け%</th>' : '') + '<th></th></tr>';
   rows.forEach((r, i) => {
     const share = posSum > 0 && r.profit > 0 ? (r.profit / posSum * 100).toFixed(1) + '%' : '0%';
     /* 譲渡（review120）：自分の行以外に「渡す」ボタンを出し、その行の本人へ渡せるようにする */
     const giftCell = r.me ? '<td></td>' : '<td><button type="button" class="giftRowBtn" onclick="openGiftModal(\'' + r.cid + '\')">渡す</button></td>';
-    if(r.outOfRange) html += '<tr class="rkSep"><td colspan="5">・・・</td></tr>';
-    html += '<tr' + (r.me ? ' style="color:#FFD968;font-weight:bold"' : '') + '><td>' + (r.rank || (i+1)) + '位</td><td><span class="rkNameCell">' + rankAvaHTML(r) + '<span>' + mpEsc(r.name) + (r.me ? '（あなた）' : '') + (!r.me && mpIsFriend(r.cid) ? ' <span class="frMark">♥</span>' : '') + '</span></span></td><td class="num">' + fmt(r.profit) + '</td><td class="num">' + share + '</td>' + giftCell + '</tr>';
+    if(r.outOfRange) html += '<tr class="rkSep"><td colspan="' + (showShare ? 5 : 4) + '">・・・</td></tr>';
+    html += '<tr' + (r.me ? ' style="color:#FFD968;font-weight:bold"' : '') + '><td>' + (r.rank || (i+1)) + '位</td><td><span class="rkNameCell">' + rankAvaHTML(r) + '<span>' + ncSpan(r.ncolor, mpEsc(r.name)) + (r.me ? '（あなた）' : '') + (!r.me && mpIsFriend(r.cid) ? ' <span class="frMark">♥</span>' : '') + '</span></span></td><td class="num">' + fmt(r.profit) + '</td>' + (showShare ? '<td class="num">' + share + '</td>' : '') + giftCell + '</tr>';
   });
   return html + '</table>';
 }
@@ -7606,7 +7703,7 @@ function rankDispHtml(kind, limit){
   let disp = all.slice(0, limit);
   const myIdx = all.findIndex(r => r.me);
   if(myIdx >= limit) disp = disp.concat([Object.assign({}, all[myIdx], {outOfRange: true})]);
-  return rankRows(disp, all);
+  return rankRows(disp, all, kind);
 }
 
 function showModal(kind){
@@ -7802,6 +7899,16 @@ function init(){
   $('cropOk').onclick = applyCropEditor;
   $('cropCancel').onclick = closeCropEditor;
   $('nameInput').addEventListener('change', () => { S.profile.name = $('nameInput').value.trim() || 'あなた'; renderSettings(); save(); MP.publishPresence(); MP.publishRanking(); });
+  /* 名前の色の自由選択（review143）：選んでいる間はその場でプレビューし、確定（change）で保存と公開まで行う */
+  const ncpWire = $('nameColorPick');
+  if(ncpWire){
+    ncpWire.addEventListener('input', () => {
+      S.profile.nameColor = ncpWire.value; save();
+      const p = $('profNameDisp'); const nc = myNameColor();
+      if(p){ p.style.color = nc || ''; p.style.textShadow = nc ? ncShadow(nc) : ''; }
+    });
+    ncpWire.addEventListener('change', () => { S.profile.nameColor = ncpWire.value; save(); MP.publishPresence(); MP.publishRanking(); renderSettings(); });
+  }
   /* 初回セットアップ（review123）の配線：写真は既存の切り取り編集画面をそのまま使う */
   $('setupPhotoInput').addEventListener('change', e => {
     const f = e.target.files && e.target.files[0];
