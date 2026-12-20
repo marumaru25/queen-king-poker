@@ -395,10 +395,12 @@ body.cb-img .face.back{background-image:var(--cbimg);background-size:cover;backg
 .zone .zmult{font-size:var(--fs-base)}
 #winZones .zname{font-size:var(--fs-base)}
 .zone .mine.pop{animation:pop var(--dur-fast) var(--ease-out)}
-/* 自分が賭けたゾーンは白っぽい枠と背景で目立たせる（的中の強い黄色と区別するため、2026-12-20 review124 本人指示）。
-   自分の額は大きく濃い金のまま（白地でも読みやすい濃さ） */
-.zone.hasMine{border-color:#E9E1C6;background:linear-gradient(180deg,#ffffff,#f5efe0);
-  box-shadow:0 0 0 2px #DCD0A8,inset 0 1px 0 rgba(255,255,255,.95),0 2px 7px rgba(90,64,40,.35)}
+/* 自分が賭けたゾーンは「枠だけ」白っぽくして目立たせる（的中の強い黄色と区別するため）。
+   地色は元の黄色のまま：2026-12-20 review124 で枠と地の両方を白くしたが、同日 review127 で
+   本人が「枠だけ白くして欲しかった」と訂正したため、地は元の黄グラデーションに戻した。
+   自分の額は大きく濃い金のまま */
+.zone.hasMine{border-color:#E9E1C6;background:linear-gradient(180deg,#fff3c4,#ffdf80);
+  box-shadow:0 0 0 2px #DCD0A8,inset 0 1px 0 rgba(255,255,255,.7),0 2px 7px rgba(90,64,40,.35)}
 /* 自分の額はサイズを変えず（文字のガタつき防止、項目9）、色と太さだけで区別する */
 .zone.hasMine .mine{color:#8a4d00;font-weight:800}
 .zone.hasMine .tot{color:#6d5836}
@@ -428,8 +430,8 @@ body.cb-img .face.back{background-image:var(--cbimg);background-size:cover;backg
 #winZones .zone .zamt{flex-direction:row;justify-content:space-between;align-items:flex-end;gap:var(--sp-xs);width:100%;margin-top:0}
 #winZones .zone .mine,#winZones .zone .tot{line-height:1}
 #winZones .zone.hasMine .mine{font-weight:800}
-#winZones .zone.hasMine{border-color:#E9E1C6;background:linear-gradient(180deg,#ffffff,#f5efe0);
-  box-shadow:0 0 0 2px #DCD0A8,inset 0 0 0 2px #ffffff,inset 0 0 0 3px rgba(169,126,63,.5),0 2px 7px rgba(90,64,40,.35)}
+#winZones .zone.hasMine{border-color:#E9E1C6;background:linear-gradient(180deg,#fff3c4,#ffdf80);
+  box-shadow:0 0 0 2px #DCD0A8,inset 0 0 0 2px #fff3c4,inset 0 0 0 3px rgba(169,126,63,.5),0 2px 7px rgba(90,64,40,.35)}
 #winZones .zone.hit{border-color:#FFD968;background:linear-gradient(180deg,#fff3c4,#ffe083);
   box-shadow:0 0 0 3px #FFD968,inset 0 0 0 2px #fff3c4,inset 0 0 0 3px rgba(169,126,63,.5),0 0 18px #FFD968}
 /* 結果履歴ドット（手役パネルと同じ見た目）。通常フローの最終行として置き、金額行とは物理的に重ならない。
@@ -489,8 +491,8 @@ body.cb-img .face.back{background-image:var(--cbimg);background-size:cover;backg
 .hgrid .zone .dot.hit{background:#43a85c}
 .hgrid .zone .dot.miss{background:#d26055}
 /* 手役セルでも「賭けたゾーンのハイライト」「的中ハイライト」は内枠を保ったまま効かせる */
-.hgrid .zone.hasMine{border-color:#E9E1C6;background:linear-gradient(180deg,#ffffff,#f5efe0);
-  box-shadow:0 0 0 2px #DCD0A8,inset 0 0 0 2px #ffffff,inset 0 0 0 3px rgba(169,126,63,.5),0 2px 7px rgba(90,64,40,.35)}
+.hgrid .zone.hasMine{border-color:#E9E1C6;background:linear-gradient(180deg,#fff3c4,#ffdf80);
+  box-shadow:0 0 0 2px #DCD0A8,inset 0 0 0 2px #fff3c4,inset 0 0 0 3px rgba(169,126,63,.5),0 2px 7px rgba(90,64,40,.35)}
 .hgrid .zone.hit{border-color:#FFD968;background:linear-gradient(180deg,#fff3c4,#ffe083);
   box-shadow:0 0 0 3px #FFD968,inset 0 0 0 2px #fff3c4,inset 0 0 0 3px rgba(169,126,63,.5),0 0 18px #FFD968}
 /* 左パネル「女王・王のカード」も手役パネルと同じ羊皮紙パネル（.hand の見た目を共有）。
@@ -1923,6 +1925,71 @@ table.rank .num{text-align:right}
   #fxDemo{--charImgHQ:min(var(--charCap), (50cqw - var(--charSub) - 8px) * 1.145);--charImgHK:min(var(--charCap), (50cqw - var(--charSub) - 8px) * 1.045)}
   #app .pava{width:var(--pavaS);height:var(--pavaS)}
   #app .pava .face0{width:var(--pavaS);height:var(--pavaS)}
+}
+
+/* ===== review126: 上部エリアの配置を全端末で本人のスクショの形に固定（2026-12-20） =====
+   従来は対戦エリア上部の寸法（キャラ・共通カード列・ホールカード・VS・タイトル）も
+   高さステージ／review109 の高さ補間で決まっていたため、端末ごとに配置の「形」が
+   変わっていた（実測：女王の絵の幅／画面幅＝0.155〜0.204、共通カード内寸／画面幅＝
+   0.089〜0.117、共通カード列→ホールカード列の間隔は画面幅比 0.139〜0.199）。
+   本人の指示「全ての端末で上部のキャラとかの配置をこのままに」を受け、上部エリアの
+   寸法を本人の端末（幅402px・実効高さ715px）の実測値の幅比（cqw＝アプリ幅の1%）に
+   置き換え、高さへは一切依存させない。幅402pxでは従来値と完全一致する。
+   王冠〜共通カード列の間隔41pxも幅比（10.199cqw）として全端末で保たれる。
+   --winFont／--dotS／--pavaS は上部エリアではないので review109 の高さ補間のまま。
+   高さ700px以下は本人が確定した従来ステージ仕様のまま（ホールカードとキャラの重なり・
+   タイトルが共通カードの後ろに隠れる件は本人が「今のままでいい」とした例外） */
+@media (min-width:320px) and (min-height:701px){
+  :root{
+    --charH:14.1791cqw; --charImgH:24.8756cqw; --charImgDY:-5.9701cqw;
+    --boardTop:4.2289cqw; --boardW:10.9453cqw; --boardH:10.4478cqw;
+    --holeW:9.9502cqw; --holeH:10.6965cqw;
+    --charSub:29.6010cqw; --charCap:23.8806cqw;
+    --charImgHQ:min(var(--charCap), (50cqw - var(--charSub)) * 1.145);
+    --charImgHK:min(var(--charCap), (50cqw - var(--charSub)) * 1.045);
+    --titleFs:4.4776cqw; --titleBtm:4.4776cqw;
+    --handNameH:max(16px, 3.9801cqw);
+    --titleSide:calc(25% - 5.9701cqw + var(--holeW));
+    --titleFsF:calc((50cqw + 10.4478cqw - 2*var(--holeW))/10);
+  }
+  #fxDemo{--charImgHQ:min(var(--charCap), (50cqw - var(--charSub) - 1.9900cqw) * 1.145);--charImgHK:min(var(--charCap), (50cqw - var(--charSub) - 1.9900cqw) * 1.045)}
+  #vsBox{width:26.8657cqw}
+  #vsText{font-size:3.9801cqw}
+  #battleSides{gap:0.9950cqw}
+  #boardRow{gap:0.9950cqw}
+  #boardRow .face.front{font-size:4.2289cqw}
+  #boardRow .face.front .suit{font-size:4.4776cqw}
+  .side .holes{gap:0.9950cqw}
+  .side.queen .holes{transform:translateX(-1.9900cqw)}
+  .side.king .holes{transform:translateX(1.9900cqw)}
+  .side.queen img.char{transform:translate(-1.2438cqw,var(--charImgDY,0px))}
+  .side.king img.char{transform:translate(1.2438cqw,var(--charImgDY,0px))}
+}
+@container (min-width:320px) and (min-height:701px){
+  #app>*{
+    --charH:14.1791cqw; --charImgH:24.8756cqw; --charImgDY:-5.9701cqw;
+    --boardTop:4.2289cqw; --boardW:10.9453cqw; --boardH:10.4478cqw;
+    --holeW:9.9502cqw; --holeH:10.6965cqw;
+    --charSub:29.6010cqw; --charCap:23.8806cqw;
+    --charImgHQ:min(var(--charCap), (50cqw - var(--charSub)) * 1.145);
+    --charImgHK:min(var(--charCap), (50cqw - var(--charSub)) * 1.045);
+    --titleFs:4.4776cqw; --titleBtm:4.4776cqw;
+    --handNameH:max(16px, 3.9801cqw);
+    --titleSide:calc(25% - 5.9701cqw + var(--holeW));
+    --titleFsF:calc((50cqw + 10.4478cqw - 2*var(--holeW))/10);
+  }
+  #fxDemo{--charImgHQ:min(var(--charCap), (50cqw - var(--charSub) - 1.9900cqw) * 1.145);--charImgHK:min(var(--charCap), (50cqw - var(--charSub) - 1.9900cqw) * 1.045)}
+  #vsBox{width:26.8657cqw}
+  #vsText{font-size:3.9801cqw}
+  #battleSides{gap:0.9950cqw}
+  #boardRow{gap:0.9950cqw}
+  #boardRow .face.front{font-size:4.2289cqw}
+  #boardRow .face.front .suit{font-size:4.4776cqw}
+  .side .holes{gap:0.9950cqw}
+  .side.queen .holes{transform:translateX(-1.9900cqw)}
+  .side.king .holes{transform:translateX(1.9900cqw)}
+  .side.queen img.char{transform:translate(-1.2438cqw,var(--charImgDY,0px))}
+  .side.king img.char{transform:translate(1.2438cqw,var(--charImgDY,0px))}
 }
 </style>
 </head>
