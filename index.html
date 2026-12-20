@@ -933,6 +933,36 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
 @keyframes handleHint{0%,100%{transform:translate(-50%,-50%) rotate(0deg)}25%{transform:translate(-50%,-50%) rotate(-8deg)}75%{transform:translate(-50%,-50%) rotate(8deg)}}
 .gHandle.spin{transition:transform 1.2s cubic-bezier(.25,.7,.3,1);transform:translate(-50%,-50%) rotate(360deg)}
 .gCapFall{position:absolute;left:50%;top:34%;width:21%;z-index:5;display:none;transform:translate(-50%,-50%)}
+/* ===== ドーム内カプセルの「かき混ぜ」演出（review145・本人指示） =====
+   マシンの絵は元のまま。ダイヤルを回している間だけ、ドームの中に既存の
+   カプセル画像を小さく重ね、transform だけの小さな円運動＋回転で
+   「中身がかき混ざる・揺れ動く」ように見せる。filter はアニメーションしない
+   （review144 の滑らかさ対策を維持）。位置は3種のマシン絵で共通の
+   ドーム内（x 24〜76%／y 20〜48%）に収まるよう実測で決めた */
+.gStir{position:absolute;inset:0;z-index:2;pointer-events:none;visibility:hidden}
+.gStir.on{visibility:visible}
+/* 動くのはラッパー（transform のみ）。色付け filter は内側の静止 img に付け、
+   アニメーションする要素自体には filter を付けない（review142 のダイヤルと同じ対策） */
+.gStirWrap{position:absolute;transform:translate(-50%,-50%);opacity:.94}
+.gStirWrap img{width:100%;display:block}
+.gStir .gStirWrap:nth-child(1){left:35%;top:31%;width:15%}
+.gStir .gStirWrap:nth-child(2){left:53%;top:26%;width:13.5%}
+.gStir .gStirWrap:nth-child(3){left:66%;top:34%;width:16%}
+.gStir .gStirWrap:nth-child(4){left:44%;top:41%;width:14%}
+.gStir .gStirWrap:nth-child(5){left:61%;top:44%;width:15.5%}
+.gStir.on .gStirWrap:nth-child(odd){animation:gStirA .58s ease-in-out infinite alternate}
+.gStir.on .gStirWrap:nth-child(even){animation:gStirB .71s ease-in-out infinite alternate}
+.gStir.on .gStirWrap:nth-child(2){animation-delay:-.2s}
+.gStir.on .gStirWrap:nth-child(3){animation-delay:-.35s}
+.gStir.on .gStirWrap:nth-child(4){animation-delay:-.12s}
+.gStir.on .gStirWrap:nth-child(5){animation-delay:-.48s}
+@keyframes gStirA{from{transform:translate(-60%,-56%) rotate(-14deg)}to{transform:translate(-40%,-43%) rotate(12deg)}}
+@keyframes gStirB{from{transform:translate(-42%,-44%) rotate(10deg)}to{transform:translate(-58%,-57%) rotate(-13deg)}}
+/* カプセル着地時のスクワッシュ（review145）：落ちた一体感のための単発演出。
+   対象は取り出し口のカプセル（小さい要素）だけ。マシン全体を transform で
+   動かすと大きな画像の再描画でカクつく（review142 の知見）ため使わない */
+.gCapOut.land img.capHalf{animation:capLandImg .3s ease-out}
+@keyframes capLandImg{0%{transform:scale(1.14,.8)}45%{transform:scale(.95,1.06)}100%{transform:scale(1)}}
 .gCapFall img{width:100%;display:block}
 .gCapFall.drop{display:block;animation:capsuleFall 1.15s cubic-bezier(.3,.6,.4,1) both}
 /* 落下は top ではなく transform だけで表現する（2026-12-17 レビュー項目16）：
@@ -2124,6 +2154,7 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
             <div class="gHandleShadow"></div>
             <img class="gHandle" id="gHandleImg" alt="" draggable="false">
             <div class="gCapFall" id="gCapFall"><img id="gCapFallImg" alt=""></div>
+            <div class="gStir" id="gStir" aria-hidden="true"><span class="gStirWrap"><img class="gStirCap" alt=""></span><span class="gStirWrap"><img class="gStirCap" alt=""></span><span class="gStirWrap"><img class="gStirCap" alt=""></span><span class="gStirWrap"><img class="gStirCap" alt=""></span><span class="gStirWrap"><img class="gStirCap" alt=""></span></div>
             <div class="gCapOut" id="gCapOut" style="display:none">
               <div class="gGlowEl"></div>
               <img class="capHalf top" id="gCapTop" alt="">
@@ -2200,6 +2231,7 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
           <p class="fukuGoldLine">所持ゴールド <span id="fukuGold">0</span></p>
           <div class="fukuCards" id="fukuCards"></div>
           <h3 class="shopSecTitle">かけら交換</h3>
+          <p class="shopGoldLine">所持かけら <img class="shardIco" id="excShardIco2" alt=""> <span id="excShards2">0</span> 個</p><!-- review145：かけら交換の場所でも所持かけらが見えるように（上部の表示と同じ内容を同期） -->
         </div>
         <div class="decoGrid" id="shopGrid"></div>
       </div>
@@ -6126,6 +6158,7 @@ function setupGachaMachine(){
   $('gMachineImg').src = IMG[info.img];
   $('gHandleImg').src = IMG.handle;
   ['gCapFallImg', 'gCapTop', 'gCapBot'].forEach(id => { $(id).src = IMG.cap1; $(id).style.filter = info.capFilter; });
+  document.querySelectorAll('#gStir .gStirCap').forEach(im => { im.src = IMG.cap1; im.style.filter = info.capFilter; });
   document.querySelectorAll('#gDots span').forEach(d => d.classList.toggle('on', d.dataset.dot === selGachaBox));
   /* 「中身」小窓は選択中のガチャ専用のものだけを表示する（2026-12-18） */
   ['gold','deco','prem'].forEach(b => { const m = $('prizeMini-' + b); if(m) m.style.display = b === selGachaBox ? '' : 'none'; });
@@ -6234,9 +6267,10 @@ function sfxChime(rar){
 function resetGachaStageVisual(){
   const h = $('gHandleImg');
   h.classList.remove('spin'); h.style.transform = ''; h.style.willChange = '';
+  const stR = $('gStir'); if(stR) stR.classList.remove('on');
   const cf = $('gCapFall'); cf.classList.remove('drop'); cf.style.display = '';
   const out = $('gCapOut');
-  out.classList.remove('wait', 'opening'); out.style.display = 'none';
+  out.classList.remove('wait', 'opening', 'land'); out.style.display = 'none';
   $('gPrize').classList.remove('show', 'rainbow');
   const pn = $('gPrizeNew'); if(pn) pn.style.display = 'none';
   const pi = $('gPrizeImg'); pi.style.filter = '';
@@ -6315,10 +6349,12 @@ function gachaPull(count, pay, confirmed){
   h.style.willChange = 'transform';
   requestAnimationFrame(() => requestAnimationFrame(() => h.classList.add('spin')));
   sfxTicks();
+  if(!REDUCED){ const st = $('gStir'); if(st) st.classList.add('on'); }
   gLater(() => {
     if(!gachaAnim) return;
     h.style.willChange = '';
     gachaAnim.phase = 'dropping';
+    const stD = $('gStir'); if(stD) stD.classList.remove('on');
     /* カプセルの表示だけ先行させ、アニメーション開始を次のフレームに分ける（review144） */
     const cf = $('gCapFall');
     cf.style.display = 'block';
@@ -6328,6 +6364,7 @@ function gachaPull(count, pay, confirmed){
       sfxClunk();
       cf.classList.remove('drop'); cf.style.display = '';
       gachaAnim.phase = 'wait';
+      if(!REDUCED){ const oc = $('gCapOut'); oc.classList.remove('land'); void oc.offsetWidth; oc.classList.add('land'); }
       const out = $('gCapOut');
       out.style.display = ''; out.classList.add('wait');
       $('gMsg').textContent = gachaAnim.count === 10 ? 'カプセルをタップして開けてね（10連）' : 'カプセルをタップして開けてね';
@@ -6369,6 +6406,7 @@ function gachaSkip(){
   gachaTimers.forEach(clearTimeout); gachaTimers = [];
   const cf = $('gCapFall'); cf.classList.remove('drop'); cf.style.display = '';
   $('gHandleImg').style.willChange = '';
+  const stS = $('gStir'); if(stS) stS.classList.remove('on');
   finishGachaReveal();
 }
 function gachaOpenCapsule(){
@@ -7161,6 +7199,8 @@ function renderExchange(){
   renderFukubukuro();
   $('excShards').textContent = S.shards;
   const ico = $('excShardIco'); if(ico) ico.src = IMG.shard;
+  const es2 = $('excShards2'); if(es2) es2.textContent = S.shards;
+  const ico2 = $('excShardIco2'); if(ico2) ico2.src = IMG.shard;
   const tabs = $('shopTabs'); if(tabs) tabs.innerHTML = '';
   const grid = $('shopGrid'); grid.innerHTML = '';
   ['gold', 'prem'].forEach(kind => {
@@ -7674,6 +7714,7 @@ function rankAvaHTML(r){
    公開データで出せる範囲）、自分の行は 'me'。フレンド一覧と同じ解決方法
    （friendPlayerInfo + friendProfileWho）を再利用する */
 function openRankProfile(cid, isMe){
+  rankModalKind = null; // ランキングモーダルの自動更新に上書きされないように（openGiftModal と同じ作法）
   if(isMe){ showPlayerProfile('me'); return; }
   const who = friendProfileWho(friendPlayerInfo(cid));
   if(who) showPlayerProfile(who);
