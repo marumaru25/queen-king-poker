@@ -2352,6 +2352,7 @@ const MP_SPEED = (()=>{ const m = /[?&]mpspeed=(\d+(?:\.\d+)?)/.exec(location.se
 const MP_LOCAL = /[?&]mplocal=1/.test(location.search);
 const MP_NS = 'holdem-casino-multi' + (MP_SPEED !== 1 ? '-test' : '');
 const MULTI_KEY = 'queenKingPokerMultiV1';
+const MP_POOL_INIT = 6115645; // BONUSプールの初期値（原作どおり。共通プールがまだ無いときの開始値・review132）
 /* suit/conn/suicon は旧ゾーン名。統合前の履歴表示などが参照しても壊れないよう名前だけ残す（ベット先としては使わない） */
 const ZONE_NAMES = {qw:'女王 WIN', tie:'タイ', kw:'王 WIN', sc:'スーテッド・コネクター・スーコネ', suit:'スーテッド', conn:'コネクター', suicon:'スーテッドコネクター', pair:'ペア', aa:'AA', hw:'ハイカード・ワンペア', tp:'ツーペア', tsf:'スリーカード・ストレート・フラッシュ', fh:'フルハウス', big:'フォーカード以上'};
 const HAND_NAMES = ['ハイカード','ワンペア','ツーペア','スリーカード','ストレート','フラッシュ','フルハウス','フォーカード','ストレートフラッシュ'];
@@ -3242,6 +3243,10 @@ function mpLoadState(){
   if(S.stats){ if(typeof S.stats.giftOut !== 'number') S.stats.giftOut = 0; if(typeof S.stats.giftIn !== 'number') S.stats.giftIn = 0; }
   /* 初回セットアップ（review123）：この項目が無い既存セーブは設定済みとして扱い、セットアップは出さない */
   if(typeof M.profileSetup !== 'boolean') M.profileSetup = true;
+  /* 共通プール（review132）：最後に取得した共有プール額の控え（未接続時の表示用）。
+     ローカルセーブの pool 値は以後使わず、表示は「最後に取得した共有額→無ければ初期値」にする */
+  if(typeof M.poolLast !== 'number') M.poolLast = null;
+  S.pool = (typeof M.poolLast === 'number') ? M.poolLast : MP_POOL_INIT;
   S.live = null;
 }
 function mpSaveState(){
@@ -3255,6 +3260,7 @@ function mpSaveState(){
 const MP = {
   mode: 'off', offset: 0, granted: false, others: {}, rankings: {}, bettors: {}, syncedRound: 0,
   _giftInbox: {}, _giftAcks: {},
+  poolVal: null, _poolChain: null, _poolInitTried: false, _poolSaveAt: 0, // 共通プール（review132）
   _probed: false, _lastProbeAt: 0, _probing: false,
   offsetKnown: false, clockReady: false, storageOk: true, saveLost: false, _visit: null, _fbRetryAt: 0, _watching: false,
   clientId: null, _grantDone: false, _fb: null, _fbRoundOff: null, _ws: null, _store: {},
@@ -3325,6 +3331,7 @@ const MP = {
       F.onValue(F.ref(F.db, MP_NS + '/ranking'), s => { MP.rankings = s.val() || {}; mpRankingsUpdated(); renderPlayers(); });
       F.onValue(F.ref(F.db, MP_NS + '/gifts/' + MP.clientId), s => { MP._giftInbox = s.val() || {}; mpGiftPump(); });
       F.onValue(F.ref(F.db, MP_NS + '/giftack/' + MP.clientId), s => { MP._giftAcks = s.val() || {}; mpGiftPump(); });
+      F.onValue(F.ref(F.db, MP_NS + '/pool'), s => mpPoolOnValue(s.val()));
       MP.publishPresence();
       MP.publishRanking();
       setInterval(() => { MP.publishPresence(); MP.publishRanking(); }, 20000);
@@ -3387,9 +3394,144 @@ const MP = {
       MP._giftInbox = gi; MP._giftAcks = ga;
       mpGiftPump();
     }
+    /* 共通プール（review132）：ストアの pool を鏡写しする。まだ無ければ初期値で作る */
+    const pv = MP._store[MP_NS + '/pool'];
+    if(typeof pv === 'number') mpPoolMirror(pv);
+    else if(!MP._poolInitTried){ MP._poolInitTried = true; MP._localSend(MP_NS + '/pool', MP_POOL_INIT, false); }
     renderPlayers();
   }
 };
+
+
+/* ================= BONUSプールの全員共通化（review132） =================
+   本人の決定「プールは端末ごとではなく全部共通にする」に基づく。
+   残高は Firebase の MP_NS + '/pool'（単一の数値）に置き、全プレイヤーが
+   同じ1つのプールを共有する。表示（BONUSバー・BONUSモーダル）は購読で
+   S.pool を鏡写しして行い、全端末で同じ額になる（全桁表示のまま）。
+   - 積立：各プレイヤーのベットの1%を server increment で原子的に加算する。
+     自分のプール操作は _poolChain で直列化し、積立→取り分の順序を保つ
+   - 強い役賞：runTransaction で「その時点の共有プール × 割合」を自分の
+     取り分として原子的に差し引いてから受け取る（二重取り・過払い防止）
+   - 日次TOP3賞：母数は決算時に読み直した共有プール。自分の取り分だけを
+     同じくトランザクションで差し引いて受け取る（決算の二重実行防止は
+     review117 の M.dailySettled の仕組みをそのまま使う）
+   - プールがまだ無い場合は、トランザクションで「無いときだけ」初期値
+     6,115,645 を作る（多端末が同時に作ろうとしても安全）
+   - 未接続時は最後に取得した額（M.poolLast に控え、30秒に1回まで保存）を
+     表示し、接続できたら購読で最新に追随する
+   - ローカルセーブの pool 値は共通化の時点で使わなくなった（読み込まない）。
+     オフライン（接続手段が無い）間だけ、従来どおり手元の値で仮動作する */
+function poolView(){
+  if(typeof MP.poolVal === 'number') return MP.poolVal;
+  if(M && typeof M.poolLast === 'number') return M.poolLast;
+  return MP_POOL_INIT;
+}
+function mpPoolMirror(v){
+  if(typeof v !== 'number' || !isFinite(v)) return;
+  MP.poolVal = v;
+  S.pool = v;
+  if(M && M.poolLast !== v){
+    M.poolLast = v;
+    const now = Date.now();
+    if(now - (MP._poolSaveAt || 0) > 30000){ MP._poolSaveAt = now; try{ mpSaveState(); }catch(e){} }
+  }
+  try{ renderGold(); }catch(e){}
+}
+function mpPoolOnValue(v){
+  if(typeof v === 'number'){ mpPoolMirror(v); return; }
+  /* まだ無い → 初期値で作る（トランザクションで「無いときだけ」作るので多端末同時でも安全） */
+  if(MP.mode === 'fb' && MP._fb && !MP._poolInitTried){
+    MP._poolInitTried = true;
+    const F = MP._fb;
+    try{
+      const p = F.runTransaction(F.ref(F.db, MP_NS + '/pool'), cur => (typeof cur === 'number' ? cur : MP_POOL_INIT));
+      if(p && p.catch) p.catch(() => {});
+    }catch(e){}
+  }
+}
+/* 自分のプール操作（加算・差し引き）を1本の鎖で直列化する */
+function mpPoolEnqueue(fn){
+  if(!MP._poolChain) MP._poolChain = Promise.resolve();
+  const run = () => { try{ return fn(); }catch(e){ return null; } };
+  const p = MP._poolChain.then(run, run);
+  MP._poolChain = p.then(() => {}, () => {});
+  return p;
+}
+/* プールへの積立（ベットの1%）。競合で消えない方式で加算する */
+function mpPoolAdd(delta){
+  delta = Math.floor(delta) || 0;
+  if(delta <= 0) return;
+  if(MP.mode === 'fb' && MP._fb){
+    const F = MP._fb;
+    mpPoolEnqueue(() => { try{ return F.set(F.ref(F.db, MP_NS + '/pool'), F.increment(delta)).catch(() => {}); }catch(e){ return null; } });
+    /* 表示は先行して増やしておく（購読で実値に直る） */
+    if(typeof MP.poolVal === 'number') mpPoolMirror(MP.poolVal + delta);
+  } else if(MP.mode === 'local'){
+    const cur = (typeof MP._store[MP_NS + '/pool'] === 'number') ? MP._store[MP_NS + '/pool'] : poolView();
+    MP._localSend(MP_NS + '/pool', cur + delta, false);
+  } else {
+    S.pool += delta; // オフライン中の仮動作（接続できたら共有値に置き換わる）
+  }
+}
+/* プールからの取り分受け取りの中核。compute(現在の共有プール) → 取り分額。
+   cb(取り分) を必ず1回呼ぶ。Firebase のトランザクションが失敗したときだけ
+   cb(null)（＝受け取れなかった。呼び出し側は「決算済みにしない」等の判断ができる） */
+function mpPoolTakeCore(compute, cb){
+  if(MP.mode === 'fb' && MP._fb){
+    const F = MP._fb;
+    mpPoolEnqueue(() => new Promise(resolve => {
+      let award = 0, done = false;
+      const finish = v => { if(!done){ done = true; resolve(v); } };
+      try{
+        F.runTransaction(F.ref(F.db, MP_NS + '/pool'), cur => {
+          const base = (typeof cur === 'number' && isFinite(cur)) ? cur : MP_POOL_INIT;
+          award = Math.max(0, Math.min(base, Math.floor(compute(base)) || 0));
+          return base - award;
+        }).then(res => {
+          if(res && res.committed){
+            const v = res.snapshot.val();
+            if(typeof v === 'number') mpPoolMirror(v);
+            finish(award);
+          } else finish(null);
+        }).catch(() => finish(null));
+      }catch(e){ finish(null); }
+    })).then(v => cb(v));
+  } else if(MP.mode === 'local'){
+    const cur = (typeof MP._store[MP_NS + '/pool'] === 'number') ? MP._store[MP_NS + '/pool'] : poolView();
+    const award = Math.max(0, Math.min(cur, Math.floor(compute(cur)) || 0));
+    MP._localSend(MP_NS + '/pool', cur - award, false);
+    cb(award);
+  } else {
+    const award = Math.max(0, Math.min(S.pool, Math.floor(compute(S.pool)) || 0));
+    S.pool -= award;
+    cb(award);
+  }
+}
+/* 割合で受け取る（強い役賞：ロイヤル20%／ストフラ10%／フォーカード5%） */
+function mpPoolTakePct(pct, cb){ mpPoolTakeCore(base => base * pct / 100, cb); }
+/* 固定額を受け取る（日次TOP3賞の自分の取り分） */
+function mpPoolTakeAmount(amount, cb){ mpPoolTakeCore(() => amount, cb); }
+/* 共有プールの現在値を1回だけ読み直す（TOP3決算の母数用。読めなければ最後に取得した額） */
+function mpPoolFetch(cb){
+  if(MP.mode === 'fb' && MP._fb){
+    const F = MP._fb;
+    let done = false;
+    const finish = v => { if(done) return; done = true; cb(v); };
+    try{
+      const unsub = F.onValue(F.ref(F.db, MP_NS + '/pool'), s => {
+        const v = s.val();
+        try{ unsub(); }catch(e){}
+        if(typeof v === 'number'){ mpPoolMirror(v); finish(v); } else finish(poolView());
+      });
+      setTimeout(() => finish(poolView()), 8000);
+    }catch(e){ finish(poolView()); }
+  } else if(MP.mode === 'local'){
+    const v = MP._store[MP_NS + '/pool'];
+    cb(typeof v === 'number' ? v : poolView());
+  } else {
+    cb(poolView());
+  }
+}
 
 /* ================= ランキングのオンライン化（review117） =================
    成績の公開先：MP_NS + '/ranking/{clientId}'（表示情報＋累計純利益＋当日純利益）
@@ -3499,13 +3641,13 @@ function mpFetchDaily(dateStr, cb){
 let mpSettling = false;
 /* 日次TOP3賞のオンライン決算：全端末が同じ rankdaily スナップショットから
    同じ順位・同じ山分け割合を計算し、自分が入賞していたら自分の分だけ受け取る。
-   金額は従来どおり自分のプールの20%を母数にする（プール自体は端末ローカル） */
+   母数は共有プール（review132）の現在値で、自分の取り分はプールから
+   原子的に差し引いて受け取る */
 function mpSettleDailyOnline(dateStr){
   if(mpSettling || !M) return;
   mpSettling = true;
   mpFetchDaily(dateStr, snap => {
-    mpSettling = false;
-    if(snap === null) return; // 読めなかったので決算済みにせず、次回また試す
+    if(snap === null){ mpSettling = false; return; } // 読めなかったので決算済みにせず、次回また試す
     const all = Object.keys(snap).map(cid => ({cid: cid, profit: (snap[cid] && snap[cid].p) || 0}));
     /* 自分の最終値は、閉じる直前などで公開が間に合わなかった場合に備え、
        手元の確定値（rankSettle）で上書きしてから順位を決める */
@@ -3516,25 +3658,39 @@ function mpSettleDailyOnline(dateStr){
     }
     const rows = all.filter(r => r.profit > 0)
       .sort((a, b) => (b.profit - a.profit) || (a.cid < b.cid ? -1 : (a.cid > b.cid ? 1 : 0))).slice(0, 3);
-    let myRank = 0, myShare = 0;
-    if(rows.length){
-      const awardTotal = Math.floor(S.pool * 0.20);
-      const sum = rows.reduce((a, r) => a + r.profit, 0);
-      rows.forEach((r, i) => { if(r.cid === MP.clientId){ myRank = i + 1; myShare = Math.floor(awardTotal * r.profit / sum); } });
-    }
-    if(!M.dailySettled) M.dailySettled = {};
-    M.dailySettled[dateStr] = {rank: myRank, share: myShare, top: rows.map(r => r.cid)};
-    if(M.rankSettle && M.rankSettle.date === dateStr) M.rankSettle = null;
-    if(myRank > 0){
-      S.gold += myShare;
-      S.pool -= myShare;
-      if(myRank === 1) S.tickets.prem += 1;
-      else if(myRank === 2) S.tickets.deco += 1;
-      else S.tickets.gold += 2;
-      toast('昨日' + myRank + '位 BONUS +' + fmt(myShare));
-      renderTickets(); renderGold();
-    }
-    save();
+    /* 母数は共有プールの現在値（読み直す）。自分の取り分はプールから
+       原子的に差し引いて受け取り、受け取りが終わるまで決算済みにしない */
+    mpPoolFetch(poolBase => {
+      let myRank = 0, myShare = 0;
+      if(rows.length){
+        const awardTotal = Math.floor(poolBase * 0.20);
+        const sum = rows.reduce((a, r) => a + r.profit, 0);
+        rows.forEach((r, i) => { if(r.cid === MP.clientId){ myRank = i + 1; myShare = Math.floor(awardTotal * r.profit / sum); } });
+      }
+      const finish = actual => {
+        if(!M.dailySettled) M.dailySettled = {};
+        M.dailySettled[dateStr] = {rank: myRank, share: actual, top: rows.map(r => r.cid)};
+        if(M.rankSettle && M.rankSettle.date === dateStr) M.rankSettle = null;
+        if(myRank > 0){
+          S.gold += actual;
+          if(myRank === 1) S.tickets.prem += 1;
+          else if(myRank === 2) S.tickets.deco += 1;
+          else S.tickets.gold += 2;
+          toast('昨日' + myRank + '位 BONUS +' + fmt(actual));
+          renderTickets(); renderGold();
+        }
+        save();
+        mpSettling = false;
+      };
+      if(myRank > 0 && myShare > 0){
+        mpPoolTakeAmount(myShare, actual => {
+          if(actual === null){ mpSettling = false; return; } // 取れなかったので決算済みにせず、次回また試す
+          finish(actual);
+        });
+      } else {
+        finish(0);
+      }
+    });
   });
 }
 /* 日付の区切りチェック：サーバー日が変わっていたら、前日分を決算し当日分を始める。
@@ -3790,8 +3946,8 @@ function mpSettlePastRound(n, myBets){
   const winScore = winner === 'Q' ? qScore : kScore;
   const winZone = handZoneOf(winScore);
   const hits = holeHits(qHole, kHole);
-  /* みんな版はボットなし（review111）：プール積立は自分のベットの1%だけ */
-  S.pool += Math.floor(betTotalOf(myBets) * 0.01);
+  /* みんな版はボットなし（review111）：プール積立は自分のベットの1%だけ（共通プール・review132） */
+  mpPoolAdd(Math.floor(betTotalOf(myBets) * 0.01));
   const myBet = betTotalOf(myBets), myPay = payoutFor(myBets, winner, hits, winZone);
   S.gold += myPay;
   const myNet = myPay - myBet;
@@ -3810,11 +3966,9 @@ function mpSettlePastRound(n, myBets){
     const elig = [];
     if(myBets[wz] >= 10000) elig.push({who:'player', amt: myBets[wz]});
     if(elig.length){
-      const awardTotal = Math.floor(S.pool * pct / 100);
-      const sumAmt = elig.reduce((a,e)=>a+e.amt,0);
-      let paid = 0;
-      elig.forEach(e => { const share = Math.floor(awardTotal * e.amt / sumAmt); paid += share; if(e.who === 'player') S.gold += share; });
-      S.pool -= paid;
+      /* 共通プール（review132）：取り分（自分のベットだけが対象なので割合分そのまま）を
+         プールから原子的に差し引いて受け取る。表示なし精算なので受け取りは裏で反映する */
+      mpPoolTakePct(pct, award => { if(award && award > 0){ S.gold += award; save(); renderGold(); } });
     }
   }
   pushHoleDots(hits);
@@ -4440,8 +4594,8 @@ function showdown(){
   if(winner === 'Q'){ $('sideQ').classList.add('winner'); $('sideK').classList.add('dim'); coinShower($('sideQ')); }
   else if(winner === 'K'){ $('sideK').classList.add('winner'); $('sideQ').classList.add('dim'); coinShower($('sideK')); }
   setPhaseMsg(winner === 'T' ? 'タイ' : (winner === 'Q' ? '女王 WIN' : '王 WIN'));
-  // プール積立（自分のベットの1%。みんな版はボットなし・review111）
-  S.pool += Math.floor(betTotalOf(G.bets.player) * 0.01);
+  // プール積立（自分のベットの1%。みんな版はボットなし・review111。共通プール・review132）
+  mpPoolAdd(Math.floor(betTotalOf(G.bets.player) * 0.01));
   // 精算
   const myBet = betTotalOf(G.bets.player);
   const myPay = payoutFor(G.bets.player, winner, hits, winZone);
@@ -4462,23 +4616,19 @@ function showdown(){
     recordPStats(S.stats, G.bets.player, winner, hits, winZone);
   }
   // BONUS 強い役賞（みんな版はボットなし・review111：自分のベットだけで判定）
-  let bonusMsg = '';
+  // 共通プール（review132）：割合分の取り分はプールから原子的に差し引いて受け取る
   if(winner !== 'T' && winScore[0] >= 7){
     const isRoyal = winScore[0] === 8 && winScore[1] === 14;
     const pct = isRoyal ? 20 : (winScore[0] === 8 ? 10 : 5);
     const wz = winner === 'Q' ? 'qw' : 'kw';
-    const elig = [];
-    if(G.bets.player[wz] >= 10000) elig.push({who:'player', amt: G.bets.player[wz]});
-    if(elig.length){
-      const awardTotal = Math.floor(S.pool * pct / 100);
-      const sumAmt = elig.reduce((a,e)=>a+e.amt,0);
-      let paid = 0;
-      elig.forEach(e => {
-        const share = Math.floor(awardTotal * e.amt / sumAmt);
-        paid += share;
-        if(e.who === 'player'){ S.gold += share; bonusMsg = 'BONUS +' + fmt(share); }
+    if((G.bets.player[wz] || 0) >= 10000){
+      mpPoolTakePct(pct, award => {
+        if(award && award > 0){
+          S.gold += award;
+          toast('BONUS +' + fmt(award));
+          save(); renderGold();
+        }
       });
-      S.pool -= paid;
     }
   }
   // 結果履歴ドットと連続未的中数の更新は公開タイミングへ移行済み（2026-12-16 本人指示）：
@@ -4506,7 +4656,6 @@ function showdown(){
     rl.textContent = fmt(net);
     rl.style.color = '#ff9d9d';
   }
-  if(bonusMsg) toast(bonusMsg);
   /* 的中があったときだけ、所持欄に合計の払い戻し額を結果表示の間表示する（的中なしでは出さない。
      次局 startRound の cancelGoldFlash で結果表示の終了と一緒に所持表示へ戻る） */
   if(myPay > 0) flashGoldPayout(myPay);
@@ -7114,6 +7263,11 @@ window.PokerGame = {
   mpRank: () => ({ rankings: MP.rankings, day: mpRankRows('day'), all: mpRankRows('all'), today: mpTodayStr(),
     M: M ? {rankDay: M.rankDay, rankDayProfit: M.rankDayProfit, dailySettled: M.dailySettled, rankSettle: M.rankSettle} : null }),
   mpSettleCheck: () => mpDailySettleCheck(),
+  mpPool: () => ({ val: MP.poolVal, view: poolView(), disp: S.pool, last: M ? M.poolLast : null }),
+  poolAdd: a => { mpPoolAdd(a); },
+  poolTakePct: pct => new Promise(res => mpPoolTakePct(pct, res)),
+  poolTakeAmt: amt => new Promise(res => mpPoolTakeAmount(amt, res)),
+  poolFetch: () => new Promise(res => mpPoolFetch(res)),
   mpTestSetRankDay: (d, p) => { if(!M) return; M.rankDay = d; M.rankDayProfit = p; M.rankSettle = {date: d, profit: p}; mpSaveState(); MP.publishRanking(); },
   claimSalary: claimSalary, salaryReady: salaryReady,
   MULT: MULT
@@ -7195,7 +7349,7 @@ window.__mpLoadFirebase = async () => {
     const auth = authM.initializeAuth(app, { persistence: [authM.indexedDBLocalPersistence, authM.browserLocalPersistence, authM.inMemoryPersistence] });
     const cred = await authM.signInAnonymously(auth);
     const db = dbM.getDatabase(app);
-    window.__mpFb = { db: db, uid: cred.user.uid, ref: dbM.ref, set: dbM.set, onValue: dbM.onValue, onDisconnect: dbM.onDisconnect, serverTimestamp: dbM.serverTimestamp };
+    window.__mpFb = { db: db, uid: cred.user.uid, ref: dbM.ref, set: dbM.set, onValue: dbM.onValue, onDisconnect: dbM.onDisconnect, serverTimestamp: dbM.serverTimestamp, runTransaction: dbM.runTransaction, increment: dbM.increment };
   } catch(e) {
     console.warn('MP Firebase init failed', e);
     window.__mpFb = null;
