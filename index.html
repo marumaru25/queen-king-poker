@@ -6114,8 +6114,9 @@ function fillPrizeMiniThumbs(){
 }
 /* ===== ガチャ演出ステージ（ねこ勤怠のガチャと同じ流れ・同水準のアニメーション） =====
    ハンドルを回す（回転＋本体の揺れ＋カチカチ音）→ カプセルが落ちて取り出し口に出る
-   （落下・つぶれ・跳ね返り＋コツン音）→ タップでカプセルが開く（上下に割れて光があふれる
-   ＋ポン音）→ 中身がポップして出る（レア度でチャイム）。即時表示はしない */
+   （落下・つぶれ・跳ね返り＋コツン音）→ 着地したら少しおいて自動でカプセルが開く
+   （上下に割れて光があふれる＋ポン音。タップでも開ける／演出はスキップできる）
+   → 中身がポップして出る（レア度でチャイム）。即時表示はしない */
 const GACHA_BOX_INFO = {
   gold: {name: 'ゴールドガチャ', img: 'gacha_gold', capFilter: 'hue-rotate(38deg) saturate(1.35) brightness(1.05)'},
   deco: {name: '装飾ガチャ', img: 'gacha_deco', capFilter: 'hue-rotate(275deg) saturate(1.25)'},
@@ -6367,8 +6368,12 @@ function gachaPull(count, pay, confirmed){
       if(!REDUCED){ const oc = $('gCapOut'); oc.classList.remove('land'); void oc.offsetWidth; oc.classList.add('land'); }
       const out = $('gCapOut');
       out.style.display = ''; out.classList.add('wait');
-      $('gMsg').textContent = gachaAnim.count === 10 ? 'カプセルをタップして開けてね（10連）' : 'カプセルをタップして開けてね';
+      $('gMsg').textContent = gachaAnim.count === 10 ? 'カプセルが開くよ（10連）' : 'カプセルが開くよ';
       updateGachaControls();
+      /* 着地したら短い間（つぶれ演出が収まる程度）をおいて自動で開く（review147・本人指示）。
+         タップで先に開けた場合は phase が wait でなくなるので、このタイマーは何もしない。
+         タイマーは gLater 経由なので、スキップや画面切替では通常どおり破棄される */
+      gLater(() => { if(gachaAnim && gachaAnim.phase === 'wait') gachaOpenCapsule(); }, gDur(700));
     }, gDur(1150));
   }, gDur(1250));
 }
