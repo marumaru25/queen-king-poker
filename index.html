@@ -2178,6 +2178,11 @@ table.rank .num{text-align:right}
         <p id="codeMsg" style="margin-top:8px;min-height:24px;font-weight:bold"></p>
       </div>
 
+      <div class="setCard">
+        <h3>ゴールド譲渡の履歴</h3>
+        <div id="giftHistory"></div>
+      </div>
+
     </section>
   </div>
 
@@ -3113,6 +3118,10 @@ function mpLoadState(){
   if(typeof M.rankDayProfit !== 'number') M.rankDayProfit = 0;
   if(!M.dailySettled || typeof M.dailySettled !== 'object') M.dailySettled = {};
   if(!('rankSettle' in M)) M.rankSettle = null;
+  /* 譲渡用（review120）：受け取り済み印・受け取り確認済み印・履歴 */
+  if(!M.giftClaimed || typeof M.giftClaimed !== 'object') M.giftClaimed = {};
+  if(!M.giftAcked || typeof M.giftAcked !== 'object') M.giftAcked = {};
+  if(!Array.isArray(M.giftHistory)) M.giftHistory = [];
   S.live = null;
 }
 function mpSaveState(){
@@ -3125,6 +3134,7 @@ function mpSaveState(){
 /* ---- 同期トランスポート（Firebase / 検証用ローカル中継 / オフライン） ---- */
 const MP = {
   mode: 'off', offset: 0, granted: false, others: {}, rankings: {}, bettors: {}, syncedRound: 0,
+  _giftInbox: {}, _giftAcks: {},
   _probed: false, _lastProbeAt: 0, _probing: false,
   offsetKnown: false, clockReady: false, storageOk: true, saveLost: false, _visit: null, _fbRetryAt: 0, _watching: false,
   clientId: null, _grantDone: false, _fb: null, _fbRoundOff: null, _ws: null, _store: {},
@@ -3191,6 +3201,8 @@ const MP = {
       F.onValue(F.ref(F.db, '.info/serverTimeOffset'), s => { const v = s.val(); if(typeof v === 'number'){ MP.offsetKnown = true; if(!MP._probed) MP.offset = v; } });
       F.onValue(F.ref(F.db, MP_NS + '/presence'), s => { MP.others = s.val() || {}; renderPlayers(); });
       F.onValue(F.ref(F.db, MP_NS + '/ranking'), s => { MP.rankings = s.val() || {}; mpRankingsUpdated(); });
+      F.onValue(F.ref(F.db, MP_NS + '/gifts/' + MP.clientId), s => { MP._giftInbox = s.val() || {}; mpGiftPump(); });
+      F.onValue(F.ref(F.db, MP_NS + '/giftack/' + MP.clientId), s => { MP._giftAcks = s.val() || {}; mpGiftPump(); });
       MP.publishPresence();
       MP.publishRanking();
       setInterval(() => { MP.publishPresence(); MP.publishRanking(); }, 20000);
@@ -3222,6 +3234,11 @@ const MP = {
     MP._store[path] = val;
     MP._localEmit();
   },
+  _localDel(path){
+    if(MP._ws && MP._ws.readyState === 1){ try{ MP._ws.send(JSON.stringify({t:'del', path: path})); }catch(e){} }
+    delete MP._store[path];
+    MP._localEmit();
+  },
   _localEmit(){
     const pres = {};
     const pre = MP_NS + '/presence/';
@@ -3236,6 +3253,17 @@ const MP = {
       const n = G.roundNo, bets = {}, pre2 = MP_NS + '/bets/' + n + '/';
       Object.keys(MP._store).forEach(p => { if(p.indexOf(pre2) === 0) bets[p.slice(pre2.length)] = MP._store[p]; });
       mpOnRoundBets(n, bets);
+    }
+    /* 譲渡（review120）：自分宛ての受け取り待ちと受け取り確認をストアから拾う */
+    if(MP.clientId){
+      const gi = {}, ga = {};
+      const preG = MP_NS + '/gifts/' + MP.clientId + '/', preA = MP_NS + '/giftack/' + MP.clientId + '/';
+      Object.keys(MP._store).forEach(p => {
+        if(p.indexOf(preG) === 0) gi[p.slice(preG.length)] = MP._store[p];
+        else if(p.indexOf(preA) === 0) ga[p.slice(preA.length)] = MP._store[p];
+      });
+      MP._giftInbox = gi; MP._giftAcks = ga;
+      mpGiftPump();
     }
     renderPlayers();
   }
@@ -3403,6 +3431,153 @@ function mpDailySettleCheck(){
     MP.publishRanking();
   }
 }
+
+/* ================= ゴールド譲渡（review120） =================
+   プレイヤー同士でゴールドを渡せる。送る側はその場で残高から引かれ、
+   相手宛ての「受け取り待ち」を MP_NS + '/gifts/{相手}/{giftId}' に置く。
+   相手の端末が受け取り待ちを見つけたら、自分のゴールドへ加算して
+   受け取り済み印（M.giftClaimed。セーブに残る）をつけ、置き場所を消す。
+   印で冪等になるため二重受け取りは起きない。受け取りが済んだら
+   MP_NS + '/giftack/{送り主}/{giftId}' に確認が届き、送った側は履歴を
+   「受取済み」にして小さな通知を出す（M.giftAcked で冪等） */
+let giftTarget = null;   // {cid, name} 渡す相手
+let giftAmount = 0;      // 入力中の金額
+function mpGiftNameOf(cid){
+  if(MP.rankings && MP.rankings[cid] && MP.rankings[cid].name) return MP.rankings[cid].name;
+  if(MP.others && MP.others[cid]) return MP.others[cid].name || 'プレイヤー';
+  return 'プレイヤー';
+}
+function mpGiftNewId(){ return 'g' + Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36); }
+function mpGiftWrite(path, val){
+  if(MP.mode === 'fb' && MP._fb){ const F = MP._fb; try{ F.set(F.ref(F.db, path), val); }catch(e){} }
+  else if(MP.mode === 'local'){ MP._localSend(path, val, false); }
+}
+function mpGiftDelete(path){
+  /* Firebase は set(null) で削除。ローカル中継は del メッセージで削除 */
+  if(MP.mode === 'fb' && MP._fb){ const F = MP._fb; try{ F.set(F.ref(F.db, path), null); }catch(e){} }
+  else if(MP.mode === 'local'){ MP._localDel(path); }
+}
+function mpGiftHistoryPush(entry){
+  if(!M) return;
+  if(!Array.isArray(M.giftHistory)) M.giftHistory = [];
+  M.giftHistory.unshift(entry);
+  M.giftHistory = M.giftHistory.slice(0, 50);
+}
+/* 送る（確認画面の「渡す」から呼ばれる）。残高はここでも再検証する */
+function mpGiftDoSend(){
+  const t = giftTarget; if(!t) return;
+  const amount = Math.floor(giftAmount) || 0;
+  if(amount < 1){ toast('金額を入力してください'); return; }
+  if(amount > S.gold){ toast('所持ゴールドが足りません'); giftShowStep(1); return; }
+  if(MP.mode === 'off'){ toast('接続できていないため送れません'); return; }
+  const gid = mpGiftNewId();
+  const ts = MP.serverNow();
+  S.gold -= amount;
+  mpGiftWrite(MP_NS + '/gifts/' + t.cid + '/' + gid,
+    {from: MP.clientId, fromName: (S.profile && S.profile.name) || 'あなた', amount: amount, ts: ts});
+  mpGiftHistoryPush({id: gid, dir: 'out', name: t.name, amount: amount, ts: ts, claimed: false});
+  save(); renderGold(); renderGiftHistory();
+  giftTarget = null; giftAmount = 0;
+  closeModal();
+  toast(t.name + 'さんに ' + fmt(amount) + ' ゴールドを渡しました');
+}
+/* 受け取り待ち・受け取り確認の処理は、購読側のイベントが連続しても
+   1回にまとめてから行う（削除→再通知の連鎖で再入しないように） */
+let giftPumpTimer = null;
+function mpGiftPump(){
+  if(giftPumpTimer) return;
+  giftPumpTimer = setTimeout(() => { giftPumpTimer = null; mpGiftProcess(); }, 60);
+}
+function mpGiftProcess(){
+  if(!M || !MP.clientId) return;
+  const inbox = MP._giftInbox || {};
+  Object.keys(inbox).forEach(gid => {
+    const g = inbox[gid];
+    const path = MP_NS + '/gifts/' + MP.clientId + '/' + gid;
+    if(!g || typeof g.amount !== 'number' || !(g.amount > 0) || !g.from){ mpGiftDelete(path); return; }
+    if(M.giftClaimed[gid]){ mpGiftDelete(path); return; }
+    /* 先に受け取り済み印と加算をセーブしてから置き場所を消す。
+       途中で落ちても、印があるので二重受け取りにはならない */
+    M.giftClaimed[gid] = g.ts || MP.serverNow();
+    S.gold += g.amount;
+    mpGiftHistoryPush({id: gid, dir: 'in', name: g.fromName || 'プレイヤー', amount: g.amount, ts: g.ts || MP.serverNow(), claimed: true});
+    save(); renderGold(); renderGiftHistory();
+    mpGiftWrite(MP_NS + '/giftack/' + g.from + '/' + gid,
+      {to: MP.clientId, toName: (S.profile && S.profile.name) || 'あなた', amount: g.amount, ts: MP.serverNow()});
+    mpGiftDelete(path);
+    toast((g.fromName || 'プレイヤー') + 'さんから ' + fmt(g.amount) + ' ゴールドを受け取りました');
+  });
+  const acks = MP._giftAcks || {};
+  Object.keys(acks).forEach(gid => {
+    const a = acks[gid];
+    const path = MP_NS + '/giftack/' + MP.clientId + '/' + gid;
+    if(!a || typeof a.amount !== 'number'){ mpGiftDelete(path); return; }
+    if(M.giftAcked[gid]){ mpGiftDelete(path); return; }
+    M.giftAcked[gid] = a.ts || MP.serverNow();
+    const h = (M.giftHistory || []).find(x => x.id === gid && x.dir === 'out');
+    if(h) h.claimed = true;
+    save(); renderGiftHistory();
+    mpGiftDelete(path);
+    toast((a.toName || 'プレイヤー') + 'さんが ' + fmt(a.amount) + ' ゴールドを受け取りました');
+  });
+}
+/* 譲渡モーダル：金額入力（チップ＋自由入力）→ 確認画面 → 送信 */
+function openGiftModal(cid){
+  if(!cid || cid === MP.clientId) return;
+  giftTarget = {cid: cid, name: mpGiftNameOf(cid)};
+  giftAmount = 0;
+  rankModalKind = null; // ランキングモーダルの自動更新に上書きされないように
+  giftShowStep(1);
+}
+function giftSetAmount(v){
+  giftAmount = v;
+  const inp = $('giftAmountInput'); if(inp) inp.value = v;
+  const err = $('giftErr'); if(err) err.textContent = '';
+}
+function giftShowStep(step){
+  const t = giftTarget; if(!t) return;
+  if(step === 2){
+    openModal('<h2>確認</h2>' +
+      '<p><b>' + mpEsc(t.name) + '</b>さんに <b>' + fmt(giftAmount) + '</b> ゴールドを渡しますか？</p>' +
+      '<p>あなたの所持ゴールド：' + fmt(S.gold) + ' → ' + fmt(S.gold - giftAmount) + '</p>' +
+      '<div class="giftBtns"><button class="claimBtn sub" onclick="giftShowStep(1)">戻る</button>' +
+      '<button class="claimBtn" onclick="mpGiftDoSend()">渡す</button></div>');
+    return;
+  }
+  openModal('<h2>ゴールドを渡す</h2>' +
+    '<p>相手：<b>' + mpEsc(t.name) + '</b>さん</p>' +
+    '<p>あなたの所持ゴールド：<b>' + fmt(S.gold) + '</b></p>' +
+    '<div class="giftChips">' + [100, 500, 1000, 5000, 10000].map(v =>
+      '<button type="button" class="giftChip" onclick="giftSetAmount(' + v + ')">' + fmt(v) + '</button>').join('') + '</div>' +
+    '<input type="number" id="giftAmountInput" inputmode="numeric" min="1" placeholder="金額を入力">' +
+    '<p id="giftErr"></p>' +
+    '<button class="claimBtn" style="width:100%" onclick="giftToConfirm()">確認する</button>');
+  const inp = $('giftAmountInput'); if(inp && giftAmount) inp.value = giftAmount;
+}
+function giftToConfirm(){
+  const inp = $('giftAmountInput');
+  const err = $('giftErr');
+  const v = inp ? Math.floor(Number(inp.value)) : 0;
+  if(!v || v < 1){ if(err) err.textContent = '金額を入力してください'; return; }
+  if(v > S.gold){ if(err) err.textContent = '所持ゴールドが足りません'; return; }
+  if(MP.mode === 'off'){ if(err) err.textContent = '接続できていないため送れません'; return; }
+  giftAmount = v;
+  giftShowStep(2);
+}
+/* 設定の「ゴールド譲渡の履歴」 */
+function renderGiftHistory(){
+  const el = $('giftHistory'); if(!el) return;
+  const list = (M && Array.isArray(M.giftHistory)) ? M.giftHistory : [];
+  if(!list.length){ el.innerHTML = '<p>まだありません</p>'; return; }
+  el.innerHTML = list.map(h => {
+    const d = new Date(h.ts || 0);
+    const ds = (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    if(h.dir === 'out')
+      return '<div class="histItem"><span>' + ds + '<br>' + mpEsc(h.name) + 'さんへ</span><span class="lose">-' + fmt(h.amount) + '<br>' + (h.claimed ? '受取済み' : '受取待ち') + '</span></div>';
+    return '<div class="histItem"><span>' + ds + '<br>' + mpEsc(h.name) + 'さんから</span><span class="win">+' + fmt(h.amount) + '</span></div>';
+  }).join('');
+}
+
 
 /* サーバー時刻オフセットの能動推定（review109 時間ズレ対策）。
    serverTimestamp の書き込み→読み戻しの往復を複数回測り、往復が最速のサンプルを
@@ -4484,7 +4659,10 @@ function showPlayerProfile(who){
     '<div class="profStat"><span class="psLabel">総ベット額</span><span class="psVal">' + fmt(ps.totalBet) + '</span></div>' +
     '<div class="profStat"><span class="psLabel">総勝ちゴールド</span><span class="psVal">' + fmt(ps.winGold) + '</span></div>' +
     '<div class="profStat"><span class="psLabel">総負けゴールド</span><span class="psVal">' + fmt(ps.loseGold) + '</span></div>' +
-    '</div></div>';
+    '</div>' +
+    ((typeof who === 'string' && who.indexOf('net:') === 0)
+      ? '<button class="claimBtn" style="width:100%;margin-top:12px" onclick="openGiftModal(\'' + who.slice(4) + '\')">ゴールドを渡す</button>' : '') +
+    '</div>';
   openModal(html);
   /* フレームの絵がアイコン枠より大きくはみ出す分だけ上下に余白を確保する
      （フレームプレビューと同じ処理。名前や統計に絵が被らないように） */
@@ -5935,6 +6113,7 @@ function renderSettings(){
   });
   renderProfTickets();
   renderPresence();
+  renderGiftHistory();
   renderSalary();
   if(vsEl) vsEl.scrollTop = keepScroll;
 }
@@ -6396,10 +6575,12 @@ function rankRows(rows){
   /* ランキング表（review117）：行は mpRankRows が共有データから作る。
      山分け% はプラス利益の合計に対する割合（従来どおり） */
   const posSum = rows.reduce((a,r) => a + Math.max(0, r.profit), 0);
-  let html = '<table class="rank"><tr><th>順位</th><th>名前</th><th style="text-align:right">純利益</th><th style="text-align:right">山分け%</th></tr>';
+  let html = '<table class="rank"><tr><th>順位</th><th>名前</th><th style="text-align:right">純利益</th><th style="text-align:right">山分け%</th><th></th></tr>';
   rows.forEach((r, i) => {
     const share = posSum > 0 && r.profit > 0 ? (r.profit / posSum * 100).toFixed(1) + '%' : '0%';
-    html += '<tr' + (r.me ? ' style="color:#FFD968;font-weight:bold"' : '') + '><td>' + (i+1) + '位</td><td>' + mpEsc(r.name) + (r.me ? '（あなた）' : '') + '</td><td class="num">' + fmt(r.profit) + '</td><td class="num">' + share + '</td></tr>';
+    /* 譲渡（review120）：自分の行以外に「渡す」ボタンを出し、その行の本人へ渡せるようにする */
+    const giftCell = r.me ? '<td></td>' : '<td><button type="button" class="giftRowBtn" onclick="openGiftModal(\'' + r.cid + '\')">渡す</button></td>';
+    html += '<tr' + (r.me ? ' style="color:#FFD968;font-weight:bold"' : '') + '><td>' + (i+1) + '位</td><td>' + mpEsc(r.name) + (r.me ? '（あなた）' : '') + '</td><td class="num">' + fmt(r.profit) + '</td><td class="num">' + share + '</td>' + giftCell + '</tr>';
   });
   return html + '</table>';
 }
@@ -6596,7 +6777,7 @@ function init(){
   });
   $('cropOk').onclick = applyCropEditor;
   $('cropCancel').onclick = closeCropEditor;
-  $('nameInput').addEventListener('change', () => { S.profile.name = $('nameInput').value.trim() || 'あなた'; renderSettings(); save(); });
+  $('nameInput').addEventListener('change', () => { S.profile.name = $('nameInput').value.trim() || 'あなた'; renderSettings(); save(); MP.publishPresence(); MP.publishRanking(); });
   applyEquip();
   renderGold(); renderTickets(); renderMissions(); renderSettings(); renderNoShow(); renderDots();
   fitStaticTexts();
@@ -6654,6 +6835,10 @@ window.PokerGame = {
   askConfirm: askConfirm, confirmAnswer: confirmAnswer,
   get gachaPhase(){ return gachaAnim ? gachaAnim.phase : null; },
   showModal: showModal, showFramePreview: showFramePreview, showChipPreview: showChipPreview,
+  mpGift: () => ({ history: M ? (M.giftHistory || []) : [], claimed: M ? Object.keys(M.giftClaimed || {}) : [],
+    acked: M ? Object.keys(M.giftAcked || {}) : [], inbox: MP._giftInbox || {}, acks: MP._giftAcks || {} }),
+  openGiftModal: openGiftModal, giftSetAmount: giftSetAmount, giftToConfirm: giftToConfirm,
+  giftSendNow: (cid, amount) => { giftTarget = {cid: cid, name: mpGiftNameOf(cid)}; giftAmount = amount; mpGiftDoSend(); },
   mpRank: () => ({ rankings: MP.rankings, day: mpRankRows('day'), all: mpRankRows('all'), today: mpTodayStr(),
     M: M ? {rankDay: M.rankDay, rankDayProfit: M.rankDayProfit, dailySettled: M.dailySettled, rankSettle: M.rankSettle} : null }),
   mpSettleCheck: () => mpDailySettleCheck(),
@@ -6696,6 +6881,18 @@ window.PokerGame = {
 #mpStorageNotice{position:fixed;left:10px;right:10px;bottom:calc(62px + env(safe-area-inset-bottom));z-index:300;display:none;background:rgba(43,26,10,.97);border:1.5px solid #c9a227;border-radius:12px;color:#f5e3b0;font-size:13px;line-height:1.55;padding:10px 36px 10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 #mpStorageNotice.open{display:block}
 #mpStorageNoticeClose{position:absolute;top:2px;right:4px;background:none;border:none;color:#d8bc7a;font-size:16px;padding:6px;cursor:pointer}
+</style>
+<style>
+/* ゴールド譲渡（review120） */
+.giftChips{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 10px}
+.giftChip{font-family:inherit;font-size:var(--fs-base);font-weight:bold;padding:9px 14px;border-radius:50px;border:1px solid rgba(230,179,77,.65);background:rgba(230,179,77,.14);color:#E9CA91;cursor:pointer}
+.giftChip:active{background:rgba(230,179,77,.35)}
+#giftAmountInput{width:100%;box-sizing:border-box;padding:11px 12px;font-size:17px;border-radius:10px;border:1px solid rgba(230,179,77,.5);background:rgba(0,0,0,.3);color:#fff}
+#giftErr{color:#ff9d9d;min-height:24px;font-weight:bold;margin-top:8px}
+.giftBtns{display:flex;gap:10px;margin-top:14px}
+.giftBtns .claimBtn{flex:1}
+.giftBtns .claimBtn.sub{background:linear-gradient(180deg,#6b5a41,#4a3a26)}
+.giftRowBtn{font-family:inherit;font-size:14px;font-weight:bold;padding:5px 12px;border-radius:50px;border:1px solid rgba(255,255,255,.4);background:linear-gradient(180deg,#4c9473,#2f6b4c);color:#fff;cursor:pointer;white-space:nowrap}
 </style>
 
 <script type="module">
