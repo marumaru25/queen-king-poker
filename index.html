@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>女王 vs 王 カジノポーカー観戦ベット</title>
+<title>ホールデムカジノ</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;overscroll-behavior:none}
@@ -564,8 +564,8 @@ body.chip-img .chip.sel{filter:drop-shadow(0 3px 5px rgba(0,0,0,.55))}
    マシンのダイヤル（まわすところ）を実際に回す（タップ／ドラッグで回転）。
    回すと同一画面のまま カプセル落下→タップで開く の本格アニメーションへつながる。
    ボックス切り替えは左右端の矢印とスワイプ。ボックス名と所持券は常時表示 */
-.gStage1{margin-top:var(--sp-md);background:linear-gradient(180deg,#2b1b0e,#1a0f06);border:1px solid var(--panel-line);
-  border-radius:var(--r-l);padding:14px 10px 16px;box-shadow:var(--sh-soft);text-align:center}
+/* マシン周りの枠（パネルの縁・背景・影）は review141 で撤去（本人指示）。余白と中央寄せだけ残す */
+.gStage1{margin-top:var(--sp-md);padding:14px 10px 16px;text-align:center}
 #view-gacha.active .gStage1{animation:cardIn var(--dur-med) var(--ease-out) backwards}
 @keyframes cardIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .gHead h3{font-size:21px;color:#FFD968;letter-spacing:.04em}
@@ -573,9 +573,7 @@ body.chip-img .chip.sel{filter:drop-shadow(0 3px 5px rgba(0,0,0,.55))}
 .gHead .haveRow{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap}
 .gHead img.timgS{width:54px;border-radius:6px;filter:drop-shadow(0 2px 5px rgba(0,0,0,.35))}
 .gHead .ticketCnt{font-size:var(--fs-md)}
-/* ボックスごとのテーマ色（装飾＝ピンク、プレミアム＝紫。ゴールドは通常パネル） */
-.gStage1.boxDeco{border:2px solid #e58bb1;background:linear-gradient(180deg,#5a2740,#331626)}
-.gStage1.boxPrem{border:2px solid #9a6bff;background:linear-gradient(180deg,#3c2266,#201238)}
+/* ボックスごとのテーマ色（装飾＝ピンク、プレミアム＝紫）：review141 で枠と背景は撤去し、見出しの色だけ残す */
 .gStage1.boxDeco .gHead h3{color:#ffb7d5}
 .gStage1.boxPrem .gHead h3{color:#d3b8ff}
 .gMachineWrap{position:relative;margin-top:4px;user-select:none;-webkit-user-select:none}
@@ -5769,8 +5767,9 @@ function renderSalary(){
   if(info){
     const remain = SALARY_MS - (Date.now() - S.salaryStart);
     const remainMin = Math.max(0, Math.ceil(remain / 60000));
-    info.textContent = ready ? '時給 ' + fmt(salaryAmount()) + '（UP +' + S.salaryBonus + '）'
-      : 'あと ' + Math.floor(remainMin / 60) + '時間' + (remainMin % 60) + '分';
+    const salTxt = '時給 ' + fmt(salaryAmount()) + '（UP +' + S.salaryBonus + '）';
+    info.textContent = ready ? salTxt
+      : salTxt + ' ・ あと ' + Math.floor(remainMin / 60) + '時間' + (remainMin % 60) + '分';
     const b2 = $('salaryBtn2'); if(b2){ b2.disabled = !ready; b2.classList.toggle('ready', ready); }
   }
 }
@@ -5830,7 +5829,7 @@ function rollResult(box, rareUp){
   const roll = rollRarity(PREM_TABLE);
   if(roll === 'shard'){ S.shards++; return {name: 'かけら×1', rar: null, img: 'shard', shard: true}; }
   const rar = roll;
-  let label = '', img = 'tprem', decoId = null;
+  let label = '', img = 'tprem', decoId = null, salTotal = null;
   if(rar === 1){
     if(Math.random() < 0.5){ S.gold += 1000; label = 'ゴールド 1,000'; img = 'tgold'; }
     else { S.tickets.deco += 2; label = '装飾券×2'; img = 'tdeco'; }
@@ -5838,16 +5837,16 @@ function rollResult(box, rareUp){
     if(Math.random() < 0.5){ S.gold += 3000; label = 'ゴールド 3,000'; img = 'tgold'; }
     else { S.tickets.gold += 1; label = 'ゴールド券×1'; img = 'tgold'; }
   } else if(rar === 3){
-    if(Math.random() < 0.5 || S.owned.themeroyal){ label = salaryUpItem(3000); }
+    if(Math.random() < 0.5 || S.owned.themeroyal){ label = salaryUpItem(3000); salTotal = salaryAmount(); }
     else { giveDeco('themeroyal'); label = DECO.themeroyal.name; decoId = 'themeroyal'; }
   } else {
     const c = Math.random();
-    if(c < 0.34) label = salaryUpItem(10000);
+    if(c < 0.34){ label = salaryUpItem(10000); salTotal = salaryAmount(); }
     else if(c < 0.67){ S.tickets.gold += 2; label = 'ゴールド券×2'; img = 'tgold'; }
     else if(!S.owned.crown){ giveDeco('crown'); label = DECO.crown.name; img = 'f_crown'; decoId = 'crown'; }
     else { S.gold += 5000; label = 'ゴールド 5,000'; img = 'tgold'; }
   }
-  return {name: label, rar: rar, img: img, decoId: decoId, isNew: decoId ? true : undefined};
+  return {name: label, rar: rar, img: img, decoId: decoId, isNew: decoId ? true : undefined, salTotal: salTotal};
 }
 /* 互換用：券1枚で1回引く（旧テストフック用）。支払い込みの単発抽選 */
 function rollBox(box){
@@ -6423,6 +6422,7 @@ function gachaSummaryParts(box, results){
   if(s.nDup > 0) parts.push('かぶり ' + s.nDup + 'つ');
   parts.push(shardPartText(s));
   if(box === 'prem' && s.goldSum > 0) parts.push('ゴールド +' + fmt(s.goldSum));
+  if(box === 'prem'){ let st = null; results.forEach(r => { if(r.salTotal !== null && r.salTotal !== undefined) st = r.salTotal; }); if(st !== null) parts.push('お給料 合計 ' + fmt(st)); }
   return parts;
 }
 function gachaSummaryText(box, results){
@@ -6465,6 +6465,11 @@ function grWalletHtml(){
   const box = lastGachaBox; if(!box || !GACHA_BOX_SUB[box]) return '';
   return '<div class="grWallet"><span>所持 <b>' + fmtGold(S.gold) + 'G</b></span><i class="grDiaS"></i><span>' + GACHA_BOX_SUB[box].tname + ' <b>' + (S.tickets[box] || 0) + '枚</b></span></div>';
 }
+/* 給料UPが当たった結果に、アップ後の合計お給料を出す（review141・本人指示） */
+function grSalaryHtml(res){
+  if(!res || res.salTotal === null || res.salTotal === undefined) return '';
+  return '<div class="gDetailStat">お給料 合計 ' + fmt(res.salTotal) + '（6時間ごと）</div>';
+}
 function openGRes(html){
   $('gResBody').innerHTML = html;
   $('gResOverlay').classList.add('open');
@@ -6485,6 +6490,7 @@ function showGachaSingle(res){
   html += '<div class="grSingleName">' + (resDeco ? decoNameHtml(resDeco) : res.name) + '</div>';
   if(res.decoId && res.isNew === true) html += '<div class="gDetailStat"><span class="gNewBadge">NEW</span></div>';
   else if(res.decoId && res.isNew === false) html += '<div class="gDetailStat">所持済み → かけら +' + (res.dupShards || 1) + '</div>';
+  html += grSalaryHtml(res);
   if(res.shard) html += '<div class="gDetailStat"><img class="shardIco" src="' + IMG.shard + '" alt=""> かけら ×1（所持 ' + S.shards + ' 個）</div>' +
     '<button type="button" class="grNoteBtn plain" onclick="gotoExchangeFromGRes()">かけらは「交換」タブで券と交換できるよ</button>';
   html += grBtnsHtml();
@@ -6545,6 +6551,7 @@ function gachaCellTap(i){
   if(r.decoId && r.isNew === true) html += '<div class="gDetailStat"><span class="gNewBadge">NEW</span></div>';
   else if(r.decoId && r.isNew === false) html += '<div class="gDetailStat">所持済み → かけら +' + (r.dupShards || 1) + '</div>';
   if(r.shard) html += '<div class="gDetailStat"><img class="shardIco" src="' + IMG.shard + '" alt=""> かけら ×1（所持 ' + S.shards + ' 個）</div>';
+  html += grSalaryHtml(r);
   if(resDeco){
     /* 項目8（review105）：種類の表示と、その場で装備できる導線を追加する */
     html += '<div class="gDetailInfo">種類：' + (DECO_TYPE_LABELS[resDeco.type] || '') + '</div>';
