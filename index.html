@@ -6022,11 +6022,11 @@ function renderMissions(){
    受け取り記録は S.loginClaimDates（日付文字列の配列）で持つ */
 const LOGIN_REWARDS = {
   1: {img: 'tgold', name: 'ゴールド券×1', ticket: 'gold', n: 1},
-  2: {img: 'fx_ic_golddust', name: 'ゴールド 300', gold: 300},
+  2: {img: 'fx_ic_golddust', name: 'ゴールド 2,000', gold: 2000},
   3: {img: 'tdeco', name: '装飾券×1', ticket: 'deco', n: 1},
-  4: {img: 'fx_ic_golddust', name: 'ゴールド 500', gold: 500},
+  4: {img: 'fx_ic_golddust', name: 'ゴールド 3,000', gold: 3000},
   5: {img: 'shard', name: 'かけら×1', shards: 1},
-  6: {img: 'fx_ic_golddust', name: 'ゴールド 800', gold: 800},
+  6: {img: 'fx_ic_golddust', name: 'ゴールド 5,000', gold: 5000},
   7: {img: 'tprem', name: 'プレミアム券×1', ticket: 'prem', n: 1}
 };
 function loginCycleDay(){ return S.streak > 0 ? ((S.streak - 1) % 7) + 1 : 0; }
