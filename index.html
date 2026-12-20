@@ -3754,11 +3754,15 @@ MP.publishRanking = function(){
 };
 /* ランキング表示の下限（review138 本人決定）：累計ベット局数が RANK_MIN_ROUNDS 未満の人は
    ランキングに出さない。データ自体は消さず、5回以上遊べば自動で出てくる。
-   判定は本日・累計の両方とも「累計ベット局数」で統一する */
+   判定は本日・累計の両方とも「累計ベット局数」で統一する。
+   review140（本人承認）：他人の公開データに rounds 自体が無い（旧版のまま再公開
+   されていない）人は「判定できない」として除外しない。除外するのは、rounds が
+   数値として届いていて RANK_MIN_ROUNDS 未満の人だけ */
 const RANK_MIN_ROUNDS = 5;
 /* ランキングの行を作る：本日＝サーバー日が今日の人だけ、累計＝全員。
    ベット5回未満の人は除外する（自分の判定は手元の S.stats.rounds を正とする。
-   他人の公開データに rounds が無い旧版の相手は 0 回扱いで除外＝再公開されれば戻る）。
+   他人の公開データに rounds が数値としてあり、かつ5回未満のときだけ除外する。
+   rounds が無い旧版の相手は判定できないので表示する＝review140）。
    自分の行は公開データが届いていなくても（5回以上なら）必ず含める。
    同点は clientId 順で全端末一致。行には本当の順位（rank）とアイコン用情報を付ける */
 function mpRankRows(kind){
@@ -3770,8 +3774,8 @@ function mpRankRows(kind){
   Object.keys(src).forEach(cid => {
     const e = src[cid]; if(!e) return;
     const isMe = cid === MP.clientId;
-    const rounds = isMe ? myRounds : ((typeof e.rounds === 'number') ? e.rounds : 0);
-    if(rounds < RANK_MIN_ROUNDS) return;
+    if(isMe){ if(myRounds < RANK_MIN_ROUNDS) return; }
+    else if(typeof e.rounds === 'number' && e.rounds < RANK_MIN_ROUNDS) return;
     if(isMe) seenMe = true;
     if(kind === 'day'){
       if(e.day !== today) return;
@@ -5450,14 +5454,15 @@ function mpRowPlayers(){
   const src = MP.rankings || {};
   const totalOf = e => (e && typeof e.total === 'number') ? e.total : 0;
   /* review138：ランキングと同じ条件（累計ベット5回以上）で選ぶ。
-     ランキング公開データに rounds が無い相手は 0 回扱いで選ばない */
-  const roundsOf = e => (e && typeof e.rounds === 'number') ? e.rounds : 0;
+     review140：ランキング公開データに rounds が無い相手は「判定できない」として
+     選ぶ（除外するのは rounds が数値としてあり、かつ5回未満の相手だけ） */
+  const roundsNg = e => !!e && typeof e.rounds === 'number' && e.rounds < RANK_MIN_ROUNDS;
   const myRounds = S.stats ? (S.stats.rounds || 0) : 0;
   const myRk = MP.clientId ? src[MP.clientId] : null;
   const list = [];
   if(!MP.clientId || myRounds >= RANK_MIN_ROUNDS)
     list.push({ cid: MP.clientId || '', me: true, total: myRk ? totalOf(myRk) : (S.totalProfit || 0) });
-  MP.othersList().forEach(o => { if(roundsOf(src[o.cid]) >= RANK_MIN_ROUNDS) list.push({ cid: o.cid, me: false, total: totalOf(src[o.cid]), o: o }); });
+  MP.othersList().forEach(o => { if(!roundsNg(src[o.cid])) list.push({ cid: o.cid, me: false, total: totalOf(src[o.cid]), o: o }); });
   list.sort((a, b) => (b.total - a.total) || (a.cid < b.cid ? -1 : (a.cid > b.cid ? 1 : 0)));
   return list.slice(0, 5);
 }
