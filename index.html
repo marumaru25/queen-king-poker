@@ -1865,6 +1865,64 @@ table.rank .num{text-align:right}
 .fstage .fface{font-size:38cqw}
 .fstage .ffr{position:absolute;inset:0;width:100%;height:100%}
 #profStage{position:absolute;inset:0;pointer-events:none}
+
+/* ===== review109: 高さステージの連続化（2026-12-20） =====
+   従来は高さステージ（715/730/745/760/785/820/880/932）の境界で寸法が段差状に
+   切り替わり、端末ごとにキャラ・盤面の大きさや比率が違って見えた。701px以上では
+   各寸法を「ステージ境界のアンカー値の間を線形に補間」する式に切り替え、
+   高さの変化に連続的に追従させる。アンカー点では従来値と一致する。
+   幅350px以下と高さ700px以下は従来のステージ仕様のまま（変更しない）。
+   @media 側は :root（cqh は svh にフォールバック）、@container 側は #app>* が本命 */
+@media (min-width:351px) and (min-height:701px){
+  :root{
+    --charH:calc(57px + clamp(0px, 100cqh - 715px, 15px) * 0.46667 + clamp(0px, 100cqh - 730px, 15px) * 0.40000 + clamp(0px, 100cqh - 745px, 15px) * 0.26667 + clamp(0px, 100cqh - 760px, 25px) * 0.08000 + clamp(0px, 100cqh - 785px, 35px) * 0.22857 + clamp(0px, 100cqh - 820px, 60px) * 0.26667 + clamp(0px, 100cqh - 880px, 52px) * 0.15385);
+    --charImgH:calc(100px + clamp(0px, 100cqh - 880px, 52px) * 0.15385);
+    --charImgDY:calc(-24px + clamp(0px, 100cqh - 715px, 15px) * 0.20000 + clamp(0px, 100cqh - 730px, 15px) * 0.26667 + clamp(0px, 100cqh - 745px, 15px) * 0.13333 + clamp(0px, 100cqh - 760px, 25px) * 0.16000 + clamp(0px, 100cqh - 785px, 35px) * 0.11429 + clamp(0px, 100cqh - 820px, 60px) * 0.11667);
+    --boardTop:calc(17px + clamp(0px, 100cqh - 715px, 15px) * 0.20000 + clamp(0px, 100cqh - 730px, 15px) * 0.26667 + clamp(0px, 100cqh - 745px, 15px) * 0.13333 + clamp(0px, 100cqh - 760px, 25px) * 0.16000 + clamp(0px, 100cqh - 785px, 35px) * 0.11429 + clamp(0px, 100cqh - 820px, 60px) * 0.11667 + clamp(0px, 100cqh - 880px, 52px) * 0.01923);
+    --boardW:calc(44px + clamp(0px, 100cqh - 760px, 25px) * 0.08000 + clamp(0px, 100cqh - 820px, 60px) * 0.03333 + clamp(0px, 100cqh - 880px, 52px) * 0.03846);
+    --boardH:calc(42px + clamp(0px, 100cqh - 715px, 15px) * 0.13333 + clamp(0px, 100cqh - 730px, 15px) * 0.13333 + clamp(0px, 100cqh - 745px, 15px) * 0.13333 + clamp(0px, 100cqh - 760px, 25px) * -0.04000 + clamp(0px, 100cqh - 785px, 35px) * 0.08571 + clamp(0px, 100cqh - 820px, 60px) * 0.11667 + clamp(0px, 100cqh - 880px, 52px) * 0.03846);
+    --holeW:calc(40px + clamp(0px, 100cqh - 760px, 25px) * 0.08000 + clamp(0px, 100cqh - 820px, 60px) * 0.03333 + clamp(0px, 100cqh - 880px, 52px) * 0.03846);
+    --holeH:calc(43px + clamp(0px, 100cqh - 715px, 15px) * 0.13333 + clamp(0px, 100cqh - 745px, 15px) * 0.13333 + clamp(0px, 100cqh - 785px, 35px) * 0.05714 + clamp(0px, 100cqh - 820px, 60px) * 0.05000 + clamp(0px, 100cqh - 880px, 52px) * 0.03846);
+    --titleFs:calc(18px + clamp(0px, 100cqh - 760px, 25px) * -0.04000);
+    --titleBtm:calc(18px + clamp(0px, 100cqh - 730px, 15px) * 0.13333 + clamp(0px, 100cqh - 760px, 25px) * -0.04000 + clamp(0px, 100cqh - 820px, 60px) * 0.06667);
+    --winFont:calc(19px + clamp(0px, 100cqh - 715px, 15px) * 0.06667 + clamp(0px, 100cqh - 760px, 25px) * 0.04000 + clamp(0px, 100cqh - 785px, 35px) * 0.02857);
+    --handNameH:calc(16px + clamp(0px, 100cqh - 820px, 60px) * 0.03333);
+    --dotS:calc(10px + clamp(0px, 100cqh - 820px, 60px) * 0.03333);
+    --pavaS:calc(42px + clamp(0px, 100cqh - 715px, 15px) * 0.13333 + clamp(0px, 100cqh - 760px, 25px) * 0.16000 + clamp(0px, 100cqh - 785px, 35px) * 0.17143);
+    --charSub:calc(119px + clamp(0px, 100cqh - 760px, 25px) * 0.20000 + clamp(0px, 100cqh - 820px, 60px) * 0.08333 + clamp(0px, 100cqh - 880px, 52px) * 0.09615);
+    --charCap:calc(96px + clamp(0px, 100cqh - 715px, 15px) * 0.26667 + clamp(0px, 100cqh - 880px, 52px) * 0.15385);
+    --charImgHQ:min(var(--charCap), (50cqw - var(--charSub)) * 1.145);
+    --charImgHK:min(var(--charCap), (50cqw - var(--charSub)) * 1.045);
+  }
+  #fxDemo{--charImgHQ:min(var(--charCap), (50cqw - var(--charSub) - 8px) * 1.145);--charImgHK:min(var(--charCap), (50cqw - var(--charSub) - 8px) * 1.045)}
+  #app .pava{width:var(--pavaS);height:var(--pavaS)}
+  #app .pava .face0{width:var(--pavaS);height:var(--pavaS)}
+}
+@container (min-width:351px) and (min-height:701px){
+  #app>*{
+    --charH:calc(57px + clamp(0px, 100cqh - 715px, 15px) * 0.46667 + clamp(0px, 100cqh - 730px, 15px) * 0.40000 + clamp(0px, 100cqh - 745px, 15px) * 0.26667 + clamp(0px, 100cqh - 760px, 25px) * 0.08000 + clamp(0px, 100cqh - 785px, 35px) * 0.22857 + clamp(0px, 100cqh - 820px, 60px) * 0.26667 + clamp(0px, 100cqh - 880px, 52px) * 0.15385);
+    --charImgH:calc(100px + clamp(0px, 100cqh - 880px, 52px) * 0.15385);
+    --charImgDY:calc(-24px + clamp(0px, 100cqh - 715px, 15px) * 0.20000 + clamp(0px, 100cqh - 730px, 15px) * 0.26667 + clamp(0px, 100cqh - 745px, 15px) * 0.13333 + clamp(0px, 100cqh - 760px, 25px) * 0.16000 + clamp(0px, 100cqh - 785px, 35px) * 0.11429 + clamp(0px, 100cqh - 820px, 60px) * 0.11667);
+    --boardTop:calc(17px + clamp(0px, 100cqh - 715px, 15px) * 0.20000 + clamp(0px, 100cqh - 730px, 15px) * 0.26667 + clamp(0px, 100cqh - 745px, 15px) * 0.13333 + clamp(0px, 100cqh - 760px, 25px) * 0.16000 + clamp(0px, 100cqh - 785px, 35px) * 0.11429 + clamp(0px, 100cqh - 820px, 60px) * 0.11667 + clamp(0px, 100cqh - 880px, 52px) * 0.01923);
+    --boardW:calc(44px + clamp(0px, 100cqh - 760px, 25px) * 0.08000 + clamp(0px, 100cqh - 820px, 60px) * 0.03333 + clamp(0px, 100cqh - 880px, 52px) * 0.03846);
+    --boardH:calc(42px + clamp(0px, 100cqh - 715px, 15px) * 0.13333 + clamp(0px, 100cqh - 730px, 15px) * 0.13333 + clamp(0px, 100cqh - 745px, 15px) * 0.13333 + clamp(0px, 100cqh - 760px, 25px) * -0.04000 + clamp(0px, 100cqh - 785px, 35px) * 0.08571 + clamp(0px, 100cqh - 820px, 60px) * 0.11667 + clamp(0px, 100cqh - 880px, 52px) * 0.03846);
+    --holeW:calc(40px + clamp(0px, 100cqh - 760px, 25px) * 0.08000 + clamp(0px, 100cqh - 820px, 60px) * 0.03333 + clamp(0px, 100cqh - 880px, 52px) * 0.03846);
+    --holeH:calc(43px + clamp(0px, 100cqh - 715px, 15px) * 0.13333 + clamp(0px, 100cqh - 745px, 15px) * 0.13333 + clamp(0px, 100cqh - 785px, 35px) * 0.05714 + clamp(0px, 100cqh - 820px, 60px) * 0.05000 + clamp(0px, 100cqh - 880px, 52px) * 0.03846);
+    --titleFs:calc(18px + clamp(0px, 100cqh - 760px, 25px) * -0.04000);
+    --titleBtm:calc(18px + clamp(0px, 100cqh - 730px, 15px) * 0.13333 + clamp(0px, 100cqh - 760px, 25px) * -0.04000 + clamp(0px, 100cqh - 820px, 60px) * 0.06667);
+    --winFont:calc(19px + clamp(0px, 100cqh - 715px, 15px) * 0.06667 + clamp(0px, 100cqh - 760px, 25px) * 0.04000 + clamp(0px, 100cqh - 785px, 35px) * 0.02857);
+    --handNameH:calc(16px + clamp(0px, 100cqh - 820px, 60px) * 0.03333);
+    --dotS:calc(10px + clamp(0px, 100cqh - 820px, 60px) * 0.03333);
+    --pavaS:calc(42px + clamp(0px, 100cqh - 715px, 15px) * 0.13333 + clamp(0px, 100cqh - 760px, 25px) * 0.16000 + clamp(0px, 100cqh - 785px, 35px) * 0.17143);
+    --charSub:calc(119px + clamp(0px, 100cqh - 760px, 25px) * 0.20000 + clamp(0px, 100cqh - 820px, 60px) * 0.08333 + clamp(0px, 100cqh - 880px, 52px) * 0.09615);
+    --charCap:calc(96px + clamp(0px, 100cqh - 715px, 15px) * 0.26667 + clamp(0px, 100cqh - 880px, 52px) * 0.15385);
+    --charImgHQ:min(var(--charCap), (50cqw - var(--charSub)) * 1.145);
+    --charImgHK:min(var(--charCap), (50cqw - var(--charSub)) * 1.045);
+  }
+  #fxDemo{--charImgHQ:min(var(--charCap), (50cqw - var(--charSub) - 8px) * 1.145);--charImgHK:min(var(--charCap), (50cqw - var(--charSub) - 8px) * 1.045)}
+  #app .pava{width:var(--pavaS);height:var(--pavaS)}
+  #app .pava .face0{width:var(--pavaS);height:var(--pavaS)}
+}
 </style>
 </head>
 <body>
@@ -2208,7 +2266,9 @@ const ZONE_NAMES = {qw:'女王 WIN', tie:'タイ', kw:'王 WIN', sc:'スーテ�
 const HAND_NAMES = ['ハイカード','ワンペア','ツーペア','スリーカード','ストレート','フラッシュ','フルハウス','フォーカード','ストレートフラッシュ'];
 const SUIT_CH = ['♠','♥','♦','♣'];
 const RANK_CH = {11:'J',12:'Q',13:'K',14:'A'};
-/* ボットは4人（2026-12-16 本人指示「4人までにしよう」で5人から削減。外したのはサクラ） */
+/* ボットは4人（2026-12-16 本人指示「4人までにしよう」で5人から削減。外したのはサクラ）
+   ※みんな版ではボット廃止（review111・本人指示「botは消して」）。この定義と S.bots は
+     旧セーブ互換のデータとしてだけ残し、表示・ベット・集計には一切使わない */
 const BOT_DEFS = [
   {name:'ルナ', color:'#8e44ad', frame:'f_ribbon', title:'テーブルの華', plate:'パールリボン'},
   {name:'コタロウ', color:'#4087BC', frame:null, title:'勝負師', plate:'銀の月'},
@@ -2793,6 +2853,7 @@ function defaultState(){
     perm: {counts: {}, claimed: {}},   // 常設ミッションの累計カウントと受取済み
     usedCodes: [],            // 隠しコード報酬で使用済みのコード（同じコードは1回だけ使える）
     rescue: {date: todayStr(), count: 0},  // 特別コード（あにゃさま〜・review69）の当日使用回数。日付が変われば0に戻る
+    testPlay: {last: 0},      // 【テスト用・review113】コード「テストプレイ」の最終使用時刻（30分制限用）
     live: null                // 対局中の保存（再読み込み時にその局を精算まで進めるため。精算後は null）
   };
 }
@@ -2861,6 +2922,7 @@ function load(){
     if(!Array.isArray(S.usedCodes)) S.usedCodes = [];
     // 特別コード（review69）の当日使用回数（旧セーブには無いので用意する）
     if(!S.rescue || typeof S.rescue !== 'object' || typeof S.rescue.count !== 'number' || typeof S.rescue.date !== 'string') S.rescue = {date: todayStr(), count: 0};
+    if(!S.testPlay || typeof S.testPlay !== 'object' || typeof S.testPlay.last !== 'number') S.testPlay = {last: 0};  // 【テスト用・review113】
   }catch(e){}
 }
 function fmt(n){ return Math.floor(n).toLocaleString('ja-JP'); }
@@ -2978,21 +3040,6 @@ function mpDeckFor(roundNo){
   for(let i=d.length-1;i>0;i--){ const j = Math.floor(rnd()*(i+1)); const t=d[i]; d[i]=d[j]; d[j]=t; }
   return d;
 }
-/* ボットのベット計画も局番号＋ボット番号から決定する（全員の端末で同じ計画になる） */
-function mpBotPlan(roundNo, botIdx){
-  const rnd = mpRng(mpHash(MP_SEED + ':bot:' + roundNo + ':' + botIdx));
-  const plan = [];
-  const zonesWin = ['qw','kw','qw','kw','tie'];
-  const zonesHole = ['sc','sc','sc','pair','aa'];
-  const zonesHand = ['hw','tp','tsf','fh','big'];
-  const pick = arr => arr[Math.floor(rnd()*arr.length)];
-  const amt = arr => arr[Math.floor(rnd()*arr.length)];
-  plan.push({at: 800 + rnd()*2500, zone: pick(zonesWin.concat(zonesHole)), amount: amt([50,50,100,100,500])});
-  if(rnd()<0.7) plan.push({at: 2000 + rnd()*3000, zone: pick(zonesHand.concat(zonesWin)), amount: amt([50,100,500])});
-  plan.push({at: MP_PH.betEnd*0.4 + rnd()*MP_PH.betEnd*0.25, zone: pick(zonesWin.concat(zonesWin, zonesHand)), amount: amt([500,1000,1000,5000])});
-  if(rnd()<0.75) plan.push({at: MP_PH.betEnd - 600 - rnd()*1800, zone: pick(zonesWin), amount: amt([1000,5000,5000,10000,15000])});
-  return plan;
-}
 function mpNewClientId(){ return 'p' + Date.now().toString(36) + Math.floor(Math.random()*1e9).toString(36); }
 
 /* ---- みんな版セーブ（MULTI_KEY）とソロ分（V2）の振り分け ---- */
@@ -3013,10 +3060,36 @@ function mpApplyEco(e){
   S.winDots = e.winDots; S.winNoShow = e.winNoShow; S.noShowAA = e.noShowAA; S.noShowBig = e.noShowBig;
   if(S.daily && e.dailyProfits) S.daily.profits = e.dailyProfits;
 }
+const MP_VISIT_KEY = 'queenKingPokerMultiVisit';
+/* 保存が残る環境かどうかを調べる。アプリ内ブラウザやプライベートモードでは
+   localStorage が開くたびに消え、毎回「初回」扱いになってしまうため、
+   握りつぶさず検出して画面に知らせる（review110） */
+function mpCheckStorage(){
+  MP.storageOk = true; MP._visit = null;
+  try{
+    localStorage.setItem('__mpProbe110', 'ok');
+    const v = localStorage.getItem('__mpProbe110');
+    localStorage.removeItem('__mpProbe110');
+    if(v !== 'ok') MP.storageOk = false;
+  }catch(e){ MP.storageOk = false; }
+  try{
+    const vr = localStorage.getItem(MP_VISIT_KEY);
+    if(vr) MP._visit = JSON.parse(vr);
+  }catch(e){}
+}
+function mpBumpVisit(){
+  const n = (MP._visit && typeof MP._visit.n === 'number') ? MP._visit.n + 1 : 1;
+  MP._visit = {n: n, last: Date.now()};
+  try{ localStorage.setItem(MP_VISIT_KEY, JSON.stringify(MP._visit)); }catch(e){}
+}
 function mpLoadState(){
   SOLO_ECO = mpEcoSnapshot();
+  mpCheckStorage();
   let raw = null; try{ raw = localStorage.getItem(MULTI_KEY); }catch(e){}
-  if(raw){ try{ M = JSON.parse(raw); }catch(e){ M = null; } }
+  if(raw){ try{ M = JSON.parse(raw); }catch(e){ M = null; MP.saveLost = true; } }
+  /* 訪問マーカーは残っているのにセーブが無い＝保存が途中で消えた環境 */
+  if(!raw && MP._visit && MP._visit.n >= 1) MP.saveLost = true;
+  mpBumpVisit()
   if(M && M.eco){
     if(!M.clientId) M.clientId = mpNewClientId();
     mpApplyEco(M.eco);
@@ -3040,12 +3113,15 @@ function mpLoadState(){
 function mpSaveState(){
   if(!M) return;
   M.eco = mpEcoSnapshot();
-  try{ localStorage.setItem(MULTI_KEY, JSON.stringify(M)); }catch(e){}
+  try{ localStorage.setItem(MULTI_KEY, JSON.stringify(M)); }
+  catch(e){ MP.storageOk = false; mpShowStorageNotice(); }
 }
 
 /* ---- 同期トランスポート（Firebase / 検証用ローカル中継 / オフライン） ---- */
 const MP = {
   mode: 'off', offset: 0, granted: false, others: {}, syncedRound: 0,
+  _probed: false, _lastProbeAt: 0, _probing: false,
+  offsetKnown: false, clockReady: false, storageOk: true, saveLost: false, _visit: null, _fbRetryAt: 0, _watching: false,
   clientId: null, _grantDone: false, _fb: null, _fbRoundOff: null, _ws: null, _store: {},
   serverNow(){ return Date.now() + MP.offset; },
   gameNow(){ return MP_EPOCH + (MP.serverNow() - MP_EPOCH) * MP_SPEED; },
@@ -3102,14 +3178,22 @@ const MP = {
   fbConnect(){
     const F = window.__mpFb;
     if(!F){ MP.mode = 'off'; return; }
+    if(MP._fb) return;
     try{
       MP._fb = F; MP.mode = 'fb';
-      F.onValue(F.ref(F.db, '.info/serverTimeOffset'), s => { const v = s.val(); if(typeof v === 'number') MP.offset = v; });
+      /* SDK の serverTimeOffset は接続時に1回だけ推定される粗い値なので、
+         能動推定（mpProbeOffset）が完了するまでの仮シードとしてだけ使う */
+      F.onValue(F.ref(F.db, '.info/serverTimeOffset'), s => { const v = s.val(); if(typeof v === 'number'){ MP.offsetKnown = true; if(!MP._probed) MP.offset = v; } });
       F.onValue(F.ref(F.db, MP_NS + '/presence'), s => { MP.others = s.val() || {}; renderPlayers(); });
       MP.publishPresence();
       setInterval(() => MP.publishPresence(), 20000);
       if(G) MP.attachRound(G.roundNo);
-    }catch(e){ MP.mode = 'off'; MP._fb = null; }
+      try{ F.onDisconnect(F.ref(F.db, MP_NS + '/timeprobe/' + MP.clientId)).remove(); }catch(e){}
+      mpProbeOffset();
+      setInterval(() => mpProbeOffset(), 300000);
+      F.onValue(F.ref(F.db, '.info/connected'), s => { if(s.val() === true && Date.now() - (MP._lastProbeAt || 0) > 60000) mpProbeOffset(); });
+    }catch(e){ MP.mode = 'off'; MP._fb = null;
+      setTimeout(() => { if(MP.mode !== 'fb' && window.__mpFb) MP.fbConnect(); }, 20000); }
   },
   localConnect(){
     let ws;
@@ -3118,7 +3202,7 @@ const MP = {
     ws.onopen = () => { MP.mode = 'local'; MP.publishPresence(); if(G) MP.attachRound(G.roundNo); };
     ws.onmessage = (ev) => {
       let m; try{ m = JSON.parse(ev.data); }catch(e){ return; }
-      if(m.t === 'time'){ if(typeof m.s === 'number') MP.offset = m.s - Date.now(); }
+      if(m.t === 'time'){ if(typeof m.s === 'number'){ MP.offset = m.s - Date.now(); MP.offsetKnown = true; } }
       else if(m.t === 'snap'){ MP._store = m.data || {}; MP._localEmit(); }
       else if(m.t === 'set'){ MP._store[m.path] = m.val; MP._localEmit(); }
       else if(m.t === 'del'){ delete MP._store[m.path]; MP._localEmit(); }
@@ -3144,6 +3228,54 @@ const MP = {
     renderPlayers();
   }
 };
+
+/* サーバー時刻オフセットの能動推定（review109 時間ズレ対策）。
+   serverTimestamp の書き込み→読み戻しの往復を複数回測り、往復が最速のサンプルを
+   採用することで、通信遅延による推定誤差を最小化する。接続直後・5分ごと・
+   再接続時・前面復帰時に実行され、端末時計の進み方の差によるズレの拡大を防ぐ */
+async function mpProbeOffset(){
+  if(MP.mode !== 'fb' || !MP._fb || MP._probing || !MP.clientId) return;
+  MP._probing = true;
+  const F = MP._fb;
+  const ref = F.ref(F.db, MP_NS + '/timeprobe/' + MP.clientId);
+  let lastVal = null, waiter = null;
+  const unsub = F.onValue(ref, s => {
+    const v = s.val();
+    if(typeof v === 'number'){
+      lastVal = v;
+      if(waiter && v > waiter.th){ const w = waiter; waiter = null; w.res(v); }
+    }
+  });
+  const waitVal = th => new Promise(res => {
+    if(lastVal !== null && lastVal > th) res(lastVal);
+    else waiter = {th: th, res: res};
+  });
+  try{
+    await new Promise(r => setTimeout(r, 350));
+    let best = null;
+    for(let i = 0; i < 5; i++){
+      const th = lastVal || 0;
+      const t0 = Date.now();
+      await F.set(ref, F.serverTimestamp());
+      const v = await Promise.race([waitVal(th), new Promise(r => setTimeout(() => r(null), 4000))]);
+      const t1 = Date.now();
+      if(typeof v === 'number'){
+        const rtt = t1 - t0;
+        const est = v - (t0 + t1) / 2;
+        if(rtt >= 0 && rtt < 3000 && (!best || rtt < best.rtt)) best = {rtt: rtt, est: est};
+      }
+      await new Promise(r => setTimeout(r, 120));
+    }
+    if(best){
+      MP.offset = Math.round(best.est);
+      MP.offsetKnown = true;
+      MP._probed = true;
+      MP._lastProbeAt = Date.now();
+    }
+  }catch(e){}
+  MP._probing = false;
+  try{ unsub(); }catch(e){}
+}
 function mpOnRoundBets(n, all){
   if(!G || G.roundNo !== n) return;
   const others = emptyBets();
@@ -3177,10 +3309,8 @@ function mpSettlePastRound(n, myBets){
   const winScore = winner === 'Q' ? qScore : kScore;
   const winZone = handZoneOf(winScore);
   const hits = holeHits(qHole, kHole);
-  const botBets = S.bots.map((_, i) => { const b = emptyBets(); mpBotPlan(n, i).forEach(ev => { b[ev.zone] += ev.amount; }); return b; });
-  let allBet = betTotalOf(myBets);
-  botBets.forEach(b => allBet += betTotalOf(b));
-  S.pool += Math.floor(allBet * 0.01);
+  /* みんな版はボットなし（review111）：プール積立は自分のベットの1%だけ */
+  S.pool += Math.floor(betTotalOf(myBets) * 0.01);
   const myBet = betTotalOf(myBets), myPay = payoutFor(myBets, winner, hits, winZone);
   S.gold += myPay;
   const myNet = myPay - myBet;
@@ -3191,28 +3321,17 @@ function mpSettlePastRound(n, myBets){
     if(myNet > 0) S.stats.gainTotal = (S.stats.gainTotal || 0) + myNet;
     recordPStats(S.stats, myBets, winner, hits, winZone);
   }
-  S.bots.forEach((bot, i) => {
-    const bb = betTotalOf(botBets[i]), bp = payoutFor(botBets[i], winner, hits, winZone);
-    bot.gold += bp - bb;
-    S.daily.profits['bot' + i] += bp - bb;
-    bot.totalProfit += bp - bb;
-    if(bp - bb > 0) bot.gainTotal = (bot.gainTotal || 0) + (bp - bb);
-    if(bp > (bot.maxWin || 0)) bot.maxWin = bp;
-    recordPStats(bot.pstats, botBets[i], winner, hits, winZone);
-    if(bot.gold < 1000) bot.gold = 50000;
-  });
   if(winner !== 'T' && winScore[0] >= 7){
     const isRoyal = winScore[0] === 8 && winScore[1] === 14;
     const pct = isRoyal ? 20 : (winScore[0] === 8 ? 10 : 5);
     const wz = winner === 'Q' ? 'qw' : 'kw';
     const elig = [];
     if(myBets[wz] >= 10000) elig.push({who:'player', amt: myBets[wz]});
-    botBets.forEach((b, i) => { if(b[wz] >= 10000) elig.push({who:i, amt: b[wz]}); });
     if(elig.length){
       const awardTotal = Math.floor(S.pool * pct / 100);
       const sumAmt = elig.reduce((a,e)=>a+e.amt,0);
       let paid = 0;
-      elig.forEach(e => { const share = Math.floor(awardTotal * e.amt / sumAmt); paid += share; if(e.who === 'player') S.gold += share; else S.bots[e.who].gold += share; });
+      elig.forEach(e => { const share = Math.floor(awardTotal * e.amt / sumAmt); paid += share; if(e.who === 'player') S.gold += share; });
       S.pool -= paid;
     }
   }
@@ -3221,8 +3340,7 @@ function mpSettlePastRound(n, myBets){
   const startReal = new Date(MP_EPOCH + (n - 1) * MP_ROUND_MS / MP_SPEED);
   S.history.unshift({time: (startReal.getMonth()+1) + '/' + startReal.getDate() + ' ' + String(startReal.getHours()).padStart(2,'0') + ':' + String(startReal.getMinutes()).padStart(2,'0'), winner: winner, qHand: handNameOf(qScore), kHand: handNameOf(kScore), bet: myBet, pay: myPay, net: myNet});
   S.history = S.history.slice(0, 50);
-  S.results.unshift(winner);
-  S.results = S.results.slice(0, 50);
+  /* S.results は syncDots が局番号から再構成する（review114）。ここでは積まない */
   const prevG = G;
   G = {bets: {player: myBets}, qHole: qHole, kHole: kHole};
   try{ updateMissions(winner, winScore, myBet, myPay); }catch(e){}
@@ -3265,9 +3383,30 @@ function mpFinishGrant(){
   setTimeout(() => { const ov = $('grantOverlay'); if(ov) ov.classList.remove('open'); }, 700);
 }
 
+
+/* 公開ステップを絶対時刻（共有時計）から駆動するための共通処理（review109）。
+   従来は endBetting 内の相対タイマー連鎖だけが演出を進めていたため、タブが
+   バックグラウンドに回ると連鎖が止まり、前面に戻っても公開タイミングが
+   遅れたままになっていた。mpTick 側でも同じステップを絶対時刻で進める */
+function mpRevealHoleHits(){
+  if(!G || G.holeRevealed) return;
+  const hits = holeHits(G.qHole, G.kHole);
+  Object.keys(hits).forEach(z => { if(hits[z]) markHit(z); });
+  G.holeRevealed = true;
+  pushHoleDots(hits);
+  renderDots();
+  persistLive();
+}
+function mpEnsureHolesFlipped(){
+  if(document.querySelectorAll('#holesQ .card.flipped, #holesK .card.flipped').length < 4) flipHoles();
+}
+function mpEnsureBoardFlipped(){
+  if(document.querySelectorAll('#boardRow .card:not(.flipped)').length) flipBoardRest();
+}
+let mpStarted = false;
 /* 共有時計エンジン：100ms ごとに「今の局・フェーズ」を時計から決め、画面を合わせる */
 function mpTick(){
-  if(!M) return;
+  if(!M || !mpStarted) return;
   const n = mpCurrentRound();
   const off = mpRoundOffset();
   if(!G || G.roundNo !== n){
@@ -3281,34 +3420,83 @@ function mpTick(){
   }
   if(off < MP_PH.betEnd) G.deadline = Date.now() + (MP_PH.betEnd - off) / MP_SPEED;
   if(G.phase === 'bet' && off >= MP_PH.betEnd) endBetting();
+  if(G.phase !== 'bet' && !G.settled){
+    if(off >= MP_PH.holesFlip) mpEnsureHolesFlipped();
+    if(off >= MP_PH.holeHits) mpRevealHoleHits();
+    if(off >= MP_PH.boardFlip) mpEnsureBoardFlipped();
+  }
   if(!G.settled && off >= MP_PH.showdown && G.phase !== 'bet' && (MP.syncedRound === n || MP.mode === 'off')){
-    if(!G.holeRevealed){
-      const hits = holeHits(G.qHole, G.kHole);
-      Object.keys(hits).forEach(z => { if(hits[z]) markHit(z); });
-      G.holeRevealed = true;
-      pushHoleDots(hits);
-      renderDots();
-    }
+    mpRevealHoleHits();
     showdown();
   }
   tickTimer();
 }
 function mpInit(){
   MP.clientId = M.clientId;
+  if(!MP.storageOk || MP.saveLost) mpShowStorageNotice();
+  if(MP_LOCAL){ MP.localConnect(); }
+  else mpWatchFirebase();
+  mpStartClockGate();
+  if(!MP.granted) mpShowGrant();
+  renderPlayers();
+}
+/* Firebase SDK の読み込みを見張る。読み込み失敗（__mpFb === null）でも諦めず、
+   20秒ごとに読み込み直す。開いた瞬間に通信が切れていた端末でも、回復後に
+   自動で接続し、正しい局へ合流できるようにする（review110） */
+function mpWatchFirebase(){
+  if(MP._watching) return;
+  MP._watching = true;
+  const iv = setInterval(() => {
+    if(window.__mpFb){ clearInterval(iv); MP._watching = false; MP.fbConnect(); return; }
+    if(window.__mpFb === null && Date.now() - (MP._fbRetryAt || 0) > 20000){
+      MP._fbRetryAt = Date.now();
+      if(window.__mpLoadFirebase) window.__mpLoadFirebase();
+    }
+  }, 500);
+}
+/* 時計が確定するまで局を始めない。確定前に端末時計だけで組み立てた局は、
+   時計がずれている人には「1局目」や他の人と違う局に見えてしまうため、
+   接続中ベールで覆って見せない。確定の目安は Firebase のオフセット
+   （シード／能動推定）が届くこと。どうしても届かない環境では 3.5 秒で
+   端末時計のまま始める（その後つながれば mpTick が正しい局へ合わせ直す）。
+   起点（2026-12-20 00:00 JST）より前を指す時計は確実にずれているので、
+   その場合は端末時計のまま始めず、補正が届くまで待ち続ける（review110） */
+function mpStartRounds(){
+  if(mpStarted) return;
+  mpStarted = true;
+  MP.clockReady = true;
+  const v = $('mpClockVeil'); if(v) v.classList.remove('open');
   mpCatchUp();
   mpSetupRound(mpCurrentRound());
   setInterval(mpTick, 100);
-  if(MP_LOCAL){ MP.localConnect(); }
-  else {
-    let waited = 0;
-    const iv = setInterval(() => {
-      waited += 250;
-      if(window.__mpFb !== undefined){ clearInterval(iv); if(window.__mpFb) MP.fbConnect(); }
-      else if(waited >= 60000){ clearInterval(iv); }
-    }, 250);
-  }
-  if(!MP.granted) mpShowGrant();
-  renderPlayers();
+}
+function mpStartClockGate(){
+  const veil = $('mpClockVeil');
+  if(veil) veil.classList.add('open');
+  const t0 = Date.now();
+  const iv = setInterval(() => {
+    /* 起点より前の局は存在しない。オフセットが届いてもなお局が1未満なら、
+       その推定はまだ誤っているので始めない（能動推定の完了を待つ） */
+    if(mpCurrentRound() < 1){
+      if(Date.now() - t0 > 8000){
+        const t = $('mpVeilText'); if(t) t.textContent = '端末の日付・時刻がずれているようです';
+        const s = $('mpVeilSub'); if(s) s.textContent = '日時の自動設定をオンにして開き直すと、みんなと同じ局に入れます';
+      }
+      return;
+    }
+    if(MP.offsetKnown){ clearInterval(iv); mpStartRounds(); return; }
+    if(Date.now() - t0 >= 3500){ clearInterval(iv); mpStartRounds(); }
+  }, 100);
+}
+/* 保存が残らない環境であることを知らせるバナー（review110） */
+let mpNoticeDismissed = false;
+function mpShowStorageNotice(){
+  if(mpNoticeDismissed) return;
+  const el = $('mpStorageNotice');
+  if(!el) return;
+  el.classList.add('open');
+  const btn = $('mpStorageNoticeClose');
+  if(btn && !btn._wired){ btn._wired = true; btn.onclick = () => { mpNoticeDismissed = true; el.classList.remove('open'); }; }
 }
 
 /* ================= 対局進行 ================= */
@@ -3336,7 +3524,6 @@ function mpSetupRound(n){
     qHole: [deck[0], deck[1]], kHole: [deck[2], deck[3]],
     board: [deck[4], deck[5], deck[6], deck[7], deck[8]],
     bets: {player: emptyBets(), bots: S.bots.map(()=>emptyBets()), others: emptyBets()},
-    botWon: S.bots.map(()=>null),
     deadline: Date.now() + Math.max(0, MP_PH.betEnd - off) / MP_SPEED,
     betDurMs: MP_PH.betEnd / MP_SPEED,
     tickInt: null,
@@ -3375,7 +3562,6 @@ function mpSetupRound(n){
     document.querySelectorAll('#boardRow .card').forEach(el => el.classList.add('flipped'));
   }
   MP.attachRound(n);
-  scheduleBots();
   if(off >= MP_PH.showdown && !G.settled){
     if(MP.syncedRound === n || MP.mode === 'off') showdown();
     else G.pendingSettle = true;
@@ -3402,7 +3588,6 @@ function restoreLiveRound(){
     phase: 'reveal',
     qHole: live.qHole, kHole: live.kHole, board: live.board,
     bets: {player: live.betsPlayer, bots: live.betsBots},
-    botWon: S.bots.map(() => null),
     deadline: Date.now(),
     tickInt: null,
     settled: false,
@@ -3457,9 +3642,8 @@ function tickTimer(){
 function setPhaseMsg(t){ $('phaseMsg').textContent = t; }
 
 function zoneTotal(z){
-  let t = G.bets.player[z] + (G.bets.others ? (G.bets.others[z] || 0) : 0);
-  G.bets.bots.forEach(b => t += b[z]);
-  return t;
+  /* みんな版はボットなし（review111）：合計は実プレイヤー（自分＋オンラインの他人）だけ */
+  return G.bets.player[z] + (G.bets.others ? (G.bets.others[z] || 0) : 0);
 }
 function myBetTotal(){ return Object.values(G.bets.player).reduce((a,b)=>a+b,0); }
 
@@ -3476,54 +3660,9 @@ function placeBet(who, zone, amount){
     MP.writeBet(G.roundNo, G.bets.player);
     renderGold(); renderZones(); persistLive();
     return true;
-  } else {
-    const bot = S.bots[who];
-    if(bot.gold < amount) amount = Math.floor(bot.gold/50)*50;
-    if(amount <= 0) return false;
-    bot.gold -= amount;
-    G.bets.bots[who][zone] += amount;
-    renderZones(); renderPlayers(); persistLive();
-    return true;
   }
+  return false; /* みんな版はボットのベットなし（review111） */
 }
-function botBetPlan(bot){
-  const plan = [];
-  const zonesWin = ['qw','kw','qw','kw','tie'];
-  const zonesHole = ['sc','sc','sc','pair','aa']; // 統合前は5枠中3枠がスーテッド系だった割合を維持
-  const zonesHand = ['hw','tp','tsf','fh','big'];
-  const pick = arr => arr[Math.floor(Math.random()*arr.length)];
-  const amt = arr => arr[Math.floor(Math.random()*arr.length)];
-  // 序盤：小額
-  plan.push({at: 800 + Math.random()*2500, zone: pick(zonesWin.concat(zonesHole)), amount: amt([50,50,100,100,500])});
-  if(Math.random()<0.7) plan.push({at: 2000 + Math.random()*3000, zone: pick(zonesHand.concat(zonesWin)), amount: amt([50,100,500])});
-  // 中盤：大額
-  plan.push({at: T.bet*0.4 + Math.random()*T.bet*0.25, zone: pick(zonesWin.concat(zonesWin, zonesHand)), amount: amt([500,1000,1000,5000])});
-  // 締切直前：駆け込み
-  if(Math.random()<0.75) plan.push({at: T.bet - 600 - Math.random()*1800, zone: pick(zonesWin), amount: amt([1000,5000,5000,10000,15000])});
-  return plan;
-}
-function scheduleBots(){
-  if(!G) return;
-  const off = mpRoundOffset();
-  S.bots.forEach((bot, i)=>{
-    mpBotPlan(G.roundNo, i).forEach(ev => {
-      const delay = (ev.at - off) / MP_SPEED;
-      if(delay <= 0) mpApplyBotBet(i, ev.zone, ev.amount);
-      else later(()=>{ placeBet(i, ev.zone, ev.amount); }, delay);
-    });
-  });
-}
-/* すでに時刻を過ぎているボットベットを、演出なしで即時反映する（途中参加時の状態を全員と一致させる） */
-function mpApplyBotBet(i, zone, amount){
-  if(!G) return;
-  const bot = S.bots[i]; if(!bot) return;
-  if(bot.gold < amount) amount = Math.floor(bot.gold/50)*50;
-  if(amount <= 0) return;
-  bot.gold -= amount;
-  G.bets.bots[i][zone] += amount;
-  renderZones(); renderPlayers();
-}
-
 function showBanner(txt, ms){
   /* ゲーム進行のバナー（「選択完了 スタート」等）はメイン画面でのみ表示する。
      ガチャ／ミッション／設定を開いているときは出さない（2026-12-17 本人指示） */
@@ -3548,15 +3687,7 @@ function endBetting(){
     /* 王冠と結果履歴ドットは、ホールカードのめくり（0.55秒＋1枚ごとの時間差）が
        終わってから出す。めくる前に結果が見えてしまうのを防ぐ（2026-12-17 レビュー項目13）。
        ドットは従来どおり王冠と同じ瞬間に更新する（2026-12-16 本人指示） */
-    later(()=>{
-      if(!G || G.holeRevealed) return;
-      const hits = holeHits(G.qHole, G.kHole);
-      Object.keys(hits).forEach(z => { if(hits[z]) markHit(z); });
-      G.holeRevealed = true;
-      pushHoleDots(hits);
-      renderDots();
-      persistLive();
-    }, (FAST ? 60 : 620) / MP_SPEED);
+    later(()=>{ mpRevealHoleHits(); }, (FAST ? 60 : 620) / MP_SPEED);
     setPhaseMsg('');
     later(()=>{
       flipBoardRest();
@@ -3581,45 +3712,78 @@ function markHit(zone){
   document.querySelectorAll('.zone[data-zone="'+zone+'"]').forEach(el => el.classList.add('hit'));
   addCrown(zone);
 }
-/* 結果履歴ドットの追加は王冠と同じタイミングで行う（2026-12-16 本人指示）。
-   ホールカード系（sc/pair/aa）はホールカード公開時 pushHoleDots、
-   勝敗・手役はショーダウン時 pushWinHandDots で、それぞれ1局に1個だけ追加する。
-   連続未的中数（50局ノーショー判定用）も同じタイミングで更新する */
-function pushHoleDots(hits){
+/* 結果履歴ドットは「その端末が見た局」の積み上げではなく、局番号から決定的に
+   再構成する（review114）。以前は公開・精算の瞬間に立ち会った端末だけがドットを
+   積み上げる方式で、閉じていた間・裏に回っていた間の局（ベットしていない局は
+   後精算もされない）が抜け落ち、端末ごと・ゾーンごとに記録がずれていた。
+   結果は時計と局番号から全端末で同じに決まるので、表示のたびに
+   「いま完了している局」から作り直せば、どの端末でも同じ並びになる。
+   ホール系はホール公開時刻、勝敗・手役はショーダウン時刻を過ぎた局までが対象 */
+const mpOutcomeCache = new Map();
+function mpRoundOutcome(n){
+  if(!n || n < 1) return null;
+  if(mpOutcomeCache.has(n)) return mpOutcomeCache.get(n);
+  const deck = mpDeckFor(n);
+  const qHole = [deck[0], deck[1]], kHole = [deck[2], deck[3]], board = [deck[4], deck[5], deck[6], deck[7], deck[8]];
+  const qScore = eval7(qHole.concat(board)), kScore = eval7(kHole.concat(board));
+  const cmp = cmpScore(qScore, kScore);
+  const winner = cmp > 0 ? 'Q' : (cmp < 0 ? 'K' : 'T');
+  const winScore = winner === 'Q' ? qScore : kScore;
+  const o = {winner: winner, winZone: handZoneOf(winScore), winCat: winScore[0], hits: holeHits(qHole, kHole)};
+  if(mpOutcomeCache.size > 600) mpOutcomeCache.clear();
+  mpOutcomeCache.set(n, o);
+  return o;
+}
+/* 手役ゾーン z がその局で「成立」したか（ドットとノーショー数で共用。配当の判定とは別物） */
+function handHitFor(o, z){
+  return o.winner !== 'T' && o.winZone === z;
+}
+let dotsSyncedKey = '';
+function syncDots(){
+  const n = mpCurrentRound(), off = mpRoundOffset();
+  const holeUpTo = off >= MP_PH.holeHits ? n : n - 1;
+  const winUpTo = off >= MP_PH.showdown ? n : n - 1;
+  const key = holeUpTo + '/' + winUpTo;
+  if(key === dotsSyncedKey) return;
+  dotsSyncedKey = key;
   if(!S.holeDots) S.holeDots = {sc:[], pair:[], aa:[]};
   if(!S.holeNoShow) S.holeNoShow = {sc:0, pair:0};
   ['sc','pair','aa'].forEach(z => {
-    if(!Array.isArray(S.holeDots[z])) S.holeDots[z] = [];
-    S.holeDots[z].push(!!hits[z]);
-    S.holeDots[z] = S.holeDots[z].slice(-7);
-    if(z === 'aa'){ if(hits.aa) S.noShowAA = 0; else S.noShowAA = (S.noShowAA || 0) + 1; }
-    else if(hits[z]) S.holeNoShow[z] = 0;
-    else S.holeNoShow[z] = (S.holeNoShow[z] || 0) + 1;
+    const arr = [];
+    for(let r = Math.max(1, holeUpTo - 6); r <= holeUpTo; r++){ const o = mpRoundOutcome(r); if(o) arr.push(!!o.hits[z]); }
+    S.holeDots[z] = arr;
+    let c = 0;
+    for(let r = holeUpTo; r >= 1; r--){ const o = mpRoundOutcome(r); if(!o || o.hits[z]) break; c++; }
+    if(z === 'aa') S.noShowAA = c; else S.holeNoShow[z] = c;
   });
-}
-function pushWinHandDots(winner, winZone, winScore){
-  // ノーショーカウンター（フォー以上。AAはホール公開時の pushHoleDots で数える）
-  if(winner !== 'T' && winScore[0] >= 7) S.noShowBig = 0; else S.noShowBig++;
-  // 手役ゾーンの過去結果ドットと連続未的中数を更新（タイのときは手役ゾーン全部はずれ。フォー以上の連続未的中数は上の noShowBig が数える）
   if(!S.handDots) S.handDots = {hw:[], tp:[], tsf:[], fh:[], big:[]};
   if(!S.handNoShow) S.handNoShow = {hw:0, tp:0, tsf:0, fh:0};
-  ['hw','tp','tsf','fh','big'].forEach(z => {
-    if(!Array.isArray(S.handDots[z])) S.handDots[z] = [];
-    const hitZ = winner !== 'T' && winZone === z;
-    S.handDots[z].push(hitZ);
-    S.handDots[z] = S.handDots[z].slice(-7);
-    if(z !== 'big'){ if(hitZ) S.handNoShow[z] = 0; else S.handNoShow[z] = (S.handNoShow[z] || 0) + 1; }
-  });
-  // 勝敗ゾーンの過去結果ドットを更新（右端が最新。タイだけ連続未的中数を数え、50以上でノーショー表示に切り替える）
   if(!S.winDots) S.winDots = {qw:[], tie:[], kw:[]};
   if(!S.winNoShow) S.winNoShow = {tie:0};
-  [['qw','Q'],['tie','T'],['kw','K']].forEach(([z, w]) => {
-    if(!Array.isArray(S.winDots[z])) S.winDots[z] = [];
-    S.winDots[z].push(winner === w);
-    S.winDots[z] = S.winDots[z].slice(-7);
+  ['hw','tp','tsf','fh','big'].forEach(z => {
+    const arr = [];
+    for(let r = Math.max(1, winUpTo - 6); r <= winUpTo; r++){ const o = mpRoundOutcome(r); if(o) arr.push(handHitFor(o, z)); }
+    S.handDots[z] = arr;
+    let c = 0;
+    for(let r = winUpTo; r >= 1; r--){ const o = mpRoundOutcome(r); if(!o || handHitFor(o, z)) break; c++; }
+    if(z === 'big') S.noShowBig = c; else S.handNoShow[z] = c;
   });
-  if(winner === 'T') S.winNoShow.tie = 0; else S.winNoShow.tie = (S.winNoShow.tie || 0) + 1;
+  [['qw','Q'],['tie','T'],['kw','K']].forEach(([z, w]) => {
+    const arr = [];
+    for(let r = Math.max(1, winUpTo - 6); r <= winUpTo; r++){ const o = mpRoundOutcome(r); if(o) arr.push(o.winner === w); }
+    S.winDots[z] = arr;
+  });
+  let tc = 0;
+  for(let r = winUpTo; r >= 1; r--){ const o = mpRoundOutcome(r); if(!o || o.winner === 'T') break; tc++; }
+  S.winNoShow.tie = tc;
+  const res = [];
+  for(let r = winUpTo; r >= Math.max(1, winUpTo - 49); r--){ const o = mpRoundOutcome(r); if(o) res.push(o.winner); }
+  S.results = res;
 }
+/* 旧来の追加タイミング（ホール公開時・ショーダウン時・後精算時）からは再構成だけを行う。
+   積み上げはしないので、二重追加や「見ていない局の抜け」は起きない */
+function pushHoleDots(hits){ syncDots(); }
+function pushWinHandDots(winner, winZone, winScore){ syncDots(); }
 /* 的中ハイライトはその局の公開〜結果表示の間だけ。次局に持ち越さないよう一括で外す */
 function clearHits(){
   document.querySelectorAll('.zone.hit').forEach(el => el.classList.remove('hit'));
@@ -3739,10 +3903,8 @@ function showdown(){
   if(winner === 'Q'){ $('sideQ').classList.add('winner'); $('sideK').classList.add('dim'); coinShower($('sideQ')); }
   else if(winner === 'K'){ $('sideK').classList.add('winner'); $('sideQ').classList.add('dim'); coinShower($('sideK')); }
   setPhaseMsg(winner === 'T' ? 'タイ' : (winner === 'Q' ? '女王 WIN' : '王 WIN'));
-  // プール積立（全ベットの1%）
-  let allBet = betTotalOf(G.bets.player);
-  G.bets.bots.forEach(b => allBet += betTotalOf(b));
-  S.pool += Math.floor(allBet * 0.01);
+  // プール積立（自分のベットの1%。みんな版はボットなし・review111）
+  S.pool += Math.floor(betTotalOf(G.bets.player) * 0.01);
   // 精算
   const myBet = betTotalOf(G.bets.player);
   const myPay = payoutFor(G.bets.player, winner, hits, winZone);
@@ -3761,24 +3923,7 @@ function showdown(){
     /* プロフィール統計の追加項目（review67）：この局のベットから集計する */
     recordPStats(S.stats, G.bets.player, winner, hits, winZone);
   }
-  S.bots.forEach((bot, i)=>{
-    const bb = betTotalOf(G.bets.bots[i]);
-    const bp = payoutFor(G.bets.bots[i], winner, hits, winZone);
-    bot.gold += bp;
-    G.botWon[i] = bp - bb;
-    const key = 'bot' + i;
-    S.daily.profits[key] += bp - bb;
-    bot.totalProfit += bp - bb;
-    /* 増えた分だけの累計（2026-12-16 本人指示：下部プレイヤー行の表示用。
-       その局で増えた分だけを足し、減った分は引かない。資金補充・BONUS山分けは数えない） */
-    if(bp - bb > 0) bot.gainTotal = (bot.gainTotal || 0) + (bp - bb);
-    /* プロフィール統計（review66）：ボットの1回の最高払戻 */
-    if(bp > (bot.maxWin || 0)) bot.maxWin = bp;
-    /* プロフィール統計の追加項目（review67）：自分と同じルールで集計する */
-    recordPStats(bot.pstats, G.bets.bots[i], winner, hits, winZone);
-    if(bot.gold < 1000) bot.gold = 50000; // ボットの資金補充（表示用）
-  });
-  // BONUS 強い役賞
+  // BONUS 強い役賞（みんな版はボットなし・review111：自分のベットだけで判定）
   let bonusMsg = '';
   if(winner !== 'T' && winScore[0] >= 7){
     const isRoyal = winScore[0] === 8 && winScore[1] === 14;
@@ -3786,7 +3931,6 @@ function showdown(){
     const wz = winner === 'Q' ? 'qw' : 'kw';
     const elig = [];
     if(G.bets.player[wz] >= 10000) elig.push({who:'player', amt: G.bets.player[wz]});
-    G.bets.bots.forEach((b, i)=>{ if(b[wz] >= 10000) elig.push({who:i, amt: b[wz]}); });
     if(elig.length){
       const awardTotal = Math.floor(S.pool * pct / 100);
       const sumAmt = elig.reduce((a,e)=>a+e.amt,0);
@@ -3795,7 +3939,6 @@ function showdown(){
         const share = Math.floor(awardTotal * e.amt / sumAmt);
         paid += share;
         if(e.who === 'player'){ S.gold += share; bonusMsg = 'BONUS +' + fmt(share); }
-        else S.bots[e.who].gold += share;
       });
       S.pool -= paid;
     }
@@ -3807,8 +3950,7 @@ function showdown(){
   const hnow = new Date();
   S.history.unshift({time: (hnow.getMonth()+1) + '/' + hnow.getDate() + ' ' + String(hnow.getHours()).padStart(2,'0') + ':' + String(hnow.getMinutes()).padStart(2,'0'), winner: winner, qHand: handNameOf(qScore), kHand: handNameOf(kScore), bet: myBet, pay: myPay, net: myNet});
   S.history = S.history.slice(0, 50);
-  S.results.unshift(winner);
-  S.results = S.results.slice(0, 50);
+  /* S.results は syncDots が局番号から再構成する（review114）。ここでは積まない */
   // ミッション進行
   updateMissions(winner, winScore, myBet, myPay);
   // 結果表示
@@ -3849,7 +3991,9 @@ function pickMissions(dateStr){
   return out;
 }
 function settleDailyAwards(profits){
-  const rows = Object.keys(profits).map(k => ({who:k, profit:profits[k]})).filter(r => r.profit > 0).sort((a,b)=>b.profit-a.profit).slice(0,3);
+  /* みんな版はボットなし（review111）：日次TOP3賞は実プレイヤー（自分）だけで決算する。
+     他プレイヤーの利益は端末間で共有していないため、対象は自分の純利益のみ */
+  const rows = Object.keys(profits).map(k => ({who:k, profit:profits[k]})).filter(r => r.who === 'player' && r.profit > 0).sort((a,b)=>b.profit-a.profit).slice(0,3);
   if(!rows.length) return;
   const awardTotal = Math.floor(S.pool * 0.20);
   const sum = rows.reduce((a,r)=>a+r.profit,0);
@@ -3857,15 +4001,11 @@ function settleDailyAwards(profits){
   rows.forEach((r, rank) => {
     const share = Math.floor(awardTotal * r.profit / sum);
     paid += share;
-    if(r.who === 'player'){
-      S.gold += share;
-      if(rank===0) S.tickets.prem += 1;
-      else if(rank===1) S.tickets.deco += 1;
-      else S.tickets.gold += 2;
-      toast('昨日' + (rank+1) + '位 BONUS +' + fmt(share));
-    } else {
-      S.bots[+r.who.slice(3)].gold += share;
-    }
+    S.gold += share;
+    if(rank===0) S.tickets.prem += 1;
+    else if(rank===1) S.tickets.deco += 1;
+    else S.tickets.gold += 2;
+    toast('昨日' + (rank+1) + '位 BONUS +' + fmt(share));
   });
   S.pool -= paid;
 }
@@ -4016,6 +4156,7 @@ function renderHistBar(){
   el.innerHTML = cells.join('');
 }
 function renderDots(){
+  syncDots();
   [['qw','dotsQW',''],['tie','dotsTIE','noshowTIE'],['kw','dotsKW',''],
    ['sc','dotsSC','noshowSC'],['pair','dotsPAIR','noshowPAIR'],['aa','dotsAA','noshowAA'],
    ['hw','dotsHW','noshowHW'],['tp','dotsTP','noshowTP'],['tsf','dotsTSF','noshowTSF'],['fh','dotsFH','noshowFH'],['big','dotsBIG','noshowBig']].forEach(([z, id, nsId]) => {
@@ -4082,8 +4223,8 @@ function renderGold(){
 }
 function renderPlayers(){
   const row = $('playersRow'); row.innerHTML = '';
-  /* 自分＋ボット4人の全員がタップでプロフィールを開く（review66 本人指示）。
-     自分のアイコンは装備中のフレーム・写真・色をそのまま使い、数字はボットと同じ
+  /* 自分＋オンライン中の実プレイヤーがタップでプロフィールを開く（review66 本人指示）。
+     自分のアイコンは装備中のフレーム・写真・色をそのまま使い、数字は
      「増えた分だけの累計」を出す（並びは自分が左端） */
   const me = document.createElement('div'); me.className = 'pchip';
   const myFrame = (S.equip.frame && DECO[S.equip.frame]) ? frameStageHTML(DECO[S.equip.frame].img, frameFaceHTML(S.profile.photo, S.profile.color, (S.profile.name || 'あ')[0])) : '';
@@ -4092,7 +4233,7 @@ function renderPlayers(){
     '<div class="pgain">' + fmtAmt(S.stats ? (S.stats.gainTotal || 0) : 0) + '</div></div>';
   me.onclick = () => showPlayerProfile('me');
   row.appendChild(me);
-  /* みんな版：オンライン中の他のプレイヤーを先に並べ、残りの枠（合計4枠）をボットで埋める */
+  /* みんな版：自分＋オンライン中の実プレイヤーだけを並べる（ボットなし・review111） */
   const mpOthers = MP.othersList();
   mpOthers.slice(0, 4).forEach(o => {
     const div = document.createElement('div'); div.className = 'pchip';
@@ -4103,19 +4244,6 @@ function renderPlayers(){
     div.onclick = () => showPlayerProfile('net:' + o.cid);
     row.appendChild(div);
   });
-  S.bots.slice(0, Math.max(0, 4 - mpOthers.length)).forEach((bot, i) => {
-    const def = BOT_DEFS[i];
-    const div = document.createElement('div'); div.className = 'pchip';
-    /* アイコン重視の表示（2026-12-16 本人指示で作り替え）：アイコンを大きくし、
-       数字はアイコンの下中央に重ねて1つだけ出す。出すのは「累計の増えた分」のみで、
-       今賭けている額は下行には出さない（以前は2つ数字があり本人が「なんで2つあるの？」と指摘） */
-    div.innerHTML = '<div class="pava">' +
-      (def.frame ? frameStageHTML(def.frame, frameFaceHTML(null, def.color, def.name[0]))
-                 : '<div class="face0" style="background:' + def.color + '">' + def.name[0] + '</div>') +
-      '<div class="pgain">' + fmtAmt(bot.gainTotal || 0) + '</div></div>';
-    div.onclick = () => showPlayerProfile(i);
-    row.appendChild(div);
-  });
 }
 /* プレイヤーのプロフィール（review66 本人指示）：盤面下のプレイヤー行のアイコンを
    タップすると開く。必須項目は アイコン（フレーム装備時はフレーム付き）／名前／
@@ -4123,7 +4251,7 @@ function renderPlayers(){
    称号と名前プレートも一緒に見せる（設定のプロフィール欄と同じ見せ方）。
    review67 で本人が採用した追加項目（総対局数／ベット的中率／連勝記録／
    1番当たったゾーン／総ベット額／総勝ちゴールド／総負けゴールド）も全員分出す。
-   ボットの称号・名前プレートは BOT_DEFS の固定割り当て（表示用）を同じ見せ方で出す */
+   みんな版はボットなし（review111）のため、対象は自分とオンライン中の実プレイヤーだけ */
 function showPlayerProfile(who){
   let frameKey = null, photo = null, color = '#888', letter = '?', maxGold = 0, maxWin = 0;
   let titleHtml = '', nameHtml = '', pstats = null;
@@ -4152,20 +4280,7 @@ function showPlayerProfile(who){
       nameHtml = '<div class="profMName">' + (o.name || 'あなた') + '</div>';
     }
   } else {
-    const def = BOT_DEFS[who], bot = S.bots[who]; if(!def || !bot) return;
-    color = def.color; letter = def.name[0]; frameKey = def.frame;
-    maxGold = (typeof bot.maxGold === 'number') ? bot.maxGold : bot.gold;
-    maxWin = bot.maxWin || 0;
-    pstats = bot.pstats;
-    /* ボットの称号・名前プレートは BOT_DEFS の固定割り当てを表示用に出す（review67）。
-       見せ方は自分のプロフィールと同じ（称号は名前の上に「」付き、名前はプレート絵の上） */
-    if(def.title) titleHtml = '<div class="profMTitle">「' + def.title + '」</div>';
-    const bPlId = Object.keys(DECO).find(id => DECO[id].type === 'plate' && DECO[id].val === def.plate);
-    if(bPlId && DECO[bPlId].img && IMG[DECO[bPlId].img]){
-      nameHtml = '<div class="profMName"><span class="plateName' + (DECO[bPlId].pd ? ' plateDark' : '') + '" style="background-image:url(' + IMG[DECO[bPlId].img] + ');color:' + (DECO[bPlId].pc || '#E9CA91') + '">' + def.name + '</span></div>';
-    } else {
-      nameHtml = '<div class="profMName">' + def.name + '</div>';
-    }
+    return; /* みんな版はボットなし（review111）：プロフィールは自分と実プレイヤーだけ */
   }
   let ava;
   if(frameKey && FRAME_M[frameKey] && FRAME_MASK[frameKey]) ava = frameStageHTML(frameKey, frameFaceHTML(photo, color, letter));
@@ -5424,6 +5539,12 @@ const RESCUE_CODE = 'あにゃさまたすけてください';
 const RESCUE_AMOUNT = 300;
 const RESCUE_GOLD_LIMIT = 50;
 const RESCUE_DAILY_LIMIT = 10;
+/* 【テスト用コード・review113】一時的なテスト用。本人が「終わり」と言ったら
+   この定数・redeemTestPlayCode・redeemCode 内の照合・S.testPlay を外すこと。
+   コード「テストプレイ」で 50,000 ゴールド。30分に1回まで使える */
+const TESTPLAY_CODE = 'テストプレイ';
+const TESTPLAY_AMOUNT = 50000;
+const TESTPLAY_COOLDOWN_MS = 30 * 60 * 1000;
 function redeemCode(){
   const inp = $('codeInput'), msg = $('codeMsg');
   const show = (text, color) => { msg.textContent = text; msg.style.color = color || ''; };
@@ -5432,6 +5553,7 @@ function redeemCode(){
      入力方法の揺れで使えない事故が起きないようにする */
   const jp = (inp.value || '').normalize('NFKC').replace(/[\s　]+/g, '');
   if(jp === RESCUE_CODE){ redeemRescueCode(show, inp); return; }
+  if(jp === TESTPLAY_CODE){ redeemTestPlayCode(show, inp); return; }  // 【テスト用・review113】
   const code = (inp.value || '').trim().toUpperCase();
   if(!/^[A-Z0-9]{4}$/.test(code)){ show('4文字のコードを入力してください', '#ff9d9d'); return; }
   if(S.usedCodes.includes(code)){ show('使用済みです', '#ff9d9d'); return; }
@@ -5442,6 +5564,25 @@ function redeemCode(){
   inp.value = '';
   show(fmt(amt) + 'ゴールド もらえた！', '#8effa1');
   toast(fmt(amt) + 'ゴールド もらえた！');
+  renderGold(); save();
+}
+/* 【テスト用コードの受け取り・review113】50,000ゴールド。30分に1回まで。
+   最終使用時刻は S.testPlay.last に記録し、残り時間があるときはメッセージで出す */
+function redeemTestPlayCode(show, inp){
+  if(!S.testPlay || typeof S.testPlay.last !== 'number') S.testPlay = {last: 0};
+  const now = Date.now();
+  const remain = TESTPLAY_COOLDOWN_MS - (now - S.testPlay.last);
+  if(S.testPlay.last && remain > 0){
+    const rs = Math.ceil(remain / 1000);
+    const mm = Math.floor(rs / 60), ss = rs % 60;
+    show('テストプレイは30分に1回まで（あと' + mm + '分' + (ss ? ss + '秒' : '') + '待ってね）', '#ff9d9d');
+    return;
+  }
+  S.testPlay.last = now;
+  S.gold += TESTPLAY_AMOUNT;
+  inp.value = '';
+  show(fmt(TESTPLAY_AMOUNT) + 'ゴールド もらえた！（テスト用）', '#8effa1');
+  toast(fmt(TESTPLAY_AMOUNT) + 'ゴールド もらえた！');
   renderGold(); save();
 }
 /* 特別コードの受け取り（review69）：所持ゴールド50未満のときだけ・1日10回まで */
@@ -5967,7 +6108,7 @@ function renderPresence(){
   const now = Date.now();
   const items = [];
   if(now - S.lastBetAt < 5 * 60 * 1000 && S.lastBetAt > 0) items.push({name: S.profile.name + '（あなた）', color: S.profile.color, photo: S.profile.photo, me: true});
-  if(G) S.bots.forEach((bot, i) => { if(betTotalOf(G.bets.bots[i]) > 0) items.push({name: BOT_DEFS[i].name, color: BOT_DEFS[i].color}); });
+  /* みんな版はボットなし（review111）：参加者表示は実プレイヤーだけ */
   if(!items.length) list.innerHTML = '<p>誰もいません</p>';
   items.forEach(it => {
     const d = document.createElement('div'); d.className = 'presenceItem';
@@ -6060,10 +6201,11 @@ function applyCropEditor(){
   renderSettings(); save(); toast('アイコン写真を設定しました');
 }
 function rankRows(profits, totals){
+  /* みんな版はボットなし（review111）：ランキングは実プレイヤー（自分）だけ。
+     他プレイヤーの利益データは共有していないため載せない */
   const names = {player: S.profile.name + '（あなた）'};
-  BOT_DEFS.forEach((b, i) => names['bot' + i] = b.name);
   const src = totals || profits;
-  const rows = Object.keys(src).map(k => ({name: names[k], profit: src[k], me: k === 'player'})).sort((a,b) => b.profit - a.profit);
+  const rows = Object.keys(src).filter(k => names[k] !== undefined).map(k => ({name: names[k], profit: src[k], me: k === 'player'})).sort((a,b) => b.profit - a.profit);
   const posSum = rows.reduce((a,r) => a + Math.max(0, r.profit), 0);
   let html = '<table class="rank"><tr><th>順位</th><th>名前</th><th style="text-align:right">純利益</th><th style="text-align:right">山分け%</th></tr>';
   rows.forEach((r, i) => {
@@ -6087,7 +6229,7 @@ function showModal(kind){
   } else if(kind === 'rankDay'){
     openModal('<h2>本日ランキング</h2><p>24時決算：TOP3でプール20%を山分け＋券</p>' + rankRows(S.daily.profits));
   } else if(kind === 'rankAll'){
-    const totals = {player: S.totalProfit}; S.bots.forEach((b, i) => totals['bot' + i] = b.totalProfit);
+    const totals = {player: S.totalProfit};
     openModal('<h2>累計ランキング</h2>' + rankRows(null, totals));
   } else if(kind === 'trend'){
     /* 原作レイアウト再現（2026-12-16 本人指示）：木の看板＋左右の矢印プレート＋
@@ -6289,7 +6431,13 @@ window.addEventListener('resize', () => {
 });
 /* 裏に回っている間に締切を過ぎていたら、表に戻った瞬間にベットを締め切る（項目2） */
 document.addEventListener('visibilitychange', () => {
-  if(document.visibilityState === 'visible' && G && G.phase === 'bet' && Date.now() >= G.deadline) endBetting();
+  if(document.visibilityState !== 'visible') return;
+  /* 裏に回っている間に締切を過ぎていたら、表に戻った瞬間にベットを締め切る（項目2） */
+  if(G && G.phase === 'bet' && Date.now() >= G.deadline) endBetting();
+  /* バックグラウンドでタイマーが絞られていた分を、絶対時刻から一気に合わせ直す */
+  if(typeof mpTick === 'function' && M) mpTick();
+  /* 長く裏にいた場合はオフセットも取り直す（端末時計の進み方の差の蓄積を防ぐ） */
+  if(MP.mode === 'fb' && Date.now() - (MP._lastProbeAt || 0) > 60000) mpProbeOffset();
 });
 document.addEventListener('DOMContentLoaded', init);
 
@@ -6340,6 +6488,22 @@ window.PokerGame = {
 .grantNote{font-size:12px;color:#a68a54;margin-top:8px}
 </style>
 
+<div id="mpClockVeil"><div class="mpVeilCard">
+  <div id="mpVeilText">接続中…</div>
+  <div id="mpVeilSub">みんなと同じ局に合わせています</div>
+</div></div>
+<div id="mpStorageNotice"><span>このブラウザでは記録が保存されません。アプリ内ブラウザやプライベートモードでは、開くたびに最初からになってしまいます。SafariやChromeで開くと、続きから遊べます。</span><button id="mpStorageNoticeClose" type="button" aria-label="閉じる">✕</button></div>
+<style>
+#mpClockVeil{position:fixed;inset:0;background:rgba(20,10,4,.72);display:none;z-index:150;align-items:center;justify-content:center}
+#mpClockVeil.open{display:flex}
+.mpVeilCard{background:linear-gradient(170deg,#3a2413,#241407);border:2px solid #c9a227;border-radius:18px;padding:24px 28px;text-align:center;color:#f5e3b0;box-shadow:0 12px 40px rgba(0,0,0,.55);max-width:86vw}
+#mpVeilText{font-size:19px;font-weight:800;letter-spacing:.05em}
+#mpVeilSub{font-size:13px;color:#d8bc7a;margin-top:8px;line-height:1.6}
+#mpStorageNotice{position:fixed;left:10px;right:10px;bottom:calc(62px + env(safe-area-inset-bottom));z-index:300;display:none;background:rgba(43,26,10,.97);border:1.5px solid #c9a227;border-radius:12px;color:#f5e3b0;font-size:13px;line-height:1.55;padding:10px 36px 10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+#mpStorageNotice.open{display:block}
+#mpStorageNoticeClose{position:absolute;top:2px;right:4px;background:none;border:none;color:#d8bc7a;font-size:16px;padding:6px;cursor:pointer}
+</style>
+
 <script type="module">
 /* みんな版の Firebase 接続（本人の他ゲームと同じプロジェクト・同じ読み込み方式）。
    apiKey は他ゲームの config と同じ値を入れる場所。未設定の間は接続せず、
@@ -6353,13 +6517,18 @@ const MP_FIREBASE_CONFIG = {
   messagingSenderId: "880546294105",
   appId: "1:880546294105:web:40f5a45435fbbc9e9ec448"
 };
-(async () => {
+/* 読み込み失敗時は __mpFb = null になるが、本体側（mpWatchFirebase）が
+   一定間隔でこの関数を呼び直して再試行する（review110） */
+window.__mpFbLoading = false;
+window.__mpLoadFirebase = async () => {
+  if(window.__mpFb || window.__mpFbLoading) return;
+  window.__mpFbLoading = true;
   try {
     if(!MP_FIREBASE_CONFIG.apiKey) throw new Error('apiKey not set');
     const appM = await import('https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js');
     const authM = await import('https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js');
     const dbM = await import('https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js');
-    const app = appM.initializeApp(MP_FIREBASE_CONFIG);
+    const app = appM.getApps().length ? appM.getApp() : appM.initializeApp(MP_FIREBASE_CONFIG);
     const auth = authM.initializeAuth(app, { persistence: [authM.indexedDBLocalPersistence, authM.browserLocalPersistence, authM.inMemoryPersistence] });
     const cred = await authM.signInAnonymously(auth);
     const db = dbM.getDatabase(app);
@@ -6368,7 +6537,9 @@ const MP_FIREBASE_CONFIG = {
     console.warn('MP Firebase init failed', e);
     window.__mpFb = null;
   }
-})();
+  window.__mpFbLoading = false;
+};
+window.__mpLoadFirebase();
 </script>
 </body>
 </html>
