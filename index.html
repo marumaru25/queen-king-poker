@@ -441,7 +441,7 @@ body.cb-img .face.back{background-image:var(--cbimg);background-size:cover;backg
   background:rgba(146,110,58,.28);box-shadow:inset 0 -1px 2px rgba(0,0,0,.18)}
 #winZones .zone .dot.hit{background:#43a85c}
 #winZones .zone .dot.miss{background:#d26055}
-#winZones .zone .noshow{margin-top:auto;padding-top:1px;text-align:center;white-space:nowrap;letter-spacing:-.02em;line-height:calc(var(--dotS) + 1px);align-self:stretch}
+#winZones .zone .noshow{margin-top:auto;padding-top:1px;text-align:center;white-space:nowrap;letter-spacing:-.02em;line-height:calc(var(--dotS) + 1px);align-self:stretch;transform:translateY(-5px)}/* ↑ review145：手役パネルと同じ文字はみ出し対策（描画だけ5px上へ） */
 #lowerZones{flex:1;min-height:0;display:grid;grid-template-columns:.75fr 1.25fr;gap:6px;margin-top:0}
 .zcol{display:flex;flex-direction:column;min-height:0;min-width:0}
 .zcol h3{flex:none;font-size:var(--fs-base);color:#FFD968;margin-bottom:1px;text-align:center;line-height:1.05}
@@ -483,7 +483,7 @@ body.cb-img .face.back{background-image:var(--cbimg);background-size:cover;backg
 .hgrid .zone .zamt{width:100%;margin-top:0}
 .hgrid .zone .mine,.hgrid .zone .tot{line-height:1}
 .hgrid .zone.hasMine .mine{font-weight:800}
-.hgrid .zone .noshow{text-align:center;margin-top:auto;padding-top:1px;white-space:nowrap;letter-spacing:-.02em;align-self:stretch}
+.hgrid .zone .noshow{text-align:center;margin-top:auto;padding-top:1px;white-space:nowrap;letter-spacing:-.02em;align-self:stretch;transform:translateY(-5px)}/* ↑ review145：16pxフォントに line-height が dotS+1 しかなく文字が下へ約2.5〜5pxはみ出し、最下段ゾーンではパネル下端で切れていた。寸法は変えず描画だけ5px上へずらす */
 /* 過去結果ドット（的中＝緑✓／外れ＝赤✗／記録なし＝淡い丸）。通常フローの最終行として置き、金額行とは重ならない */
 .hgrid .zone .dots{margin-top:auto;padding-top:1px;display:flex;justify-content:center;gap:var(--dotGap)}
 .hgrid .zone .dot{width:var(--dotS);height:var(--dotS);border-radius:50%;flex:none;font-size:9px;font-weight:bold;line-height:var(--dotS);text-align:center;color:#fff;
@@ -786,6 +786,7 @@ table.rank .num{text-align:right}
 .rkNote{font-size:var(--fs-sm);color:#d8bc7a;line-height:1.6;margin:8px 0 4px}
 .rkNote.rkMine{color:#FFD968;font-weight:bold}
 .rkNameCell{display:flex;align-items:center;gap:7px}
+.rkNameCell.rkTap{cursor:pointer}/* review145：ランキングの名前セルはタップでプロフィール */
 .rkAva{position:relative;display:inline-block;width:34px;height:34px;flex:none}
 .rkAva .face0{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:bold;color:#fff}
 table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;padding:2px 4px;letter-spacing:.3em}
@@ -7668,22 +7669,47 @@ function rankAvaHTML(r){
   }
   return '<span class="rkAva"><span class="face0" style="' + (r.photo ? 'background-image:url(' + r.photo + ');background-size:cover;background-position:center' : 'background:' + (r.color || '#888')) + '">' + (r.photo ? '' : letter) + '</span></span>';
 }
+/* ランキングの名前セルをタップでプロフィールを開く（review145 本人指示）。
+   オンライン中は net:（プレゼンスの詳しい情報）、オフラインは rk:（ランキング
+   公開データで出せる範囲）、自分の行は 'me'。フレンド一覧と同じ解決方法
+   （friendPlayerInfo + friendProfileWho）を再利用する */
+function openRankProfile(cid, isMe){
+  if(isMe){ showPlayerProfile('me'); return; }
+  const who = friendProfileWho(friendPlayerInfo(cid));
+  if(who) showPlayerProfile(who);
+}
 function rankRows(rows, allRows, kind){
   /* ランキング表（review117）：行は mpRankRows が共有データから作る。
      山分け% は本日ランキングだけに出す（review144 本人指示：山分けは
      BONUSプールから本日TOP3だけ。累計は順位と純利益だけの表にする）。
-     本日分の山分け% はプラス利益の合計に対する割合（従来どおり。全行基準で
-     計算し、表示を上位だけに絞っても割合が変わらないようにする） */
+     本日分の山分け% は決算（mpSettleDailyOnline）と同じ計算にそろえる
+     （review146 本人指摘「4位の人にもパーセントが出ている」）：
+     出すのは純利益プラスの1〜3位だけで、分母はTOP3の純利益合計。
+     3人の表示%の合計がちょうど100.0になるよう、小数1桁への丸めは
+     最大剰余法（割り切れない分は端数の大きい人から0.1ずつ配る）で行う。
+     4位以下と利益0以下の人には%を出さない（「—」表示） */
   const showShare = kind !== 'all';
   const base = allRows || rows;
-  const posSum = base.reduce((a,r) => a + Math.max(0, r.profit), 0);
+  const shareMap = {};
+  if(showShare){
+    const top3 = base.filter(r => (r.rank || 99) <= 3 && r.profit > 0);
+    const top3Sum = top3.reduce((a, r) => a + r.profit, 0);
+    if(top3Sum > 0){
+      const tenths = top3.map(r => r.profit / top3Sum * 1000);
+      const fl = tenths.map(t => Math.floor(t));
+      let rest = 1000 - fl.reduce((a, b) => a + b, 0);
+      const order = top3.map((r, i) => i).sort((a, b) => ((tenths[b] - fl[b]) - (tenths[a] - fl[a])) || (a - b));
+      for(let k = 0; k < order.length && rest > 0; k++, rest--) fl[order[k]] += 1;
+      top3.forEach((r, i) => { shareMap[r.cid] = (fl[i] / 10).toFixed(1) + '%'; });
+    }
+  }
   let html = '<table class="rank"><tr><th>順位</th><th>名前</th><th style="text-align:right">純利益</th>' + (showShare ? '<th style="text-align:right">山分け%</th>' : '') + '<th></th></tr>';
   rows.forEach((r, i) => {
-    const share = posSum > 0 && r.profit > 0 ? (r.profit / posSum * 100).toFixed(1) + '%' : '0%';
+    const share = showShare ? (shareMap[r.cid] || '—') : '';
     /* 譲渡（review120）：自分の行以外に「渡す」ボタンを出し、その行の本人へ渡せるようにする */
     const giftCell = r.me ? '<td></td>' : '<td><button type="button" class="giftRowBtn" onclick="openGiftModal(\'' + r.cid + '\')">渡す</button></td>';
     if(r.outOfRange) html += '<tr class="rkSep"><td colspan="' + (showShare ? 5 : 4) + '">・・・</td></tr>';
-    html += '<tr' + (r.me ? ' style="color:#FFD968;font-weight:bold"' : '') + '><td>' + (r.rank || (i+1)) + '位</td><td><span class="rkNameCell">' + rankAvaHTML(r) + '<span>' + ncSpan(r.ncolor, mpEsc(r.name)) + (r.me ? '（あなた）' : '') + (!r.me && mpIsFriend(r.cid) ? ' <span class="frMark">♥</span>' : '') + '</span></span></td><td class="num">' + fmt(r.profit) + '</td>' + (showShare ? '<td class="num">' + share + '</td>' : '') + giftCell + '</tr>';
+    html += '<tr' + (r.me ? ' style="color:#FFD968;font-weight:bold"' : '') + '><td>' + (r.rank || (i+1)) + '位</td><td><span class="rkNameCell rkTap" onclick="openRankProfile(\'' + r.cid + '\',' + (r.me ? 1 : 0) + ')">' + rankAvaHTML(r) + '<span>' + ncSpan(r.ncolor, mpEsc(r.name)) + (r.me ? '（あなた）' : '') + (!r.me && mpIsFriend(r.cid) ? ' <span class="frMark">♥</span>' : '') + '</span></span></td><td class="num">' + fmt(r.profit) + '</td>' + (showShare ? '<td class="num">' + share + '</td>' : '') + giftCell + '</tr>';
   });
   return html + '</table>';
 }
