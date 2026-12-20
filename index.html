@@ -3022,6 +3022,7 @@ function load(){
    ただしBONUSプールの残高だけは fmtPool で常時全桁表示）。
    小数1桁までで、末尾が .0 なら整数のみ（1,000,000→「1M」、1,300,000→「1.3M」、12,500,000→「12.5M」、
    1,000,000,000→「1B」、2,500,000,000→「2.5B」）。100万未満は従来どおり全桁表記 */
+/* （review131：自分の所持ゴールド残高だけは例外で、fmtGold で常時全桁表示） */
 function fmtMil(v){
   const a = Math.abs(v);
   if(a >= 1000000000){
@@ -3040,6 +3041,10 @@ function fmt(n){
 function fmtCnt(n){ return Math.floor(n).toLocaleString('ja-JP'); }
 /* BONUSプールの残高専用（review122：プールだけはK/M/B表記を使わず、常時全桁表示にする） */
 function fmtPool(n){ return Math.floor(n).toLocaleString('ja-JP'); }
+/* 自分の所持ゴールド残高専用（review131 本人決定：所持金だけはK/M/B表記にせず、常時全桁表示にする。
+   メイン画面の所持表示・譲渡画面の残高・ガチャ結果画面の所持表示など「残高そのもの」を出す箇所だけで使う。
+   ベット額・払戻額・譲渡額・他プレイヤーの金額・統計などは従来どおり fmt／fmtAmt のまま） */
+function fmtGold(n){ return Math.floor(n).toLocaleString('ja-JP'); }
 /* 大きな金額は原作準拠のK表記で圧縮し、狭いセルでも金額同士が重ならないようにする。
    10,000以上が対象（10,000〜99,999は小数1桁まで、100,000以上は整数K）。ゾーン内の自分の額・合計と
    他プレイヤーの金額・自分のベット合計に使う（所持ゴールドやプールは従来どおりフル表記）。
@@ -3662,14 +3667,14 @@ function giftShowStep(step){
   if(step === 2){
     openModal('<h2>確認</h2>' +
       '<p><b>' + mpEsc(t.name) + '</b>さんに <b>' + fmt(giftAmount) + '</b> ゴールドを渡しますか？</p>' +
-      '<p>あなたの所持ゴールド：' + fmt(S.gold) + ' → ' + fmt(S.gold - giftAmount) + '</p>' +
+      '<p>あなたの所持ゴールド：' + fmtGold(S.gold) + ' → ' + fmtGold(S.gold - giftAmount) + '</p>' +
       '<div class="giftBtns"><button class="claimBtn sub" onclick="giftShowStep(1)">戻る</button>' +
       '<button class="claimBtn" onclick="mpGiftDoSend()">渡す</button></div>');
     return;
   }
   openModal('<h2>ゴールドを渡す</h2>' +
     '<p>相手：<b>' + mpEsc(t.name) + '</b>さん</p>' +
-    '<p>あなたの所持ゴールド：<b>' + fmt(S.gold) + '</b></p>' +
+    '<p>あなたの所持ゴールド：<b>' + fmtGold(S.gold) + '</b></p>' +
     '<div class="giftChips">' + [100, 500, 1000, 5000, 10000].map(v =>
       '<button type="button" class="giftChip" onclick="giftSetAmount(' + v + ')">' + fmt(v) + '</button>').join('') + '</div>' +
     '<input type="number" id="giftAmountInput" inputmode="numeric" min="1" placeholder="金額を入力">' +
@@ -4739,7 +4744,7 @@ function renderGold(){
   const target = S.gold;
   if(goldShown === null || typeof requestAnimationFrame !== 'function'){
     goldShown = target;
-    $('goldDisp').textContent = fmt(target);
+    $('goldDisp').textContent = fmtGold(target);
   } else if(goldShown !== target){
     if(goldTween) cancelAnimationFrame(goldTween);
     const from = goldShown, t0 = performance.now(), dur = 320;
@@ -4747,7 +4752,7 @@ function renderGold(){
       const p = Math.min(1, (now - t0) / dur);
       const e = 1 - Math.pow(1 - p, 3);
       goldShown = Math.round(from + (target - from) * e);
-      $('goldDisp').textContent = fmt(goldShown);
+      $('goldDisp').textContent = fmtGold(goldShown);
       if(p < 1) goldTween = requestAnimationFrame(step);
     };
     goldTween = requestAnimationFrame(step);
@@ -5508,7 +5513,7 @@ function gachaPull(count, pay, confirmed){
   /* ゴールド払いは必ず確認を挟む（review102・項目2）：券が足りないときに
      無確認でゴールド払いへ切り替わってしまうのを防ぐ */
   if(pay === 'gold' && !confirmed){
-    askConfirm(fmt(DECO_GOLD_PRICE * count) + 'ゴールドで ' + count + '回 引きますか？\n（所持ゴールド ' + fmt(S.gold) + '）',
+    askConfirm(fmt(DECO_GOLD_PRICE * count) + 'ゴールドで ' + count + '回 引きますか？\n（所持ゴールド ' + fmtGold(S.gold) + '）',
       () => gachaPull(count, 'gold', true));
     return;
   }
@@ -5720,7 +5725,7 @@ function grBtnsHtml(){
    結果画面は再抽選のたびに描き直されるので、残数表示もその時点の最新値になる */
 function grWalletHtml(){
   const box = lastGachaBox; if(!box || !GACHA_BOX_SUB[box]) return '';
-  return '<div class="grWallet"><span>所持 <b>' + fmt(S.gold) + 'G</b></span><i class="grDiaS"></i><span>' + GACHA_BOX_SUB[box].tname + ' <b>' + (S.tickets[box] || 0) + '枚</b></span></div>';
+  return '<div class="grWallet"><span>所持 <b>' + fmtGold(S.gold) + 'G</b></span><i class="grDiaS"></i><span>' + GACHA_BOX_SUB[box].tname + ' <b>' + (S.tickets[box] || 0) + '枚</b></span></div>';
 }
 function openGRes(html){
   $('gResBody').innerHTML = html;
@@ -6395,7 +6400,7 @@ function fukuRoll(){
 }
 function fukuMultLabel(m){ return (Number.isInteger(m) ? m : m.toFixed(1)) + '倍'; }
 function renderFukubukuro(){
-  const g = $('fukuGold'); if(g) g.textContent = fmt(S.gold);
+  const g = $('fukuGold'); if(g) g.textContent = fmtGold(S.gold);
   const wrap = $('fukuCards'); if(!wrap) return;
   wrap.innerHTML = '';
   FUKU_SIZES.forEach((sz, i) => {
@@ -6423,7 +6428,7 @@ function fukuAsk(i){
     '<div style="margin-top:8px;font-weight:bold">' + sz.name + '</div>' +
     '<div class="scPrice">' + fmt(sz.price) + ' ゴールド</div>' +
     '<div style="margin-top:8px">中身はゴールドだけです。増えることも減ることもあります。</div>' +
-    '<div class="scAfter">所持ゴールド ' + fmt(S.gold) + '</div>' +
+    '<div class="scAfter">所持ゴールド ' + fmtGold(S.gold) + '</div>' +
     '<div class="scBtns"><button class="claimBtn" id="fukuYes" type="button">購入する</button>' +
     '<button class="claimBtn" id="fukuNo" type="button">やめる</button></div></div>';
   openModal(html);
@@ -6455,7 +6460,7 @@ function fukuBuy(i){
       '<div class="fukuMult" id="fukuResultMult">' + fukuMultLabel(mult) + '</div>' +
       '<div class="fukuAmt"><span id="fukuResultAmt">' + fmt(payout) + '</span> ゴールド獲得</div>' +
       netHtml +
-      '<div class="scAfter">所持ゴールド ' + fmt(S.gold) + '</div>' +
+      '<div class="scAfter">所持ゴールド ' + fmtGold(S.gold) + '</div>' +
       '<div class="fukuBtns"><button class="claimBtn" id="fukuAgain" type="button">もう一度買う</button>' +
       '<button class="claimBtn" id="fukuClose" type="button">閉じる</button></div></div>');
     const again = $('fukuAgain');
