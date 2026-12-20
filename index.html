@@ -2049,7 +2049,7 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
     <div class="mpVeilEn">HOLDEM CASINO</div>
     <div class="mpVeilTitle">ホールデムカジノ</div>
     <div class="mpVeilRule"></div>
-    <div id="mpVeilText"></div>
+    <div id="mpVeilText">接続中です</div>
     <div id="mpVeilSub"></div>
   </div>
 </div>
@@ -5385,14 +5385,21 @@ function updateMissions(winner, winScore, myBet, myPay){
   if(myWinBet) d.winZoneHits++;
   if(myBet > 0 && myPay > myBet) d.winStreak++; else if(myBet > 0) d.winStreak = 0;
   const hits = holeHits(G.qHole, G.kHole);
+  /* タイ的中系ミッションの数え方（review152・本人決定）：
+     タイ局では、タイゾーン（tie）の的中だけでなく、タイになった役ゾーン
+     （handZoneOf(winScore)）の的中も「タイ的中」として数える。
+     1局で両方に賭けて両方当たっても、既存のカウンタの流儀どおり進捗は1回分だけ
+     （d.tieHits／P.tieHit は1局につき最大+1、デイリーの tieHit は達成フラグ1） */
+  const tieZone = handZoneOf(winScore);
+  const tieMissionHit = winner === 'T' && ((G.bets.player.tie || 0) > 0 || (G.bets.player[tieZone] || 0) > 0);
   // デイリー固定ミッション用カウンタ（review90）
   if(myBet > 0) d.betRounds = (d.betRounds || 0) + 1;
-  if(winner === 'T' && G.bets.player.tie > 0) d.tieHits = (d.tieHits || 0) + 1;
+  if(tieMissionHit) d.tieHits = (d.tieHits || 0) + 1;
   if(hits.aa && G.bets.player.aa > 0) d.aaHits = (d.aaHits || 0) + 1;
   if(myWinBet && winner !== 'T' && winScore[0] >= 7) d.fourHits = (d.fourHits || 0) + 1;
   Object.keys(d.missions).forEach(id => {
     const m = d.missions[id]; if(m.done) return;
-    if(id === 'tieHit' && winner==='T' && G.bets.player.tie > 0) m.p = 1;
+    if(id === 'tieHit' && tieMissionHit) m.p = 1;
     if(id === 'aaHit' && hits.aa && G.bets.player.aa > 0) m.p = 1;
     if(id === 'fhWinner' && winner!=='T' && winScore[0] >= 6 && myWinBet) m.p = 1;
     if(id === 'straightWinner' && winner!=='T' && winScore[0] >= 4 && myWinBet) m.p = 1;
@@ -5409,7 +5416,7 @@ function updateMissions(winner, winScore, myBet, myPay){
   // 常設ミッションの累計カウント（難しい達成だけを数える。参加系は数えない）
   if(!S.perm) S.perm = {counts: {}, claimed: {}};
   const P = S.perm.counts;
-  if(winner === 'T' && G.bets.player.tie > 0) P.tieHit = (P.tieHit || 0) + 1;
+  if(tieMissionHit) P.tieHit = (P.tieHit || 0) + 1;
   if(hits.aa && G.bets.player.aa > 0) P.aaHit = (P.aaHit || 0) + 1;
   if(myWinBet && winner !== 'T' && winScore[0] >= 6) P.fhWin = (P.fhWin || 0) + 1;
   if(myWinBet && winner !== 'T' && winScore[0] >= 4) P.straightWin = (P.straightWin || 0) + 1;
