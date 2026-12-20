@@ -2120,19 +2120,6 @@ table.rank .num{text-align:right}
         <p id="codeMsg" style="margin-top:8px;min-height:24px;font-weight:bold"></p>
       </div>
 
-      <div class="setCard">
-        <h3>セーブデータ</h3>
-        <p>セーブをコードとして書き出して保管できます。機種変更のときは、新しい端末でこのコードを読み込んでください。</p>
-        <p style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
-          <button class="claimBtn" id="saveExportBtn" type="button">書き出し</button>
-          <button class="claimBtn" id="saveCopyBtn" type="button">コピー</button>
-        </p>
-        <textarea id="saveCodeOut" readonly rows="3" placeholder="ここにコードが出ます"></textarea>
-        <p style="margin-top:10px">読み込み（コードを貼り付け）</p>
-        <textarea id="saveCodeIn" rows="3" placeholder="書き出したコードを貼り付け"></textarea>
-        <p style="margin-top:8px"><button class="claimBtn" id="saveImportBtn" type="button">読み込む</button></p>
-        <p id="saveMsg" style="margin-top:8px;min-height:24px;font-weight:bold"></p>
-      </div>
     </section>
   </div>
 
@@ -2200,6 +2187,22 @@ const IMG = {"shard":"data:image/webp;base64,UklGRrA/AABXRUJQVlA4WAoAAAAQAAAA/wA
 const FAST = /[?&]fast=1/.test(location.search);
 const T = FAST ? {bet:600, banner:60, hole:120, board:120, result:200} : {bet:15000, banner:1100, hole:1400, board:900, result:4500};
 const MULT = {qw:2, tie:20, kw:2, sc:1.66, pair:8.5, aa:100, hw:2.2, tp:3.1, tsf:4.7, fh:20, big:248};
+/* ================= みんな版（マルチプレイ・時計決定方式） =================
+   局番号・フェーズ・カード・結果はすべて「共通時計（Firebaseのサーバー時刻で補正）
+   ＋局番号＋マスターシード」から全クライアントが同じに計算する。配り手・事前配布は
+   一切なし。誰も開いていない時間も局は時計どおり進み続ける（ソロ版が端末の中で
+   回り続けているのと同じ感覚を全員で共有する）。
+   Firebase はベット書き込み・ゾーン合計の集計・プレゼンスのためだけに使う。
+   制約：デッキ生成は決定的なため、コードを読み解く人には将来のカードを
+   先読みされうる（「常に回り続ける」こととのトレードオフとして受容済み） */
+const MP_SEED = 'HOLDEM_CASINO_MULTI_v1';
+const MP_EPOCH = Date.UTC(2026, 11, 19, 15, 0, 0); // 2026-12-20 00:00 JST を第1局の開始とする
+const MP_ROUND_MS = 24000; // 1局の長さ（ソロ版の実測フロー：ベット15s→公開→結果→次局 とほぼ同じ）
+const MP_PH = {betEnd: 15000, holesFlip: 16100, holeHits: 16720, boardFlip: 17500, showdown: 18830};
+const MP_SPEED = (()=>{ const m = /[?&]mpspeed=(\d+(?:\.\d+)?)/.exec(location.search); const v = m ? parseFloat(m[1]) : 1; return (v >= 1 && v <= 60) ? v : 1; })();
+const MP_LOCAL = /[?&]mplocal=1/.test(location.search);
+const MP_NS = 'holdem-casino-multi' + (MP_SPEED !== 1 ? '-test' : '');
+const MULTI_KEY = 'queenKingPokerMultiV1';
 /* suit/conn/suicon は旧ゾーン名。統合前の履歴表示などが参照しても壊れないよう名前だけ残す（ベット先としては使わない） */
 const ZONE_NAMES = {qw:'女王 WIN', tie:'タイ', kw:'王 WIN', sc:'スーテッド・コネクター・スーコネ', suit:'スーテッド', conn:'コネクター', suicon:'スーテッドコネクター', pair:'ペア', aa:'AA', hw:'ハイカード・ワンペア', tp:'ツーペア', tsf:'スリーカード・ストレート・フラッシュ', fh:'フルハウス', big:'フォーカード以上'};
 const HAND_NAMES = ['ハイカード','ワンペア','ツーペア','スリーカード','ストレート','フラッシュ','フルハウス','フォーカード','ストレートフラッシュ'];
@@ -2800,7 +2803,18 @@ function save(){
      現在値と比較する単一フックで取りこぼさない。減る方向では何もしない */
   if(S.stats && S.gold > S.stats.maxGold) S.stats.maxGold = S.gold;
   if(Array.isArray(S.bots)) S.bots.forEach(b => { if(typeof b.maxGold !== 'number' || b.gold > b.maxGold) b.maxGold = b.gold; });
-  try{ localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }catch(e){}
+  if(SOLO_ECO && M){
+    /* みんな版：V2 にはソロ時代のエコノミー（ゴールド・統計・ボット等）をそのまま残し、
+       現在のみんな版エコノミーは MULTI_KEY 側へ書く。装飾・プロフィール・ミッション等の
+       共通分は現在の S がそのまま V2 に保存される */
+    const liveEco = mpEcoSnapshot();
+    mpApplyEco(SOLO_ECO);
+    try{ localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }catch(e){}
+    mpApplyEco(liveEco);
+    mpSaveState();
+  } else {
+    try{ localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }catch(e){}
+  }
 }
 function load(){
   try{
@@ -2952,6 +2966,351 @@ function parseCard(code){
   return {r: rankMap[rch] || parseInt(rch,10), s: suitMap[sch]};
 }
 
+
+/* ================= みんな版：決定エンジン＋同期 ================= */
+function mpHash(str){ let h = 1779033703; for(let i=0;i<str.length;i++){ h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); } return h >>> 0; }
+function mpRng(seedNum){ let a = seedNum >>> 0; return function(){ a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+/* 局番号から全員が同じデッキを再現する（ソロ版 newDeck と同じ並び：Q手札2枚→K手札2枚→ボード5枚） */
+function mpDeckFor(roundNo){
+  const rnd = mpRng(mpHash(MP_SEED + ':deck:' + roundNo));
+  const d = [];
+  for(let s=0;s<4;s++) for(let r=2;r<=14;r++) d.push({r:r, s:s});
+  for(let i=d.length-1;i>0;i--){ const j = Math.floor(rnd()*(i+1)); const t=d[i]; d[i]=d[j]; d[j]=t; }
+  return d;
+}
+/* ボットのベット計画も局番号＋ボット番号から決定する（全員の端末で同じ計画になる） */
+function mpBotPlan(roundNo, botIdx){
+  const rnd = mpRng(mpHash(MP_SEED + ':bot:' + roundNo + ':' + botIdx));
+  const plan = [];
+  const zonesWin = ['qw','kw','qw','kw','tie'];
+  const zonesHole = ['sc','sc','sc','pair','aa'];
+  const zonesHand = ['hw','tp','tsf','fh','big'];
+  const pick = arr => arr[Math.floor(rnd()*arr.length)];
+  const amt = arr => arr[Math.floor(rnd()*arr.length)];
+  plan.push({at: 800 + rnd()*2500, zone: pick(zonesWin.concat(zonesHole)), amount: amt([50,50,100,100,500])});
+  if(rnd()<0.7) plan.push({at: 2000 + rnd()*3000, zone: pick(zonesHand.concat(zonesWin)), amount: amt([50,100,500])});
+  plan.push({at: MP_PH.betEnd*0.4 + rnd()*MP_PH.betEnd*0.25, zone: pick(zonesWin.concat(zonesWin, zonesHand)), amount: amt([500,1000,1000,5000])});
+  if(rnd()<0.75) plan.push({at: MP_PH.betEnd - 600 - rnd()*1800, zone: pick(zonesWin), amount: amt([1000,5000,5000,10000,15000])});
+  return plan;
+}
+function mpNewClientId(){ return 'p' + Date.now().toString(36) + Math.floor(Math.random()*1e9).toString(36); }
+
+/* ---- みんな版セーブ（MULTI_KEY）とソロ分（V2）の振り分け ---- */
+let M = null;        // みんな版セーブ本体 {clientId, granted, lastSettledRound, pendingBets, eco}
+let SOLO_ECO = null; // V2 に温存するソロ時代のエコノミーの控え
+function mpEcoSnapshot(){
+  return { gold: S.gold, pool: S.pool, stats: S.stats, bots: S.bots, totalProfit: S.totalProfit,
+    history: S.history, results: S.results,
+    handDots: S.handDots, handNoShow: S.handNoShow, holeDots: S.holeDots, holeNoShow: S.holeNoShow,
+    winDots: S.winDots, winNoShow: S.winNoShow, noShowAA: S.noShowAA, noShowBig: S.noShowBig,
+    dailyProfits: S.daily ? S.daily.profits : null };
+}
+function mpApplyEco(e){
+  if(!e) return;
+  S.gold = e.gold; S.pool = e.pool; S.stats = e.stats; S.bots = e.bots; S.totalProfit = e.totalProfit;
+  S.history = e.history || []; S.results = e.results || [];
+  S.handDots = e.handDots; S.handNoShow = e.handNoShow; S.holeDots = e.holeDots; S.holeNoShow = e.holeNoShow;
+  S.winDots = e.winDots; S.winNoShow = e.winNoShow; S.noShowAA = e.noShowAA; S.noShowBig = e.noShowBig;
+  if(S.daily && e.dailyProfits) S.daily.profits = e.dailyProfits;
+}
+function mpLoadState(){
+  SOLO_ECO = mpEcoSnapshot();
+  let raw = null; try{ raw = localStorage.getItem(MULTI_KEY); }catch(e){}
+  if(raw){ try{ M = JSON.parse(raw); }catch(e){ M = null; } }
+  if(M && M.eco){
+    if(!M.clientId) M.clientId = mpNewClientId();
+    mpApplyEco(M.eco);
+    MP.granted = !!M.granted;
+  } else {
+    M = { clientId: mpNewClientId(), granted: false, lastSettledRound: 0, pendingBets: {}, eco: null };
+    const fresh = mpEcoSnapshot();
+    fresh.gold = 0; // 初回付与アニメーションで 0 → 5,000 になる
+    fresh.pool = 6115645; fresh.totalProfit = 0; fresh.history = []; fresh.results = [];
+    fresh.stats = {maxGold: 5000, maxWin: 0, gainTotal: 0, rounds: 0, hitRounds: 0, totalBet: 0, zoneHits: {}, curStreak: 0, maxStreak: 0, winGold: 0, loseGold: 0};
+    fresh.bots = BOT_DEFS.map(() => ({gold: 50000, totalProfit: 0, gainTotal: 0, maxGold: 50000, maxWin: 0, pstats: emptyPStats()}));
+    fresh.handDots = {hw:[], tp:[], tsf:[], fh:[], big:[]}; fresh.handNoShow = {hw:0, tp:0, tsf:0, fh:0};
+    fresh.holeDots = {sc:[], pair:[], aa:[]}; fresh.holeNoShow = {sc:0, pair:0};
+    fresh.winDots = {qw:[], tie:[], kw:[]}; fresh.winNoShow = {tie:0}; fresh.noShowAA = 0; fresh.noShowBig = 0;
+    fresh.dailyProfits = {player:0, bot0:0, bot1:0, bot2:0, bot3:0};
+    mpApplyEco(fresh);
+    MP.granted = false;
+  }
+  S.live = null;
+}
+function mpSaveState(){
+  if(!M) return;
+  M.eco = mpEcoSnapshot();
+  try{ localStorage.setItem(MULTI_KEY, JSON.stringify(M)); }catch(e){}
+}
+
+/* ---- 同期トランスポート（Firebase / 検証用ローカル中継 / オフライン） ---- */
+const MP = {
+  mode: 'off', offset: 0, granted: false, others: {}, syncedRound: 0,
+  clientId: null, _grantDone: false, _fb: null, _fbRoundOff: null, _ws: null, _store: {},
+  serverNow(){ return Date.now() + MP.offset; },
+  gameNow(){ return MP_EPOCH + (MP.serverNow() - MP_EPOCH) * MP_SPEED; },
+  othersList(){
+    const now = MP.serverNow();
+    return Object.keys(MP.others).map(cid => Object.assign({cid: cid}, MP.others[cid]))
+      .filter(o => o.cid !== MP.clientId && o.ts && (now - o.ts) < 45000)
+      .sort((a,b) => (b.ts||0) - (a.ts||0));
+  },
+  presencePayload(){
+    const frameImg = (S.equip.frame && DECO[S.equip.frame]) ? DECO[S.equip.frame].img : null;
+    const photo = (S.profile.photo && S.profile.photo.length <= 120000) ? S.profile.photo : null;
+    return { name: S.profile.name || 'あなた', color: S.profile.color || '#BC4546', photo: photo,
+      frame: frameImg, title: S.equip.title || null, plate: S.equip.plate || null,
+      gain: S.stats ? (S.stats.gainTotal || 0) : 0,
+      maxGold: S.stats ? (S.stats.maxGold || 0) : 0, maxWin: S.stats ? (S.stats.maxWin || 0) : 0,
+      pstats: S.stats || null, ts: MP.serverNow() };
+  },
+  publishPresence(){
+    if(!MP.clientId) return;
+    const payload = MP.presencePayload();
+    if(MP.mode === 'fb' && MP._fb){
+      const F = MP._fb;
+      try{
+        const r = F.ref(F.db, MP_NS + '/presence/' + MP.clientId);
+        payload.ts = F.serverTimestamp();
+        F.set(r, payload);
+        F.onDisconnect(r).remove();
+      }catch(e){}
+    } else if(MP.mode === 'local'){
+      MP._localSend(MP_NS + '/presence/' + MP.clientId, payload, true);
+    }
+  },
+  writeBet(n, zones){
+    if(!MP.clientId) return;
+    if(MP.mode === 'fb' && MP._fb){
+      const F = MP._fb;
+      try{ F.set(F.ref(F.db, MP_NS + '/bets/' + n + '/' + MP.clientId), {z: zones}); }catch(e){}
+    } else if(MP.mode === 'local'){
+      MP._localSend(MP_NS + '/bets/' + n + '/' + MP.clientId, {z: zones}, false);
+    }
+  },
+  attachRound(n){
+    if(MP.mode === 'fb' && MP._fb){
+      const F = MP._fb;
+      if(MP._fbRoundOff){ try{ MP._fbRoundOff(); }catch(e){} MP._fbRoundOff = null; }
+      MP._fbRoundOff = F.onValue(F.ref(F.db, MP_NS + '/bets/' + n), s => mpOnRoundBets(n, s.val() || {}));
+    } else if(MP.mode === 'local'){
+      MP._localEmit();
+    } else {
+      MP.syncedRound = n; // オフライン時は自分のベットしか存在しない
+    }
+  },
+  fbConnect(){
+    const F = window.__mpFb;
+    if(!F){ MP.mode = 'off'; return; }
+    try{
+      MP._fb = F; MP.mode = 'fb';
+      F.onValue(F.ref(F.db, '.info/serverTimeOffset'), s => { const v = s.val(); if(typeof v === 'number') MP.offset = v; });
+      F.onValue(F.ref(F.db, MP_NS + '/presence'), s => { MP.others = s.val() || {}; renderPlayers(); });
+      MP.publishPresence();
+      setInterval(() => MP.publishPresence(), 20000);
+      if(G) MP.attachRound(G.roundNo);
+    }catch(e){ MP.mode = 'off'; MP._fb = null; }
+  },
+  localConnect(){
+    let ws;
+    try{ ws = new WebSocket('ws://127.0.0.1:8977'); }catch(e){ MP.mode = 'off'; return; }
+    MP._ws = ws;
+    ws.onopen = () => { MP.mode = 'local'; MP.publishPresence(); if(G) MP.attachRound(G.roundNo); };
+    ws.onmessage = (ev) => {
+      let m; try{ m = JSON.parse(ev.data); }catch(e){ return; }
+      if(m.t === 'time'){ if(typeof m.s === 'number') MP.offset = m.s - Date.now(); }
+      else if(m.t === 'snap'){ MP._store = m.data || {}; MP._localEmit(); }
+      else if(m.t === 'set'){ MP._store[m.path] = m.val; MP._localEmit(); }
+      else if(m.t === 'del'){ delete MP._store[m.path]; MP._localEmit(); }
+    };
+    ws.onclose = () => { if(MP.mode === 'local') MP.mode = 'off'; };
+    setInterval(() => { if(ws.readyState === 1){ try{ ws.send(JSON.stringify({t:'ping'})); }catch(e){} } }, 5000);
+  },
+  _localSend(path, val, eph){
+    if(MP._ws && MP._ws.readyState === 1){ try{ MP._ws.send(JSON.stringify({t:'set', path: path, val: val, eph: eph ? 1 : 0})); }catch(e){} }
+    MP._store[path] = val;
+    MP._localEmit();
+  },
+  _localEmit(){
+    const pres = {};
+    const pre = MP_NS + '/presence/';
+    Object.keys(MP._store).forEach(p => { if(p.indexOf(pre) === 0) pres[p.slice(pre.length)] = MP._store[p]; });
+    MP.others = pres;
+    if(G){
+      const n = G.roundNo, bets = {}, pre2 = MP_NS + '/bets/' + n + '/';
+      Object.keys(MP._store).forEach(p => { if(p.indexOf(pre2) === 0) bets[p.slice(pre2.length)] = MP._store[p]; });
+      mpOnRoundBets(n, bets);
+    }
+    renderPlayers();
+  }
+};
+function mpOnRoundBets(n, all){
+  if(!G || G.roundNo !== n) return;
+  const others = emptyBets();
+  Object.keys(all || {}).forEach(cid => {
+    if(cid === MP.clientId) return;
+    const z = (all[cid] && all[cid].z) || {};
+    Object.keys(others).forEach(k => others[k] += (z[k] || 0));
+  });
+  G.bets.others = others;
+  /* 再読み込み等で自分のベットが DB にだけある場合は、残高を再び引かずに復元する */
+  const my = (all && MP.clientId && all[MP.clientId] && all[MP.clientId].z) || null;
+  if(my){
+    let restored = false;
+    Object.keys(G.bets.player).forEach(k => { if((my[k] || 0) > G.bets.player[k]){ G.bets.player[k] = my[k]; restored = true; } });
+    if(restored) renderZones();
+  }
+  MP.syncedRound = n;
+  if(G.pendingSettle && !G.settled){ G.pendingSettle = false; showdown(); }
+  renderZones();
+}
+function mpCurrentRound(){ return Math.floor((MP.gameNow() - MP_EPOCH) / MP_ROUND_MS) + 1; }
+function mpRoundOffset(){ return (MP.gameNow() - MP_EPOCH) % MP_ROUND_MS; }
+
+/* 閉じていた間にベットしたまま精算されていない局を、決定デッキから精算する（表示なし） */
+function mpSettlePastRound(n, myBets){
+  const deck = mpDeckFor(n);
+  const qHole = [deck[0], deck[1]], kHole = [deck[2], deck[3]], board = [deck[4], deck[5], deck[6], deck[7], deck[8]];
+  const qScore = eval7(qHole.concat(board)), kScore = eval7(kHole.concat(board));
+  const cmp = cmpScore(qScore, kScore);
+  const winner = cmp > 0 ? 'Q' : (cmp < 0 ? 'K' : 'T');
+  const winScore = winner === 'Q' ? qScore : kScore;
+  const winZone = handZoneOf(winScore);
+  const hits = holeHits(qHole, kHole);
+  const botBets = S.bots.map((_, i) => { const b = emptyBets(); mpBotPlan(n, i).forEach(ev => { b[ev.zone] += ev.amount; }); return b; });
+  let allBet = betTotalOf(myBets);
+  botBets.forEach(b => allBet += betTotalOf(b));
+  S.pool += Math.floor(allBet * 0.01);
+  const myBet = betTotalOf(myBets), myPay = payoutFor(myBets, winner, hits, winZone);
+  S.gold += myPay;
+  const myNet = myPay - myBet;
+  S.daily.profits.player += myNet;
+  S.totalProfit += myNet;
+  if(S.stats){
+    if(myPay > S.stats.maxWin) S.stats.maxWin = myPay;
+    if(myNet > 0) S.stats.gainTotal = (S.stats.gainTotal || 0) + myNet;
+    recordPStats(S.stats, myBets, winner, hits, winZone);
+  }
+  S.bots.forEach((bot, i) => {
+    const bb = betTotalOf(botBets[i]), bp = payoutFor(botBets[i], winner, hits, winZone);
+    bot.gold += bp - bb;
+    S.daily.profits['bot' + i] += bp - bb;
+    bot.totalProfit += bp - bb;
+    if(bp - bb > 0) bot.gainTotal = (bot.gainTotal || 0) + (bp - bb);
+    if(bp > (bot.maxWin || 0)) bot.maxWin = bp;
+    recordPStats(bot.pstats, botBets[i], winner, hits, winZone);
+    if(bot.gold < 1000) bot.gold = 50000;
+  });
+  if(winner !== 'T' && winScore[0] >= 7){
+    const isRoyal = winScore[0] === 8 && winScore[1] === 14;
+    const pct = isRoyal ? 20 : (winScore[0] === 8 ? 10 : 5);
+    const wz = winner === 'Q' ? 'qw' : 'kw';
+    const elig = [];
+    if(myBets[wz] >= 10000) elig.push({who:'player', amt: myBets[wz]});
+    botBets.forEach((b, i) => { if(b[wz] >= 10000) elig.push({who:i, amt: b[wz]}); });
+    if(elig.length){
+      const awardTotal = Math.floor(S.pool * pct / 100);
+      const sumAmt = elig.reduce((a,e)=>a+e.amt,0);
+      let paid = 0;
+      elig.forEach(e => { const share = Math.floor(awardTotal * e.amt / sumAmt); paid += share; if(e.who === 'player') S.gold += share; else S.bots[e.who].gold += share; });
+      S.pool -= paid;
+    }
+  }
+  pushHoleDots(hits);
+  pushWinHandDots(winner, winZone, winScore);
+  const startReal = new Date(MP_EPOCH + (n - 1) * MP_ROUND_MS / MP_SPEED);
+  S.history.unshift({time: (startReal.getMonth()+1) + '/' + startReal.getDate() + ' ' + String(startReal.getHours()).padStart(2,'0') + ':' + String(startReal.getMinutes()).padStart(2,'0'), winner: winner, qHand: handNameOf(qScore), kHand: handNameOf(kScore), bet: myBet, pay: myPay, net: myNet});
+  S.history = S.history.slice(0, 50);
+  S.results.unshift(winner);
+  S.results = S.results.slice(0, 50);
+  const prevG = G;
+  G = {bets: {player: myBets}, qHole: qHole, kHole: kHole};
+  try{ updateMissions(winner, winScore, myBet, myPay); }catch(e){}
+  G = prevG;
+  if(M) M.lastSettledRound = Math.max(M.lastSettledRound || 0, n);
+}
+function mpCatchUp(){
+  if(!M || !M.pendingBets) return;
+  const cur = mpCurrentRound();
+  const list = Object.keys(M.pendingBets).map(Number).filter(n => n < cur).sort((a,b)=>a-b).slice(-50);
+  list.forEach(n => { mpSettlePastRound(n, M.pendingBets[n]); delete M.pendingBets[n]; });
+  if(list.length) save();
+}
+
+/* 初回オープン時の 5,000 ゴールド付与アニメーション（穏やかなカウントアップのみ） */
+function mpShowGrant(){
+  const ov = $('grantOverlay'); if(!ov) return;
+  ov.classList.add('open');
+  const el = $('grantAmt');
+  const t0 = performance.now(), dur = 1500;
+  const step = (now) => {
+    if(MP._grantDone) return;
+    const p = Math.min(1, (now - t0) / dur);
+    const e = 1 - Math.pow(1 - p, 3);
+    if(el) el.textContent = fmt(Math.round(5000 * e));
+    if(p < 1) requestAnimationFrame(step); else mpFinishGrant();
+  };
+  requestAnimationFrame(step);
+  ov.onclick = () => { if(el) el.textContent = fmt(5000); mpFinishGrant(); };
+}
+function mpFinishGrant(){
+  if(MP._grantDone) return;
+  MP._grantDone = true;
+  S.gold = 5000;
+  if(S.stats && S.stats.maxGold < 5000) S.stats.maxGold = 5000;
+  if(M) M.granted = true;
+  MP.granted = true;
+  renderGold();
+  save();
+  setTimeout(() => { const ov = $('grantOverlay'); if(ov) ov.classList.remove('open'); }, 700);
+}
+
+/* 共有時計エンジン：100ms ごとに「今の局・フェーズ」を時計から決め、画面を合わせる */
+function mpTick(){
+  if(!M) return;
+  const n = mpCurrentRound();
+  const off = mpRoundOffset();
+  if(!G || G.roundNo !== n){
+    if(G && !G.settled && betTotalOf(G.bets.player) > 0 && M.pendingBets && M.pendingBets[G.roundNo]){
+      mpSettlePastRound(G.roundNo, M.pendingBets[G.roundNo]);
+      delete M.pendingBets[G.roundNo];
+      save();
+    }
+    mpSetupRound(n);
+    return;
+  }
+  if(off < MP_PH.betEnd) G.deadline = Date.now() + (MP_PH.betEnd - off) / MP_SPEED;
+  if(G.phase === 'bet' && off >= MP_PH.betEnd) endBetting();
+  if(!G.settled && off >= MP_PH.showdown && G.phase !== 'bet' && (MP.syncedRound === n || MP.mode === 'off')){
+    if(!G.holeRevealed){
+      const hits = holeHits(G.qHole, G.kHole);
+      Object.keys(hits).forEach(z => { if(hits[z]) markHit(z); });
+      G.holeRevealed = true;
+      pushHoleDots(hits);
+      renderDots();
+    }
+    showdown();
+  }
+  tickTimer();
+}
+function mpInit(){
+  MP.clientId = M.clientId;
+  mpCatchUp();
+  mpSetupRound(mpCurrentRound());
+  setInterval(mpTick, 100);
+  if(MP_LOCAL){ MP.localConnect(); }
+  else {
+    let waited = 0;
+    const iv = setInterval(() => {
+      waited += 250;
+      if(window.__mpFb !== undefined){ clearInterval(iv); if(window.__mpFb) MP.fbConnect(); }
+      else if(waited >= 60000){ clearInterval(iv); }
+    }, 250);
+  }
+  if(!MP.granted) mpShowGrant();
+  renderPlayers();
+}
+
 /* ================= 対局進行 ================= */
 let G = null; // 進行中ラウンド
 let selectedChip = 50;
@@ -2962,24 +3321,29 @@ function clearTimers(){ timers.forEach(clearTimeout); timers = []; if(G && G.tic
 
 function emptyBets(){ return {qw:0,tie:0,kw:0,sc:0,pair:0,aa:0,hw:0,tp:0,tsf:0,fh:0,big:0}; }
 
-function startRound(){
+function startRound(){ mpSetupRound(mpCurrentRound()); }
+/* 共有時計から「今の局」を組み立てる。途中参加・復帰時は、その時点のフェーズまで
+   一気に進め、公開済みの分だけを表示する（ベット締切後のベットは受け付けない） */
+function mpSetupRound(n){
   clearTimers();
   rolloverIfNeeded();
-  S.round++;
-  let deck;
-  if(riggedDeck){ deck = riggedDeck; riggedDeck = null; } else deck = newDeck();
+  S.round = n;
+  const deck = mpDeckFor(n);
+  const off = mpRoundOffset();
   G = {
     phase: 'bet',
+    roundNo: n,
     qHole: [deck[0], deck[1]], kHole: [deck[2], deck[3]],
     board: [deck[4], deck[5], deck[6], deck[7], deck[8]],
-    bets: {player: emptyBets(), bots: S.bots.map(()=>emptyBets())},
+    bets: {player: emptyBets(), bots: S.bots.map(()=>emptyBets()), others: emptyBets()},
     botWon: S.bots.map(()=>null),
-    deadline: Date.now() + T.bet,
+    deadline: Date.now() + Math.max(0, MP_PH.betEnd - off) / MP_SPEED,
+    betDurMs: MP_PH.betEnd / MP_SPEED,
     tickInt: null,
     settled: false,
-    holeRevealed: false
+    holeRevealed: false,
+    pendingSettle: false
   };
-  persistLive();
   clearHits();
   hideCrowns();
   cancelGoldFlash();
@@ -2990,22 +3354,42 @@ function startRound(){
   $('handQ').textContent = ''; $('handK').textContent = '';
   $('sideQ').className = 'side queen'; $('sideK').className = 'side king';
   setPhaseMsg('');
+  if(off >= MP_PH.betEnd){
+    G.phase = 'reveal';
+    $('timerText').textContent = '終了';
+    $('timerText').style.color = '';
+    $('timerBar').style.width = '0%';
+    $('timerBar').style.background = '';
+  }
+  if(off >= MP_PH.holesFlip){
+    document.querySelectorAll('#holesQ .card, #holesK .card').forEach(el => el.classList.add('flipped'));
+  }
+  if(off >= MP_PH.holeHits){
+    const hits = holeHits(G.qHole, G.kHole);
+    Object.keys(hits).forEach(z => { if(hits[z]) markHit(z); });
+    G.holeRevealed = true;
+    pushHoleDots(hits);
+    renderDots();
+  }
+  if(off >= MP_PH.boardFlip){
+    document.querySelectorAll('#boardRow .card').forEach(el => el.classList.add('flipped'));
+  }
+  MP.attachRound(n);
   scheduleBots();
-  G.tickInt = setInterval(tickTimer, 100);
+  if(off >= MP_PH.showdown && !G.settled){
+    if(MP.syncedRound === n || MP.mode === 'off') showdown();
+    else G.pendingSettle = true;
+  }
   tickTimer();
-  later(endBetting, T.bet);
 }
 /* ================= 対局の保存と復元（2026-12-17 レビュー項目1） =================
    対局中（ベット受付〜精算まで）の状態をセーブに残す。再読み込みされても
    賭けたゴールドが消えず、その局は精算まで進む。単純返金はしない
    （手札を見てから再読み込みで取り消す抜け道になるため） */
 function persistLive(){
-  if(!G){ S.live = null; return; }
-  S.live = {
-    qHole: G.qHole, kHole: G.kHole, board: G.board,
-    betsPlayer: G.bets.player, betsBots: G.bets.bots,
-    holeRevealed: !!G.holeRevealed
-  };
+  /* みんな版：対局の復元は共有時計＋決定デッキで行うため live 保存は使わない。
+     自分のベットは M.pendingBets（精算取りこぼし防止）と DB に残る */
+  S.live = null;
   save();
 }
 /* 保存済みの対局を復元し、公開→精算まで進める。復元したら true を返す */
@@ -3063,7 +3447,7 @@ function tickTimer(){
     /* 裏に回ってタイマーが遅れても、締切を過ぎたらその場で締め切る（項目2） */
     if(remain <= 0){ endBetting(); return; }
     $('timerText').textContent = Math.ceil(remain/1000) + '秒';
-    $('timerBar').style.width = (remain / T.bet * 100) + '%';
+    $('timerBar').style.width = (remain / (G.betDurMs || T.bet) * 100) + '%';
     /* 残り5秒を切ったら数字とバーの色を一度だけ変える（点滅はしない、項目11） */
     const low = remain <= 5000;
     $('timerText').style.color = low ? '#ff9d9d' : '';
@@ -3073,7 +3457,7 @@ function tickTimer(){
 function setPhaseMsg(t){ $('phaseMsg').textContent = t; }
 
 function zoneTotal(z){
-  let t = G.bets.player[z];
+  let t = G.bets.player[z] + (G.bets.others ? (G.bets.others[z] || 0) : 0);
   G.bets.bots.forEach(b => t += b[z]);
   return t;
 }
@@ -3088,6 +3472,8 @@ function placeBet(who, zone, amount){
     S.gold -= amount;
     G.bets.player[zone] += amount;
     S.lastBetAt = Date.now();
+    if(M){ M.pendingBets = M.pendingBets || {}; M.pendingBets[G.roundNo] = Object.assign({}, G.bets.player); }
+    MP.writeBet(G.roundNo, G.bets.player);
     renderGold(); renderZones(); persistLive();
     return true;
   } else {
@@ -3117,9 +3503,25 @@ function botBetPlan(bot){
   return plan;
 }
 function scheduleBots(){
+  if(!G) return;
+  const off = mpRoundOffset();
   S.bots.forEach((bot, i)=>{
-    botBetPlan(i).forEach(ev => later(()=>{ placeBet(i, ev.zone, ev.amount); }, FAST ? ev.at/20 : ev.at));
+    mpBotPlan(G.roundNo, i).forEach(ev => {
+      const delay = (ev.at - off) / MP_SPEED;
+      if(delay <= 0) mpApplyBotBet(i, ev.zone, ev.amount);
+      else later(()=>{ placeBet(i, ev.zone, ev.amount); }, delay);
+    });
   });
+}
+/* すでに時刻を過ぎているボットベットを、演出なしで即時反映する（途中参加時の状態を全員と一致させる） */
+function mpApplyBotBet(i, zone, amount){
+  if(!G) return;
+  const bot = S.bots[i]; if(!bot) return;
+  if(bot.gold < amount) amount = Math.floor(bot.gold/50)*50;
+  if(amount <= 0) return;
+  bot.gold -= amount;
+  G.bets.bots[i][zone] += amount;
+  renderZones(); renderPlayers();
 }
 
 function showBanner(txt, ms){
@@ -3147,20 +3549,20 @@ function endBetting(){
        終わってから出す。めくる前に結果が見えてしまうのを防ぐ（2026-12-17 レビュー項目13）。
        ドットは従来どおり王冠と同じ瞬間に更新する（2026-12-16 本人指示） */
     later(()=>{
-      if(!G) return;
+      if(!G || G.holeRevealed) return;
       const hits = holeHits(G.qHole, G.kHole);
       Object.keys(hits).forEach(z => { if(hits[z]) markHit(z); });
       G.holeRevealed = true;
       pushHoleDots(hits);
       renderDots();
       persistLive();
-    }, FAST ? 60 : 620);
+    }, (FAST ? 60 : 620) / MP_SPEED);
     setPhaseMsg('');
     later(()=>{
       flipBoardRest();
       later(showdown, showdownDelay());
-    }, T.hole);
-  }, T.banner);
+    }, T.hole / MP_SPEED);
+  }, T.banner / MP_SPEED);
 }
 /* 王冠マークは「その局の結果」に対して付ける。本人（プレイヤー）がそのゾーンにベットして
    的中させたかどうかとは無関係（2026-12-16 本人指示で再確認）。
@@ -3429,9 +3831,12 @@ function showdown(){
      次局 startRound の cancelGoldFlash で結果表示の終了と一緒に所持表示へ戻る） */
   if(myPay > 0) flashGoldPayout(myPay);
   renderGold(); renderPlayers(); renderNoShow(); renderDots();
-  S.live = null; // 精算済み。以後は新しい局の保存に任せる（二重精算防止）
+  S.live = null;
+  if(M && M.pendingBets) delete M.pendingBets[G.roundNo];
+  if(M) M.lastSettledRound = G.roundNo;
   save();
-  later(startRound, T.result);
+  MP.publishPresence();
+  /* 次局への移行は共有時計（mpTick）が行う。結果表示はその局の残り時間そのまま */
 }
 
 /* ================= 日次処理・ログイン・ミッション ================= */
@@ -3562,7 +3967,7 @@ function flipStagger(els){
     el.classList.add('flipped');
   });
 }
-function showdownDelay(){ return T.board + 3 * FLIP_STAG + FLIP_LAST; }
+function showdownDelay(){ return (T.board + 3 * FLIP_STAG + FLIP_LAST) / MP_SPEED; }
 function flipHoles(){
   flipStagger([...document.querySelectorAll('#holesQ .card, #holesK .card')]);
 }
@@ -3687,7 +4092,18 @@ function renderPlayers(){
     '<div class="pgain">' + fmtAmt(S.stats ? (S.stats.gainTotal || 0) : 0) + '</div></div>';
   me.onclick = () => showPlayerProfile('me');
   row.appendChild(me);
-  S.bots.forEach((bot, i) => {
+  /* みんな版：オンライン中の他のプレイヤーを先に並べ、残りの枠（合計4枠）をボットで埋める */
+  const mpOthers = MP.othersList();
+  mpOthers.slice(0, 4).forEach(o => {
+    const div = document.createElement('div'); div.className = 'pchip';
+    div.innerHTML = '<div class="pava">' +
+      (o.frame ? frameStageHTML(o.frame, frameFaceHTML(o.photo || null, o.color || '#888', (o.name || 'あ')[0]))
+               : '<div class="face0" style="' + (o.photo ? 'background-image:url(' + o.photo + ');background-size:cover;background-position:center' : 'background:' + (o.color || '#888')) + '">' + (o.photo ? '' : (o.name || 'あ')[0]) + '</div>') +
+      '<div class="pgain">' + fmtAmt(o.gain || 0) + '</div></div>';
+    div.onclick = () => showPlayerProfile('net:' + o.cid);
+    row.appendChild(div);
+  });
+  S.bots.slice(0, Math.max(0, 4 - mpOthers.length)).forEach((bot, i) => {
     const def = BOT_DEFS[i];
     const div = document.createElement('div'); div.className = 'pchip';
     /* アイコン重視の表示（2026-12-16 本人指示で作り替え）：アイコンを大きくし、
@@ -3723,6 +4139,17 @@ function showPlayerProfile(who){
       nameHtml = '<div class="profMName"><span class="plateName' + (DECO[plId].pd ? ' plateDark' : '') + '" style="background-image:url(' + IMG[DECO[plId].img] + ');color:' + (DECO[plId].pc || '#E9CA91') + '">' + S.profile.name + '</span></div>';
     } else {
       nameHtml = '<div class="profMName">' + S.profile.name + '</div>';
+    }
+  } else if(typeof who === 'string' && who.indexOf('net:') === 0){
+    const o = MP.others[who.slice(4)]; if(!o) return;
+    photo = o.photo || null; color = o.color || '#888'; letter = (o.name || 'あ')[0]; frameKey = o.frame || null;
+    maxGold = o.maxGold || 0; maxWin = o.maxWin || 0; pstats = o.pstats || null;
+    if(o.title) titleHtml = '<div class="profMTitle">「' + o.title + '」</div>';
+    const oPlId = o.plate ? Object.keys(DECO).find(id => DECO[id].type === 'plate' && DECO[id].val === o.plate) : null;
+    if(oPlId && DECO[oPlId].img && IMG[DECO[oPlId].img]){
+      nameHtml = '<div class="profMName"><span class="plateName' + (DECO[oPlId].pd ? ' plateDark' : '') + '" style="background-image:url(' + IMG[DECO[oPlId].img] + ');color:' + (DECO[oPlId].pc || '#E9CA91') + '">' + (o.name || 'あなた') + '</span></div>';
+    } else {
+      nameHtml = '<div class="profMName">' + (o.name || 'あなた') + '</div>';
     }
   } else {
     const def = BOT_DEFS[who], bot = S.bots[who]; if(!def || !bot) return;
@@ -5706,56 +6133,10 @@ function showModal(kind){
   }
 }
 
-/* ================= セーブのバックアップ（review102・項目14） =================
-   書き出しは接頭辞つきBase64のコード文字列。読み込みは検証→確認→保存して再読み込みし、
-   不正なコードでは既存セーブに触れない */
-const SAVE_CODE_PREFIX = 'QKP2:';
-function exportSaveCode(){
-  save();
-  return SAVE_CODE_PREFIX + btoa(unescape(encodeURIComponent(JSON.stringify(S))));
-}
-function parseSaveCode(code){
-  code = (code || '').trim();
-  if(code.indexOf(SAVE_CODE_PREFIX) !== 0) return null;
-  try{
-    const p = JSON.parse(decodeURIComponent(escape(atob(code.slice(SAVE_CODE_PREFIX.length)))));
-    if(!p || typeof p !== 'object') return null;
-    if(typeof p.gold !== 'number' || !p.tickets || typeof p.tickets !== 'object' || !p.owned || typeof p.owned !== 'object') return null;
-    return p;
-  }catch(e){ return null; }
-}
-function saveMsgSet(txt, ok){
-  const m = $('saveMsg'); if(!m) return;
-  m.textContent = txt; m.style.color = ok ? '#FFD968' : '#ffb3b3';
-}
-function doExportSave(){
-  $('saveCodeOut').value = exportSaveCode();
-  saveMsgSet('コードを作りました。「コピー」ボタンでコピーして保管してください', true);
-}
-function doCopySave(){
-  const ta = $('saveCodeOut');
-  if(!ta.value){ saveMsgSet('先に「書き出し」を押してください', false); return; }
-  ta.focus(); ta.select();
-  const done = () => saveMsgSet('コピーしました', true);
-  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(done, () => { try{ document.execCommand('copy'); done(); }catch(e){} });
-  else { try{ document.execCommand('copy'); done(); }catch(e){} }
-}
-function doImportSave(){
-  const p = parseSaveCode($('saveCodeIn').value);
-  if(!p){ saveMsgSet('コードが正しくありません。書き出したコード全体を貼ってください', false); return; }
-  askConfirm('このコードでセーブを上書きしますか？\n今のセーブは置き換わります', () => {
-    try{
-      localStorage.setItem(SAVE_KEY, JSON.stringify(p));
-      location.reload();
-    }catch(e){
-      saveMsgSet('読み込みに失敗しました。今のセーブはそのままです', false);
-    }
-  });
-}
-
 /* ================= 初期化 ================= */
 function init(){
   load();
+  mpLoadState();
   // 旧セーブ移行判定：受け取り記録（loginClaimDates）がないセーブは旧版で、
   // 旧版はログイン時に自動付与していたため、今サイクルの経過日は受け取り済みとして移行する
   let loginMigrate = false;
@@ -5806,9 +6187,6 @@ function init(){
   });
   $('confirmOk').onclick = () => confirmAnswer(true);
   $('confirmCancel').onclick = () => confirmAnswer(false);
-  $('saveExportBtn').onclick = doExportSave;
-  $('saveCopyBtn').onclick = doCopySave;
-  $('saveImportBtn').onclick = doImportSave;
   $('salaryBtn').onclick = claimSalary;
   $('salaryBtn2').onclick = claimSalary;
   $('codeBtn').onclick = redeemCode;
@@ -5893,7 +6271,7 @@ function init(){
   setInterval(renderSalary, 30000);
   /* 対局中の再読み込み対策（項目1）：保存済みの対局があれば復元して精算まで進め、
      なければ通常どおり新しい局を始める */
-  if(!restoreLiveRound()) startRound();
+  mpInit();
 }
 /* パネル見出しなど静的テキストの幅フィット（狭い画面で見出しがはみ出さないように） */
 function fitStaticTexts(){
@@ -5920,7 +6298,11 @@ window.PokerGame = {
   get state(){ return S; },
   get round(){ return G; },
   placeBet: (zone, amt) => placeBet('player', zone, amt || selectedChip),
-  rigDeck: codes => { riggedDeck = codes.map(parseCard); },
+  rigDeck: codes => { /* みんな版ではデッキは局番号から決定するため無効 */ },
+  mpState: () => ({ roundNo: G ? G.roundNo : null, phase: G ? G.phase : null, settled: G ? !!G.settled : null,
+    qHole: G ? G.qHole : null, kHole: G ? G.kHole : null, board: G ? G.board : null,
+    bets: G ? G.bets : null, clientId: MP.clientId, mode: MP.mode, offset: MP.offset,
+    gameNow: MP.gameNow(), roundOffset: mpRoundOffset(), granted: MP.granted, gold: S.gold }),
   eval7: eval7, holeHits: holeHits, handZoneOf: handZoneOf, payoutFor: payoutFor,
   startRound: startRound, endBetting: endBetting, showdown: showdown,
   drawGold: () => rollBox('gold'), drawDeco: () => rollBox('deco'), drawPrem: () => rollBox('prem'),
@@ -5931,13 +6313,62 @@ window.PokerGame = {
   openGachaStage: openGachaStage, gachaTurn: () => gachaPull(1, null), gachaOpenCapsule: gachaOpenCapsule,
   selectGachaBox: selectGachaBox, switchGachaBox: switchGachaBox, get selGachaBox(){ return selGachaBox; },
   giveDeco: giveDeco, dupShardGain: dupShardGain, gachaSummary: gachaSummary, gachaCellTap: gachaCellTap,
-  parseSaveCode: parseSaveCode, exportSaveCode: exportSaveCode, askConfirm: askConfirm, confirmAnswer: confirmAnswer,
+  askConfirm: askConfirm, confirmAnswer: confirmAnswer,
   get gachaPhase(){ return gachaAnim ? gachaAnim.phase : null; },
   showModal: showModal, showFramePreview: showFramePreview, showChipPreview: showChipPreview,
   claimSalary: claimSalary, salaryReady: salaryReady,
   MULT: MULT
 };
 
+</script>
+
+<div id="grantOverlay"><div class="grantCard">
+  <div class="grantTitle">みんな版へようこそ！</div>
+  <div class="grantMsg">スタートゴールド</div>
+  <div class="grantAmt"><span id="grantAmt">0</span><span class="grantUnit">ゴールド</span></div>
+  <div class="grantNote">タップで閉じる</div>
+</div></div>
+<style>
+#grantOverlay{position:fixed;inset:0;background:rgba(20,10,4,.82);display:none;z-index:200;align-items:center;justify-content:center}
+#grantOverlay.open{display:flex}
+.grantCard{background:linear-gradient(170deg,#3a2413,#241407);border:2px solid #c9a227;border-radius:18px;padding:30px 34px;text-align:center;color:#f5e3b0;box-shadow:0 12px 40px rgba(0,0,0,.55);animation:grantIn .45s ease-out;max-width:86vw}
+@keyframes grantIn{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:scale(1)}}
+.grantTitle{font-size:21px;font-weight:800;letter-spacing:.06em;margin-bottom:8px}
+.grantMsg{font-size:14px;color:#d8bc7a;letter-spacing:.2em}
+.grantAmt{font-size:42px;font-weight:900;color:#ffd968;margin:10px 0 6px;font-variant-numeric:tabular-nums}
+.grantUnit{font-size:16px;margin-left:6px;color:#e8cd8a}
+.grantNote{font-size:12px;color:#a68a54;margin-top:8px}
+</style>
+
+<script type="module">
+/* みんな版の Firebase 接続（本人の他ゲームと同じプロジェクト・同じ読み込み方式）。
+   apiKey は他ゲームの config と同じ値を入れる場所。未設定の間は接続せず、
+   ゲーム自体は時計決定方式でそのまま動き続ける（ベット同期・プレゼンスのみ無効） */
+const MP_FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDkkiaL3GAPAczISAyAgevfDVR7NPHg-G4",
+  authDomain: "rensou-babanuki.firebaseapp.com",
+  databaseURL: "https://rensou-babanuki-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "rensou-babanuki",
+  storageBucket: "rensou-babanuki.firebasestorage.app",
+  messagingSenderId: "880546294105",
+  appId: "1:880546294105:web:40f5a45435fbbc9e9ec448"
+};
+(async () => {
+  try {
+    if(!MP_FIREBASE_CONFIG.apiKey) throw new Error('apiKey not set');
+    const appM = await import('https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js');
+    const authM = await import('https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js');
+    const dbM = await import('https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js');
+    const app = appM.initializeApp(MP_FIREBASE_CONFIG);
+    const auth = authM.initializeAuth(app, { persistence: [authM.indexedDBLocalPersistence, authM.browserLocalPersistence, authM.inMemoryPersistence] });
+    const cred = await authM.signInAnonymously(auth);
+    const db = dbM.getDatabase(app);
+    window.__mpFb = { db: db, uid: cred.user.uid, ref: dbM.ref, set: dbM.set, onValue: dbM.onValue, onDisconnect: dbM.onDisconnect, serverTimestamp: dbM.serverTimestamp };
+  } catch(e) {
+    console.warn('MP Firebase init failed', e);
+    window.__mpFb = null;
+  }
+})();
 </script>
 </body>
 </html>
