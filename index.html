@@ -3533,6 +3533,37 @@ function mpPoolFetch(cb){
   }
 }
 
+/* TOP3決算の母数を決算日ごとに1回だけ確定する（review133）。
+   最初に決算した端末が、その時点の共有プール残高を「無いときだけ」書き込み、
+   以降の端末は全員その同じ値を母数にする。これにより ×20% は母数に1回だけ
+   かかり、取り分は決算の順番に依存しなくなる */
+function mpPoolSettleBase(dateStr, cb){
+  const path = MP_NS + '/ranksettle/' + dateStr + '/poolBase';
+  if(MP.mode === 'fb' && MP._fb){
+    const F = MP._fb;
+    mpPoolFetch(poolNow => {
+      let done = false;
+      const finish = v => { if(!done){ done = true; cb(v); } };
+      try{
+        F.runTransaction(F.ref(F.db, path), cur => (typeof cur === 'number' && isFinite(cur)) ? cur : poolNow)
+          .then(res => {
+            const v = res && res.snapshot ? res.snapshot.val() : null;
+            finish(typeof v === 'number' ? v : poolNow);
+          })
+          .catch(() => finish(poolNow));
+      }catch(e){ finish(poolNow); }
+    });
+  } else if(MP.mode === 'local'){
+    const cur = MP._store[path];
+    if(typeof cur === 'number'){ cb(cur); return; }
+    const v = (typeof MP._store[MP_NS + '/pool'] === 'number') ? MP._store[MP_NS + '/pool'] : poolView();
+    MP._localSend(path, v, false);
+    cb(v);
+  } else {
+    cb(poolView());
+  }
+}
+
 /* ================= ランキングのオンライン化（review117） =================
    成績の公開先：MP_NS + '/ranking/{clientId}'（表示情報＋累計純利益＋当日純利益）
    日次スナップショット：MP_NS + '/rankdaily/{日付}/{clientId}'（24時決算の元データ）
@@ -3641,8 +3672,8 @@ function mpFetchDaily(dateStr, cb){
 let mpSettling = false;
 /* 日次TOP3賞のオンライン決算：全端末が同じ rankdaily スナップショットから
    同じ順位・同じ山分け割合を計算し、自分が入賞していたら自分の分だけ受け取る。
-   母数は共有プール（review132）の現在値で、自分の取り分はプールから
-   原子的に差し引いて受け取る */
+   母数は決算日ごとに確定する全員共通の共有プール残高（review133）で、
+   自分の取り分はプールから原子的に差し引いて受け取る */
 function mpSettleDailyOnline(dateStr){
   if(mpSettling || !M) return;
   mpSettling = true;
@@ -3658,9 +3689,11 @@ function mpSettleDailyOnline(dateStr){
     }
     const rows = all.filter(r => r.profit > 0)
       .sort((a, b) => (b.profit - a.profit) || (a.cid < b.cid ? -1 : (a.cid > b.cid ? 1 : 0))).slice(0, 3);
-    /* 母数は共有プールの現在値（読み直す）。自分の取り分はプールから
-       原子的に差し引いて受け取り、受け取りが終わるまで決算済みにしない */
-    mpPoolFetch(poolBase => {
+    /* 母数は決算日ごとに確定した全員共通の値（review133。各自が読み直すと
+       先に受け取った人の分だけ母数が減り、×20% が残高に繰り返しかかって
+       順番依存になるため）。自分の取り分はプールから原子的に差し引いて
+       受け取り、受け取りが終わるまで決算済みにしない */
+    mpPoolSettleBase(dateStr, poolBase => {
       let myRank = 0, myShare = 0;
       if(rows.length){
         const awardTotal = Math.floor(poolBase * 0.20);
@@ -3669,7 +3702,7 @@ function mpSettleDailyOnline(dateStr){
       }
       const finish = actual => {
         if(!M.dailySettled) M.dailySettled = {};
-        M.dailySettled[dateStr] = {rank: myRank, share: actual, top: rows.map(r => r.cid)};
+        M.dailySettled[dateStr] = {rank: myRank, share: actual, base: poolBase, top: rows.map(r => r.cid)};
         if(M.rankSettle && M.rankSettle.date === dateStr) M.rankSettle = null;
         if(myRank > 0){
           S.gold += actual;
