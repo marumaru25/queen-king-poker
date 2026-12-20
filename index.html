@@ -2930,12 +2930,27 @@ function load(){
     if(!S.testPlay || typeof S.testPlay !== 'object' || typeof S.testPlay.last !== 'number') S.testPlay = {last: 0};  // 【テスト用・review113】
   }catch(e){}
 }
-function fmt(n){ return Math.floor(n).toLocaleString('ja-JP'); }
+/* 100万以上の金額はM表記にする（review121・金額表示の全箇所共通）。
+   小数1桁までで、末尾が .0 なら整数のみ（1,000,000→「1M」、1,300,000→「1.3M」、12,500,000→「12.5M」）。
+   100万未満は従来どおり全桁表記 */
+function fmtMil(v){
+  const m = Math.sign(v) * Math.round(Math.abs(v) / 100000) / 10;
+  return (Number.isInteger(m) ? m : m.toFixed(1)) + 'M';
+}
+function fmt(n){
+  const v = Math.floor(n);
+  if(Math.abs(v) >= 1000000) return fmtMil(v);
+  return v.toLocaleString('ja-JP');
+}
+/* 回数・連勝など「金額でない数」専用（M表記にせず、常に従来どおり全桁で出す） */
+function fmtCnt(n){ return Math.floor(n).toLocaleString('ja-JP'); }
 /* 大きな金額は原作準拠のK表記で圧縮し、狭いセルでも金額同士が重ならないようにする。
    10,000以上が対象（10,000〜99,999は小数1桁まで、100,000以上は整数K）。ゾーン内の自分の額・合計と
-   他プレイヤーの金額・自分のベット合計に使う（所持ゴールドやプールは従来どおりフル表記） */
+   他プレイヤーの金額・自分のベット合計に使う（所持ゴールドやプールは従来どおりフル表記）。
+   ただし100万以上は review121 で fmt と共通のM表記にする */
 function fmtAmt(n){
   const v = Math.floor(n), a = Math.abs(v);
+  if(a >= 1000000) return fmtMil(v);
   if(a >= 100000) return Math.round(v / 1000) + 'K';
   if(a >= 10000){ const k = Math.round(v / 100) / 10; return (Number.isInteger(k) ? k : k.toFixed(1)) + 'K'; }
   return fmt(v);
@@ -4652,9 +4667,9 @@ function showPlayerProfile(who){
     '<div class="profStats">' +
     '<div class="profStat"><span class="psLabel">最高所持ゴールド</span><span class="psVal">' + fmt(maxGold) + '</span></div>' +
     '<div class="profStat"><span class="psLabel">1回での最高獲得ゴールド</span><span class="psVal">' + fmt(maxWin) + '</span></div>' +
-    '<div class="profStat"><span class="psLabel">総対局数</span><span class="psVal">' + fmt(ps.rounds) + '局</span></div>' +
+    '<div class="profStat"><span class="psLabel">総対局数</span><span class="psVal">' + fmtCnt(ps.rounds) + '局</span></div>' +
     '<div class="profStat"><span class="psLabel">ベット的中率</span><span class="psVal">' + rateTxt + '</span></div>' +
-    '<div class="profStat"><span class="psLabel">連勝記録</span><span class="psVal">' + fmt(ps.maxStreak) + '連勝</span></div>' +
+    '<div class="profStat"><span class="psLabel">連勝記録</span><span class="psVal">' + fmtCnt(ps.maxStreak) + '連勝</span></div>' +
     '<div class="profStat col"><span class="psLabel">1番当たったゾーン</span><span class="psVal">' + topZoneText(ps) + '</span></div>' +
     '<div class="profStat"><span class="psLabel">総ベット額</span><span class="psVal">' + fmt(ps.totalBet) + '</span></div>' +
     '<div class="profStat"><span class="psLabel">総勝ちゴールド</span><span class="psVal">' + fmt(ps.winGold) + '</span></div>' +
