@@ -3313,7 +3313,7 @@ const MP = {
          能動推定（mpProbeOffset）が完了するまでの仮シードとしてだけ使う */
       F.onValue(F.ref(F.db, '.info/serverTimeOffset'), s => { const v = s.val(); if(typeof v === 'number'){ MP.offsetKnown = true; if(!MP._probed) MP.offset = v; } });
       F.onValue(F.ref(F.db, MP_NS + '/presence'), s => { MP.others = s.val() || {}; renderPlayers(); });
-      F.onValue(F.ref(F.db, MP_NS + '/ranking'), s => { MP.rankings = s.val() || {}; mpRankingsUpdated(); });
+      F.onValue(F.ref(F.db, MP_NS + '/ranking'), s => { MP.rankings = s.val() || {}; mpRankingsUpdated(); renderPlayers(); });
       F.onValue(F.ref(F.db, MP_NS + '/gifts/' + MP.clientId), s => { MP._giftInbox = s.val() || {}; mpGiftPump(); });
       F.onValue(F.ref(F.db, MP_NS + '/giftack/' + MP.clientId), s => { MP._giftAcks = s.val() || {}; mpGiftPump(); });
       MP.publishPresence();
@@ -4745,28 +4745,46 @@ function renderGold(){
   $('poolDisp').textContent = fmtPool(S.pool);
   renderSalary();
 }
+/* プレイヤー行に出す顔ぶれ（review128 本人決定）：オンライン中のプレイヤーの中から
+   累計純利益ランキングの上位5人を、順位順（1位から左に）に並べる。
+   順位はランキング公開データ（MP.rankings の total、review117）で判定し、同点は
+   clientId 順にして、全端末で同じ5人・同じ順番になるようにする。
+   自分の分は公開データが届いていればそれを使い、まだなら手元の S.totalProfit を使う
+   （mpRankRows と同じ決め方）。ランキング公開データがまだ無い人は total=0 扱い。
+   オンラインが5人未満ならオンライン全員を出す */
+function mpRowPlayers(){
+  const src = MP.rankings || {};
+  const totalOf = e => (e && typeof e.total === 'number') ? e.total : 0;
+  const myRk = MP.clientId ? src[MP.clientId] : null;
+  const list = [{ cid: MP.clientId || '', me: true, total: myRk ? totalOf(myRk) : (S.totalProfit || 0) }];
+  MP.othersList().forEach(o => list.push({ cid: o.cid, me: false, total: totalOf(src[o.cid]), o: o }));
+  list.sort((a, b) => (b.total - a.total) || (a.cid < b.cid ? -1 : (a.cid > b.cid ? 1 : 0)));
+  return list.slice(0, 5);
+}
 function renderPlayers(){
   const row = $('playersRow'); row.innerHTML = '';
-  /* 自分＋オンライン中の実プレイヤーがタップでプロフィールを開く（review66 本人指示）。
-     自分のアイコンは装備中のフレーム・写真・色をそのまま使い、数字は
-     「増えた分だけの累計」を出す（並びは自分が左端） */
-  const me = document.createElement('div'); me.className = 'pchip';
-  const myFrame = (S.equip.frame && DECO[S.equip.frame]) ? frameStageHTML(DECO[S.equip.frame].img, frameFaceHTML(S.profile.photo, S.profile.color, (S.profile.name || 'あ')[0])) : '';
-  me.innerHTML = '<div class="pava">' +
-    (myFrame || '<div class="face0" style="' + (S.profile.photo ? 'background-image:url(' + S.profile.photo + ');background-size:cover;background-position:center' : 'background:' + S.profile.color) + '">' + (S.profile.photo ? '' : (S.profile.name || 'あ')[0]) + '</div>') +
-    '<div class="pgain">' + fmtAmt(S.stats ? (S.stats.gainTotal || 0) : 0) + '</div></div>';
-  me.onclick = () => showPlayerProfile('me');
-  row.appendChild(me);
-  /* みんな版：自分＋オンライン中の実プレイヤーだけを並べる（ボットなし・review111） */
-  const mpOthers = MP.othersList();
-  mpOthers.slice(0, 4).forEach(o => {
-    const div = document.createElement('div'); div.className = 'pchip';
-    div.innerHTML = '<div class="pava">' +
-      (o.frame ? frameStageHTML(o.frame, frameFaceHTML(o.photo || null, o.color || '#888', (o.name || 'あ')[0]))
-               : '<div class="face0" style="' + (o.photo ? 'background-image:url(' + o.photo + ');background-size:cover;background-position:center' : 'background:' + (o.color || '#888')) + '">' + (o.photo ? '' : (o.name || 'あ')[0]) + '</div>') +
-      '<div class="pgain">' + fmtAmt(o.gain || 0) + '</div></div>';
-    div.onclick = () => showPlayerProfile('net:' + o.cid);
-    row.appendChild(div);
+  /* アイコンをタップでプロフィールが開く（review66 本人指示）／数字は
+     「増えた分だけの累計」を出すのは従来どおり。自分のアイコンは装備中の
+     フレーム・写真・色をそのまま使う */
+  mpRowPlayers().forEach(p => {
+    if(p.me){
+      const me = document.createElement('div'); me.className = 'pchip';
+      const myFrame = (S.equip.frame && DECO[S.equip.frame]) ? frameStageHTML(DECO[S.equip.frame].img, frameFaceHTML(S.profile.photo, S.profile.color, (S.profile.name || 'あ')[0])) : '';
+      me.innerHTML = '<div class="pava">' +
+        (myFrame || '<div class="face0" style="' + (S.profile.photo ? 'background-image:url(' + S.profile.photo + ');background-size:cover;background-position:center' : 'background:' + S.profile.color) + '">' + (S.profile.photo ? '' : (S.profile.name || 'あ')[0]) + '</div>') +
+        '<div class="pgain">' + fmtAmt(S.stats ? (S.stats.gainTotal || 0) : 0) + '</div></div>';
+      me.onclick = () => showPlayerProfile('me');
+      row.appendChild(me);
+    } else {
+      const o = p.o;
+      const div = document.createElement('div'); div.className = 'pchip';
+      div.innerHTML = '<div class="pava">' +
+        (o.frame ? frameStageHTML(o.frame, frameFaceHTML(o.photo || null, o.color || '#888', (o.name || 'あ')[0]))
+                 : '<div class="face0" style="' + (o.photo ? 'background-image:url(' + o.photo + ');background-size:cover;background-position:center' : 'background:' + (o.color || '#888')) + '">' + (o.photo ? '' : (o.name || 'あ')[0]) + '</div>') +
+        '<div class="pgain">' + fmtAmt(o.gain || 0) + '</div></div>';
+      div.onclick = () => showPlayerProfile('net:' + o.cid);
+      row.appendChild(div);
+    }
   });
 }
 /* プレイヤーのプロフィール（review66 本人指示）：盤面下のプレイヤー行のアイコンを
