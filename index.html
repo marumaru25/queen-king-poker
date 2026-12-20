@@ -785,6 +785,12 @@ select{font-size:var(--fs-base);font-family:inherit;padding:9px;border-radius:8p
 table.rank{width:100%;border-collapse:collapse;font-size:var(--fs-base)}
 table.rank td,table.rank th{padding:6px 4px;border-bottom:1px solid rgba(230,179,77,.4);text-align:left}
 table.rank .num{text-align:right}
+.rkNote{font-size:var(--fs-sm);color:#d8bc7a;line-height:1.6;margin:8px 0 4px}
+.rkNote.rkMine{color:#FFD968;font-weight:bold}
+.rkNameCell{display:flex;align-items:center;gap:7px}
+.rkAva{position:relative;display:inline-block;width:34px;height:34px;flex:none}
+.rkAva .face0{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:bold;color:#fff}
+table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;padding:2px 4px;letter-spacing:.3em}
 .histItem{display:flex;justify-content:space-between;padding:7px 2px;border-bottom:1px solid rgba(230,179,77,.35);font-size:var(--fs-base)}
 .histItem .win{color:#8effa1;font-weight:bold}
 .histItem .lose{color:#ff9d9d;font-weight:bold}
@@ -2960,7 +2966,6 @@ function defaultState(){
     perm: {counts: {}, claimed: {}},   // 常設ミッションの累計カウントと受取済み
     usedCodes: [],            // 隠しコード報酬で使用済みのコード（同じコードは1回だけ使える）
     rescue: {date: todayStr(), count: 0},  // 特別コード（あにゃさま〜・review69）の当日使用回数。日付が変われば0に戻る
-    testPlay: {last: 0},      // 【テスト用・review113】コード「テストプレイ」の最終使用時刻（30分制限用）
     live: null                // 対局中の保存（再読み込み時にその局を精算まで進めるため。精算後は null）
   };
 }
@@ -3029,7 +3034,6 @@ function load(){
     if(!Array.isArray(S.usedCodes)) S.usedCodes = [];
     // 特別コード（review69）の当日使用回数（旧セーブには無いので用意する）
     if(!S.rescue || typeof S.rescue !== 'object' || typeof S.rescue.count !== 'number' || typeof S.rescue.date !== 'string') S.rescue = {date: todayStr(), count: 0};
-    if(!S.testPlay || typeof S.testPlay !== 'object' || typeof S.testPlay.last !== 'number') S.testPlay = {last: 0};  // 【テスト用・review113】
   }catch(e){}
 }
 /* 100万以上の金額はM表記、10億以上の金額はB表記にする（review121・review122・金額表示の全箇所共通。
@@ -3729,6 +3733,7 @@ function mpRankPayload(){
     pid: (M && M.pid) || null, // フレンド検索用プレイヤーID（review134）
     giftOut: S.stats ? (S.stats.giftOut || 0) : 0,
     giftIn: S.stats ? (S.stats.giftIn || 0) : 0,
+    rounds: S.stats ? (S.stats.rounds || 0) : 0, // 累計ベット局数（review138：ランキング表示条件の判定用）
     total: S.totalProfit || 0,
     day: (M && M.rankDay) ? M.rankDay : today,
     dayProfit: (M && M.rankDay === today) ? (M.rankDayProfit || 0) : 0,
@@ -3747,28 +3752,42 @@ MP.publishRanking = function(){
     if(M.rankDay) MP._localSend(MP_NS + '/rankdaily/' + M.rankDay + '/' + MP.clientId, {p: M.rankDayProfit || 0, name: payload.name}, false);
   }
 };
+/* ランキング表示の下限（review138 本人決定）：累計ベット局数が RANK_MIN_ROUNDS 未満の人は
+   ランキングに出さない。データ自体は消さず、5回以上遊べば自動で出てくる。
+   判定は本日・累計の両方とも「累計ベット局数」で統一する */
+const RANK_MIN_ROUNDS = 5;
 /* ランキングの行を作る：本日＝サーバー日が今日の人だけ、累計＝全員。
-   自分の行は公開データが届いていなくても必ず含める。同点は clientId 順で全端末一致 */
+   ベット5回未満の人は除外する（自分の判定は手元の S.stats.rounds を正とする。
+   他人の公開データに rounds が無い旧版の相手は 0 回扱いで除外＝再公開されれば戻る）。
+   自分の行は公開データが届いていなくても（5回以上なら）必ず含める。
+   同点は clientId 順で全端末一致。行には本当の順位（rank）とアイコン用情報を付ける */
 function mpRankRows(kind){
   const today = mpTodayStr();
   const src = MP.rankings || {};
   const rows = [];
+  const myRounds = S.stats ? (S.stats.rounds || 0) : 0;
   let seenMe = false;
   Object.keys(src).forEach(cid => {
     const e = src[cid]; if(!e) return;
-    if(cid === MP.clientId) seenMe = true;
+    const isMe = cid === MP.clientId;
+    const rounds = isMe ? myRounds : ((typeof e.rounds === 'number') ? e.rounds : 0);
+    if(rounds < RANK_MIN_ROUNDS) return;
+    if(isMe) seenMe = true;
     if(kind === 'day'){
       if(e.day !== today) return;
-      rows.push({cid: cid, name: e.name || 'プレイヤー', profit: e.dayProfit || 0, me: cid === MP.clientId});
+      rows.push({cid: cid, name: e.name || 'プレイヤー', profit: e.dayProfit || 0, me: isMe, photo: e.photo || null, color: e.color || '#888', frame: e.frame || null});
     } else {
-      rows.push({cid: cid, name: e.name || 'プレイヤー', profit: e.total || 0, me: cid === MP.clientId});
+      rows.push({cid: cid, name: e.name || 'プレイヤー', profit: e.total || 0, me: isMe, photo: e.photo || null, color: e.color || '#888', frame: e.frame || null});
     }
   });
-  if(MP.clientId && !seenMe){
+  if(MP.clientId && !seenMe && myRounds >= RANK_MIN_ROUNDS){
     const mine = kind === 'day' ? ((M && M.rankDay === today) ? (M.rankDayProfit || 0) : 0) : (S.totalProfit || 0);
-    rows.push({cid: MP.clientId, name: (S.profile && S.profile.name) || 'あなた', profit: mine, me: true});
+    const myFrame = (S.equip && S.equip.frame && DECO[S.equip.frame]) ? DECO[S.equip.frame].img : null;
+    rows.push({cid: MP.clientId, name: (S.profile && S.profile.name) || 'あなた', profit: mine, me: true,
+      photo: (S.profile && S.profile.photo) || null, color: (S.profile && S.profile.color) || '#888', frame: myFrame});
   }
   rows.sort((a, b) => (b.profit - a.profit) || (a.cid < b.cid ? -1 : (a.cid > b.cid ? 1 : 0)));
+  rows.forEach((r, i) => { r.rank = i + 1; });
   return rows;
 }
 /* ランキングモーダルを開いている間は、共有データの更新に合わせて表示も追いかける */
@@ -5430,9 +5449,15 @@ function renderGold(){
 function mpRowPlayers(){
   const src = MP.rankings || {};
   const totalOf = e => (e && typeof e.total === 'number') ? e.total : 0;
+  /* review138：ランキングと同じ条件（累計ベット5回以上）で選ぶ。
+     ランキング公開データに rounds が無い相手は 0 回扱いで選ばない */
+  const roundsOf = e => (e && typeof e.rounds === 'number') ? e.rounds : 0;
+  const myRounds = S.stats ? (S.stats.rounds || 0) : 0;
   const myRk = MP.clientId ? src[MP.clientId] : null;
-  const list = [{ cid: MP.clientId || '', me: true, total: myRk ? totalOf(myRk) : (S.totalProfit || 0) }];
-  MP.othersList().forEach(o => list.push({ cid: o.cid, me: false, total: totalOf(src[o.cid]), o: o }));
+  const list = [];
+  if(!MP.clientId || myRounds >= RANK_MIN_ROUNDS)
+    list.push({ cid: MP.clientId || '', me: true, total: myRk ? totalOf(myRk) : (S.totalProfit || 0) });
+  MP.othersList().forEach(o => { if(roundsOf(src[o.cid]) >= RANK_MIN_ROUNDS) list.push({ cid: o.cid, me: false, total: totalOf(src[o.cid]), o: o }); });
   list.sort((a, b) => (b.total - a.total) || (a.cid < b.cid ? -1 : (a.cid > b.cid ? 1 : 0)));
   return list.slice(0, 5);
 }
@@ -6822,12 +6847,6 @@ const RESCUE_CODE = 'あにゃさまたすけてください';
 const RESCUE_AMOUNT = 300;
 const RESCUE_GOLD_LIMIT = 50;
 const RESCUE_DAILY_LIMIT = 10;
-/* 【テスト用コード・review113】一時的なテスト用。本人が「終わり」と言ったら
-   この定数・redeemTestPlayCode・redeemCode 内の照合・S.testPlay を外すこと。
-   コード「テストプレイ」で 50,000 ゴールド。30分に1回まで使える */
-const TESTPLAY_CODE = 'テストプレイ';
-const TESTPLAY_AMOUNT = 50000;
-const TESTPLAY_COOLDOWN_MS = 30 * 60 * 1000;
 function redeemCode(){
   const inp = $('codeInput'), msg = $('codeMsg');
   const show = (text, color) => { msg.textContent = text; msg.style.color = color || ''; };
@@ -6836,7 +6855,6 @@ function redeemCode(){
      入力方法の揺れで使えない事故が起きないようにする */
   const jp = (inp.value || '').normalize('NFKC').replace(/[\s　]+/g, '');
   if(jp === RESCUE_CODE){ redeemRescueCode(show, inp); return; }
-  if(jp === TESTPLAY_CODE){ redeemTestPlayCode(show, inp); return; }  // 【テスト用・review113】
   const code = (inp.value || '').trim().toUpperCase();
   if(!/^[A-Z0-9]{4}$/.test(code)){ show('4文字のコードを入力してください', '#ff9d9d'); return; }
   if(S.usedCodes.includes(code)){ show('使用済みです', '#ff9d9d'); return; }
@@ -6847,25 +6865,6 @@ function redeemCode(){
   inp.value = '';
   show(fmt(amt) + 'ゴールド もらえた！', '#8effa1');
   toast(fmt(amt) + 'ゴールド もらえた！');
-  renderGold(); save();
-}
-/* 【テスト用コードの受け取り・review113】50,000ゴールド。30分に1回まで。
-   最終使用時刻は S.testPlay.last に記録し、残り時間があるときはメッセージで出す */
-function redeemTestPlayCode(show, inp){
-  if(!S.testPlay || typeof S.testPlay.last !== 'number') S.testPlay = {last: 0};
-  const now = Date.now();
-  const remain = TESTPLAY_COOLDOWN_MS - (now - S.testPlay.last);
-  if(S.testPlay.last && remain > 0){
-    const rs = Math.ceil(remain / 1000);
-    const mm = Math.floor(rs / 60), ss = rs % 60;
-    show('テストプレイは30分に1回まで（あと' + mm + '分' + (ss ? ss + '秒' : '') + '待ってね）', '#ff9d9d');
-    return;
-  }
-  S.testPlay.last = now;
-  S.gold += TESTPLAY_AMOUNT;
-  inp.value = '';
-  show(fmt(TESTPLAY_AMOUNT) + 'ゴールド もらえた！（テスト用）', '#8effa1');
-  toast(fmt(TESTPLAY_AMOUNT) + 'ゴールド もらえた！');
   renderGold(); save();
 }
 /* 特別コードの受け取り（review69）：所持ゴールド50未満のときだけ・1日10回まで */
@@ -7553,18 +7552,49 @@ function normalizeProfilePhoto(){
   };
   img.src = ph;
 }
-function rankRows(rows){
+/* ランキング行のアイコン（review138）：プレイヤー行と同じ流儀で、フレーム装備中は
+   フレーム付き、なければ写真（cover）か色＋頭文字の丸アイコン */
+function rankAvaHTML(r){
+  const letter = (r.name || 'あ')[0];
+  if(r.frame){
+    const st = frameStageHTML(r.frame, frameFaceHTML(r.photo || null, r.color || '#888', letter));
+    if(st) return '<span class="rkAva">' + st + '</span>';
+  }
+  return '<span class="rkAva"><span class="face0" style="' + (r.photo ? 'background-image:url(' + r.photo + ');background-size:cover;background-position:center' : 'background:' + (r.color || '#888')) + '">' + (r.photo ? '' : letter) + '</span></span>';
+}
+function rankRows(rows, allRows){
   /* ランキング表（review117）：行は mpRankRows が共有データから作る。
-     山分け% はプラス利益の合計に対する割合（従来どおり） */
-  const posSum = rows.reduce((a,r) => a + Math.max(0, r.profit), 0);
+     山分け% はプラス利益の合計に対する割合（従来どおり。全行基準で計算し、
+     表示を上位だけに絞っても割合が変わらないようにする） */
+  const base = allRows || rows;
+  const posSum = base.reduce((a,r) => a + Math.max(0, r.profit), 0);
   let html = '<table class="rank"><tr><th>順位</th><th>名前</th><th style="text-align:right">純利益</th><th style="text-align:right">山分け%</th><th></th></tr>';
   rows.forEach((r, i) => {
     const share = posSum > 0 && r.profit > 0 ? (r.profit / posSum * 100).toFixed(1) + '%' : '0%';
     /* 譲渡（review120）：自分の行以外に「渡す」ボタンを出し、その行の本人へ渡せるようにする */
     const giftCell = r.me ? '<td></td>' : '<td><button type="button" class="giftRowBtn" onclick="openGiftModal(\'' + r.cid + '\')">渡す</button></td>';
-    html += '<tr' + (r.me ? ' style="color:#FFD968;font-weight:bold"' : '') + '><td>' + (i+1) + '位</td><td>' + mpEsc(r.name) + (r.me ? '（あなた）' : '') + (!r.me && mpIsFriend(r.cid) ? ' <span class="frMark">♥</span>' : '') + '</td><td class="num">' + fmt(r.profit) + '</td><td class="num">' + share + '</td>' + giftCell + '</tr>';
+    if(r.outOfRange) html += '<tr class="rkSep"><td colspan="5">・・・</td></tr>';
+    html += '<tr' + (r.me ? ' style="color:#FFD968;font-weight:bold"' : '') + '><td>' + (r.rank || (i+1)) + '位</td><td><span class="rkNameCell">' + rankAvaHTML(r) + '<span>' + mpEsc(r.name) + (r.me ? '（あなた）' : '') + (!r.me && mpIsFriend(r.cid) ? ' <span class="frMark">♥</span>' : '') + '</span></span></td><td class="num">' + fmt(r.profit) + '</td><td class="num">' + share + '</td>' + giftCell + '</tr>';
   });
   return html + '</table>';
+}
+/* ランキングの説明文（review138 本人指示）：5回未満の人が出ない理由を初めて見た人にも
+   分かるように書く。自分がまだ5回未満のときは、あと何回で出られるかも案内する */
+function rankNoteHtml(){
+  const myRounds = S.stats ? (S.stats.rounds || 0) : 0;
+  let h = '<p class="rkNote">ベットした局数が累計' + RANK_MIN_ROUNDS + '回未満の人は、ランキングに表示されません。累計' + RANK_MIN_ROUNDS + '回以上ベットすると、自動で表示されます。</p>';
+  if(myRounds < RANK_MIN_ROUNDS)
+    h += '<p class="rkNote rkMine">あなたは今、累計' + myRounds + '回ベットしています。あと' + (RANK_MIN_ROUNDS - myRounds) + '回ベットすると、ランキングに表示されます。</p>';
+  return h;
+}
+/* 表示用に上位 limit 件へ絞る（review138 本人決定：累計50人・本日20人まで）。
+   自分の順位が範囲外のときは、自分の行だけ本当の順位つきで末尾に足す */
+function rankDispHtml(kind, limit){
+  const all = mpRankRows(kind);
+  let disp = all.slice(0, limit);
+  const myIdx = all.findIndex(r => r.me);
+  if(myIdx >= limit) disp = disp.concat([Object.assign({}, all[myIdx], {outOfRange: true})]);
+  return rankRows(disp, all);
 }
 
 function showModal(kind){
@@ -7581,9 +7611,9 @@ function showModal(kind){
     });
     openModal(html);
   } else if(kind === 'rankDay'){
-    openModal('<h2>本日ランキング</h2><p>24時決算：TOP3でプール20%を山分け＋券</p>' + rankRows(mpRankRows('day')));
+    openModal('<h2>本日ランキング</h2><p>24時決算：TOP3でプール20%を山分け＋券</p>' + rankNoteHtml() + rankDispHtml('day', 20));
   } else if(kind === 'rankAll'){
-    openModal('<h2>累計ランキング</h2>' + rankRows(mpRankRows('all')));
+    openModal('<h2>累計ランキング</h2>' + rankNoteHtml() + rankDispHtml('all', 50));
   } else if(kind === 'trend'){
     /* 原作レイアウト再現（2026-12-16 本人指示）：木の看板＋左右の矢印プレート＋
        時系列プレート（上が最新で NEW）。公開された役の履歴を勝者の色と同時に表示する */
