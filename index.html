@@ -3192,6 +3192,8 @@ const MP = {
   },
   presencePayload(){
     const frameImg = (S.equip.frame && DECO[S.equip.frame]) ? DECO[S.equip.frame].img : null;
+    /* 写真は保存時点で上限以下へ正規化される（encodeIconPhoto／normalizeProfilePhoto、
+       review125）。この上限判定は旧セーブ等の保険として残す */
     const photo = (S.profile.photo && S.profile.photo.length <= 120000) ? S.profile.photo : null;
     return { name: S.profile.name || 'あなた', color: S.profile.color || '#BC4546', photo: photo,
       frame: frameImg, title: S.equip.title || null, plate: S.equip.plate || null,
@@ -6661,10 +6663,60 @@ function applyCropEditor(){
   const ctx = cv.getContext('2d');
   const s = cs.s0 * cs.z;
   ctx.drawImage(cs.img, -cs.x / s, -cs.y / s, cs.W / s, cs.W / s, 0, 0, out, out);
-  S.profile.photo = cv.toDataURL('image/jpeg', 0.85);
+  S.profile.photo = encodeIconPhoto(cv);
   closeCropEditor();
   if(setupOpen) renderSetupAva();
-  renderSettings(); save(); toast('アイコン写真を設定しました');
+  renderSettings(); renderPlayers(); save();
+  /* 名前変更のときと同じく、写真もその場で公開し直す（review125）。
+     これが無いと自分のプレイヤー行が古いままになり、相手への反映も
+     次の定期公開（精算時・20秒間隔）まで遅れていた */
+  MP.publishPresence(); MP.publishRanking();
+  toast('アイコン写真を設定しました');
+}
+/* アイコン写真のエンコード（review125）：presence へ載せられる上限は
+   120,000 文字（presencePayload）で、それを超える写真は相手に永久に届かず
+   「アイコンが変わっていない」状態になっていた。保存時点で必ず上限へ
+   収まるよう、品質→解像度の順に落として再エンコードする */
+function encodeIconPhoto(srcCanvas){
+  const LIMIT = 115000;
+  let size = srcCanvas.width;
+  let cv = srcCanvas;
+  const qualities = [0.85, 0.75, 0.65, 0.55, 0.45, 0.35];
+  for(;;){
+    for(let i = 0; i < qualities.length; i++){
+      const url = cv.toDataURL('image/jpeg', qualities[i]);
+      if(url.length <= LIMIT) return url;
+    }
+    if(size <= 192) return cv.toDataURL('image/jpeg', 0.3);
+    size = Math.max(192, Math.round(size * 0.8));
+    const nc = document.createElement('canvas'); nc.width = size; nc.height = size;
+    nc.getContext('2d').drawImage(srcCanvas, 0, 0, size, size);
+    cv = nc;
+  }
+}
+/* 旧セーブに残っている上限超えの写真を、起動時に上限へ収まる大きさへ
+   直して保存し直す（review125。本人が写真を設定し直さなくても直るように） */
+function normalizeProfilePhoto(){
+  const ph = S.profile && S.profile.photo;
+  if(!ph || ph.length <= 115000) return;
+  const img = new Image();
+  img.onload = () => {
+    try{
+      const n = Math.min(img.naturalWidth, img.naturalHeight);
+      if(!n) return;
+      const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512;
+      cv.getContext('2d').drawImage(img, (img.naturalWidth - n) / 2, (img.naturalHeight - n) / 2, n, n, 0, 0, 512, 512);
+      const url = encodeIconPhoto(cv);
+      if(url && url.length < ph.length){
+        S.profile.photo = url;
+        renderSettings(); renderPlayers();
+        if(setupOpen) renderSetupAva();
+        save();
+        MP.publishPresence(); MP.publishRanking();
+      }
+    }catch(e){}
+  };
+  img.src = ph;
 }
 function rankRows(rows){
   /* ランキング表（review117）：行は mpRankRows が共有データから作る。
@@ -6834,7 +6886,7 @@ function init(){
     /* そのまま入れず、編集画面（位置・拡大の調整）を挟む（review68） */
     openCropEditor(f);
   });
-  $('photoRemove').onclick = () => { S.profile.photo = null; renderSettings(); save(); };
+  $('photoRemove').onclick = () => { S.profile.photo = null; renderSettings(); renderPlayers(); save(); MP.publishPresence(); MP.publishRanking(); };
   /* 写真の編集: ドラッグで移動、2本指ピンチで拡大・縮小、スライダーでも拡大 */
   const cStage = $('cropStage'), cPtrs = new Map();
   let cPinchD = 0;
@@ -6886,6 +6938,7 @@ function init(){
   $('setupStartBtn').onclick = mpFinishSetup;
   applyEquip();
   renderGold(); renderTickets(); renderMissions(); renderSettings(); renderNoShow(); renderDots();
+  normalizeProfilePhoto();
   fitStaticTexts();
   setInterval(renderSalary, 30000);
   /* 対局中の再読み込み対策（項目1）：保存済みの対局があれば復元して精算まで進め、
