@@ -716,6 +716,9 @@ select{font-size:var(--fs-base);font-family:inherit;padding:9px;border-radius:8p
 .pzTab .pzTabNm{font-size:16px;font-weight:bold;line-height:1.25}
 .pzTab .pzTabRate{font-size:13px;color:#FFF0D2;opacity:.85}
 .pzTab.on{background:linear-gradient(180deg,rgba(230,179,77,.30),rgba(230,179,77,.12));border-color:#E6B34D;color:#FFD968;box-shadow:inset 0 0 0 1px rgba(230,179,77,.35)}
+.pzKindTabs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
+.pzKindTab{flex:1 1 21%;font-family:inherit;font-size:14px;padding:6px 2px;border-radius:999px;cursor:pointer;background:rgba(0,0,0,.22);border:1.5px solid rgba(230,179,77,.35);color:#E9CA91;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.pzKindTab.on{background:linear-gradient(180deg,rgba(230,179,77,.30),rgba(230,179,77,.12));border-color:#E6B34D;color:#FFD968;font-weight:bold}
 .pzPanel{margin-top:10px}
 .pzPer{font-size:13px;color:#E9CA91;margin:2px 0 4px}
 .pzPanel .pzGrp{margin-top:14px}
@@ -2222,12 +2225,21 @@ table.rank .num{text-align:right}
       </div>
 
       <div class="setCard">
+        <h3>フレンド</h3>
+        <p>あなたのID：<b id="myPid">-----</b></p>
+        <p class="frCardNote">名前か5桁の数字IDで検索して、フレンド申請を送れます</p>
+        <p style="margin-top:10px"><button class="claimBtn" id="friendOpenBtn" type="button">フレンド一覧・検索<span class="frDot" id="friendBtnDot" style="display:none"></span></button></p>
+        <p id="friendPendingInfo" style="margin-top:8px;color:#ff9d9d;font-weight:bold"></p>
+      </div>
+
+      <div class="setCard">
         <h3>今賭けている人</h3>
         <div id="presenceList"></div>
       </div>
 
       <div class="setCard">
         <h3>装飾</h3>
+        <div class="pzKindTabs" id="decoKindTabs" style="margin:0 0 8px"></div>
         <div class="decoGrid" id="decoGrid"></div>
       </div>
 
@@ -2323,7 +2335,7 @@ table.rank .num{text-align:right}
     <button data-view="gacha">ガチャ<span class="tabDot"></span></button>
     <button data-view="mission">ミッション<span class="tabDot"></span></button>
     <button data-view="shop">交換</button>
-    <button data-view="settings">設定</button>
+    <button data-view="settings">設定<span class="tabDot"></span></button>
   </nav>
 </div>
 
@@ -2353,6 +2365,7 @@ const MP_LOCAL = /[?&]mplocal=1/.test(location.search);
 const MP_NS = 'holdem-casino-multi' + (MP_SPEED !== 1 ? '-test' : '');
 const MULTI_KEY = 'queenKingPokerMultiV1';
 const MP_POOL_INIT = 6115645; // BONUSプールの初期値（原作どおり。共通プールがまだ無いときの開始値・review132）
+const MP_START_GOLD = 30000; // 初回付与（スタートゴールド）。review135 で 5,000 → 30,000 に変更（新規プレイヤーのみ。既存の所持ゴールドは変えない）
 /* suit/conn/suicon は旧ゾーン名。統合前の履歴表示などが参照しても壊れないよう名前だけ残す（ベット先としては使わない） */
 const ZONE_NAMES = {qw:'女王 WIN', tie:'タイ', kw:'王 WIN', sc:'スーテッド・コネクター・スーコネ', suit:'スーテッド', conn:'コネクター', suicon:'スーテッドコネクター', pair:'ペア', aa:'AA', hw:'ハイカード・ワンペア', tp:'ツーペア', tsf:'スリーカード・ストレート・フラッシュ', fh:'フルハウス', big:'フォーカード以上'};
 const HAND_NAMES = ['ハイカード','ワンペア','ツーペア','スリーカード','ストレート','フラッシュ','フルハウス','フォーカード','ストレートフラッシュ'];
@@ -2923,7 +2936,7 @@ function defaultState(){
     equip: {frame:null, cardset:'default', chip:'default', theme:'default', winfx:'default', title:null, plate:null},
     profile: {name:'あなた', color:'#BC4546', photo:null},   // photo: アイコン写真（dataURL、端末からアップロード）
     salaryStart: Date.now(),
-    salaryBonus: 0,          // 給料UP合計（最大1000）
+    salaryBonus: 0,          // 給料UP合計（最大30000）
     streak: 0, lastLogin: '',
     loginClaimDates: [],     // ログイン報酬を受け取った日付（YYYY-MM-DD）の記録。今日分が入っていなければ未受け取り
     noShowAA: 0, noShowBig: 0,
@@ -3163,6 +3176,7 @@ function mpDeckFor(roundNo){
   return d;
 }
 function mpNewClientId(){ return 'p' + Date.now().toString(36) + Math.floor(Math.random()*1e9).toString(36); }
+function mpNewPid(){ return String(Math.floor(Math.random() * 100000)).padStart(5, '0'); } // フレンド検索用プレイヤーID（review134）：5桁の数字
 
 /* ---- みんな版セーブ（MULTI_KEY）とソロ分（V2）の振り分け ---- */
 let M = null;        // みんな版セーブ本体 {clientId, granted, lastSettledRound, pendingBets, eco}
@@ -3204,6 +3218,80 @@ function mpBumpVisit(){
   MP._visit = {n: n, last: Date.now()};
   try{ localStorage.setItem(MP_VISIT_KEY, JSON.stringify(MP._visit)); }catch(e){}
 }
+/* ================= identity の冗長保持（review137） =================
+   同じブラウザ環境でセーブを消して作り直しても同じアカウントに戻れるよう、
+   clientId を複数の保存場所に持つ：① MULTI セーブ本体 ② localStorage 専用キー
+   ③ Cookie ④ IndexedDB ⑤ Firebase の対応表 ident/{匿名認証UID}。
+   どれか1つでも残っていれば identity（clientId・プレイヤーID）は復元される。
+   所持ゴールド等のエコデータ自体は ① にしか無いため、本体が消えた場合は
+   金額までは戻らない（アカウントとフレンド関係は同一に保たれる）。
+   別ブラウザ・シークレットモードはウェブの仕組み上どうしても別環境になる。 */
+const MP_ID_LS_KEY = 'queenKingPokerIdentityV1';
+function mpIdentityReadLocal(){
+  try{ const raw = localStorage.getItem(MP_ID_LS_KEY); if(raw){ const j = JSON.parse(raw); if(j && typeof j.cid === 'string' && j.cid){ if(j.pid && /^\d{5}$/.test(j.pid)) MP._restoredPid = j.pid; return j.cid; } } }catch(e){}
+  try{ const m = /(?:^|;\s*)qkp_id=([A-Za-z0-9]+)(?:\.(\d{5}))?/.exec(document.cookie || ''); if(m){ if(m[2]) MP._restoredPid = m[2]; return m[1]; } }catch(e){}
+  return null;
+}
+function mpIdbOpen(){ return new Promise(res => { try{ const rq = indexedDB.open('qkp-identity', 1); rq.onupgradeneeded = () => { try{ rq.result.createObjectStore('kv'); }catch(e){} }; rq.onsuccess = () => res(rq.result); rq.onerror = () => res(null); }catch(e){ res(null); } }); }
+function mpIdbGetIdentity(){ return mpIdbOpen().then(db => new Promise(res => { if(!db){ res(null); return; } try{ const g = db.transaction('kv', 'readonly').objectStore('kv').get('identity'); g.onsuccess = () => { res(g.result || null); try{ db.close(); }catch(e){} }; g.onerror = () => res(null); }catch(e){ res(null); } })); }
+function mpIdbSetIdentity(rec){ mpIdbOpen().then(db => { if(!db) return; try{ const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(rec, 'identity'); tx.oncomplete = () => { try{ db.close(); }catch(e){} }; tx.onerror = () => { try{ db.close(); }catch(e){} }; }catch(e){} }); }
+function mpIdentityStore(){
+  if(!M || !M.clientId) return;
+  const rec = { cid: M.clientId, pid: (M.pid && /^\d{5}$/.test(M.pid)) ? M.pid : null, fbUid: MP._fbUid || null, ts: Date.now() };
+  try{ localStorage.setItem(MP_ID_LS_KEY, JSON.stringify(rec)); }catch(e){}
+  try{ document.cookie = 'qkp_id=' + encodeURIComponent(M.clientId) + (rec.pid ? '.' + rec.pid : '') + '; max-age=31536000; path=/; SameSite=Lax'; }catch(e){}
+  mpIdbSetIdentity(rec);
+}
+/* IndexedDB にだけ残っていた identity の復元。この起動で新規作成された
+   仮セーブ（_freshSave）のときだけ差し替え、既存セーブがある場合は現在の
+   identity で IndexedDB 側を最新化する */
+function mpIdentityResolveIdb(){
+  mpIdbGetIdentity().then(rec => {
+    if(rec && typeof rec.cid === 'string' && rec.cid && rec.cid !== M.clientId && MP._freshSave){
+      M.clientId = rec.cid; MP.clientId = rec.cid;
+      if(rec.pid && /^\d{5}$/.test(rec.pid)){ M.pid = rec.pid; M.pidClaimed = false; }
+      M.profileSetup = true; // 復元されたアカウントは初回セットアップ済みとして扱う
+      MP._idRestored = true;
+      mpSaveState(); mpIdentityStore();
+      if(typeof renderPlayers === 'function') renderPlayers();
+      const sov = $('setupOverlay'); if(sov && sov.classList.contains('open')){ sov.classList.remove('open'); setupOpen = false; if(!MP.granted) mpShowGrant(); }
+      toast('以前のアカウントに戻りました');
+    } else {
+      mpIdentityStore();
+    }
+  }).catch(() => {});
+}
+/* Firebase 側の identity 対応表 ident/{UID} を読み、必要なら clientId を寄せる。
+   認証側（UID）が軸で、保存データ側の ID と矛盾したら認証側を優先する。
+   読み取りは最大5秒で打ち切り、その場合はローカルの identity のまま進む */
+function mpFbResolveIdentity(F, done){
+  let finished = false;
+  const finish = () => { if(!finished){ finished = true; done(); } };
+  setTimeout(finish, 5000);
+  if(!F || !F.uid){ finish(); return; }
+  try{
+    const ref = F.ref(F.db, MP_NS + '/ident/' + F.uid);
+    const unsub = F.onValue(ref, s => {
+      try{ if(unsub) unsub(); }catch(e){}
+      const v = s.val();
+      const mapped = (v && typeof v === 'object') ? v : (typeof v === 'string' ? { cid: v } : null);
+      if(mapped && typeof mapped.cid === 'string' && mapped.cid){
+        if(mapped.cid !== MP.clientId){
+          M.clientId = mapped.cid; MP.clientId = mapped.cid;
+          if(mapped.pid && /^\d{5}$/.test(mapped.pid)){ M.pid = mapped.pid; M.pidClaimed = false; }
+          M.profileSetup = true;
+          MP._idRestored = true;
+          mpSaveState();
+          toast('以前のアカウントに戻りました');
+        }
+      } else {
+        try{ F.set(ref, { cid: MP.clientId, pid: (M.pid && /^\d{5}$/.test(M.pid)) ? M.pid : null, ts: Date.now() }); }catch(e){}
+      }
+      mpIdentityStore();
+      finish();
+    });
+  }catch(e){ finish(); }
+}
 function mpLoadState(){
   SOLO_ECO = mpEcoSnapshot();
   mpCheckStorage();
@@ -3216,12 +3304,18 @@ function mpLoadState(){
     if(!M.clientId) M.clientId = mpNewClientId();
     mpApplyEco(M.eco);
     MP.granted = !!M.granted;
+    MP._freshSave = false;
   } else {
-    M = { clientId: mpNewClientId(), granted: false, profileSetup: false, lastSettledRound: 0, pendingBets: {}, eco: null };
+    /* セーブ本体が無いときは、冗長保持した identity（専用キー→Cookie の順）から
+       同じアカウントの clientId を復元する（review137） */
+    MP._freshSave = true;
+    const restoredCid = mpIdentityReadLocal();
+    M = { clientId: restoredCid || mpNewClientId(), granted: false, profileSetup: !!restoredCid, lastSettledRound: 0, pendingBets: {}, eco: null };
+    if(restoredCid) MP._idRestored = true;
     const fresh = mpEcoSnapshot();
-    fresh.gold = 0; // 初回付与アニメーションで 0 → 5,000 になる
+    fresh.gold = 0; // 初回付与アニメーションで 0 → 30,000 になる（review135）
     fresh.pool = 6115645; fresh.totalProfit = 0; fresh.history = []; fresh.results = [];
-    fresh.stats = {maxGold: 5000, maxWin: 0, gainTotal: 0, rounds: 0, hitRounds: 0, totalBet: 0, zoneHits: {}, curStreak: 0, maxStreak: 0, winGold: 0, loseGold: 0, giftOut: 0, giftIn: 0};
+    fresh.stats = {maxGold: MP_START_GOLD, maxWin: 0, gainTotal: 0, rounds: 0, hitRounds: 0, totalBet: 0, zoneHits: {}, curStreak: 0, maxStreak: 0, winGold: 0, loseGold: 0, giftOut: 0, giftIn: 0};
     fresh.bots = BOT_DEFS.map(() => ({gold: 50000, totalProfit: 0, gainTotal: 0, maxGold: 50000, maxWin: 0, pstats: emptyPStats()}));
     fresh.handDots = {hw:[], tp:[], tsf:[], fh:[], big:[]}; fresh.handNoShow = {hw:0, tp:0, tsf:0, fh:0};
     fresh.holeDots = {sc:[], pair:[], aa:[]}; fresh.holeNoShow = {sc:0, pair:0};
@@ -3245,6 +3339,14 @@ function mpLoadState(){
   if(typeof M.profileSetup !== 'boolean') M.profileSetup = true;
   /* 共通プール（review132）：最後に取得した共有プール額の控え（未接続時の表示用）。
      ローカルセーブの pool 値は以後使わず、表示は「最後に取得した共有額→無ければ初期値」にする */
+  /* フレンド（review134）：フレンド一覧（サーバー辺の写し）・申請中・通知の処理済み印 */
+  if(!M.friends || typeof M.friends !== 'object') M.friends = {};
+  if(!M.friendOut || typeof M.friendOut !== 'object') M.friendOut = {};
+  if(!M.friendNoticeSeen || typeof M.friendNoticeSeen !== 'object') M.friendNoticeSeen = {};
+  /* プレイヤーID（review134）：フレンド検索用の5桁の数字ID。一度決まったら変わらない。
+     サーバー側の pids/{ID} を自分のものとして確保できたら pidClaimed を立てる */
+  if(typeof M.pid !== 'string' || !/^\d{5}$/.test(M.pid)){ M.pid = (MP._restoredPid && /^\d{5}$/.test(MP._restoredPid)) ? MP._restoredPid : mpNewPid(); M.pidClaimed = false; }
+  if(typeof M.pidClaimed !== 'boolean') M.pidClaimed = false;
   if(typeof M.poolLast !== 'number') M.poolLast = null;
   S.pool = (typeof M.poolLast === 'number') ? M.poolLast : MP_POOL_INIT;
   S.live = null;
@@ -3260,6 +3362,8 @@ function mpSaveState(){
 const MP = {
   mode: 'off', offset: 0, granted: false, others: {}, rankings: {}, bettors: {}, syncedRound: 0,
   _giftInbox: {}, _giftAcks: {},
+  _freqIn: {}, _friendsSrv: null, _fnotice: {}, _pidBusy: false,
+  _freshSave: false, _idRestored: false, _fbUid: null, _restoredPid: null, // フレンド（review134）
   poolVal: null, _poolChain: null, _poolInitTried: false, _poolSaveAt: 0, // 共通プール（review132）
   _probed: false, _lastProbeAt: 0, _probing: false,
   offsetKnown: false, clockReady: false, storageOk: true, saveLost: false, _visit: null, _fbRetryAt: 0, _watching: false,
@@ -3278,6 +3382,7 @@ const MP = {
        review125）。この上限判定は旧セーブ等の保険として残す */
     const photo = (S.profile.photo && S.profile.photo.length <= 120000) ? S.profile.photo : null;
     return { name: S.profile.name || 'あなた', color: S.profile.color || '#BC4546', photo: photo,
+      pid: (M && M.pid) || null, // フレンド検索用プレイヤーID（review134）
       frame: frameImg, title: S.equip.title || null, plate: S.equip.plate || null,
       gain: S.stats ? (S.stats.gainTotal || 0) : 0,
       maxGold: S.stats ? (S.stats.maxGold || 0) : 0, maxWin: S.stats ? (S.stats.maxWin || 0) : 0,
@@ -3324,13 +3429,28 @@ const MP = {
     if(MP._fb) return;
     try{
       MP._fb = F; MP.mode = 'fb';
+      MP._fbUid = F.uid || null;
       /* SDK の serverTimeOffset は接続時に1回だけ推定される粗い値なので、
          能動推定（mpProbeOffset）が完了するまでの仮シードとしてだけ使う */
       F.onValue(F.ref(F.db, '.info/serverTimeOffset'), s => { const v = s.val(); if(typeof v === 'number'){ MP.offsetKnown = true; if(!MP._probed) MP.offset = v; } });
-      F.onValue(F.ref(F.db, MP_NS + '/presence'), s => { MP.others = s.val() || {}; renderPlayers(); });
-      F.onValue(F.ref(F.db, MP_NS + '/ranking'), s => { MP.rankings = s.val() || {}; mpRankingsUpdated(); renderPlayers(); });
+      /* identity の軸は匿名認証の UID（review137）：ident/{UID} の対応表があれば、
+         ローカルの clientId と矛盾しても認証側を優先して同じアカウントに戻す。
+         購読は identity が確定してから張る */
+      mpFbResolveIdentity(F, () => MP.fbSubscribe(F));
+    }catch(e){ MP.mode = 'off'; MP._fb = null;
+      setTimeout(() => { if(MP.mode !== 'fb' && window.__mpFb) MP.fbConnect(); }, 20000); }
+  },
+  /* identity 確定後に購読を開始する（review137 で fbConnect から分離） */
+  fbSubscribe(F){
+    try{
+      F.onValue(F.ref(F.db, MP_NS + '/presence'), s => { MP.others = s.val() || {}; renderPlayers(); if(friendModalOpen) refreshFriendModal(); });
+      F.onValue(F.ref(F.db, MP_NS + '/ranking'), s => { MP.rankings = s.val() || {}; mpRankingsUpdated(); renderPlayers(); if(friendModalOpen) refreshFriendModal(); });
       F.onValue(F.ref(F.db, MP_NS + '/gifts/' + MP.clientId), s => { MP._giftInbox = s.val() || {}; mpGiftPump(); });
       F.onValue(F.ref(F.db, MP_NS + '/giftack/' + MP.clientId), s => { MP._giftAcks = s.val() || {}; mpGiftPump(); });
+      F.onValue(F.ref(F.db, MP_NS + '/freq/' + MP.clientId), s => { MP._freqIn = s.val() || {}; mpFriendPump(); });
+      F.onValue(F.ref(F.db, MP_NS + '/friends/' + MP.clientId), s => { MP._friendsSrv = s.val() || {}; mpFriendPump(); });
+      F.onValue(F.ref(F.db, MP_NS + '/fnotice/' + MP.clientId), s => { MP._fnotice = s.val() || {}; mpFriendPump(); });
+      mpClaimPid();
       F.onValue(F.ref(F.db, MP_NS + '/pool'), s => mpPoolOnValue(s.val()));
       MP.publishPresence();
       MP.publishRanking();
@@ -3394,11 +3514,25 @@ const MP = {
       MP._giftInbox = gi; MP._giftAcks = ga;
       mpGiftPump();
     }
+    /* フレンド（review134）：自分宛ての申請・自分のフレンド辺・自分宛ての通知をストアから拾う */
+    if(MP.clientId){
+      const fq = {}, fe = {}, fn = {};
+      const preQ = MP_NS + '/freq/' + MP.clientId + '/', preF = MP_NS + '/friends/' + MP.clientId + '/', preN = MP_NS + '/fnotice/' + MP.clientId + '/';
+      Object.keys(MP._store).forEach(p => {
+        if(p.indexOf(preQ) === 0) fq[p.slice(preQ.length)] = MP._store[p];
+        else if(p.indexOf(preF) === 0) fe[p.slice(preF.length)] = MP._store[p];
+        else if(p.indexOf(preN) === 0) fn[p.slice(preN.length)] = MP._store[p];
+      });
+      MP._freqIn = fq; MP._friendsSrv = fe; MP._fnotice = fn;
+      mpFriendPump();
+      mpClaimPid();
+    }
     /* 共通プール（review132）：ストアの pool を鏡写しする。まだ無ければ初期値で作る */
     const pv = MP._store[MP_NS + '/pool'];
     if(typeof pv === 'number') mpPoolMirror(pv);
     else if(!MP._poolInitTried){ MP._poolInitTried = true; MP._localSend(MP_NS + '/pool', MP_POOL_INIT, false); }
     renderPlayers();
+    if(friendModalOpen) refreshFriendModal();
   }
 };
 
@@ -3592,6 +3726,7 @@ function mpRankPayload(){
   const p = MP.presencePayload();
   const today = mpTodayStr();
   return { name: p.name, color: p.color, photo: p.photo, frame: p.frame, title: p.title, plate: p.plate,
+    pid: (M && M.pid) || null, // フレンド検索用プレイヤーID（review134）
     giftOut: S.stats ? (S.stats.giftOut || 0) : 0,
     giftIn: S.stats ? (S.stats.giftIn || 0) : 0,
     total: S.totalProfit || 0,
@@ -3896,6 +4031,348 @@ function renderGiftHistory(){
 }
 
 
+/* ================= フレンド（review134） =================
+   本人の決定：フレンドは「申請・承認」の形にする（一方的な追加はしない）。
+   - 申請：相手のプロフィール／フレンド検索から送る。置き場所は
+     MP_NS + '/freq/{相手}/{自分}'（譲渡の受け取り待ちと同じ流儀）
+   - 承認：受け取った側が承認すると両方向の辺
+     MP_NS + '/friends/{自分}/{相手}' と '/friends/{相手}/{自分}' を書いて
+     フレンド成立。自分の辺の購読（MP._friendsSrv）を正として M.friends に写す
+   - 拒否：申請を消し、相手へ fnotice で知らせる（申請側は「見送られました」）
+   - 解除：両方向の辺を消す。取り消し：自分の申請を消す
+   - プレイヤーID：5桁の数字ID（M.pid、セーブに永続化し一度決まったら
+     変わらない）。pids/{ID} を自分のものとして確保（Firebase は
+     トランザクション、ローカル中継はストア確認）してから公開データに載せる
+   - 検索の母集団はランキング公開データ＋プレゼンス（オンライン不問）。
+     名前は部分一致、IDは完全一致 */
+let friendModalOpen = false, friendRefreshAt = 0;
+let profileOpenWho = null; // 開いているプロフィールの対象（フレンド状態の変化に追随して開き直すため）
+let friendSearchName = '', friendSearchId = '', friendSearchResults = null;
+function mpMyName(){ return (S.profile && S.profile.name) || 'あなた'; }
+function mpFriendWrite(path, val){ mpGiftWrite(path, val); }
+function mpFriendDelete(path){ mpGiftDelete(path); }
+function mpFriendNewId(){ return 'f' + Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36); }
+function mpIsFriend(cid){ return !!(cid && M && M.friends && M.friends[cid]); }
+function mpFriendPendingIn(cid){ return !!(MP._freqIn && MP._freqIn[cid]); }
+function mpFriendPendingOut(cid){ return !!(M && M.friendOut && M.friendOut[cid]); }
+function mpFriendPendingCount(){ return MP._freqIn ? Object.keys(MP._freqIn).length : 0; }
+/* プレイヤーIDの確保：すでに他人のIDだったら引き直して再挑戦する */
+function mpClaimPid(){
+  if(!M || !MP.clientId || M.pidClaimed || MP._pidBusy) return;
+  if(MP.mode === 'fb' && MP._fb){
+    MP._pidBusy = true;
+    const F = MP._fb;
+    F.runTransaction(F.ref(F.db, MP_NS + '/pids/' + M.pid), cur => {
+      if(cur === null || cur === undefined) return MP.clientId;
+      if(cur === MP.clientId) return cur;
+      return undefined; /* 他人のIDなので中止して引き直す */
+    }).then(res => {
+      MP._pidBusy = false;
+      if(res && res.committed){
+        M.pidClaimed = true; mpSaveState();
+        try{ if(MP._fbUid) F.set(F.ref(F.db, MP_NS + '/ident/' + MP._fbUid), { cid: MP.clientId, pid: M.pid, ts: Date.now() }); }catch(e){}
+        mpIdentityStore();
+        MP.publishPresence(); MP.publishRanking();
+      } else {
+        M.pid = mpNewPid(); mpSaveState(); mpClaimPid();
+      }
+    }).catch(() => { MP._pidBusy = false; });
+  } else if(MP.mode === 'local'){
+    const key = MP_NS + '/pids/' + M.pid;
+    const cur = MP._store[key];
+    if(cur === undefined || cur === null || cur === MP.clientId){
+      if(cur !== MP.clientId) MP._localSend(key, MP.clientId, false);
+      M.pidClaimed = true; mpSaveState(); mpIdentityStore();
+      MP.publishPresence(); MP.publishRanking();
+    } else {
+      M.pid = mpNewPid(); mpSaveState();
+      setTimeout(() => mpClaimPid(), 300);
+    }
+  }
+}
+/* 購読イベントが連続しても処理は1回にまとめる（譲渡と同じ） */
+let friendPumpTimer = null;
+function mpFriendPump(){
+  if(friendPumpTimer) return;
+  friendPumpTimer = setTimeout(() => { friendPumpTimer = null; mpFriendProcess(); }, 60);
+}
+function mpFriendProcess(){
+  if(!M || !MP.clientId) return;
+  let changed = false;
+  /* フレンド辺の同期（サーバーを正として M.friends に写す） */
+  if(MP._friendsSrv){
+    const srv = MP._friendsSrv;
+    Object.keys(srv).forEach(cid => {
+      const e = srv[cid] || {};
+      if(!M.friends[cid] && M.friendOut[cid]){
+        /* 自分が出した申請が承認された */
+        delete M.friendOut[cid];
+        toast((e.name || 'プレイヤー') + 'さんとフレンドになりました');
+      }
+      const prev = M.friends[cid];
+      M.friends[cid] = { name: e.name || (prev && prev.name) || 'プレイヤー', ts: e.ts || (prev && prev.ts) || 0 };
+      if(!prev) changed = true;
+    });
+    Object.keys(M.friends).forEach(cid => { if(!srv[cid]){ delete M.friends[cid]; changed = true; } });
+  }
+  /* 通知（拒否など）：処理済み印（M.friendNoticeSeen）で冪等にし、読んだら消す */
+  const notes = MP._fnotice || {};
+  Object.keys(notes).forEach(nid => {
+    const n = notes[nid];
+    const path = MP_NS + '/fnotice/' + MP.clientId + '/' + nid;
+    if(!n || !n.from){ mpFriendDelete(path); return; }
+    if(M.friendNoticeSeen[nid]){ mpFriendDelete(path); return; }
+    M.friendNoticeSeen[nid] = n.ts || MP.serverNow();
+    if(n.type === 'rejected'){
+      if(M.friendOut[n.from]) delete M.friendOut[n.from];
+      toast((n.name || 'プレイヤー') + 'さんへのフレンド申請は見送られました');
+    }
+    changed = true;
+    mpFriendDelete(path);
+  });
+  if(changed) mpSaveState();
+  renderFriendUI();
+}
+function mpFriendSend(cid){
+  if(!cid || cid === MP.clientId || !M) return;
+  if(MP.mode === 'off'){ toast('接続できていないため申請できません'); return; }
+  if(mpIsFriend(cid)){ toast('すでにフレンドです'); return; }
+  if(mpFriendPendingOut(cid)){ toast('すでに申請中です'); return; }
+  if(mpFriendPendingIn(cid)){ mpFriendApprove(cid); return; } /* 相手から来ていたら承認として扱う */
+  const name = mpGiftNameOf(cid);
+  mpFriendWrite(MP_NS + '/freq/' + cid + '/' + MP.clientId, {name: mpMyName(), ts: MP.serverNow()});
+  M.friendOut[cid] = {name: name, ts: MP.serverNow()};
+  mpSaveState();
+  toast(name + 'さんにフレンド申請を送りました');
+  renderFriendUI();
+}
+function mpFriendApprove(cid){
+  if(!M || !MP._freqIn || !MP._freqIn[cid]) return;
+  const req = MP._freqIn[cid];
+  const ts = MP.serverNow();
+  mpFriendWrite(MP_NS + '/friends/' + MP.clientId + '/' + cid, {name: req.name || 'プレイヤー', ts: ts});
+  mpFriendWrite(MP_NS + '/friends/' + cid + '/' + MP.clientId, {name: mpMyName(), ts: ts});
+  mpFriendDelete(MP_NS + '/freq/' + MP.clientId + '/' + cid);
+  delete MP._freqIn[cid];
+  if(M.friendOut[cid]) delete M.friendOut[cid];
+  mpSaveState();
+  toast((req.name || 'プレイヤー') + 'さんとフレンドになりました');
+  renderFriendUI();
+}
+function mpFriendReject(cid){
+  if(!M || !MP._freqIn || !MP._freqIn[cid]) return;
+  const req = MP._freqIn[cid];
+  mpFriendDelete(MP_NS + '/freq/' + MP.clientId + '/' + cid);
+  delete MP._freqIn[cid];
+  mpFriendWrite(MP_NS + '/fnotice/' + cid + '/' + mpFriendNewId(), {type: 'rejected', from: MP.clientId, name: mpMyName(), ts: MP.serverNow()});
+  toast((req.name || 'プレイヤー') + 'さんの申請を見送りました');
+  renderFriendUI();
+}
+function mpFriendRemove(cid){
+  if(!M || !M.friends[cid]) return;
+  const name = M.friends[cid].name || mpGiftNameOf(cid);
+  mpFriendDelete(MP_NS + '/friends/' + MP.clientId + '/' + cid);
+  mpFriendDelete(MP_NS + '/friends/' + cid + '/' + MP.clientId);
+  delete M.friends[cid];
+  if(MP._friendsSrv) delete MP._friendsSrv[cid];
+  mpSaveState();
+  toast(name + 'さんとのフレンドを解除しました');
+  renderFriendUI();
+}
+function mpFriendCancel(cid){
+  if(!M || !M.friendOut[cid]) return;
+  mpFriendDelete(MP_NS + '/freq/' + cid + '/' + MP.clientId);
+  delete M.friendOut[cid];
+  mpSaveState();
+  toast('フレンド申請を取り消しました');
+  renderFriendUI();
+}
+/* プロフィール／一覧のボタンから呼ばれる共通処理。who があれば操作後に
+   同じプロフィールを開き直し、なければフレンドモーダルを更新する */
+function friendAct(act, cid, who){
+  if(act === 'send') mpFriendSend(cid);
+  else if(act === 'approve') mpFriendApprove(cid);
+  else if(act === 'reject') mpFriendReject(cid);
+  else if(act === 'remove') mpFriendRemove(cid);
+  else if(act === 'cancel') mpFriendCancel(cid);
+  if(who) showPlayerProfile(who);
+  else if(friendModalOpen) refreshFriendModal(true);
+}
+/* プロフィール内に出すフレンド操作ボタン（状態で出し分ける） */
+function friendButtonsHtml(cid, who){
+  if(!cid || cid === MP.clientId) return '';
+  if(mpIsFriend(cid))
+    return '<button class="claimBtn frSub" style="width:100%;margin-top:8px" onclick="friendAct(\'remove\',\'' + cid + '\',\'' + who + '\')">フレンドを解除する</button>';
+  if(mpFriendPendingIn(cid))
+    return '<div class="frReqBtns"><button class="claimBtn" onclick="friendAct(\'approve\',\'' + cid + '\',\'' + who + '\')">フレンド申請を承認</button>' +
+      '<button class="claimBtn frSub" onclick="friendAct(\'reject\',\'' + cid + '\',\'' + who + '\')">見送る</button></div>';
+  if(mpFriendPendingOut(cid))
+    return '<button class="claimBtn frSub" style="width:100%;margin-top:8px" onclick="friendAct(\'cancel\',\'' + cid + '\',\'' + who + '\')">フレンド申請を取り消す</button>';
+  return '<button class="claimBtn" style="width:100%;margin-top:8px" onclick="friendAct(\'send\',\'' + cid + '\',\'' + who + '\')">フレンド申請を送る</button>';
+}
+/* 相手の表示用情報：オンライン中はプレゼンス、なければランキング公開データ、
+   どちらも無ければローカルの控え（フレンド名・申請先の名前） */
+function friendPlayerInfo(cid){
+  const o = MP.others[cid];
+  const now = MP.serverNow();
+  const online = !!(o && o.ts && (now - o.ts) < 45000);
+  const rk = (MP.rankings && MP.rankings[cid]) || null;
+  const local = (M && M.friends && M.friends[cid]) || (M && M.friendOut && M.friendOut[cid]) || null;
+  return {
+    cid: cid,
+    name: (o && o.name) || (rk && rk.name) || (local && local.name) || 'プレイヤー',
+    color: (o && o.color) || (rk && rk.color) || '#888',
+    photo: (o && o.photo) || (rk && rk.photo) || null,
+    pid: (o && o.pid) || (rk && rk.pid) || null,
+    total: rk ? (rk.total || 0) : null,
+    online: online
+  };
+}
+function friendProfileWho(info){
+  if(info.online) return 'net:' + info.cid;
+  if(MP.rankings && MP.rankings[info.cid]) return 'rk:' + info.cid;
+  return null;
+}
+function friendRowHtml(info, btnsHtml){
+  const face = '<div class="face0" style="width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;color:#fff;flex:none;' +
+    (info.photo ? 'background-image:url(' + info.photo + ');background-size:cover;background-position:center' : 'background:' + info.color) + '">' + (info.photo ? '' : mpEsc((info.name || 'あ')[0])) + '</div>';
+  const sub = (info.online ? '<span class="frOn">オンライン</span>' : '<span class="frOff">オフライン</span>') +
+    (info.total !== null ? '　累計純利益 ' + fmt(info.total) : '') +
+    (info.pid ? '　ID ' + info.pid : '');
+  const who = friendProfileWho(info);
+  return '<div class="frRow"' + (who ? ' onclick="showPlayerProfile(\'' + who + '\')"' : '') + '>' + face +
+    '<div class="frMain"><div class="frName">' + mpEsc(info.name) + (mpIsFriend(info.cid) ? ' <span class="frMark">♥</span>' : '') + '</div>' +
+    '<div class="frSub">' + sub + '</div></div>' +
+    '<div class="frBtns">' + btnsHtml + '</div></div>';
+}
+function renderFriendModal(){
+  const myPid = (M && M.pid) || '-----';
+  let h = '<div id="friendModalRoot"><h2>フレンド</h2>' +
+    '<p>あなたのID：<b>' + myPid + '</b><br><span class="frNote">名前か5桁の数字IDで検索して、フレンド申請を送れます</span></p>';
+  /* 届いた申請 */
+  const inCids = Object.keys(MP._freqIn || {});
+  if(inCids.length){
+    h += '<h3 class="frSec">届いた申請</h3>';
+    inCids.forEach(cid => {
+      const info = friendPlayerInfo(cid);
+      if(MP._freqIn[cid] && MP._freqIn[cid].name) info.name = MP._freqIn[cid].name;
+      h += friendRowHtml(info,
+        '<button type="button" class="frMiniBtn" onclick="event.stopPropagation();friendAct(\'approve\',\'' + cid + '\',null)">承認</button>' +
+        '<button type="button" class="frMiniBtn sub" onclick="event.stopPropagation();friendAct(\'reject\',\'' + cid + '\',null)">見送る</button>');
+    });
+  }
+  /* フレンド一覧（オンライン優先→名前順） */
+  const fCids = M ? Object.keys(M.friends || {}) : [];
+  h += '<h3 class="frSec">フレンド一覧（' + fCids.length + '人）</h3>';
+  if(!fCids.length) h += '<p>まだフレンドがいません</p>';
+  fCids.map(cid => friendPlayerInfo(cid))
+    .sort((a, b) => ((b.online ? 1 : 0) - (a.online ? 1 : 0)) || (a.name < b.name ? -1 : 1))
+    .forEach(info => {
+      h += friendRowHtml(info,
+        '<button type="button" class="frMiniBtn" onclick="event.stopPropagation();openGiftModal(\'' + info.cid + '\')">渡す</button>' +
+        '<button type="button" class="frMiniBtn sub" onclick="event.stopPropagation();friendAct(\'remove\',\'' + info.cid + '\',null)">解除</button>');
+    });
+  /* 申請中 */
+  const oCids = M ? Object.keys(M.friendOut || {}) : [];
+  if(oCids.length){
+    h += '<h3 class="frSec">申請中</h3>';
+    oCids.forEach(cid => {
+      h += friendRowHtml(friendPlayerInfo(cid),
+        '<button type="button" class="frMiniBtn sub" onclick="event.stopPropagation();friendAct(\'cancel\',\'' + cid + '\',null)">取り消し</button>');
+    });
+  }
+  /* 検索（名前＝部分一致／ID＝完全一致。母集団は公開データ全員） */
+  h += '<h3 class="frSec">フレンド検索</h3>' +
+    '<div class="frSearchRow"><input type="text" id="frSearchName" placeholder="名前で検索（部分一致）" value="' + mpEsc(friendSearchName) + '">' +
+    '<button type="button" class="claimBtn" onclick="friendDoSearch(\'name\')">検索</button></div>' +
+    '<div class="frSearchRow"><input type="text" id="frSearchId" inputmode="numeric" placeholder="5桁の数字IDで検索" value="' + mpEsc(friendSearchId) + '">' +
+    '<button type="button" class="claimBtn" onclick="friendDoSearch(\'id\')">検索</button></div>' +
+    '<div id="frResults">';
+  if(friendSearchResults !== null){
+    if(!friendSearchResults.length) h += '<p style="margin-top:8px">見つかりませんでした</p>';
+    friendSearchResults.forEach(info => {
+      let btn;
+      if(mpIsFriend(info.cid)) btn = '<span class="frState">フレンド</span>';
+      else if(mpFriendPendingOut(info.cid)) btn = '<span class="frState">申請中</span>';
+      else if(mpFriendPendingIn(info.cid)) btn = '<button type="button" class="frMiniBtn" onclick="event.stopPropagation();friendAct(\'approve\',\'' + info.cid + '\',null)">承認</button>';
+      else btn = '<button type="button" class="frMiniBtn" onclick="event.stopPropagation();friendAct(\'send\',\'' + info.cid + '\',null)">申請</button>';
+      h += friendRowHtml(info, btn);
+    });
+  }
+  h += '</div></div>';
+  openModal(h);
+}
+function openFriendModal(){
+  friendModalOpen = true;
+  renderFriendModal();
+}
+/* 開いている間の自動更新（ランキングモーダルと同じ流儀：3秒に1回まで、
+   スクロール位置と検索入力・フォーカスを保持する） */
+function refreshFriendModal(force){
+  if(!friendModalOpen) return;
+  if(!$('friendModalRoot')){ friendModalOpen = false; return; }
+  const now = Date.now();
+  if(!force && now - friendRefreshAt < 3000) return;
+  friendRefreshAt = now;
+  const nEl = $('frSearchName'), iEl = $('frSearchId');
+  if(nEl) friendSearchName = nEl.value;
+  if(iEl) friendSearchId = iEl.value;
+  const activeId = document.activeElement ? document.activeElement.id : '';
+  const st = $('modalPanel').scrollTop;
+  renderFriendModal();
+  $('modalPanel').scrollTop = st;
+  if(activeId === 'frSearchName' || activeId === 'frSearchId'){
+    const el = $(activeId);
+    if(el){ el.focus(); try{ el.setSelectionRange(el.value.length, el.value.length); }catch(e){} }
+  }
+}
+function friendSearch(kind, q){
+  q = (q == null ? '' : String(q)).trim();
+  if(!q) return [];
+  const map = {};
+  Object.keys(MP.rankings || {}).forEach(cid => { if(cid !== MP.clientId) map[cid] = true; });
+  Object.keys(MP.others || {}).forEach(cid => { if(cid !== MP.clientId) map[cid] = true; });
+  const out = [];
+  Object.keys(map).forEach(cid => {
+    const info = friendPlayerInfo(cid);
+    if(kind === 'id'){
+      const digits = q.replace(/\D/g, '');
+      if(digits && info.pid && info.pid === digits.padStart(5, '0')) out.push(info);
+    } else if(info.name && info.name.toLowerCase().indexOf(q.toLowerCase()) >= 0) out.push(info);
+  });
+  return out.slice(0, 30);
+}
+function friendDoSearch(kind){
+  const nEl = $('frSearchName'), iEl = $('frSearchId');
+  if(nEl) friendSearchName = nEl.value;
+  if(iEl) friendSearchId = iEl.value;
+  friendSearchResults = friendSearch(kind, kind === 'id' ? friendSearchId : friendSearchName);
+  refreshFriendModal(true);
+}
+/* 設定のフレンドカード（自分のID・申請通知ドット） */
+function renderFriendCard(){
+  const pidEl = $('myPid'); if(pidEl) pidEl.textContent = (M && M.pid) || '-----';
+  const n = mpFriendPendingCount();
+  const dot = $('friendBtnDot'); if(dot) dot.style.display = n > 0 ? 'block' : 'none';
+  const info = $('friendPendingInfo'); if(info) info.textContent = n > 0 ? ('フレンド申請が ' + n + ' 件届いています') : '';
+  const btn = $('friendOpenBtn');
+  if(btn && !btn._frBound){ btn._frBound = true; btn.onclick = () => openFriendModal(); }
+}
+/* フレンド状態が変わったときに各表示を追随させる */
+function renderFriendUI(){
+  renderFriendCard();
+  renderTabBadges();
+  renderPlayers();
+  if(friendModalOpen) refreshFriendModal();
+  else if(rankModalKind){ const st = $('modalPanel').scrollTop; showModal(rankModalKind); $('modalPanel').scrollTop = st; }
+  else if(profileOpenWho && $('modalBody') && $('modalBody').querySelector('.profStats')){
+    /* プロフィールを開いたままフレンド状態が変わったら、ボタン表示を最新に開き直す */
+    const st2 = $('modalPanel').scrollTop;
+    showPlayerProfile(profileOpenWho);
+    $('modalPanel').scrollTop = st2;
+  }
+}
+
 /* サーバー時刻オフセットの能動推定（review109 時間ズレ対策）。
    serverTimestamp の書き込み→読み戻しの往復を複数回測り、往復が最速のサンプルを
    採用することで、通信遅延による推定誤差を最小化する。接続直後・5分ごと・
@@ -4024,7 +4501,7 @@ function mpCatchUp(){
   if(list.length){ save(); MP.publishRanking(); }
 }
 
-/* 初回オープン時の 5,000 ゴールド付与アニメーション（穏やかなカウントアップのみ） */
+/* 初回オープン時のスタートゴールド付与アニメーション（穏やかなカウントアップのみ。額は MP_START_GOLD） */
 function mpShowGrant(){
   const ov = $('grantOverlay'); if(!ov) return;
   ov.classList.add('open');
@@ -4034,17 +4511,17 @@ function mpShowGrant(){
     if(MP._grantDone) return;
     const p = Math.min(1, (now - t0) / dur);
     const e = 1 - Math.pow(1 - p, 3);
-    if(el) el.textContent = fmt(Math.round(5000 * e));
+    if(el) el.textContent = fmt(Math.round(MP_START_GOLD * e));
     if(p < 1) requestAnimationFrame(step); else mpFinishGrant();
   };
   requestAnimationFrame(step);
-  ov.onclick = () => { if(el) el.textContent = fmt(5000); mpFinishGrant(); };
+  ov.onclick = () => { if(el) el.textContent = fmt(MP_START_GOLD); mpFinishGrant(); };
 }
 function mpFinishGrant(){
   if(MP._grantDone) return;
   MP._grantDone = true;
-  S.gold = 5000;
-  if(S.stats && S.stats.maxGold < 5000) S.stats.maxGold = 5000;
+  S.gold = MP_START_GOLD;
+  if(S.stats && S.stats.maxGold < MP_START_GOLD) S.stats.maxGold = MP_START_GOLD;
   if(M) M.granted = true;
   MP.granted = true;
   renderGold();
@@ -4150,6 +4627,7 @@ function mpTick(){
 }
 function mpInit(){
   MP.clientId = M.clientId;
+  mpIdentityResolveIdb();  // IndexedDB にだけ残っていた identity の復元確認と、現在の identity の各保存場所への書き出し（review137）
   setInterval(mpDailySettleCheck, 30000);
   if(!MP.storageOk || MP.saveLost) mpShowStorageNotice();
   if(MP_LOCAL){ MP.localConnect(); }
@@ -4978,6 +5456,7 @@ function renderPlayers(){
       div.innerHTML = '<div class="pava">' +
         (o.frame ? frameStageHTML(o.frame, frameFaceHTML(o.photo || null, o.color || '#888', (o.name || 'あ')[0]))
                  : '<div class="face0" style="' + (o.photo ? 'background-image:url(' + o.photo + ');background-size:cover;background-position:center' : 'background:' + (o.color || '#888')) + '">' + (o.photo ? '' : (o.name || 'あ')[0]) + '</div>') +
+        (mpIsFriend(o.cid) ? '<div class="frBadge">♥</div>' : '') +
         '<div class="pgain">' + fmtAmt(o.gain || 0) + '</div></div>';
       div.onclick = () => showPlayerProfile('net:' + o.cid);
       row.appendChild(div);
@@ -4994,6 +5473,7 @@ function renderPlayers(){
    みんな版はボットなし（review111）のため、対象は自分とオンライン中の実プレイヤーだけ */
 function showPlayerProfile(who){
   let frameKey = null, photo = null, color = '#888', letter = '?', maxGold = 0, maxWin = 0;
+  let targetCid = null, rkEntry = null; // フレンド操作の対象と、オフライン相手のランキング公開データ（review134）
   let titleHtml = '', nameHtml = '', pstats = null;
   if(who === 'me'){
     photo = S.profile.photo; color = S.profile.color; letter = (S.profile.name || 'あ')[0];
@@ -5010,6 +5490,7 @@ function showPlayerProfile(who){
     }
   } else if(typeof who === 'string' && who.indexOf('net:') === 0){
     const o = MP.others[who.slice(4)]; if(!o) return;
+    targetCid = who.slice(4);
     photo = o.photo || null; color = o.color || '#888'; letter = (o.name || 'あ')[0]; frameKey = o.frame || null;
     maxGold = o.maxGold || 0; maxWin = o.maxWin || 0; pstats = o.pstats || null;
     /* 譲渡の累計（review129）：presence の pstats に無い場合はランキング公開データ側で補完する。
@@ -5028,6 +5509,19 @@ function showPlayerProfile(who){
     } else {
       nameHtml = '<div class="profMName">' + (o.name || 'あなた') + '</div>';
     }
+  } else if(typeof who === 'string' && who.indexOf('rk:') === 0){
+    /* オフラインの相手（フレンド一覧・検索から開く）：ランキング公開データで出せる範囲のプロフィール（review134） */
+    const rkCid = who.slice(3);
+    const e = (MP.rankings && MP.rankings[rkCid]) || null; if(!e) return;
+    targetCid = rkCid; rkEntry = e;
+    photo = e.photo || null; color = e.color || '#888'; letter = (e.name || 'あ')[0]; frameKey = e.frame || null;
+    if(e.title) titleHtml = '<div class="profMTitle">「' + e.title + '」</div>';
+    const ePlId = e.plate ? Object.keys(DECO).find(id => DECO[id].type === 'plate' && DECO[id].val === e.plate) : null;
+    if(ePlId && DECO[ePlId].img && IMG[DECO[ePlId].img]){
+      nameHtml = '<div class="profMName"><span class="plateName' + (DECO[ePlId].pd ? ' plateDark' : '') + '" style="background-image:url(' + IMG[DECO[ePlId].img] + ');color:' + (DECO[ePlId].pc || '#E9CA91') + '">' + (e.name || 'あなた') + '</span></div>';
+    } else {
+      nameHtml = '<div class="profMName">' + (e.name || 'あなた') + '</div>';
+    }
   } else {
     return; /* みんな版はボットなし（review111）：プロフィールは自分と実プレイヤーだけ */
   }
@@ -5036,9 +5530,13 @@ function showPlayerProfile(who){
   else ava = '<div class="pfBig" style="' + (photo ? 'background-image:url(' + photo + ')' : 'background:' + color) + '">' + (photo ? '' : letter) + '</div>';
   const ps = normPStats(pstats);
   const rateTxt = ps.rounds > 0 ? (ps.hitRounds / ps.rounds * 100).toFixed(1) + '%' : 'まだなし';
-  const html = '<h2>プロフィール</h2><div class="framePrev"><div class="fpAva">' + ava + '</div>' + titleHtml + nameHtml +
-    '<div class="profStats">' +
-    '<div class="profStat"><span class="psLabel">最高所持ゴールド</span><span class="psVal">' + fmt(maxGold) + '</span></div>' +
+  /* オフライン相手（rk:）はランキング公開データにある項目だけを出す（review134） */
+  const statsRows = rkEntry
+    ? '<div class="profStat"><span class="psLabel">累計純利益</span><span class="psVal">' + fmt(rkEntry.total || 0) + '</span></div>' +
+      '<div class="profStat"><span class="psLabel">総譲渡ゴールド</span><span class="psVal">' + fmt(rkEntry.giftOut || 0) + '</span></div>' +
+      '<div class="profStat"><span class="psLabel">総受取ゴールド</span><span class="psVal">' + fmt(rkEntry.giftIn || 0) + '</span></div>' +
+      (rkEntry.pid ? '<div class="profStat"><span class="psLabel">プレイヤーID</span><span class="psVal">' + rkEntry.pid + '</span></div>' : '')
+    : '<div class="profStat"><span class="psLabel">最高所持ゴールド</span><span class="psVal">' + fmt(maxGold) + '</span></div>' +
     '<div class="profStat"><span class="psLabel">1回での最高獲得ゴールド</span><span class="psVal">' + fmt(maxWin) + '</span></div>' +
     '<div class="profStat"><span class="psLabel">総対局数</span><span class="psVal">' + fmtCnt(ps.rounds) + '局</span></div>' +
     '<div class="profStat"><span class="psLabel">ベット的中率</span><span class="psVal">' + rateTxt + '</span></div>' +
@@ -5049,10 +5547,15 @@ function showPlayerProfile(who){
     '<div class="profStat"><span class="psLabel">総負けゴールド</span><span class="psVal">' + fmt(ps.loseGold) + '</span></div>' +
     '<div class="profStat"><span class="psLabel">総譲渡ゴールド</span><span class="psVal">' + fmt(ps.giftOut) + '</span></div>' +
     '<div class="profStat"><span class="psLabel">総受取ゴールド</span><span class="psVal">' + fmt(ps.giftIn) + '</span></div>' +
-    '</div>' +
-    ((typeof who === 'string' && who.indexOf('net:') === 0)
-      ? '<button class="claimBtn" style="width:100%;margin-top:12px" onclick="openGiftModal(\'' + who.slice(4) + '\')">ゴールドを渡す</button>' : '') +
+    ((typeof who === 'string' && who.indexOf('net:') === 0 && (MP.others[who.slice(4)] || {}).pid)
+      ? '<div class="profStat"><span class="psLabel">プレイヤーID</span><span class="psVal">' + MP.others[who.slice(4)].pid + '</span></div>' : '');
+  const html = '<h2>プロフィール</h2><div class="framePrev"><div class="fpAva">' + ava + '</div>' + titleHtml + nameHtml +
+    '<div class="profStats">' + statsRows + '</div>' +
+    (targetCid
+      ? '<button class="claimBtn" style="width:100%;margin-top:12px" onclick="openGiftModal(\'' + targetCid + '\')">ゴールドを渡す</button>' + friendButtonsHtml(targetCid, who) : '') +
+    ((who === 'me' && M && M.pid) ? '<div class="profMyPid">あなたのID：' + M.pid + '</div>' : '') +
     '</div>';
+  profileOpenWho = who;
   openModal(html);
   /* フレームの絵がアイコン枠より大きくはみ出す分だけ上下に余白を確保する
      （フレームプレビューと同じ処理。名前や統計に絵が被らないように） */
@@ -5226,7 +5729,7 @@ function flushDeferredToasts(){
 
 /* ================= 時給 ================= */
 const SALARY_MS = 6 * 60 * 60 * 1000;
-function salaryAmount(){ return 1000 + S.salaryBonus; }
+function salaryAmount(){ return 30000 + S.salaryBonus; }
 function salaryReady(){ return Date.now() - S.salaryStart >= SALARY_MS; }
 function renderSalary(){
   const ready = salaryReady();
@@ -5305,11 +5808,11 @@ function rollResult(box, rareUp){
     if(Math.random() < 0.5){ S.gold += 3000; label = 'ゴールド 3,000'; img = 'tgold'; }
     else { S.tickets.gold += 1; label = 'ゴールド券×1'; img = 'tgold'; }
   } else if(rar === 3){
-    if(Math.random() < 0.5 || S.owned.themeroyal){ label = salaryUpItem(100); }
+    if(Math.random() < 0.5 || S.owned.themeroyal){ label = salaryUpItem(3000); }
     else { giveDeco('themeroyal'); label = DECO.themeroyal.name; decoId = 'themeroyal'; }
   } else {
     const c = Math.random();
-    if(c < 0.34) label = salaryUpItem(300);
+    if(c < 0.34) label = salaryUpItem(10000);
     else if(c < 0.67){ S.tickets.gold += 2; label = 'ゴールド券×2'; img = 'tgold'; }
     else if(!S.owned.crown){ giveDeco('crown'); label = DECO.crown.name; img = 'f_crown'; decoId = 'crown'; }
     else { S.gold += 5000; label = 'ゴールド 5,000'; img = 'tgold'; }
@@ -5323,9 +5826,9 @@ function rollBox(box){
   return rollResult(box, false);
 }
 function salaryUpItem(amt){
-  if(S.salaryBonus >= 1000){ S.gold += 5000; return '給料UP上限 ゴールド 5,000'; }
-  S.salaryBonus = Math.min(1000, S.salaryBonus + amt);
-  return '給料UP +' + amt;
+  if(S.salaryBonus >= 30000){ S.gold += 150000; return '給料UP上限 ゴールド 150,000'; }
+  S.salaryBonus = Math.min(30000, S.salaryBonus + amt);
+  return '給料UP +' + amt.toLocaleString('ja-JP');
 }
 /* ===== ガチャの排出一覧（2026-12-18 本人指示・補足：ガチャごとに専用の窓にする。
    小窓はガチャ画面に各ガチャ1つずつあり、タップするとそのガチャから出るものだけを
@@ -5413,6 +5916,26 @@ function pzTabPick(box, key){
   document.querySelectorAll('#modalBody .pzPanel').forEach(p => { p.style.display = p.dataset.panel === key ? '' : 'none'; });
   $('modalPanel').scrollTop = 0;
 }
+/* 種類タブ（review136）：装飾ガチャ一覧で、レアリティと種類の両方で絞り込む。
+   選択は保持され、プレビューから戻っても同じ絞り込みが復帰する */
+const PZ_KINDS = [['all','すべて'],['frame','フレーム'],['cardset','カード'],['chip','チップ'],['plate','プレート'],['title','称号'],['theme','テーマ'],['winfx','演出']];
+let pzKindSel = 'all';
+function pzKindTabsHtml(){
+  return '<div class="pzKindTabs">' + PZ_KINDS.map(([k, label]) =>
+    '<button type="button" class="pzKindTab' + (pzKindSel === k ? ' on' : '') + '" data-kind="' + k + '" onclick="pzKindPick(\'' + k + '\')">' + label + '</button>').join('') + '</div>';
+}
+function pzKindDisp(type){ return (pzKindSel === 'all' || pzKindSel === type) ? '' : ' style="display:none"'; }
+function pzKindPick(kind){
+  pzKindSel = kind;
+  document.querySelectorAll('#modalBody .pzKindTab').forEach(b => b.classList.toggle('on', b.dataset.kind === kind));
+  document.querySelectorAll('#modalBody .pzGrpWrap').forEach(w => { w.style.display = (kind === 'all' || w.dataset.kind === kind) ? '' : 'none'; });
+  document.querySelectorAll('#modalBody .pzPanel').forEach(p => {
+    const emp = p.querySelector('.pzEmpty'); if(!emp) return;
+    const has = kind === 'all' || !!p.querySelector('.pzGrpWrap[data-kind="' + kind + '"]');
+    emp.style.display = has ? 'none' : '';
+  });
+  $('modalPanel').scrollTop = 0;
+}
 function showPrizeGold(){
   prizeBackFn = null;
   const goldTotal = GOLD_TABLE.filter(e => e[0] !== 'shard').reduce((s, e) => s + e[1], 0);
@@ -5434,6 +5957,7 @@ function showPrizeDeco(){
   let html = '<h2>装飾ガチャ</h2><p>装飾券1枚、または3,000ゴールドで1回。10連は装飾券10枚、または30,000ゴールド（10連は1枠だけレア以上確定）。タップするとプレビューが見られます。装飾ではなく「かけら」が出ることもあります。かぶった装飾も「かけら」になります。かけらは「交換」タブで、ゴールド券（3個）やプレミアム券（10個）と交換できます。</p>';
   const tabs = [['shard', 'かけら', SHARD_P, '']].concat(RATES.map(([rar, p]) => ['' + rar, RARITY_NAMES[rar], p, 'r' + rar]));
   html += pzTabsHtml('deco', tabs);
+  html += pzKindTabsHtml();
   html += '<div class="pzPanel" data-panel="shard"' + pzPanelDisp('deco', 'shard') + '><div class="pzGrid"><div class="pzItem"><img src="' + IMG.shard + '" alt=""><div class="pzNm">かけら ×1</div><div class="pzPc">' + SHARD_P + '%</div></div></div><p>かけら ×1 が出ます。</p></div>';
   RATES.forEach(([rar, p]) => {
     const pool = DECO_POOL[rar];
@@ -5442,11 +5966,13 @@ function showPrizeDeco(){
     GROUPS.forEach(([type, label]) => {
       const ids = pool.filter(id => DECO[id] && DECO[id].type === type);
       if(!ids.length) return;
-      html += '<div class="pzGrp' + (firstGrp ? ' pzGrp1' : '') + '">' + label + '<span class="pzCnt">' + ids.length + '種</span></div><div class="pzGrid">';
+      html += '<div class="pzGrpWrap" data-kind="' + type + '"' + pzKindDisp(type) + '><div class="pzGrp' + (firstGrp ? ' pzGrp1' : '') + '">' + label + '<span class="pzCnt">' + ids.length + '種</span></div><div class="pzGrid">';
       firstGrp = false;
       ids.forEach(id => { html += pzItem(id); });
-      html += '</div>';
+      html += '</div></div>';
     });
+    const kindHit = pzKindSel === 'all' || pool.some(id => DECO[id] && DECO[id].type === pzKindSel);
+    html += '<p class="pzPer pzEmpty"' + (kindHit ? ' style="display:none"' : '') + '>このレアリティには、その種類の装飾はありません</p>';
     html += '</div>';
   });
   openModal('<div class="pzWrap">' + html + '</div>');
@@ -5468,13 +5994,13 @@ function showPrizePrem(){
   html += tile(im('tgold'), 'ゴールド 3,000', '11.2%');
   html += tile(im('tgold'), 'ゴールド券×1', '11.2%');
   html += '</div></div><div class="pzPanel" data-panel="3"' + pzPanelDisp('prem', '3') + '><div class="pzGrid">';
-  html += tile(upTile, '給料UP +100', '7%');
+  html += tile(upTile, '給料UP +3,000', '7%');
   html += pzItem('themeroyal').replace('<div class="pzNm">', '<div class="pzPc">7%</div><div class="pzNm">');
-  html += '</div><p>※テーブルテーマ・王宮を持っているときは、給料UP +100 になります。</p></div><div class="pzPanel" data-panel="4"' + pzPanelDisp('prem', '4') + '><div class="pzGrid">';
-  html += tile(upTile, '給料UP +300', '約1.9%');
+  html += '</div><p>※「給料UP +3,000」が当たると、お給料（6時間ごとに受け取れる時給）が +3,000 増えて、その増えた分はずっと続きます。何回も当たれば増え続けますが、上限は合計 +30,000 までです（上限のときに当たると、代わりにゴールド 150,000 がもらえます）。<br>※「テーブルテーマ・王宮」をすでに持っているときは、その分も「給料UP +3,000」になります。</p></div><div class="pzPanel" data-panel="4"' + pzPanelDisp('prem', '4') + '><div class="pzGrid">';
+  html += tile(upTile, '給料UP +10,000', '約1.9%');
   html += tile(im('tgold'), 'ゴールド券×2', '約1.85%');
   html += pzItem('crown').replace('<div class="pzNm">', '<div class="pzPc">約1.85%</div><div class="pzNm">');
-  html += '</div><p>※王冠フレームを持っているときは、ゴールド 5,000 になります。給料UPが上限のときも、ゴールド 5,000 になります。</p></div>';
+  html += '</div><p>※「給料UP +10,000」が当たると、お給料（6時間ごとに受け取れる時給）が +10,000 増えて、その増えた分はずっと続きます。上限は合計 +30,000 までで、上限のときに当たると、代わりにゴールド 150,000 がもらえます。<br>※「王冠フレーム」をすでに持っているときに当たると、代わりにゴールド 5,000 がもらえます。</p></div>';
   openModal('<div class="pzWrap">' + html + '</div>');
 }
 /* 小窓のサムネイル（各ガチャの代表アイテム）を一度だけセットする */
@@ -6113,6 +6639,9 @@ function renderTabBadges(){
   }
   const gd = document.querySelector('#tabbar button[data-view="gacha"] .tabDot');
   if(gd) gd.style.display = (S.tickets.gold + S.tickets.deco + S.tickets.prem) > 0 ? 'block' : 'none';
+  /* フレンド申請が届いている間は設定タブにも赤い丸を出す（review134。ミッションと同じ流儀） */
+  const fd = document.querySelector('#tabbar button[data-view="settings"] .tabDot');
+  if(fd) fd.style.display = mpFriendPendingCount() > 0 ? 'block' : 'none';
 }
 
 /* ================= ミッション描画 =================
@@ -6400,6 +6929,9 @@ function applyEquip(){
   }
   if(S.equip.chip === 'silver') document.body.classList.add('chip-silver');
 }
+/* 設定の所持装飾一覧の種類タブ（review136）：選択は保持され、再描画でも維持される */
+let setDecoKind = 'all';
+function setDecoKindPick(kind){ setDecoKind = kind; renderSettings(); }
 function renderSettings(){
   // 再構築で一覧のスクロール位置が巻き戻らないよう、描き直し前後で保持する（2026-12-18 本人指示）
   const vsEl = $('view-settings');
@@ -6467,8 +6999,16 @@ function renderSettings(){
   // 未所持は出さない。種類の中はレア度順（同レア度は DECO 定義順）でそろえる。
   // 所持0の種類は見出し＋「まだありません」だけ出す。タッププレビューと装備は従来どおり）
   const grid = $('decoGrid'); grid.innerHTML = '';
+  const kt = $('decoKindTabs');
+  if(kt){
+    kt.innerHTML = PZ_KINDS.map(([k, label]) => {
+      const n = k === 'all' ? Object.keys(DECO).filter(id => S.owned[id]).length : ownedOfType(k).length;
+      return '<button type="button" class="pzKindTab' + (setDecoKind === k ? ' on' : '') + '" onclick="setDecoKindPick(\'' + k + '\')">' + label + (n ? ' ' + n : '') + '</button>';
+    }).join('');
+  }
   const DECO_TYPE_ORDER = [['frame','フレーム'],['cardset','カードセット'],['chip','チップ'],['plate','名前プレート'],['title','称号'],['theme','テーブルテーマ'],['winfx','WIN演出']];
   DECO_TYPE_ORDER.forEach(([type, label]) => {
+    if(setDecoKind !== 'all' && type !== setDecoKind) return;
     const head = document.createElement('div'); head.className = 'decoTypeHead'; head.textContent = label;
     grid.appendChild(head);
     const ids = Object.keys(DECO).filter(id => DECO[id].type === type && S.owned[id])
@@ -6504,6 +7044,7 @@ function renderSettings(){
   renderProfTickets();
   renderPresence();
   renderGiftHistory();
+  renderFriendCard();
   renderSalary();
   if(vsEl) vsEl.scrollTop = keepScroll;
 }
@@ -6893,7 +7434,7 @@ function openModal(html){
   $('modalPanel').scrollTop = (modalScrollRestore !== null) ? modalScrollRestore : 0;
   modalScrollRestore = null;
 }
-function closeModal(){ stopFxDemo(); $('modalOverlay').classList.remove('open'); prizeBackFn = null; previewBackFn = null; rankModalKind = null; }
+function closeModal(){ stopFxDemo(); $('modalOverlay').classList.remove('open'); prizeBackFn = null; previewBackFn = null; rankModalKind = null; friendModalOpen = false; profileOpenWho = null; }
 /* 右上の「閉じる」ボタン（全モーダル共通の1個だけ）：プレビュー表示中は
    プレビューだけを閉じて一覧に戻り、それ以外はモーダル自体を閉じる */
 function modalCloseTap(){
@@ -7021,7 +7562,7 @@ function rankRows(rows){
     const share = posSum > 0 && r.profit > 0 ? (r.profit / posSum * 100).toFixed(1) + '%' : '0%';
     /* 譲渡（review120）：自分の行以外に「渡す」ボタンを出し、その行の本人へ渡せるようにする */
     const giftCell = r.me ? '<td></td>' : '<td><button type="button" class="giftRowBtn" onclick="openGiftModal(\'' + r.cid + '\')">渡す</button></td>';
-    html += '<tr' + (r.me ? ' style="color:#FFD968;font-weight:bold"' : '') + '><td>' + (i+1) + '位</td><td>' + mpEsc(r.name) + (r.me ? '（あなた）' : '') + '</td><td class="num">' + fmt(r.profit) + '</td><td class="num">' + share + '</td>' + giftCell + '</tr>';
+    html += '<tr' + (r.me ? ' style="color:#FFD968;font-weight:bold"' : '') + '><td>' + (i+1) + '位</td><td>' + mpEsc(r.name) + (r.me ? '（あなた）' : '') + (!r.me && mpIsFriend(r.cid) ? ' <span class="frMark">♥</span>' : '') + '</td><td class="num">' + fmt(r.profit) + '</td><td class="num">' + share + '</td>' + giftCell + '</tr>';
   });
   return html + '</table>';
 }
@@ -7292,6 +7833,12 @@ window.PokerGame = {
     acked: M ? Object.keys(M.giftAcked || {}) : [], inbox: MP._giftInbox || {}, acks: MP._giftAcks || {} }),
   openGiftModal: openGiftModal, giftSetAmount: giftSetAmount, giftToConfirm: giftToConfirm,
   mpSetup: () => ({ flag: M ? M.profileSetup : null, open: setupOpen }), finishSetup: () => mpFinishSetup(),
+  mpFriend: () => ({ pid: M ? M.pid : null, claimed: M ? !!M.pidClaimed : false, friends: M ? M.friends : {}, out: M ? M.friendOut : {}, in: MP._freqIn || {}, srv: MP._friendsSrv || {}, notices: MP._fnotice || {} }),
+  mpIdentity: () => { let ls = null, ck = null; try{ const r = localStorage.getItem('queenKingPokerIdentityV1'); if(r) ls = JSON.parse(r); }catch(e){} try{ const m = /(?:^|;\s*)qkp_id=([A-Za-z0-9]+)/.exec(document.cookie || ''); if(m) ck = m[1]; }catch(e){} return { cid: M.clientId, pid: M.pid, freshSave: !!MP._freshSave, restored: !!MP._idRestored, ls: ls, cookie: ck }; },
+  mpIdentityIdb: () => mpIdbGetIdentity(),
+  friendSend: cid => mpFriendSend(cid), friendApprove: cid => mpFriendApprove(cid),
+  friendReject: cid => mpFriendReject(cid), friendRemove: cid => mpFriendRemove(cid), friendCancel: cid => mpFriendCancel(cid),
+  friendSearch: (kind, q) => friendSearch(kind, q), openFriendModal: () => openFriendModal(),
   giftSendNow: (cid, amount) => { giftTarget = {cid: cid, name: mpGiftNameOf(cid)}; giftAmount = amount; mpGiftDoSend(); },
   mpRank: () => ({ rankings: MP.rankings, day: mpRankRows('day'), all: mpRankRows('all'), today: mpTodayStr(),
     M: M ? {rankDay: M.rankDay, rankDayProfit: M.rankDayProfit, dailySettled: M.dailySettled, rankSettle: M.rankSettle} : null }),
@@ -7302,7 +7849,7 @@ window.PokerGame = {
   poolTakeAmt: amt => new Promise(res => mpPoolTakeAmount(amt, res)),
   poolFetch: () => new Promise(res => mpPoolFetch(res)),
   mpTestSetRankDay: (d, p) => { if(!M) return; M.rankDay = d; M.rankDayProfit = p; M.rankSettle = {date: d, profit: p}; mpSaveState(); MP.publishRanking(); },
-  claimSalary: claimSalary, salaryReady: salaryReady,
+  claimSalary: claimSalary, salaryReady: salaryReady, salaryAmount: salaryAmount, salaryUpItem: salaryUpItem,
   MULT: MULT
 };
 
@@ -7408,4 +7955,35 @@ window.__mpLoadFirebase();
 .setupLabel{text-align:left;font-size:14px;color:#E9CA91;margin:14px 0 5px;font-weight:bold}
 #setupWarn{color:#ff9d9d;font-weight:bold;margin-top:7px;font-size:14px;text-align:left}
 #setupStartBtn{width:100%;margin-top:16px;font-size:17px;padding:13px 18px}
+</style>
+
+<style>
+/* フレンド（review134）：バッジ・一覧・検索まわり。世界観（濃茶＋金）に合わせ、
+   目印のハートだけピンクで小さく出す。動きは付けない（酔い対策） */
+.frBadge{position:absolute;top:-4px;right:-4px;width:19px;height:19px;border-radius:50%;background:#ff5d8f;color:#fff;font-size:12px;line-height:19px;text-align:center;z-index:4;box-shadow:0 1px 4px rgba(0,0,0,.45);border:1.5px solid #ffe3ee}
+.frMark{color:#ff5d8f;font-size:13px}
+#tabbar button[data-view="settings"] .tabDot{background:#e5323e;box-shadow:0 0 6px rgba(229,50,62,.85)}
+#friendOpenBtn{position:relative}
+.frDot{position:absolute;top:3px;right:8px;width:11px;height:11px;border-radius:50%;background:#e5323e;box-shadow:0 0 6px rgba(229,50,62,.85)}
+.frCardNote{margin-top:4px;font-size:13.5px;color:#a68a54}
+.claimBtn.frSub{background:linear-gradient(180deg,#6b5a41,#4a3a26);color:#E9CA91}
+.frReqBtns{display:flex;gap:8px;margin-top:10px}
+.frReqBtns .claimBtn{flex:1}
+.profMyPid{margin-top:12px;text-align:center;color:#E9CA91;font-weight:bold;font-size:15px}
+.frSec{margin:16px 0 4px;color:#FFD968;font-size:16px;text-align:left}
+.frNote{font-size:13px;color:#a68a54}
+.frRow{display:flex;align-items:center;gap:10px;padding:8px 2px;border-bottom:1px solid rgba(230,179,77,.35);cursor:pointer;text-align:left}
+.frMain{flex:1;min-width:0}
+.frName{font-weight:bold;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.frSub{font-size:13px;color:#c8ab72;margin-top:1px}
+.frOn{color:#8effa1;font-weight:bold}
+.frOff{color:#9b8a6d}
+.frBtns{display:flex;gap:6px;flex:none}
+.frMiniBtn{font-family:inherit;font-size:13.5px;font-weight:bold;padding:6px 11px;border-radius:50px;border:1px solid rgba(255,255,255,.4);background:linear-gradient(180deg,#4c9473,#2f6b4c);color:#fff;cursor:pointer;white-space:nowrap}
+.frMiniBtn.sub{background:linear-gradient(180deg,#6b5136,#4a3823);color:#E9CA91}
+.frMiniBtn:active{transform:scale(.96)}
+.frState{font-size:13.5px;font-weight:bold;color:#E9CA91;white-space:nowrap}
+.frSearchRow{display:flex;gap:8px;align-items:center;margin-top:8px}
+.frSearchRow input{flex:1;min-width:0;font-family:inherit;font-size:16px;padding:9px 10px;border-radius:10px;border:1px solid rgba(230,179,77,.5);background:rgba(0,0,0,.3);color:#FFF0D2;box-sizing:border-box}
+.frSearchRow .claimBtn{flex:none;padding:9px 16px}
 </style>
