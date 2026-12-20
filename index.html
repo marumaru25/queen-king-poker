@@ -395,9 +395,10 @@ body.cb-img .face.back{background-image:var(--cbimg);background-size:cover;backg
 .zone .zmult{font-size:var(--fs-base)}
 #winZones .zname{font-size:var(--fs-base)}
 .zone .mine.pop{animation:pop var(--dur-fast) var(--ease-out)}
-/* 自分が賭けたゾーンは枠と背景で強く目立たせ、自分の額を大きく濃い金にする */
-.zone.hasMine{border-color:#E6B34D;background:linear-gradient(180deg,#fff3c4,#ffdf80);
-  box-shadow:0 0 0 2px #E6B34D,inset 0 1px 0 rgba(255,255,255,.7),0 0 14px rgba(230,179,77,.55)}
+/* 自分が賭けたゾーンは白っぽい枠と背景で目立たせる（的中の強い黄色と区別するため、2026-12-20 review124 本人指示）。
+   自分の額は大きく濃い金のまま（白地でも読みやすい濃さ） */
+.zone.hasMine{border-color:#E9E1C6;background:linear-gradient(180deg,#ffffff,#f5efe0);
+  box-shadow:0 0 0 2px #DCD0A8,inset 0 1px 0 rgba(255,255,255,.95),0 2px 7px rgba(90,64,40,.35)}
 /* 自分の額はサイズを変えず（文字のガタつき防止、項目9）、色と太さだけで区別する */
 .zone.hasMine .mine{color:#8a4d00;font-weight:800}
 .zone.hasMine .tot{color:#6d5836}
@@ -427,8 +428,8 @@ body.cb-img .face.back{background-image:var(--cbimg);background-size:cover;backg
 #winZones .zone .zamt{flex-direction:row;justify-content:space-between;align-items:flex-end;gap:var(--sp-xs);width:100%;margin-top:0}
 #winZones .zone .mine,#winZones .zone .tot{line-height:1}
 #winZones .zone.hasMine .mine{font-weight:800}
-#winZones .zone.hasMine{border-color:#E6B34D;background:linear-gradient(180deg,#fff3c4,#ffdf80);
-  box-shadow:0 0 0 2px #E6B34D,inset 0 0 0 2px #fff3c4,inset 0 0 0 3px rgba(169,126,63,.5),0 0 14px rgba(230,179,77,.55)}
+#winZones .zone.hasMine{border-color:#E9E1C6;background:linear-gradient(180deg,#ffffff,#f5efe0);
+  box-shadow:0 0 0 2px #DCD0A8,inset 0 0 0 2px #ffffff,inset 0 0 0 3px rgba(169,126,63,.5),0 2px 7px rgba(90,64,40,.35)}
 #winZones .zone.hit{border-color:#FFD968;background:linear-gradient(180deg,#fff3c4,#ffe083);
   box-shadow:0 0 0 3px #FFD968,inset 0 0 0 2px #fff3c4,inset 0 0 0 3px rgba(169,126,63,.5),0 0 18px #FFD968}
 /* 結果履歴ドット（手役パネルと同じ見た目）。通常フローの最終行として置き、金額行とは物理的に重ならない。
@@ -488,8 +489,8 @@ body.cb-img .face.back{background-image:var(--cbimg);background-size:cover;backg
 .hgrid .zone .dot.hit{background:#43a85c}
 .hgrid .zone .dot.miss{background:#d26055}
 /* 手役セルでも「賭けたゾーンのハイライト」「的中ハイライト」は内枠を保ったまま効かせる */
-.hgrid .zone.hasMine{border-color:#E6B34D;background:linear-gradient(180deg,#fff3c4,#ffdf80);
-  box-shadow:0 0 0 2px #E6B34D,inset 0 0 0 2px #fff3c4,inset 0 0 0 3px rgba(169,126,63,.5),0 0 14px rgba(230,179,77,.55)}
+.hgrid .zone.hasMine{border-color:#E9E1C6;background:linear-gradient(180deg,#ffffff,#f5efe0);
+  box-shadow:0 0 0 2px #DCD0A8,inset 0 0 0 2px #ffffff,inset 0 0 0 3px rgba(169,126,63,.5),0 2px 7px rgba(90,64,40,.35)}
 .hgrid .zone.hit{border-color:#FFD968;background:linear-gradient(180deg,#fff3c4,#ffe083);
   box-shadow:0 0 0 3px #FFD968,inset 0 0 0 2px #fff3c4,inset 0 0 0 3px rgba(169,126,63,.5),0 0 18px #FFD968}
 /* 左パネル「女王・王のカード」も手役パネルと同じ羊皮紙パネル（.hand の見た目を共有）。
