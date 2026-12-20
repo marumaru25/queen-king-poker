@@ -2220,6 +2220,24 @@ table.rank .num{text-align:right}
     </div>
   </div>
 
+  <div id="setupOverlay">
+    <div id="setupPanel">
+      <h2 class="setupTitle">はじめまして！</h2>
+      <p class="setupLead">みんなで遊ぶ前に、アイコンと名前を決めてね</p>
+      <div id="setupAva"></div>
+      <div class="setupPhotoRow">
+        <label class="claimBtn" for="setupPhotoInput" style="cursor:pointer;display:inline-block">写真をアップロード</label>
+        <button class="claimBtn" id="setupPhotoRemove" type="button" style="display:none">写真を消す</button>
+        <input type="file" id="setupPhotoInput" accept="image/*" style="display:none">
+      </div>
+      <p class="setupNote">写真は選ばなくても大丈夫です。あとから設定でも変えられます</p>
+      <p class="setupLabel">名前</p>
+      <input type="text" id="setupNameInput" maxlength="10" placeholder="名前を入力してね">
+      <p id="setupWarn" style="display:none">名前を入力してください</p>
+      <button class="claimBtn" id="setupStartBtn" type="button">はじめる</button>
+    </div>
+  </div>
+
   <div id="confirmOverlay">
     <div id="confirmPanel">
       <p id="confirmMsg"></p>
@@ -3123,7 +3141,7 @@ function mpLoadState(){
     mpApplyEco(M.eco);
     MP.granted = !!M.granted;
   } else {
-    M = { clientId: mpNewClientId(), granted: false, lastSettledRound: 0, pendingBets: {}, eco: null };
+    M = { clientId: mpNewClientId(), granted: false, profileSetup: false, lastSettledRound: 0, pendingBets: {}, eco: null };
     const fresh = mpEcoSnapshot();
     fresh.gold = 0; // 初回付与アニメーションで 0 → 5,000 になる
     fresh.pool = 6115645; fresh.totalProfit = 0; fresh.history = []; fresh.results = [];
@@ -3145,6 +3163,8 @@ function mpLoadState(){
   if(!M.giftClaimed || typeof M.giftClaimed !== 'object') M.giftClaimed = {};
   if(!M.giftAcked || typeof M.giftAcked !== 'object') M.giftAcked = {};
   if(!Array.isArray(M.giftHistory)) M.giftHistory = [];
+  /* 初回セットアップ（review123）：この項目が無い既存セーブは設定済みとして扱い、セットアップは出さない */
+  if(typeof M.profileSetup !== 'boolean') M.profileSetup = true;
   S.live = null;
 }
 function mpSaveState(){
@@ -3760,6 +3780,54 @@ function mpFinishGrant(){
   setTimeout(() => { const ov = $('grantOverlay'); if(ov) ov.classList.remove('open'); }, 700);
 }
 
+/* ================= 初回セットアップ（review123） =================
+   みんな版を初めて開いた人（プロフィール未設定）だけ、ゲーム開始前に
+   アイコン写真と名前を決めてもらう。順番は セットアップ→初回付与→ゲーム開始で、
+   どちらも二重には出ない。完了印は M.profileSetup（MULTI セーブ内）。
+   写真の切り取りは既存の編集画面（cropOverlay）をそのまま使う */
+let setupOpen = false;
+function mpShowSetup(){
+  const ov = $('setupOverlay'); if(!ov) return;
+  setupOpen = true;
+  ov.classList.add('open');
+  renderSetupAva();
+}
+function renderSetupAva(){
+  const av = $('setupAva'); if(!av) return;
+  const inp = $('setupNameInput');
+  const name = inp ? (inp.value || '').trim() : '';
+  if(S.profile.photo){
+    av.style.background = '';
+    av.style.backgroundImage = 'url(' + S.profile.photo + ')';
+    av.style.backgroundSize = 'cover'; av.style.backgroundPosition = 'center';
+    av.textContent = '';
+  } else {
+    av.style.backgroundImage = '';
+    av.style.background = S.profile.color || '#BC4546';
+    av.textContent = (name || 'あ')[0];
+  }
+  const rm = $('setupPhotoRemove'); if(rm) rm.style.display = S.profile.photo ? '' : 'none';
+}
+function mpFinishSetup(){
+  const inp = $('setupNameInput'); if(!inp) return;
+  const name = (inp.value || '').trim().slice(0, 10);
+  if(!name){
+    const w = $('setupWarn'); if(w) w.style.display = '';
+    try{ inp.focus(); }catch(e){}
+    return;
+  }
+  S.profile.name = name;
+  if(M) M.profileSetup = true;
+  setupOpen = false;
+  const ov = $('setupOverlay'); if(ov) ov.classList.remove('open');
+  renderSettings(); renderPlayers();
+  save();
+  /* 決めた名前・アイコンを即座にみんなへ公開する（未接続なら接続時の公開で伝わる） */
+  MP.publishPresence(); MP.publishRanking();
+  /* セットアップの次は初回ゴールド付与（未付与のときだけ） */
+  if(!MP.granted) mpShowGrant();
+}
+
 
 /* 公開ステップを絶対時刻（共有時計）から駆動するための共通処理（review109）。
    従来は endBetting 内の相対タイマー連鎖だけが演出を進めていたため、タブが
@@ -3815,7 +3883,9 @@ function mpInit(){
   if(MP_LOCAL){ MP.localConnect(); }
   else mpWatchFirebase();
   mpStartClockGate();
-  if(!MP.granted) mpShowGrant();
+  /* 初回セットアップ（review123）：未設定の新規プレイヤーは付与より先に名前・アイコンを決める */
+  if(M && M.profileSetup === false) mpShowSetup();
+  else if(!MP.granted) mpShowGrant();
   renderPlayers();
 }
 /* Firebase SDK の読み込みを見張る。読み込み失敗（__mpFb === null）でも諦めず、
@@ -6592,6 +6662,7 @@ function applyCropEditor(){
   ctx.drawImage(cs.img, -cs.x / s, -cs.y / s, cs.W / s, cs.W / s, 0, 0, out, out);
   S.profile.photo = cv.toDataURL('image/jpeg', 0.85);
   closeCropEditor();
+  if(setupOpen) renderSetupAva();
   renderSettings(); save(); toast('アイコン写真を設定しました');
 }
 function rankRows(rows){
@@ -6801,6 +6872,17 @@ function init(){
   $('cropOk').onclick = applyCropEditor;
   $('cropCancel').onclick = closeCropEditor;
   $('nameInput').addEventListener('change', () => { S.profile.name = $('nameInput').value.trim() || 'あなた'; renderSettings(); save(); MP.publishPresence(); MP.publishRanking(); });
+  /* 初回セットアップ（review123）の配線：写真は既存の切り取り編集画面をそのまま使う */
+  $('setupPhotoInput').addEventListener('change', e => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if(!f) return;
+    openCropEditor(f);
+  });
+  $('setupPhotoRemove').onclick = () => { S.profile.photo = null; renderSetupAva(); };
+  $('setupNameInput').addEventListener('input', () => { const w = $('setupWarn'); if(w) w.style.display = 'none'; renderSetupAva(); });
+  $('setupNameInput').addEventListener('keydown', e => { if(e.key === 'Enter') mpFinishSetup(); });
+  $('setupStartBtn').onclick = mpFinishSetup;
   applyEquip();
   renderGold(); renderTickets(); renderMissions(); renderSettings(); renderNoShow(); renderDots();
   fitStaticTexts();
@@ -6861,6 +6943,7 @@ window.PokerGame = {
   mpGift: () => ({ history: M ? (M.giftHistory || []) : [], claimed: M ? Object.keys(M.giftClaimed || {}) : [],
     acked: M ? Object.keys(M.giftAcked || {}) : [], inbox: MP._giftInbox || {}, acks: MP._giftAcks || {} }),
   openGiftModal: openGiftModal, giftSetAmount: giftSetAmount, giftToConfirm: giftToConfirm,
+  mpSetup: () => ({ flag: M ? M.profileSetup : null, open: setupOpen }), finishSetup: () => mpFinishSetup(),
   giftSendNow: (cid, amount) => { giftTarget = {cid: cid, name: mpGiftNameOf(cid)}; giftAmount = amount; mpGiftDoSend(); },
   mpRank: () => ({ rankings: MP.rankings, day: mpRankRows('day'), all: mpRankRows('all'), today: mpTodayStr(),
     M: M ? {rankDay: M.rankDay, rankDayProfit: M.rankDayProfit, dailySettled: M.dailySettled, rankSettle: M.rankSettle} : null }),
@@ -6958,3 +7041,18 @@ window.__mpLoadFirebase();
 </body>
 </html>
 
+<style>
+/* 初回セットアップ（review123）：カジノの世界観（濃茶＋金）に合わせ、grantCard と同じ様式。
+   z-index は cropOverlay(56) より下・gResOverlay(52) より上にして、写真の切り取り編集を前面に出す */
+#setupOverlay{position:absolute;inset:0;background:rgba(20,10,4,.88);display:none;z-index:55;align-items:center;justify-content:center;padding:14px;box-sizing:border-box}
+#setupOverlay.open{display:flex}
+#setupPanel{background:linear-gradient(170deg,#3a2413,#241407);border:2px solid #c9a227;border-radius:18px;padding:22px 20px;text-align:center;color:#f5e3b0;box-shadow:0 12px 40px rgba(0,0,0,.55);width:100%;max-width:330px;animation:grantIn .45s ease-out}
+.setupTitle{font-size:21px;font-weight:800;letter-spacing:.05em;color:#FFD968}
+.setupLead{font-size:14px;color:#d8bc7a;margin-top:6px;line-height:1.55}
+#setupAva{width:92px;height:92px;border-radius:50%;margin:14px auto 10px;display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:bold;color:#fff;border:2px solid #E6B34D;background:#BC4546;overflow:hidden}
+.setupPhotoRow{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap}
+.setupNote{font-size:12.5px;color:#a68a54;margin-top:8px;line-height:1.5}
+.setupLabel{text-align:left;font-size:14px;color:#E9CA91;margin:14px 0 5px;font-weight:bold}
+#setupWarn{color:#ff9d9d;font-weight:bold;margin-top:7px;font-size:14px;text-align:left}
+#setupStartBtn{width:100%;margin-top:16px;font-size:17px;padding:13px 18px}
+</style>
