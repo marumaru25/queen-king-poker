@@ -2901,12 +2901,14 @@ function daysAgoStr(n){ const d = new Date(); d.setDate(d.getDate() - n); return
    rounds=ベットした局数（総対局数）／hitRounds=1つ以上のゾーンが的中した局数／
    totalBet=総ベット額／zoneHits=ゾーン別の的中回数／curStreak=現在の連勝数（内部用）／
    maxStreak=連勝記録／winGold=総勝ちゴールド（的中ゾーンの払戻累計）／
-   loseGold=総負けゴールド（外れたゾーンへのベット累計） */
-function emptyPStats(){ return {rounds:0, hitRounds:0, totalBet:0, zoneHits:{}, curStreak:0, maxStreak:0, winGold:0, loseGold:0}; }
+   loseGold=総負けゴールド（外れたゾーンへのベット累計）／
+   giftOut=総譲渡ゴールド（review129、渡した累計）／giftIn=総受取ゴールド（譲渡された累計）。
+   譲渡の累計は review129 の導入時点から数え、それ以前の譲渡は含めない */
+function emptyPStats(){ return {rounds:0, hitRounds:0, totalBet:0, zoneHits:{}, curStreak:0, maxStreak:0, winGold:0, loseGold:0, giftOut:0, giftIn:0}; }
 function normPStats(o){
   const d = emptyPStats();
   if(!o || typeof o !== 'object') return d;
-  ['rounds','hitRounds','totalBet','curStreak','maxStreak','winGold','loseGold'].forEach(k => { if(typeof o[k] === 'number') d[k] = o[k]; });
+  ['rounds','hitRounds','totalBet','curStreak','maxStreak','winGold','loseGold','giftOut','giftIn'].forEach(k => { if(typeof o[k] === 'number') d[k] = o[k]; });
   if(o.zoneHits && typeof o.zoneHits === 'object') d.zoneHits = o.zoneHits;
   return d;
 }
@@ -2938,7 +2940,7 @@ function defaultState(){
     /* プロフィール統計（review66）：最高所持ゴールド／1回での最高獲得ゴールド／
        増えた分だけの累計（下部プレイヤー行の自分の数字用。ボットの gainTotal と同じ数え方）。
        最高所持の初期値は導入時点の所持ゴールド（新規は開始額 5,000） */
-    stats: {maxGold: 5000, maxWin: 0, gainTotal: 0, rounds: 0, hitRounds: 0, totalBet: 0, zoneHits: {}, curStreak: 0, maxStreak: 0, winGold: 0, loseGold: 0},
+    stats: {maxGold: 5000, maxWin: 0, gainTotal: 0, rounds: 0, hitRounds: 0, totalBet: 0, zoneHits: {}, curStreak: 0, maxStreak: 0, winGold: 0, loseGold: 0, giftOut: 0, giftIn: 0},
     bots: BOT_DEFS.map(b => ({gold: 50000, totalProfit: 0, gainTotal: 0, maxGold: 50000, maxWin: 0, pstats: emptyPStats()})),
     daily: {date: todayStr(), profits: {player:0, bot0:0, bot1:0, bot2:0, bot3:0}, missions: {}, winStreak: 0, betTotal: 0, winZoneHits: 0, betRounds: 0, tieHits: 0, aaHits: 0, fourHits: 0},
     perm: {counts: {}, claimed: {}},   // 常設ミッションの累計カウントと受取済み
@@ -2993,7 +2995,7 @@ function load(){
     if(typeof S.stats.maxWin !== 'number') S.stats.maxWin = 0;
     if(typeof S.stats.gainTotal !== 'number') S.stats.gainTotal = 0;
     // プロフィール統計の追加項目（review67）：旧セーブには無いので、導入時点を 0 から開始する
-    ['rounds','hitRounds','totalBet','curStreak','maxStreak','winGold','loseGold'].forEach(k => { if(typeof S.stats[k] !== 'number') S.stats[k] = 0; });
+    ['rounds','hitRounds','totalBet','curStreak','maxStreak','winGold','loseGold','giftOut','giftIn'].forEach(k => { if(typeof S.stats[k] !== 'number') S.stats[k] = 0; });
     if(!S.stats.zoneHits || typeof S.stats.zoneHits !== 'object') S.stats.zoneHits = {};
     if(S.daily && S.daily.profits) delete S.daily.profits.bot4;
     // 差し替えで削除されたカード裏（ピーコックフェザー／プリンセスティアラ／ドレストルソー）の後始末（2026-12-17）。
@@ -3213,7 +3215,7 @@ function mpLoadState(){
     const fresh = mpEcoSnapshot();
     fresh.gold = 0; // 初回付与アニメーションで 0 → 5,000 になる
     fresh.pool = 6115645; fresh.totalProfit = 0; fresh.history = []; fresh.results = [];
-    fresh.stats = {maxGold: 5000, maxWin: 0, gainTotal: 0, rounds: 0, hitRounds: 0, totalBet: 0, zoneHits: {}, curStreak: 0, maxStreak: 0, winGold: 0, loseGold: 0};
+    fresh.stats = {maxGold: 5000, maxWin: 0, gainTotal: 0, rounds: 0, hitRounds: 0, totalBet: 0, zoneHits: {}, curStreak: 0, maxStreak: 0, winGold: 0, loseGold: 0, giftOut: 0, giftIn: 0};
     fresh.bots = BOT_DEFS.map(() => ({gold: 50000, totalProfit: 0, gainTotal: 0, maxGold: 50000, maxWin: 0, pstats: emptyPStats()}));
     fresh.handDots = {hw:[], tp:[], tsf:[], fh:[], big:[]}; fresh.handNoShow = {hw:0, tp:0, tsf:0, fh:0};
     fresh.holeDots = {sc:[], pair:[], aa:[]}; fresh.holeNoShow = {sc:0, pair:0};
@@ -3231,6 +3233,8 @@ function mpLoadState(){
   if(!M.giftClaimed || typeof M.giftClaimed !== 'object') M.giftClaimed = {};
   if(!M.giftAcked || typeof M.giftAcked !== 'object') M.giftAcked = {};
   if(!Array.isArray(M.giftHistory)) M.giftHistory = [];
+  /* 譲渡の累計（review129）：MULTI エコ側の stats にも無い場合は 0 から開始する */
+  if(S.stats){ if(typeof S.stats.giftOut !== 'number') S.stats.giftOut = 0; if(typeof S.stats.giftIn !== 'number') S.stats.giftIn = 0; }
   /* 初回セットアップ（review123）：この項目が無い既存セーブは設定済みとして扱い、セットアップは出さない */
   if(typeof M.profileSetup !== 'boolean') M.profileSetup = true;
   S.live = null;
@@ -3410,6 +3414,8 @@ function mpRankPayload(){
   const p = MP.presencePayload();
   const today = mpTodayStr();
   return { name: p.name, color: p.color, photo: p.photo, frame: p.frame, title: p.title, plate: p.plate,
+    giftOut: S.stats ? (S.stats.giftOut || 0) : 0,
+    giftIn: S.stats ? (S.stats.giftIn || 0) : 0,
     total: S.totalProfit || 0,
     day: (M && M.rankDay) ? M.rankDay : today,
     dayProfit: (M && M.rankDay === today) ? (M.rankDayProfit || 0) : 0,
@@ -3586,10 +3592,12 @@ function mpGiftDoSend(){
   const gid = mpGiftNewId();
   const ts = MP.serverNow();
   S.gold -= amount;
+  if(S.stats) S.stats.giftOut = (S.stats.giftOut || 0) + amount; /* 総譲渡ゴールド（review129） */
   mpGiftWrite(MP_NS + '/gifts/' + t.cid + '/' + gid,
     {from: MP.clientId, fromName: (S.profile && S.profile.name) || 'あなた', amount: amount, ts: ts});
   mpGiftHistoryPush({id: gid, dir: 'out', name: t.name, amount: amount, ts: ts, claimed: false});
   save(); renderGold(); renderGiftHistory();
+  MP.publishPresence(); MP.publishRanking(); /* 累計の更新を相手端末へすぐ伝える（review129） */
   giftTarget = null; giftAmount = 0;
   closeModal();
   toast(t.name + 'さんに ' + fmt(amount) + ' ゴールドを渡しました');
@@ -3613,8 +3621,10 @@ function mpGiftProcess(){
        途中で落ちても、印があるので二重受け取りにはならない */
     M.giftClaimed[gid] = g.ts || MP.serverNow();
     S.gold += g.amount;
+    if(S.stats) S.stats.giftIn = (S.stats.giftIn || 0) + g.amount; /* 総受取ゴールド（review129） */
     mpGiftHistoryPush({id: gid, dir: 'in', name: g.fromName || 'プレイヤー', amount: g.amount, ts: g.ts || MP.serverNow(), claimed: true});
     save(); renderGold(); renderGiftHistory();
+    MP.publishPresence(); MP.publishRanking(); /* 累計の更新を相手端末へすぐ伝える（review129） */
     mpGiftWrite(MP_NS + '/giftack/' + g.from + '/' + gid,
       {to: MP.clientId, toName: (S.profile && S.profile.name) || 'あなた', amount: g.amount, ts: MP.serverNow()});
     mpGiftDelete(path);
@@ -4793,6 +4803,7 @@ function renderPlayers(){
    称号と名前プレートも一緒に見せる（設定のプロフィール欄と同じ見せ方）。
    review67 で本人が採用した追加項目（総対局数／ベット的中率／連勝記録／
    1番当たったゾーン／総ベット額／総勝ちゴールド／総負けゴールド）も全員分出す。
+   review129 で総譲渡ゴールド／総受取ゴールド（譲渡の累計）も全員分出す。
    みんな版はボットなし（review111）のため、対象は自分とオンライン中の実プレイヤーだけ */
 function showPlayerProfile(who){
   let frameKey = null, photo = null, color = '#888', letter = '?', maxGold = 0, maxWin = 0;
@@ -4814,6 +4825,15 @@ function showPlayerProfile(who){
     const o = MP.others[who.slice(4)]; if(!o) return;
     photo = o.photo || null; color = o.color || '#888'; letter = (o.name || 'あ')[0]; frameKey = o.frame || null;
     maxGold = o.maxGold || 0; maxWin = o.maxWin || 0; pstats = o.pstats || null;
+    /* 譲渡の累計（review129）：presence の pstats に無い場合はランキング公開データ側で補完する。
+       どちらにも無い相手（旧版）は normPStats の初期値 0 で表示する */
+    const rk129 = (MP.rankings && MP.rankings[who.slice(4)]) || null;
+    if(rk129 && (typeof rk129.giftOut === 'number' || typeof rk129.giftIn === 'number')){
+      const base129 = Object.assign({}, pstats || {});
+      if(typeof base129.giftOut !== 'number' && typeof rk129.giftOut === 'number') base129.giftOut = rk129.giftOut;
+      if(typeof base129.giftIn !== 'number' && typeof rk129.giftIn === 'number') base129.giftIn = rk129.giftIn;
+      pstats = base129;
+    }
     if(o.title) titleHtml = '<div class="profMTitle">「' + o.title + '」</div>';
     const oPlId = o.plate ? Object.keys(DECO).find(id => DECO[id].type === 'plate' && DECO[id].val === o.plate) : null;
     if(oPlId && DECO[oPlId].img && IMG[DECO[oPlId].img]){
@@ -4840,6 +4860,8 @@ function showPlayerProfile(who){
     '<div class="profStat"><span class="psLabel">総ベット額</span><span class="psVal">' + fmt(ps.totalBet) + '</span></div>' +
     '<div class="profStat"><span class="psLabel">総勝ちゴールド</span><span class="psVal">' + fmt(ps.winGold) + '</span></div>' +
     '<div class="profStat"><span class="psLabel">総負けゴールド</span><span class="psVal">' + fmt(ps.loseGold) + '</span></div>' +
+    '<div class="profStat"><span class="psLabel">総譲渡ゴールド</span><span class="psVal">' + fmt(ps.giftOut) + '</span></div>' +
+    '<div class="profStat"><span class="psLabel">総受取ゴールド</span><span class="psVal">' + fmt(ps.giftIn) + '</span></div>' +
     '</div>' +
     ((typeof who === 'string' && who.indexOf('net:') === 0)
       ? '<button class="claimBtn" style="width:100%;margin-top:12px" onclick="openGiftModal(\'' + who.slice(4) + '\')">ゴールドを渡す</button>' : '') +
