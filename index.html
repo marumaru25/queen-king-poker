@@ -3997,7 +3997,7 @@ const MP = {
       pstats: S.stats || null, ts: MP.serverNow() };
   },
   publishPresence(){
-    if(!MP.clientId || MP.banned) return;
+    if(!MP.clientId || MP.banned || !mpCanPublish()) return;
     const payload = MP.presencePayload();
     if(MP.mode === 'fb' && MP._fb){
       const F = MP._fb;
@@ -4447,9 +4447,22 @@ function mpRankPayload(){
     dayProfit: (M && M.rankDay === today) ? (M.rankDayProfit || 0) : 0,
     ts: MP.serverNow() };
 }
+/* review214（本人指示）：初回セットアップが完了していないアカウントは、
+   サーバーへの公開（ranking／rankdaily／presence への自分の登録）を一切
+   行わない。「あなた」（初期名のまま）や放置アカウントが登録され続ける
+   発生源を止めるため。公開してよいのは、セットアップ完了
+   （profileSetup===true）かつ名前が設定済み（「あなた」でない）場合だけ。
+   セットアップ完了時は mpFinishSetup が profileSetup を立ててから
+   publishPresence／publishRanking を呼ぶので、その時点から従来どおり
+   登録が始まる。review210 の名前BAN・review211 の表示除外・review212 の
+   決算除外とは独立に効く（多重の守り） */
+function mpCanPublish(){
+  return !!(typeof M !== 'undefined' && M && M.profileSetup === true &&
+    typeof S !== 'undefined' && S && S.profile && S.profile.name && S.profile.name !== 'あなた');
+}
 /* 自分の成績を公開する（ランキング表示と日次決算の両方の元データになる） */
 MP.publishRanking = function(){
-  if(!MP.clientId || !M || MP.banned) return;
+  if(!MP.clientId || !M || MP.banned || !mpCanPublish()) return;
   const payload = mpRankPayload();
   if(MP.mode === 'fb' && MP._fb){
     const F = MP._fb;
@@ -4489,6 +4502,13 @@ function mpRankRows(kind){
     rows.push({cid: MP.clientId, name: (S.profile && S.profile.name) || 'あなた', profit: mine, me: true,
       photo: (S.profile && S.profile.photo) || null, color: (S.profile && S.profile.color) || '#888', ncolor: (S.profile && ncValid(S.profile.nameColor)) || null, frame: myFrame});
   }
+  /* review211（本人指示「ランキングの表示も削除！」）：表示名が正確に「あなた」の
+     プレイヤーは、ランキング表示（累計・本日）から除外する。除外した前提で
+     順位を数え直すため、並び替えと順位付けの前に取り除く。
+     これは表示側の除外。決算（日次TOP3の山分け）も review212 で同じ除外を
+     行うようになったが、決算側は mpRankRows を使わず、mpSettleDailyOnline が
+     rankdaily のスナップショット側で別途除外する（この関数の変更とは独立） */
+  for(let i = rows.length - 1; i >= 0; i--){ if(rows[i].name === 'あなた') rows.splice(i, 1); }
   rows.sort((a, b) => (b.profit - a.profit) || (a.cid < b.cid ? -1 : (a.cid > b.cid ? 1 : 0)));
   rows.forEach((r, i) => { r.rank = i + 1; });
   return rows;
@@ -4536,15 +4556,22 @@ function mpSettleDailyOnline(dateStr){
   mpSettling = true;
   mpFetchDaily(dateStr, snap => {
     if(snap === null){ mpSettling = false; return; } // 読めなかったので決算済みにせず、次回また試す
-    const all = Object.keys(snap).map(cid => ({cid: cid, profit: (snap[cid] && snap[cid].p) || 0}));
+    const all = Object.keys(snap).map(cid => ({cid: cid, profit: (snap[cid] && snap[cid].p) || 0, name: (snap[cid] && snap[cid].name) || ''}));
     /* 自分の最終値は、閉じる直前などで公開が間に合わなかった場合に備え、
        手元の確定値（rankSettle）で上書きしてから順位を決める */
     if(M.rankSettle && M.rankSettle.date === dateStr && MP.clientId){
       const selfRow = all.find(r => r.cid === MP.clientId);
       if(selfRow) selfRow.profit = M.rankSettle.profit;
-      else all.push({cid: MP.clientId, profit: M.rankSettle.profit});
+      else all.push({cid: MP.clientId, profit: M.rankSettle.profit, name: (S.profile && S.profile.name) || 'あなた'});
     }
-    const rows = all.filter(r => r.profit > 0)
+    /* review212（本人指示「ボーナスにも影響しない！」）：表示名が正確に「あなた」の
+       プレイヤーは、日次TOP3決算（BONUS山分け・券）の対象からも除外する。
+       除外は順位付けの前に行い、除外後のTOP3で順位を繰り上げ、分母（TOP3の
+       純利益合計）も除外後の3人で計算する。母数（ranksettle の poolBase）と
+       プール自体の扱いは無変更。スナップショットは全端末共通で名前も含まれる
+       ため、全端末が同じ除外・同じ順位・同じ割合になる。名前が無い旧データは
+       「あなた」と断定できないため除外しない */
+    const rows = all.filter(r => r.profit > 0 && r.name !== 'あなた')
       .sort((a, b) => (b.profit - a.profit) || (a.cid < b.cid ? -1 : (a.cid > b.cid ? 1 : 0))).slice(0, 3);
     /* 母数は決算日ごとに確定した全員共通の値（review133。各自が読み直すと
        先に受け取った人の分だけ母数が減り、×20% が残高に繰り返しかかって
@@ -8413,7 +8440,9 @@ function mpRowPlayers(){
      削除した。回数に関係なくオンライン全員から選ぶ */
   const list = [];
   list.push({ cid: MP.clientId || '', me: true, day: mpRowDayProfit(MP.clientId, true) });
-  MP.othersList().forEach(o => { list.push({ cid: o.cid, me: false, day: mpRowDayProfit(o.cid, false), o: o }); });
+  /* review211（本人指示）：表示名が正確に「あなた」のプレイヤーはプレイヤー行にも
+     出さない（ランキング表示の除外とそろえる。表示だけの除外でデータは無変更） */
+  MP.othersList().forEach(o => { if(o.name === 'あなた') return; list.push({ cid: o.cid, me: false, day: mpRowDayProfit(o.cid, false), o: o }); });
   list.sort((a, b) => (b.day - a.day) || (a.cid < b.cid ? -1 : (a.cid > b.cid ? 1 : 0)));
   return list.slice(0, 5);
 }
