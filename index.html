@@ -2745,7 +2745,7 @@ body.mpLive #mpClockVeil{display:none}
   <div id="rouletteOverlay">
     <div id="roulettePanel">
       <div id="rouletteTitle">🎡 復活ルーレット</div>
-      <div id="rouletteSub">当たったゴールドが、そのまま所持ゴールドに入ります</div>
+      <div id="rouletteSub">当たったゴールドが、そのまま所持ゴールドに入ります<br>所持ゴールド50以下・貯金10,000以下のときだけ回せます</div>
       <div id="rouletteWheelWrap">
         <div id="roulettePointer">▼</div>
         <div id="rouletteWheel"></div>
@@ -3926,6 +3926,8 @@ function mpLoadState(){
   if(!Array.isArray(M.sysMsgs)) M.sysMsgs = [];
   /* 復活ルーレット（review204）：トリガー別の最終通知時刻（クールダウン管理） */
   if(!M.roul || typeof M.roul !== 'object') M.roul = {brokeAt: 0, bigAt: 0};
+  /* 復活ゴールドの水準（review205追加ルール）：受け取り直後の所持ゴールド。0=記録なし */
+  if(typeof M.roul.aidGold !== 'number') M.roul.aidGold = 0;
   if(typeof M.poolLast !== 'number') M.poolLast = null;
   S.pool = (typeof M.poolLast === 'number') ? M.poolLast : MP_POOL_INIT;
   S.live = null;
@@ -5854,7 +5856,7 @@ function renderOfficialMsgs(){
    - 譲渡の受け取り（mpGiftProcess。kind='gift'／要望採用の報酬も同じ経路で kind='adopt'）
    - 日次TOP3決算の受け取り（mpSettleDailyOnline の finish。kind='settle'）
    - 貯金箱の成熟（sysCheckBank。預け入れが3日たっておろせるようになった時。kind='bank'）
-   - お給料の受け取り可能（sysCheckSalary。6時間ごとの時給が受け取れるようになった時。kind='salary'）
+   - お給料の受け取り可能（sysCheckSalary。4時間ごとの時給が受け取れるようになった時。kind='salary'）
    重複防止はイベントごとの一意キー（key）で判定し、同じキーは二度作らない。
    未読は各メッセージの read フラグで数え、システム画面を開くと全部既読になる。
    金額は所持ゴールド残高と同じく全桁（fmtGold）で出す */
@@ -5917,7 +5919,8 @@ function renderSysMsgs(){
     if(m.kind === 'roulette'){
       act = m.rUsed
         ? '<div class="sysUsed">✅ 使用済み（+' + fmtGold(m.rPrize || 0) + ' ゴールド）</div>'
-        : '<button type="button" class="sysRouletteBtn" onclick="openRoulette(\'' + m.key + '\')">🎡 復活ルーレットを回す</button>';
+        : '<button type="button" class="sysRouletteBtn" onclick="openRoulette(\'' + m.key + '\')">🎡 復活ルーレットを回す</button>' +
+        '<div class="sysRouletteNote">所持ゴールド50以下・貯金10,000以下のときだけ回せます</div>';
     }
     h += '<div class="sysPost"><div class="sysHead">' + (SYS_HEADS[m.kind] || '🔔 システム') + '</div>' +
       '<div class="sysText">' + mpEsc(String(m.text || '')) + '</div>' + act +
@@ -5950,7 +5953,7 @@ function sysCheckSalary(){
 function sysCheck(){ sysCheckBank(); sysCheckSalary(); sysCheckBroke(); }
 
 /* ---------- 復活ルーレット（review204・本人指示） ----------
-   破産（所持ゴールドが最低ベット50未満）や大負け（1局の純損失が大きい）のときに、
+   破産（所持ゴールドが50以下）や大負け（1局の純損失が大きい）のときに、
    システムメッセージ（review200）経由で「復活ルーレット」のチャンスが届く。
    通知1件につき1回だけ回せて、当たったゴールドがそのまま所持ゴールドに入る。
    特別コードの救済（あにゃさま系）とは別枠の仕組みで、そちらは無変更。
@@ -5960,6 +5963,24 @@ function sysCheck(){ sysCheckBank(); sysCheckSalary(); sysCheckBroke(); }
      セットアップ前は対象外。未精算のベット（pendingBets／対局中の自ベット）がある間も対象外
    - 悪用防止：未使用のルーレット通知がある間は新しい通知を出さない。
      クールダウンは破産24時間／大負け12時間（最終通知時刻を M.roul に保存）
+   - 利用条件（review205・本人の訂正で確定）：発動条件は「所持ゴールドが50以下
+     （50を含む）」かつ「貯金箱の残高（貯金額）が10,000以下」の2つ両方。
+     通知を出す時点とルーレットを回す時点の両方でチェックし、どちらか一方でも
+     満たしていなければ通知は出さず、回すこともできない（通知自体は消費しない）。
+     ※先に実装した「所持＋貯金箱の合計が10,000以下」という解釈は本人の訂正で破棄した
+   - 追加ルール（review205・本人指示）：復活ルーレットでもらったゴールドが元で
+     破産した場合は、次の復活ルーレットを出さない（ルーレット→全部ベット→負け→
+     またルーレット、の無限ループ防止）。受け取り直後の所持ゴールドを M.roul.aidGold
+     に記録し、その水準を超えて稼ぐ（回復する）までは「復活ゴールドで遊んでいる間」
+     （回復の観測は、精算後・定期チェック・ベットを置く直前の3か所で行う）
+     として、破産・大負けどちらのトリガーでも通知を出さない（クールダウンも消費
+     しない）。回復した後の破産・大負けは通常どおり発動する
+   - 発動確率（review205・本人指示）：発動条件を全部満たしたタイミングで70%の
+     確率で発動し、30%は出ない。抽選は全ゲート（未使用ガード・発動条件・ループ
+     防止・クールダウン）を通過したときだけ行い、外れた場合もそのトリガーの
+     クールダウンを消費する（外れの直後に再抽選はせず、次のチャンスはクール
+     ダウン明けの次のトリガー。結果として抽選は破産で最大1日1回・大負けで
+     12時間に1回まで）。外れた場合は何も表示されない
    - ルーレットは12マス均等（マスを一様に抽選）。金額の内訳は
      3,000×4マス／5,000×3マス／10,000×2マス／20,000×2マス／50,000×1マスで、
      確率はマス数÷12、期待値は約11,417ゴールド。最低額3,000でも最低ベット50の
@@ -5969,7 +5990,40 @@ const ROULETTE_SEG_COLORS = ['#8e2432', '#24507e', '#c9962e', '#4a2c10'];
 const ROULETTE_BIGLOSS = 50000;
 const ROULETTE_BROKE_CD = 24 * 3600 * 1000;
 const ROULETTE_BIG_CD = 12 * 3600 * 1000;
+/* 利用条件（review205・本人の訂正で確定）：発動条件は次の2つ両方。
+   ①所持ゴールドが50以下（50を含む） ②貯金箱の残高（貯金額）が10,000以下。
+   先に実装した「所持＋貯金箱の合計が10,000以下」という解釈は本人の訂正で破棄した */
+const ROULETTE_GOLD_LIMIT = 50;
+const ROULETTE_BANK_LIMIT = 10000;
+/* 発動確率（review205・本人指示）：条件を満たしたタイミングで70%の確率で発動する */
+const ROULETTE_CHANCE = 0.7;
 let rouletteState = null;
+/* 貯金箱の残高（預け入れ元金の合計） */
+function rouletteBank(){
+  let b = 0;
+  try{ b = bankTotal(); }catch(e){}
+  return b;
+}
+/* 所持ゴールド50以下 かつ 貯金10,000以下 のときだけ復活ルーレットを使える */
+function rouletteEligible(){
+  const g = (typeof S !== 'undefined' && S && typeof S.gold === 'number') ? S.gold : Infinity;
+  return g <= ROULETTE_GOLD_LIMIT && rouletteBank() <= ROULETTE_BANK_LIMIT;
+}
+/* 復活ゴールドの観測（review205追加ルール）：受け取り直後の水準（aidGold）を
+   超えて稼いでいたら「回復した」ものとして記録を消す */
+function roulAidObserve(){
+  if(typeof M === 'undefined' || !M || !M.roul) return;
+  if(!((M.roul.aidGold || 0) > 0)) return;
+  if(typeof S !== 'undefined' && S && typeof S.gold === 'number' && S.gold > (M.roul.aidGold || 0)){
+    M.roul.aidGold = 0;
+    save();
+  }
+}
+/* 復活ゴールドで遊んでいる間（＝まだ回復していない）なら true。この間は次の復活を出さない */
+function roulAidBlocks(){
+  roulAidObserve();
+  return !!((typeof M !== 'undefined' && M && M.roul && (M.roul.aidGold || 0) > 0));
+}
 function rouletteHasUnused(){
   return sysList().some(m => m && m.kind === 'roulette' && !m.rUsed);
 }
@@ -5977,27 +6031,39 @@ function rouletteNotify(reason, detail){
   if(typeof M === 'undefined' || !M) return false;
   if(!M.roul || typeof M.roul !== 'object') M.roul = {brokeAt: 0, bigAt: 0};
   if(rouletteHasUnused()) return false;
+  /* 利用条件（review205）：発動条件（所持50以下・貯金10,000以下）を満たさない
+     人には通知自体を出さない（破産・大負けどちらのトリガーでも。クールダウンも消費しない） */
+  if(!rouletteEligible()) return false;
+  /* 追加ルール（review205）：復活ゴールドで遊んでいる間は、破産・大負け
+     どちらのトリガーでも新しい通知を出さない（クールダウンも消費しない） */
+  if(roulAidBlocks()) return false;
   const now = MP.serverNow();
   if(reason === 'broke'){
     if(now - (M.roul.brokeAt || 0) < ROULETTE_BROKE_CD) return false;
   } else if(reason === 'big'){
     if(now - (M.roul.bigAt || 0) < ROULETTE_BIG_CD) return false;
   } else return false;
-  const text = reason === 'broke'
-    ? '所持ゴールドが 50 未満になりました。復活ルーレットで立て直そう！'
-    : '1局で ' + fmtGold(detail || 0) + ' ゴールドの大負けでした。復活ルーレットのチャンスが届きました！';
-  if(!sysPush('roulette_' + reason + '_' + now, 'roulette', text, {rUsed: false, rPrize: 0, rReason: reason})) return false;
+  /* 発動確率（review205・本人指示）：条件を全部満たしても発動は70%の確率。
+     外れた場合もクールダウンを消費し、外れの直後に再抽選はしない（次の
+     チャンスはクールダウン明けの次のトリガー）。外れは何も表示されない */
+  const hit = Math.random() < ROULETTE_CHANCE;
   if(reason === 'broke') M.roul.brokeAt = now; else M.roul.bigAt = now;
+  if(!hit){ save(); return false; }
+  const text = reason === 'broke'
+    ? '所持ゴールドが 50 以下になりました。復活ルーレットで立て直そう！'
+    : '1局で ' + fmtGold(detail || 0) + ' ゴールドの大負けでした。復活ルーレットのチャンスが届きました！';
+  if(!sysPush('roulette_' + reason + '_' + now, 'roulette', text, {rUsed: false, rPrize: 0, rReason: reason})){ save(); return false; }
   save();
   toast('🎡 復活ルーレットのチャンスが届きました');
   return true;
 }
-/* 破産チェック：所持ゴールドが最低ベット（50）未満で、ベットできる局が作れない状態か。
+/* 破産チェック：所持ゴールドが50以下で、ベットできる局が作れない状態か。
    sysCheck（起動時・30秒ごと・日次チェック時）から呼ばれる */
 function sysCheckBroke(){
   if(typeof M === 'undefined' || !M || typeof S === 'undefined' || !S) return;
   if(!M.granted || !M.profileSetup) return;
-  if(typeof S.gold !== 'number' || S.gold >= 50) return;
+  roulAidObserve();
+  if(typeof S.gold !== 'number' || S.gold > 50) return;
   if(M.pendingBets && Object.keys(M.pendingBets).length) return;
   if(typeof G !== 'undefined' && G && !G.settled && G.bets && G.bets.player && betTotalOf(G.bets.player) > 0) return;
   rouletteNotify('broke', 0);
@@ -6031,9 +6097,13 @@ function openRoulette(key){
   }
   rouletteState = {key: key, spinning: false, prize: 0};
   buildRouletteWheel();
-  const res = $('rouletteResult'); if(res) res.textContent = '';
+  /* 利用条件（review205）：開いた時点でも発動条件をチェックし、満たしていなければ
+     理由を表示して回すボタンを無効化する（通知自体は消費しない） */
+  const rElig = rouletteEligible();
+  const res = $('rouletteResult');
+  if(res) res.textContent = rElig ? '' : '条件（所持ゴールド50以下・貯金10,000以下）を満たしていないため、今は回せません';
   const btn = $('rouletteSpinBtn');
-  if(btn){ btn.disabled = false; btn.textContent = '回す！'; }
+  if(btn){ btn.disabled = !rElig; btn.textContent = '回す！'; }
   const o = $('rouletteOverlay'); if(o) o.classList.add('open');
 }
 function closeRoulette(){
@@ -6044,6 +6114,15 @@ function spinRoulette(){
   if(!rouletteState || rouletteState.spinning) return;
   const m = sysList().find(x => x && x.key === rouletteState.key);
   if(!m || m.kind !== 'roulette' || m.rUsed){ closeRoulette(); renderSysMsgs(); return; }
+  /* 利用条件（review205）：回す時点でも発動条件を再チェックする。通知が届いた後に
+     条件を満たさなくなっていたら回せず、通知も消費しない */
+  if(!rouletteEligible()){
+    const res = $('rouletteResult');
+    if(res) res.textContent = '条件（所持ゴールド50以下・貯金10,000以下）を満たしていないため、今は回せません';
+    const b2 = $('rouletteSpinBtn'); if(b2) b2.disabled = true;
+    toast('条件（所持ゴールド50以下・貯金10,000以下）を満たしていないため、今は回せません');
+    return;
+  }
   const n = ROULETTE_SEGS.length, step = 360 / n;
   const idx = Math.floor(Math.random() * n);
   const prize = ROULETTE_SEGS[idx];
@@ -6051,6 +6130,12 @@ function spinRoulette(){
      取りこぼしにもならない）。アニメーションは結果の発表として後から見せる */
   m.rUsed = true; m.rPrize = prize;
   S.gold += prize;
+  /* 追加ルール（review205）：受け取り直後の所持ゴールドを「復活ゴールド」の
+     水準として記録する。この水準を超えて稼ぐまでは次の復活は出ない */
+  if(typeof M !== 'undefined' && M){
+    if(!M.roul || typeof M.roul !== 'object') M.roul = {brokeAt: 0, bigAt: 0};
+    M.roul.aidGold = S.gold;
+  }
   rouletteState.spinning = true; rouletteState.prize = prize;
   save(); renderGold();
   const btn = $('rouletteSpinBtn');
@@ -7072,6 +7157,7 @@ function mpRoundOffset(){ return (MP.gameNow() - MP_EPOCH) % MP_ROUND_MS; }
 
 /* 閉じていた間にベットしたまま精算されていない局を、決定デッキから精算する（表示なし） */
 function mpSettlePastRound(n, myBets){
+  roulAidObserve();
   const deck = mpDeckFor(n);
   const qHole = [deck[0], deck[1]], kHole = [deck[2], deck[3]], board = [deck[4], deck[5], deck[6], deck[7], deck[8]];
   const qScore = eval7(qHole.concat(board)), kScore = eval7(kHole.concat(board));
@@ -7505,6 +7591,9 @@ function placeBet(who, zone, amount){
   /* 締切判定はフェーズだけでなく時刻でも行う（裏に回ってタイマーが遅れた場合の対策、項目2） */
   if(Date.now() >= G.deadline) return false;
   if(who === 'player'){
+    /* 追加ルール（review205）：ベットする直前の所持ゴールドで回復を観測する
+       （受け取り直後の水準を超えていたら、復活ゴールドの記録を消す） */
+    roulAidObserve();
     if(S.gold < amount) return false;
     S.gold -= amount;
     G.bets.player[zone] += amount;
@@ -7769,6 +7858,7 @@ function topZoneText(st){
 
 function showdown(){
   if(!G || G.settled) return;
+  roulAidObserve();
   G.settled = true;
   G.phase = 'result';
   /* 二重精算ガード（review194）：この局が永続記録（M.lastSettledRound）で精算済みなら、
@@ -8481,7 +8571,7 @@ function flushDeferredToasts(){
 }
 
 /* ================= 時給 ================= */
-const SALARY_MS = 6 * 60 * 60 * 1000;
+const SALARY_MS = 4 * 60 * 60 * 1000;
 function salaryAmount(){ return 30000 + S.salaryBonus; }
 function salaryReady(){ return Date.now() - S.salaryStart >= SALARY_MS; }
 function renderSalary(){
@@ -9075,11 +9165,11 @@ function showPrizePrem(){
   html += '</div></div><div class="pzPanel" data-panel="3"' + pzPanelDisp('prem', '3') + '><div class="pzGrid">';
   html += tile(upTile, '給料UP +3,000', '7%');
   html += pzItem('themeroyal').replace('<div class="pzNm">', '<div class="pzPc">7%</div><div class="pzNm">');
-  html += '</div><p>※「給料UP +3,000」が当たると、お給料（6時間ごとに受け取れる時給）が +3,000 増えて、その増えた分はずっと続きます。何回も当たれば増え続けますが、上限は合計 +30,000 までです（上限のときに当たると、代わりにゴールド 150,000 がもらえます）。<br>※「テーブルテーマ・王宮」をすでに持っているときは、その分も「給料UP +3,000」になります。</p></div><div class="pzPanel" data-panel="4"' + pzPanelDisp('prem', '4') + '><div class="pzGrid">';
+  html += '</div><p>※「給料UP +3,000」が当たると、お給料（4時間ごとに受け取れる時給）が +3,000 増えて、その増えた分はずっと続きます。何回も当たれば増え続けますが、上限は合計 +30,000 までです（上限のときに当たると、代わりにゴールド 150,000 がもらえます）。<br>※「テーブルテーマ・王宮」をすでに持っているときは、その分も「給料UP +3,000」になります。</p></div><div class="pzPanel" data-panel="4"' + pzPanelDisp('prem', '4') + '><div class="pzGrid">';
   html += tile(upTile, '給料UP +10,000', '約1.9%');
   html += tile(im('tgold'), 'ゴールド券×2', '約1.85%');
   html += pzItem('crown').replace('<div class="pzNm">', '<div class="pzPc">約1.85%</div><div class="pzNm">');
-  html += '</div><p>※「給料UP +10,000」が当たると、お給料（6時間ごとに受け取れる時給）が +10,000 増えて、その増えた分はずっと続きます。上限は合計 +30,000 までで、上限のときに当たると、代わりにゴールド 150,000 がもらえます。<br>※「王冠フレーム」をすでに持っているときに当たると、代わりにゴールド 5,000 がもらえます。</p></div>';
+  html += '</div><p>※「給料UP +10,000」が当たると、お給料（4時間ごとに受け取れる時給）が +10,000 増えて、その増えた分はずっと続きます。上限は合計 +30,000 までで、上限のときに当たると、代わりにゴールド 150,000 がもらえます。<br>※「王冠フレーム」をすでに持っているときに当たると、代わりにゴールド 5,000 がもらえます。</p></div>';
   openModal('<div class="pzWrap">' + html + '</div>');
 }
 function showPrizeTalk(){
@@ -9612,7 +9702,7 @@ function grWalletHtml(){
 /* 給料UPが当たった結果に、アップ後の合計お給料を出す（review141・本人指示） */
 function grSalaryHtml(res){
   if(!res || res.salTotal === null || res.salTotal === undefined) return '';
-  return '<div class="gDetailStat">お給料 合計 ' + fmt(res.salTotal) + '（6時間ごと）</div>';
+  return '<div class="gDetailStat">お給料 合計 ' + fmt(res.salTotal) + '（4時間ごと）</div>';
 }
 /* 先行構築モード（review144）：true の間 openGRes は中身だけ作って表示しない */
 let gResPrebuild = false;
@@ -10849,7 +10939,7 @@ function rulePanelsHtml(){
     '<h3>ログイン報酬</h3><p>ミッション画面の一番上にあります。7日サイクルで、今日の分をタップして受け取ります（自動ではもらえません）。受け取り忘れた日は、あとから受け取れません。</p>' +
     '<ul><li>1日目：ゴールド券×1</li><li>2日目：ゴールド 2,000</li><li>3日目：装飾券×1</li><li>4日目：ゴールド 3,000</li><li>5日目：かけら×1</li><li>6日目：ゴールド 5,000</li><li>7日目：プレミアム券×1</li></ul></div>';
   h += '<div class="rulePanel" data-rpanel="salary">' +
-    '<h3>お給料</h3><p>6時間ごとに30,000ゴールドが受け取れます。自動では増えないので、メイン画面の「時給」ボタン（設定の「時給」からも）で受け取ってください。</p>' +
+    '<h3>お給料</h3><p>4時間ごとに30,000ゴールドが受け取れます。自動では増えないので、メイン画面の「時給」ボタン（設定の「時給」からも）で受け取ってください。</p>' +
     '<h3>給料UP</h3><p>プレミアムガチャの「給料UP」が当たると、毎回のお給料がずっと増えます（ウルトラレア：+3,000、レジェンド：+10,000）。増えるのは合計+30,000までです。</p>' +
     '<p>上限になっているときに給料UPが当たると、代わりにゴールド150,000がもらえます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="bank">' +
@@ -11391,6 +11481,9 @@ window.PokerGame = {
   rouletteNotify: (r, d) => rouletteNotify(r, d), openRoulette: k => openRoulette(k),
   spinRoulette: () => spinRoulette(), rouletteState: () => rouletteState,
   rouletteSegs: () => ROULETTE_SEGS, roulCd: () => (M ? M.roul : null),
+  rouletteEligible: () => rouletteEligible(), bankTotal: () => bankTotal(),
+  rouletteCond: () => ({gold: (typeof S !== 'undefined' && S && typeof S.gold === 'number') ? S.gold : null, bank: bankTotal(), eligible: rouletteEligible()}),
+  roulAid: () => (M && M.roul ? (M.roul.aidGold || 0) : null),
   mpPool: () => ({ val: MP.poolVal, view: poolView(), disp: S.pool, last: M ? M.poolLast : null }),
   poolAdd: a => { mpPoolAdd(a); },
   poolTakePct: pct => new Promise(res => mpPoolTakePct(pct, res)),
@@ -11674,6 +11767,7 @@ window.__mpLoadFirebase();
   padding:10px 18px;border-radius:999px;border:1px solid rgba(255,240,210,.75);cursor:pointer;
   background:linear-gradient(180deg,#F5C542,#dfa91f)}
 .sysUsed{margin-top:7px;font-size:13.5px;color:#A9CFF5;font-weight:bold}
+.sysRouletteNote{margin-top:6px;font-size:12px;color:#8fa8c4}
 /* 復活ルーレット（review204）：カジノの世界観に合わせた金のルーレット */
 #rouletteOverlay{position:absolute;inset:0;background:rgba(10,5,2,.9);display:none;z-index:58;
   align-items:center;justify-content:center;padding:16px;box-sizing:border-box}
