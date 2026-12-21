@@ -11016,3 +11016,198 @@ window.__mpLoadFirebase();
 #photoView.open{display:flex}
 #photoViewImg{max-width:94%;max-height:92%;border-radius:8px}
 </style>
+<style>
+/* ===== review181（2026-12-21）: メイン画面上部エリアの見え方を全端末で統一 =====
+   本人の指示「ここの部分これと同じ見え方にして！全ての端末で」（基準＝本人の実機
+   スクショ切り抜き、幅402px・実効高さ715px相当）への対応。
+   対象範囲は本人が示した切り抜きの範囲：ステータスバー（所持・タイマー・時給）／
+   全チャット1行帯／勝敗ドットバー／対戦エリア（女王・王・共通カード・VS・
+   ホールカード・タイトル透かし）／BONUSバー。
+   方針（review126 の幅比方式の拡張）:
+   - review126 は対戦エリアの寸法を幅比（cqw）化したが「高さ701px以上」だけが
+     対象で、700px以下は従来ステージで大きく縮み（対戦エリア 116px→56px 等）、
+     バー類（ステータスバー等）も高さステージで寸法が変わり続けていた
+     （実測：390×844 でステータスバー 43.2px vs 基準 34.6px、
+       430×932 でタイマーバー 5px vs 基準 2px 等）。
+   - そこで高さ641px以上すべてで、上部エリアの寸法を基準状態（402×715）の
+     幅比に固定する。対戦エリアの値は review126 と同一（402px幅で従来値と一致）。
+     バー類も基準状態の実効値を cqw 化して固定する（履歴ドットは基準画像の
+     ピクセル実測で直径約10px@402 と確認し 2.4876cqw に固定）。
+   - 高さ640px以下は、統一後の上部（対戦エリアだけで従来比 +60px 前後）を
+     下部エリアで吸収するには手役パネルの役名行間を既存下限（0.60）より
+     はるかに詰める必要があり、文字が読めなくなるため、従来ステージ仕様の
+     まま残す（物理的限界。641px以上の全端末では統一が効く）。
+   - 641〜700pxでは対戦エリアが従来ステージより大きくなる分を、下部エリアの
+     行間（--zlLH）と余白・アバター等の圧縮で吸収する（review180 の手法の延長。
+     圧縮量は各高さで実測して決めた）。
+   ※このブロックはファイル末尾に置き、ステージ群（@media／@container 複製）より
+     後に来ることで同特異度の競合に勝つ。@media 版と @container 版は同内容で、
+     @container 対応ブラウザでは #app の実高さで判定される（従来方式と同じ） */
+@media (min-width:320px) and (min-height:641px){
+  :root{
+    --charH:14.1791cqw; --charImgH:24.8756cqw; --charImgDY:-5.9701cqw;
+    --boardTop:4.2289cqw; --boardW:10.9453cqw; --boardH:10.4478cqw;
+    --holeW:9.9502cqw; --holeH:10.6965cqw;
+    --charSub:29.6010cqw; --charCap:23.8806cqw;
+    --charImgHQ:min(var(--charCap), (50cqw - var(--charSub)) * 1.145);
+    --charImgHK:min(var(--charCap), (50cqw - var(--charSub)) * 1.045);
+    --titleFs:4.4776cqw; --titleBtm:4.4776cqw;
+    --handNameH:max(16px, 3.9801cqw);
+    --titleSide:calc(25% - 5.9701cqw + var(--holeW));
+    --titleFsF:calc((50cqw + 10.4478cqw - 2*var(--holeW))/10);
+  }
+  #fxDemo{--charImgHQ:min(var(--charCap), (50cqw - var(--charSub) - 1.9900cqw) * 1.145);--charImgHK:min(var(--charCap), (50cqw - var(--charSub) - 1.9900cqw) * 1.045)}
+  #vsBox{width:26.8657cqw}
+  #vsText{font-size:3.9801cqw}
+  #battleSides{gap:0.9950cqw}
+  #boardRow{gap:0.9950cqw}
+  #boardRow .face.front{font-size:4.2289cqw}
+  #boardRow .face.front .suit{font-size:4.4776cqw}
+  .side .holes{gap:0.9950cqw}
+  .side.queen .holes{transform:translateX(-1.9900cqw)}
+  .side.king .holes{transform:translateX(1.9900cqw)}
+  .side.queen img.char{transform:translate(-1.2438cqw,var(--charImgDY,0px))}
+  .side.king img.char{transform:translate(1.2438cqw,var(--charImgDY,0px))}
+  /* バー類も基準状態（402×715）の実効値を幅比で固定する */
+  #goldDisp{font-size:4.4776cqw}
+  #goldPay{font-size:4.4776cqw}
+  #timerText{font-size:3.9801cqw}
+  #salaryBtn{font-size:3.9801cqw;padding:1.4925cqw 2.7363cqw;line-height:1.1}
+  #statusbar{padding:0 1.9900cqw}
+  #statusbar .row1{line-height:1.2}
+  #timerWrap{margin-top:0}
+  #timerBarOuter{height:0.4975cqw;border:none}
+  #gchatTicker{margin-top:0.7463cqw;padding:0.7463cqw 2.4876cqw;gap:1.4925cqw}
+  #gchatTickerText{font-size:2.9851cqw}
+  .gcTickIco{font-size:2.9851cqw}
+  .gcTickGo{font-size:3.4826cqw}
+  #histBar{margin-top:0.2488cqw;padding:0.2488cqw 0.9950cqw 0.2488cqw 2.2388cqw;gap:1.2438cqw}
+  #histDots{gap:0.9950cqw}
+  #histDots .hbDot{width:2.4876cqw;height:2.4876cqw}
+  #histGo{font-size:3.9801cqw;padding:0 0.7463cqw}
+  #bonusBar{margin-top:0;padding:0 2.2388cqw}
+  #bonusBar .bname{font-size:3.9801cqw}
+  #poolDisp{font-size:3.9801cqw}
+}
+@container (min-width:320px) and (min-height:641px){
+  #app>*{
+    --charH:14.1791cqw; --charImgH:24.8756cqw; --charImgDY:-5.9701cqw;
+    --boardTop:4.2289cqw; --boardW:10.9453cqw; --boardH:10.4478cqw;
+    --holeW:9.9502cqw; --holeH:10.6965cqw;
+    --charSub:29.6010cqw; --charCap:23.8806cqw;
+    --charImgHQ:min(var(--charCap), (50cqw - var(--charSub)) * 1.145);
+    --charImgHK:min(var(--charCap), (50cqw - var(--charSub)) * 1.045);
+    --titleFs:4.4776cqw; --titleBtm:4.4776cqw;
+    --handNameH:max(16px, 3.9801cqw);
+    --titleSide:calc(25% - 5.9701cqw + var(--holeW));
+    --titleFsF:calc((50cqw + 10.4478cqw - 2*var(--holeW))/10);
+  }
+  #fxDemo{--charImgHQ:min(var(--charCap), (50cqw - var(--charSub) - 1.9900cqw) * 1.145);--charImgHK:min(var(--charCap), (50cqw - var(--charSub) - 1.9900cqw) * 1.045)}
+  #vsBox{width:26.8657cqw}
+  #vsText{font-size:3.9801cqw}
+  #battleSides{gap:0.9950cqw}
+  #boardRow{gap:0.9950cqw}
+  #boardRow .face.front{font-size:4.2289cqw}
+  #boardRow .face.front .suit{font-size:4.4776cqw}
+  .side .holes{gap:0.9950cqw}
+  .side.queen .holes{transform:translateX(-1.9900cqw)}
+  .side.king .holes{transform:translateX(1.9900cqw)}
+  .side.queen img.char{transform:translate(-1.2438cqw,var(--charImgDY,0px))}
+  .side.king img.char{transform:translate(1.2438cqw,var(--charImgDY,0px))}
+  #goldDisp{font-size:4.4776cqw}
+  #goldPay{font-size:4.4776cqw}
+  #timerText{font-size:3.9801cqw}
+  #salaryBtn{font-size:3.9801cqw;padding:1.4925cqw 2.7363cqw;line-height:1.1}
+  #statusbar{padding:0 1.9900cqw}
+  #statusbar .row1{line-height:1.2}
+  #timerWrap{margin-top:0}
+  #timerBarOuter{height:0.4975cqw;border:none}
+  #gchatTicker{margin-top:0.7463cqw;padding:0.7463cqw 2.4876cqw;gap:1.4925cqw}
+  #gchatTickerText{font-size:2.9851cqw}
+  .gcTickIco{font-size:2.9851cqw}
+  .gcTickGo{font-size:3.4826cqw}
+  #histBar{margin-top:0.2488cqw;padding:0.2488cqw 0.9950cqw 0.2488cqw 2.2388cqw;gap:1.2438cqw}
+  #histDots{gap:0.9950cqw}
+  #histDots .hbDot{width:2.4876cqw;height:2.4876cqw}
+  #histGo{font-size:3.9801cqw;padding:0 0.7463cqw}
+  #bonusBar{margin-top:0;padding:0 2.2388cqw}
+  #bonusBar .bname{font-size:3.9801cqw}
+  #poolDisp{font-size:3.9801cqw}
+}
+/* --- 641〜700px: 従来ステージ4（〜700px）の構造上書きを打ち消し、
+   対戦エリアを通常フロー配置（701px以上の形）に戻す --- */
+@media (min-width:320px) and (min-height:641px) and (max-height:700px){
+  .side .holes{position:static;left:auto;right:auto;top:auto;z-index:auto}
+  .side.queen .holes{justify-content:center;padding-left:0}
+  .side.king .holes{justify-content:center;padding-right:0}
+  #vsText{position:static;transform:none;background:none;border:none;border-radius:0;padding:0;line-height:1.15}
+  #phaseMsg{min-height:22px;letter-spacing:-.04em;padding:1px 2px}
+  #resultLine{margin-top:4px;padding:1px 2px;min-height:22px;line-height:1.2}
+  #resultLine:empty{display:block;visibility:hidden}
+  .side .holes .face.front{font-size:var(--fs-md);line-height:1.1}
+  .side .holes .face.front .suit{font-size:19px;line-height:1.1}
+}
+@container (min-width:320px) and (min-height:641px) and (max-height:700px){
+  .side .holes{position:static;left:auto;right:auto;top:auto;z-index:auto}
+  .side.queen .holes{justify-content:center;padding-left:0}
+  .side.king .holes{justify-content:center;padding-right:0}
+  #vsText{position:static;transform:none;background:none;border:none;border-radius:0;padding:0;line-height:1.15}
+  #phaseMsg{min-height:22px;letter-spacing:-.04em;padding:1px 2px}
+  #resultLine{margin-top:4px;padding:1px 2px;min-height:22px;line-height:1.2}
+  #resultLine:empty{display:block;visibility:hidden}
+  .side .holes .face.front{font-size:var(--fs-md);line-height:1.1}
+  .side .holes .face.front .suit{font-size:19px;line-height:1.1}
+}
+/* --- 673〜700px: 上部が大きくなる分の吸収（下部の行間・余白のみ。
+   役名の行間は読みやすさを優先し、余白・アバター等の圧縮を厚くして
+   --zlLH の下げ幅を最小にした） --- */
+@media (min-width:320px) and (min-height:673px) and (max-height:700px){
+  :root{--zlLH:.82;--dotS:7.5px;--winFont:17px}
+  #topmenu{padding:1px 6px}
+  #topmenu button{padding:2px 1px}
+  #tabbar button{padding:3px 0 2px}
+  .chip{padding:1px 0}
+  #chipBar{margin-top:2px}
+  #playersRow{margin-top:5px;padding-bottom:2px}
+  .pava{width:34px;height:34px}
+  .pava .face0{width:34px;height:34px;font-size:15px}
+  .zcol.hand{padding:1px 3px 1px}
+}
+@container (min-width:320px) and (min-height:673px) and (max-height:700px){
+  #app>*{--zlLH:.82;--dotS:7.5px;--winFont:17px}
+  #topmenu{padding:1px 6px}
+  #topmenu button{padding:2px 1px}
+  #tabbar button{padding:3px 0 2px}
+  .chip{padding:1px 0}
+  #chipBar{margin-top:2px}
+  #playersRow{margin-top:5px;padding-bottom:2px}
+  .pava{width:34px;height:34px}
+  .pava .face0{width:34px;height:34px;font-size:15px}
+  .zcol.hand{padding:1px 3px 1px}
+}
+/* --- 641〜672px: 同上（より強い吸収。--zlLH は既存下限の 0.60 台に収めた） --- */
+@media (min-width:320px) and (min-height:641px) and (max-height:672px){
+  :root{--zlLH:.65;--dotS:7.5px;--winFont:17px}
+  #topmenu{padding:1px 6px}
+  #topmenu button{padding:2px 1px}
+  #tabbar button{padding:3px 0 2px}
+  .chip{padding:1px 0}
+  #chipBar{margin-top:2px}
+  #playersRow{margin-top:5px;padding-bottom:2px}
+  .pava{width:34px;height:34px}
+  .pava .face0{width:34px;height:34px;font-size:15px}
+  .zcol.hand{padding:1px 3px 1px}
+}
+@container (min-width:320px) and (min-height:641px) and (max-height:672px){
+  #app>*{--zlLH:.65;--dotS:7.5px;--winFont:17px}
+  #topmenu{padding:1px 6px}
+  #topmenu button{padding:2px 1px}
+  #tabbar button{padding:3px 0 2px}
+  .chip{padding:1px 0}
+  #chipBar{margin-top:2px}
+  #playersRow{margin-top:5px;padding-bottom:2px}
+  .pava{width:34px;height:34px}
+  .pava .face0{width:34px;height:34px;font-size:15px}
+  .zcol.hand{padding:1px 3px 1px}
+}
+</style>
