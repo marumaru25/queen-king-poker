@@ -965,6 +965,7 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
   border:1px solid rgba(255,255,255,.4);background:linear-gradient(180deg,#7a4a21,#5d3413);color:#FFF0D2;box-shadow:var(--sh-soft)}
 .shopBuyBtn:active{transform:scale(.96)}
 .shopBuyBtn:disabled{opacity:.45;box-shadow:none;cursor:default}
+.shopItem .shopBulkBtn{display:block;margin:8px auto 0;background:linear-gradient(180deg,#c99b3f,#96690f);border-color:rgba(255,240,200,.65);color:#FFF6DE}
 .shopConfirm{text-align:center}
 .shopConfirm .scPrice{font-size:var(--fs-lg);font-weight:bold;color:#FFD968;margin-top:8px}
 .shopConfirm .scAfter{margin-top:6px}
@@ -10015,7 +10016,9 @@ function renderSettings(){
    装飾そのものとの交換（旧・レア度別価格）と、かけら→装飾券の交換は review97 で廃止した
    （装飾はガチャだけから出る）。残るのはゴールド福袋と、この券交換のみ。
    review156で置き場所はガチャタブの小ボタンから開くポップアップ（#excOverlay）へ移転。
-   内部の id・CSSクラス（shop*）は互換のため旧名を流用している。 */
+   内部の id・CSSクラス（shop*）は互換のため旧名を流用している。
+   review199で「全部交換（交換できる最大枚数まで一括）」を追加。レートは無変更、
+   1回ずつの交換も従来どおり残してある。 */
 const SHARD_TICKET_COSTS = {gold: 3, prem: 10};
 function renderExchange(){
   renderFukubukuro();
@@ -10041,6 +10044,13 @@ function renderExchange(){
       bb.type = 'button'; bb.className = 'shopBuyBtn'; bb.textContent = '交換する';
       bb.onclick = () => excAskTicket(kind);
       div.appendChild(bb);
+      const maxN = Math.floor(S.shards / cost);
+      if(maxN >= 2){
+        const ab = document.createElement('button');
+        ab.type = 'button'; ab.className = 'shopBuyBtn shopBulkBtn'; ab.textContent = '全部交換（' + maxN + '枚分）';
+        ab.onclick = () => excAskTicketAll(kind);
+        div.appendChild(ab);
+      }
     }
     grid.appendChild(div);
   });
@@ -10067,6 +10077,35 @@ function excExchangeTicket(kind){
   S.tickets[kind]++;
   save(); renderTickets(); closeModal(); renderExchange();
   toast(TICKET_INFO[kind].name + 'と交換しました');
+}
+/* 一括交換（review199）：所持かけらで買える最大枚数までまとめて交換する。
+   使うかけら数・もらえる枚数・残りかけらを確認ダイアログで見せてから実行する。
+   実行時にも最大枚数を再計算するので、端数（余り）だけが手元に残る */
+function excAskTicketAll(kind){
+  const cost = SHARD_TICKET_COSTS[kind]; if(!cost) return;
+  const n = Math.floor(S.shards / cost);
+  if(n < 1){ toast('かけら不足'); return; }
+  const info = TICKET_INFO[kind];
+  const use = n * cost;
+  const html = '<div class="shopConfirm"><h2>交換の確認</h2>' +
+    '<div style="margin-top:10px"><img src="' + IMG[info.img] + '" alt=""></div>' +
+    '<div style="margin-top:8px">' + info.name + ' ×' + n + ' 枚</div>' +
+    '<div class="scPrice"><img class="shardIco" src="' + IMG.shard + '" alt=""> ' + use + ' 個</div>' +
+    '<div class="scAfter">交換後の残りかけら ' + (S.shards - use) + ' 個</div>' +
+    '<div class="scBtns"><button class="claimBtn" id="excYesAll" type="button">全部交換する</button>' +
+    '<button class="claimBtn" id="excNoAll" type="button">やめる</button></div></div>';
+  openModal(html);
+  $('excYesAll').onclick = () => excExchangeTicketAll(kind);
+  $('excNoAll').onclick = () => closeModal();
+}
+function excExchangeTicketAll(kind){
+  const cost = SHARD_TICKET_COSTS[kind]; if(!cost) return;
+  const n = Math.floor(S.shards / cost);
+  if(n < 1){ toast('かけら不足'); closeModal(); renderExchange(); return; }
+  S.shards -= n * cost;
+  S.tickets[kind] += n;
+  save(); renderTickets(); closeModal(); renderExchange();
+  toast(TICKET_INFO[kind].name + ' ×' + n + ' 枚と交換しました');
 }
 /* ================= ゴールド福袋（review96・運試し） =================
    ゴールドでしか買えないアイテム。中身はゴールドのみ（装飾・券・かけらは入れない）。
