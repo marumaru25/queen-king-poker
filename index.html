@@ -9437,9 +9437,12 @@ function renderLoginBoard(){
 }
 
 /* ================= 隠しコード報酬（2026-12-17 本人指示） =================
-   設定の「コード入力」で4文字のコードを入れるとゴールドがもらえる隠し報酬。
-   コード表はここだけ編集すれば追加・変更できる（コード -> true）。
-   付与額は固定ではなく、受け取り時に CODE_REWARD_AMOUNTS からランダムで決まる。
+   設定の「コード入力」でコードを入れるとゴールドがもらえる隠し報酬。
+   コード表はここだけ編集すれば追加・変更できる。
+   英字4文字コード（値が true）は付与額が固定ではなく、受け取り時に
+   CODE_REWARD_AMOUNTS からランダムで決まる。
+   数字8桁コード（review192・本人指示で10個追加）は、値が付与額そのもの（30,000固定）。
+   コードは文字列として照合するので、先頭が0のコード（07039491など）もそのまま通る。
    照合は大文字にそろえて行う（小文字で打っても通る）。
    使ったコードは S.usedCodes に記録され、同じコードは1回だけ使える */
 const SECRET_CODES = {
@@ -9452,7 +9455,17 @@ const SECRET_CODES = {
   'NPFL': true,
   'KBVZ': true,
   'DTYB': true,
-  'UNYW': true
+  'UNYW': true,
+  '07039491': 30000,
+  '09389828': 30000,
+  '11331827': 30000,
+  '47411222': 30000,
+  '57362792': 30000,
+  '74179008': 30000,
+  '76114565': 30000,
+  '76267632': 30000,
+  '78021347': 30000,
+  '11319687': 30000
 };
 const CODE_REWARD_AMOUNTS = [10000, 20000, 30000];
 /* 特別コード（review69・本人仕様）：日本語フレーズそのものがコード。
@@ -9480,10 +9493,13 @@ function redeemCode(){
   if(jp === RESCUE_CODE){ redeemRescueCode(show, inp); return; }
   if(jp === RESCUE2_CODE){ redeemRescue2Code(show, inp); return; }
   const code = (inp.value || '').trim().toUpperCase();
-  if(!/^[A-Z0-9]{4}$/.test(code)){ show('4文字のコードを入力してください', '#ff9d9d'); return; }
+  if(!/^([A-Z0-9]{4}|[0-9]{8})$/.test(code)){ show('4文字か8桁の数字で入力してください', '#ff9d9d'); return; }
   if(S.usedCodes.includes(code)){ show('使用済みです', '#ff9d9d'); return; }
   if(!(code in SECRET_CODES)){ show('コードが違います', '#ff9d9d'); return; }
-  const amt = CODE_REWARD_AMOUNTS[Math.floor(Math.random() * CODE_REWARD_AMOUNTS.length)];
+  /* 数字8桁コードは表の値が付与額（30,000固定）。英字コードは従来どおりランダム */
+  const amt = (typeof SECRET_CODES[code] === 'number')
+    ? SECRET_CODES[code]
+    : CODE_REWARD_AMOUNTS[Math.floor(Math.random() * CODE_REWARD_AMOUNTS.length)];
   S.gold += amt;
   S.usedCodes.push(code);
   inp.value = '';
@@ -10177,7 +10193,7 @@ function rulePanelsHtml(){
     '<p>名前をタップすると、その人のプロフィールが見られます。本日のTOP3は、毎日24時にBONUSの山分けと券がもらえます（くわしくはBONUSのタブへ）。</p></div>';
   h += '<div class="rulePanel" data-rpanel="code">' +
     '<h3>コード入力</h3><p>設定の「コード入力」からコードを入れると、ゴールドなどがもらえることがあります。</p>' +
-    '<p>隠しコードは全部で10個あります。それぞれ、1人1回だけ使えます。</p>' +
+    '<p>隠しコードは全部で20個あります。それぞれ、1人1回だけ使えます。</p>' +
     '<p>ゴールドが50未満になって困ったとき用の、特別な合言葉もあります（1日10回まで）。</p></div>';
   return h;
 }
