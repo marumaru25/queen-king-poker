@@ -2611,7 +2611,7 @@ body.mpLive #mpClockVeil{display:none}
       <div id="chatHead">
         <button id="chatBack" type="button">‹ 戻る</button>
         <div id="chatHeadMain">
-          <div id="chatPeerAva"></div>
+          <div id="chatPeerAva" onclick="openProfileByCid(chatOpenCid)" style="cursor:pointer"></div>
           <div id="chatPeerMain"><div id="chatPeerName"></div><div id="chatPeerSub"></div></div>
         </div>
       </div>
@@ -4522,6 +4522,9 @@ function mpGiftCap(){ return Math.min(S.gold, mpGiftable()); }
 /* 送る（確認画面の「渡す」から呼ばれる）。残高はここでも再検証する */
 function mpGiftDoSend(){
   const t = giftTarget; if(!t) return;
+  /* 譲渡はフレンドのみ（review186 本人指示）。送信直前でも再確認する
+     （モーダルを開いた後にフレンドでなくなった相手には送らない） */
+  if(!mpIsFriend(t.cid)){ toast('ゴールドを渡せるのはフレンドだけです'); return; }
   const amount = Math.floor(giftAmount) || 0;
   if(amount < 1){ toast('金額を入力してください'); return; }
   if(amount > S.gold){ toast('所持ゴールドが足りません'); giftShowStep(1); return; }
@@ -4586,6 +4589,8 @@ function mpGiftProcess(){
 /* 譲渡モーダル：金額入力（チップ＋自由入力）→ 確認画面 → 送信 */
 function openGiftModal(cid){
   if(!cid || cid === MP.clientId) return;
+  /* 譲渡はフレンドのみ（review186 本人指示）。どの入口からでも、フレンドでない相手には開かない */
+  if(!mpIsFriend(cid)){ toast('ゴールドを渡せるのはフレンドだけです'); return; }
   giftTarget = {cid: cid, name: mpGiftNameOf(cid)};
   giftAmount = 0;
   rankModalKind = null; // ランキングモーダルの自動更新に上書きされないように
@@ -4955,6 +4960,15 @@ function friendProfileWho(info){
   if(MP.rankings && MP.rankings[info.cid]) return 'rk:' + info.cid;
   return null;
 }
+/* チャットの相手アイコンからプロフィールを開く（review186 本人指示：
+   全チャット・個人チャットでもアイコンタップでプロフィールを見れるように）。
+   対象の解決はフレンド一覧・ランキングと同じ（friendPlayerInfo + friendProfileWho）。
+   自分は対象外。表示データが引けない相手は何もしない */
+function openProfileByCid(cid){
+  if(!cid || cid === MP.clientId) return;
+  const who = friendProfileWho(friendPlayerInfo(cid));
+  if(who) showPlayerProfile(who);
+}
 function friendRowHtml(info, btnsHtml, lastLine){
   const face = '<div class="face0" style="width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;color:#fff;flex:none;' +
     (info.photo ? 'background-image:url(' + info.photo + ');background-size:cover;background-position:center' : 'background:' + info.color) + '">' + (info.photo ? '' : mpEsc((info.name || 'あ')[0])) + '</div>';
@@ -5306,6 +5320,10 @@ function renderChatMsgs(stick){
   const box = $('chatMsgs'); if(!box || !chatOpenCid) return;
   const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 140;
   const items = chatItemsFor(chatOpenCid);
+  /* 相手のアイコン（review186）：全チャットと同じ見た目で、タップでプロフィールが開く */
+  const pInfo = friendPlayerInfo(chatOpenCid);
+  const peerAva = '<div class="gAva tap" onclick="openProfileByCid(\'' + chatOpenCid + '\')" style="background:' + (pInfo.photo ? 'transparent' : pInfo.color) + '">' +
+    (pInfo.photo ? '<img src="' + pInfo.photo + '" alt="">' : mpEsc((pInfo.name || 'あ')[0])) + '</div>';
   let h = '', lastDay = '';
   if(!items.length) h = '<div class="chatEmpty">まだメッセージがありません。<br>最初のメッセージを送ってみよう</div>';
   items.forEach(it => {
@@ -5321,7 +5339,7 @@ function renderChatMsgs(stick){
       const rd = (it.ts && peerRead >= it.ts) ? '<span class="chatRead">既読</span>' : '';
       h += '<div class="chatRow me"><div class="chatSide">' + rd + '<div class="chatTime">' + chatTimeLabel(it.ts) + '</div></div><div class="chatBubble me' + ((it.img || it.stamp) ? ' media' : '') + '">' + chatMsgBody(it) + '</div></div>';
     } else {
-      h += '<div class="chatRow them"><div class="chatBubble them' + ((it.img || it.stamp) ? ' media' : '') + '">' + chatMsgBody(it) + '</div><div class="chatTime">' + chatTimeLabel(it.ts) + '</div></div>';
+      h += '<div class="chatRow them">' + peerAva + '<div class="chatBubble them' + ((it.img || it.stamp) ? ' media' : '') + '">' + chatMsgBody(it) + '</div><div class="chatTime">' + chatTimeLabel(it.ts) + '</div></div>';
     }
   });
   box.innerHTML = h;
@@ -5621,7 +5639,7 @@ function renderGchatMsgs(stick){
       h += '<div class="chatRow me"><div class="chatTime">' + chatTimeLabel(m.ts || 0) + '</div><div class="chatBubble me' + media + '">' + body + '</div></div>';
     } else {
       const info = friendPlayerInfo(m.from);
-      const ava = '<div class="gAva" style="background:' + (info.photo ? 'transparent' : info.color) + '">' +
+      const ava = '<div class="gAva tap" onclick="openProfileByCid(\'' + m.from + '\')" style="background:' + (info.photo ? 'transparent' : info.color) + '">' +
         (info.photo ? '<img src="' + info.photo + '" alt="">' : mpEsc((m.name || info.name || 'あ')[0])) + '</div>';
       h += '<div class="chatRow them">' + ava + '<div class="gMain"><div class="gName">' +
         ncSpan(m.ncolor || info.ncolor, mpEsc(m.name || info.name)) + '</div>' +
@@ -6277,7 +6295,7 @@ function toggleChatMenu(kind, force){
   if(!show){ el.style.display = 'none'; return; }
   toggleStampPanel(kind, false);
   let items = '<button type="button" class="cmItem" onclick="toggleChatMenu(\'' + kind + '\',false);pickChatPhoto(\'' + kind + '\')"><span class="cmIco">🖼</span><span>写真</span></button>';
-  if(kind === 'friend')
+  if(kind === 'friend' && mpIsFriend(chatOpenCid))
     items += '<button type="button" class="cmItem" onclick="toggleChatMenu(\'friend\',false);openGiftModal(chatOpenCid)"><span class="cmIco">💰</span><span>譲渡</span></button>';
   if(kind === 'group')
     items += '<button type="button" class="cmItem" onclick="toggleChatMenu(\'group\',false);openGroupGift()"><span class="cmIco">💰</span><span>全員に譲渡</span></button>';
@@ -6286,7 +6304,9 @@ function toggleChatMenu(kind, force){
   el.style.display = '';
 }
 /* ---------- グループ一括譲渡（review158） ----------
-   自分以外の全員に同じ額ずつ。合計が譲渡可能額（ベットで増えた分）の範囲内 */
+   自分以外の全員に同じ額ずつ。合計が譲渡可能額（ベットで増えた分）の範囲内。
+   review186 本人指示：譲渡はフレンドのみ。宛先はフレンドのメンバーだけにし、
+   フレンドでないメンバーには送らず、そのことが分かる表示を出す */
 let grpGiftAmount = 0;
 function openGroupGift(){
   if(!grpOpenGid) return;
@@ -6295,18 +6315,24 @@ function openGroupGift(){
 }
 function renderGroupGift(){
   const gid = grpOpenGid; if(!gid) return;
-  const others = grpMembers(gid).filter(cid => cid !== MP.clientId);
+  const others = grpMembers(gid).filter(cid => cid !== MP.clientId && mpIsFriend(cid));
+  const nonFriends = grpMembers(gid).filter(cid => cid !== MP.clientId && !mpIsFriend(cid));
   const total = grpGiftAmount * others.length;
   const cap = (typeof mpGiftCap === 'function') ? mpGiftCap() : 0;
   const chips = [100, 500, 1000, 5000, 10000].map(v =>
     '<button type="button" class="giftChip' + (grpGiftAmount === v ? ' on' : '') + '" onclick="grpGiftSet(' + v + ')">' + fmt(v) + '</button>').join('');
+  const nfNote = nonFriends.length
+    ? '<p><span class="frNote">フレンドでない ' + nonFriends.length + ' 人（' +
+      nonFriends.map(cid => mpEsc((groupInfo(gid).members || {})[cid] || friendPlayerInfo(cid).name)).join('、') +
+      '）には渡せません（譲渡はフレンドだけです）</span></p>' : '';
   const h = '<div id="grpGiftRoot"><h2>全員に譲渡</h2>' +
-    '<p><span class="frNote">自分以外の ' + others.length + ' 人に、同じ額ずつ渡します</span></p>' +
+    '<p><span class="frNote">フレンドの ' + others.length + ' 人に、同じ額ずつ渡します</span></p>' + nfNote +
+    (others.length ? '' : '<p>渡せるフレンドがいません</p>') +
     '<div class="giftChips">' + chips + '</div>' +
     '<div class="frSearchRow"><input type="number" id="grpGiftInput" inputmode="numeric" placeholder="金額を入力" value="' + (grpGiftAmount || '') + '" oninput="grpGiftSet(this.value)"></div>' +
     '<p style="margin-top:10px">1人あたり <b>' + fmt(grpGiftAmount) + '</b> × ' + others.length + '人 ＝ 合計 <b>' + fmt(total) + '</b> ゴールド<br>' +
     '<span class="frNote">渡せるのは ' + fmt(cap) + ' まで（ベットで勝って増えた分だけ）</span></p>' +
-    '<p style="margin-top:12px"><button type="button" class="claimBtn" ' + ((grpGiftAmount >= 1 && total <= cap && total <= S.gold) ? '' : 'disabled style="opacity:.45"') +
+    '<p style="margin-top:12px"><button type="button" class="claimBtn" ' + ((others.length > 0 && grpGiftAmount >= 1 && total <= cap && total <= S.gold) ? '' : 'disabled style="opacity:.45"') +
     ' onclick="groupGiftConfirm()">確認する</button></p></div>';
   openModal(h);
 }
@@ -6318,7 +6344,8 @@ function grpGiftSet(v){
 }
 function groupGiftConfirm(){
   const gid = grpOpenGid; if(!gid) return;
-  const others = grpMembers(gid).filter(cid => cid !== MP.clientId);
+  const others = grpMembers(gid).filter(cid => cid !== MP.clientId && mpIsFriend(cid));
+  if(!others.length){ toast('渡せるフレンドがいません'); return; }
   const total = grpGiftAmount * others.length;
   if(grpGiftAmount < 1){ toast('金額を入力してください'); return; }
   if(total > mpGiftCap() || total > S.gold){ toast('渡せるのは ' + fmt(mpGiftCap()) + ' までです'); return; }
@@ -6327,7 +6354,9 @@ function groupGiftConfirm(){
 function groupGiftSend(){
   const gid = grpOpenGid; if(!gid) return;
   const g = groupInfo(gid);
-  const others = grpMembers(gid).filter(cid => cid !== MP.clientId);
+  /* 送信直前にもフレンドだけに絞る（review186：開いた後にフレンドでなくなった相手へは送らない） */
+  const others = grpMembers(gid).filter(cid => cid !== MP.clientId && mpIsFriend(cid));
+  if(!others.length){ toast('渡せるフレンドがいません'); return; }
   const amount = grpGiftAmount;
   const total = amount * others.length;
   if(amount < 1 || total > mpGiftCap() || total > S.gold){ toast('渡せる額を超えています'); return; }
@@ -7846,10 +7875,10 @@ function showPlayerProfile(who){
     ((typeof who === 'string' && who.indexOf('net:') === 0 && (MP.others[who.slice(4)] || {}).pid)
       ? '<div class="profStat"><span class="psLabel">プレイヤーID</span><span class="psVal">' + MP.others[who.slice(4)].pid + '</span></div>' : '');
   /* 譲渡・フレンド操作ボタンは統計より上（名前の直下）に出す（review143 追加指示）。
-     見た目・動作・表示条件は従来どおり（自分には出ない） */
+     譲渡ボタンはフレンドにだけ出す（review186 本人指示：譲渡はフレンドのみ） */
   const html = '<h2>プロフィール</h2><div class="framePrev"><div class="fpAva">' + ava + '</div>' + titleHtml + nameHtml +
     (targetCid
-      ? '<button class="claimBtn" style="width:100%;margin-top:12px" onclick="openGiftModal(\'' + targetCid + '\')">ゴールドを渡す</button>' + friendButtonsHtml(targetCid, who) : '') +
+      ? (mpIsFriend(targetCid) ? '<button class="claimBtn" style="width:100%;margin-top:12px" onclick="openGiftModal(\'' + targetCid + '\')">ゴールドを渡す</button>' : '') + friendButtonsHtml(targetCid, who) : '') +
     '<div class="profStats">' + statsRows + '</div>' +
     ((who === 'me' && M && M.pid) ? '<div class="profMyPid">あなたのID：' + M.pid + '</div>' : '') +
     '</div>';
@@ -10005,9 +10034,9 @@ function rulePanelsHtml(){
     '<p>全チャットの中の「かけている人」ボタンで、今ベットしている人の一覧も見られます。</p>' +
     '<h3>公式チャット</h3><p>運営からのお知らせ専用です。トーク一覧の一番上にあって、読むだけです（送れるのは運営だけ）。新しいお知らせがあると、バッジで分かります。</p></div>';
   h += '<div class="rulePanel" data-rpanel="gift">' +
-    '<h3>ゴールドを渡す</h3><p>相手のプロフィール、ランキングの「渡す」、チャットの中から渡せます。相手がオフラインでも大丈夫で、次に開いたときに受け取れます。渡したあとの取り消しはできません。</p>' +
+    '<h3>ゴールドを渡す</h3><p>渡せるのはフレンドだけです。相手のプロフィール、ランキングの「渡す」、チャットの中から渡せます。相手がオフラインでも大丈夫で、次に開いたときに受け取れます。渡したあとの取り消しはできません。</p>' +
     '<h3>渡せるのは「勝って増えた分」だけ</h3><p>渡せる上限は「今までベットで勝った分 − 負けた分 − 今まで渡した分」までです。お給料・報酬・コード・福袋でもらった分や、人からもらった分は渡せません（又渡しはできません）。</p>' +
-    '<h3>グループで渡す</h3><p>グループチャットでは、自分以外の全員に同じ額をまとめて渡せます（人数分のゴールドが必要です）。</p>' +
+    '<h3>グループで渡す</h3><p>グループチャットでは、フレンドのメンバーに同じ額をまとめて渡せます（人数分のゴールドが必要です）。フレンドでないメンバーには渡せません。</p>' +
     '<p>渡した・もらった記録は、設定の「譲渡の履歴」と、その相手とのチャットに残ります。</p></div>';
   h += '<div class="rulePanel" data-rpanel="request">' +
     '<h3>要望BOX</h3><p>設定の「要望BOX」から、運営への要望を送れます。写真もつけられます。送ったあとも、編集したり消したりできます。運営から返信が届くこともあり、返事を書いてやり取りできます。</p>' +
@@ -10198,8 +10227,9 @@ function rankRows(rows, allRows, kind){
   let html = '<table class="rank"><tr><th>順位</th><th>名前</th><th style="text-align:right">純利益</th>' + (showShare ? '<th style="text-align:right">山分け%</th>' : '') + '<th></th></tr>';
   rows.forEach((r, i) => {
     const share = showShare ? (shareMap[r.cid] || '—') : '';
-    /* 譲渡（review120）：自分の行以外に「渡す」ボタンを出し、その行の本人へ渡せるようにする */
-    const giftCell = r.me ? '<td></td>' : '<td><button type="button" class="giftRowBtn" onclick="openGiftModal(\'' + r.cid + '\')">渡す</button></td>';
+    /* 譲渡（review120）：自分の行以外に「渡す」ボタンを出し、その行の本人へ渡せるようにする。
+       review186 本人指示：譲渡はフレンドのみ。フレンドでない行にはボタンを出さない */
+    const giftCell = (r.me || !mpIsFriend(r.cid)) ? '<td></td>' : '<td><button type="button" class="giftRowBtn" onclick="openGiftModal(\'' + r.cid + '\')">渡す</button></td>';
     if(r.outOfRange) html += '<tr class="rkSep"><td colspan="' + (showShare ? 5 : 4) + '">・・・</td></tr>';
     html += '<tr' + (r.me ? ' style="color:#FFD968;font-weight:bold"' : '') + '><td>' + (r.rank || (i+1)) + '位</td><td><span class="rkNameCell rkTap" onclick="openRankProfile(\'' + r.cid + '\',' + (r.me ? 1 : 0) + ')">' + rankAvaHTML(r) + '<span>' + ncSpan(r.ncolor, mpEsc(r.name)) + '</span></span></td><td class="num">' + fmt(r.profit) + '</td>' + (showShare ? '<td class="num">' + share + '</td>' : '') + giftCell + '</tr>';
   });
@@ -10785,6 +10815,7 @@ window.__mpLoadFirebase();
 .gAva{width:34px;height:34px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;
   font-weight:bold;color:#fff;font-size:14px;overflow:hidden}
 .gAva img{width:100%;height:100%;object-fit:cover}
+.gAva.tap{cursor:pointer}
 .gMain{display:flex;flex-direction:column;gap:2px;min-width:0;align-items:flex-start}
 .gName{font-size:12px;color:#c8ab72;font-weight:bold}
 /* 公式チャットの投稿 */
