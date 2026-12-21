@@ -3428,7 +3428,8 @@ function defaultState(){
     results: [],             // 'Q'|'K'|'T'
     totalProfit: 0,
     /* プロフィール統計（review66）：最高所持ゴールド／1回での最高獲得ゴールド／
-       増えた分だけの累計（下部プレイヤー行の自分の数字用。ボットの gainTotal と同じ数え方）。
+       増えた分だけの累計（ボットの gainTotal と同じ数え方。下部プレイヤー行の数字は
+       review191 で本日の純利益に変更済みで、この累計は行の表示には使わない）。
        最高所持の初期値は導入時点の所持ゴールド（新規は開始額 5,000） */
     stats: {maxGold: 5000, maxWin: 0, gainTotal: 0, rounds: 0, hitRounds: 0, totalBet: 0, zoneHits: {}, curStreak: 0, maxStreak: 0, winGold: 0, loseGold: 0, giftOut: 0, giftIn: 0},
     bots: BOT_DEFS.map(b => ({gold: 50000, totalProfit: 0, gainTotal: 0, maxGold: 50000, maxWin: 0, pstats: emptyPStats()})),
@@ -7469,8 +7470,8 @@ function showdown(){
   S.totalProfit += myNet;
   mpRankAddNet(myNet);
   /* プロフィール統計（review66）：1回の最高払戻（この局の払戻合計 myPay）と、
-     自分の「増えた分だけの累計」（ボットの gainTotal と同じ数え方で、下部プレイヤー行の
-     自分の数字に使う）。BONUS山分けは払戻に含めない（ボットの gainTotal と同じ扱い） */
+     自分の「増えた分だけの累計」（ボットの gainTotal と同じ数え方）。
+     BONUS山分けは払戻に含めない（ボットの gainTotal と同じ扱い） */
   if(S.stats){
     if(myPay > S.stats.maxWin) S.stats.maxWin = myPay;
     if(myNet > 0) S.stats.gainTotal = (S.stats.gainTotal || 0) + myNet;
@@ -7778,41 +7779,52 @@ function renderGold(){
   $('poolDisp').textContent = fmtPool(S.pool);
   renderSalary();
 }
-/* プレイヤー行に出す顔ぶれ（review128 本人決定）：オンライン中のプレイヤーの中から
-   累計純利益ランキングの上位5人を、順位順（1位から左に）に並べる。
-   順位はランキング公開データ（MP.rankings の total、review117）で判定し、同点は
-   clientId 順にして、全端末で同じ5人・同じ順番になるようにする。
-   自分の分は公開データが届いていればそれを使い、まだなら手元の S.totalProfit を使う
-   （mpRankRows と同じ決め方）。ランキング公開データがまだ無い人は total=0 扱い。
+/* 1人の「本日の純利益」（review191 本人指示）：本日ランキング（mpRankRows('day')）と
+   同じ元データ・同じ決め方で返す。公開データ（MP.rankings）の日付が今日の人だけ
+   その dayProfit を使い、自分の分は公開データが今日のものでなければ手元の
+   M.rankDayProfit を使う。公開データの日付が昨日の人・まだ無い人は「今日の分は
+   まだ無い」として 0 扱いにする（review128 来の「公開データがまだ無い人は 0 扱い」と
+   同じ扱い）。日付が変われば昨日の dayProfit は自動で 0 扱いになり、その日の分に
+   切り替わる（毎日リセット） */
+function mpRowDayProfit(cid, isMe){
+  const today = mpTodayStr();
+  const e = (MP.rankings || {})[cid];
+  if(e && e.day === today) return e.dayProfit || 0;
+  if(isMe) return (M && M.rankDay === today) ? (M.rankDayProfit || 0) : 0;
+  return 0;
+}
+/* プレイヤー行に出す顔ぶれ（review128 本人決定→review191 本人指示で本日分に変更）：
+   オンライン中のプレイヤーの中から、本日の純利益ランキングの上位5人を、
+   順位順（1位から左に）に並べる。順位は本日ランキングと同じ元データ
+   （MP.rankings の day／dayProfit、review117）で判定し、同点は clientId 順にして、
+   全端末で同じ5人・同じ順番になるようにする。
    オンラインが5人未満ならオンライン全員を出す */
 function mpRowPlayers(){
   const src = MP.rankings || {};
-  const totalOf = e => (e && typeof e.total === 'number') ? e.total : 0;
   /* review138：ランキングと同じ条件（累計ベット5回以上）で選ぶ。
      review140：ランキング公開データに rounds が無い相手は「判定できない」として
      選ぶ（除外するのは rounds が数値としてあり、かつ5回未満の相手だけ） */
   const roundsNg = e => !!e && typeof e.rounds === 'number' && e.rounds < RANK_MIN_ROUNDS;
   const myRounds = S.stats ? (S.stats.rounds || 0) : 0;
-  const myRk = MP.clientId ? src[MP.clientId] : null;
   const list = [];
   if(!MP.clientId || myRounds >= RANK_MIN_ROUNDS)
-    list.push({ cid: MP.clientId || '', me: true, total: myRk ? totalOf(myRk) : (S.totalProfit || 0) });
-  MP.othersList().forEach(o => { if(!roundsNg(src[o.cid])) list.push({ cid: o.cid, me: false, total: totalOf(src[o.cid]), o: o }); });
-  list.sort((a, b) => (b.total - a.total) || (a.cid < b.cid ? -1 : (a.cid > b.cid ? 1 : 0)));
+    list.push({ cid: MP.clientId || '', me: true, day: mpRowDayProfit(MP.clientId, true) });
+  MP.othersList().forEach(o => { if(!roundsNg(src[o.cid])) list.push({ cid: o.cid, me: false, day: mpRowDayProfit(o.cid, false), o: o }); });
+  list.sort((a, b) => (b.day - a.day) || (a.cid < b.cid ? -1 : (a.cid > b.cid ? 1 : 0)));
   return list.slice(0, 5);
 }
 function renderPlayers(){
   const row = $('playersRow'); row.innerHTML = '';
   /* アイコンをタップでプロフィールが開く（review66 本人指示）／数字は
-     「増えた分だけの累計」を出すのは従来どおり。自分のアイコンは装備中の
-     フレーム・写真・色をそのまま使う */
+     本日の純利益を出す（review191 本人指示。以前は「増えた分だけの累計」）。
+     自分のアイコンは装備中のフレーム・写真・色をそのまま使う */
   mpRowPlayers().forEach(p => {
     if(p.me){
       const me = document.createElement('div'); me.className = 'pchip';
       const myFrame = (S.equip.frame && DECO[S.equip.frame]) ? frameStageHTML(DECO[S.equip.frame].img, frameFaceHTML(S.profile.photo, S.profile.color, (S.profile.name || 'あ')[0])) : '';
       me.innerHTML = '<div class="pava">' +
         (myFrame || '<div class="face0" style="' + (S.profile.photo ? 'background-image:url(' + S.profile.photo + ');background-size:cover;background-position:center' : 'background:' + S.profile.color) + '">' + (S.profile.photo ? '' : (S.profile.name || 'あ')[0]) + '</div>') +
-        '<div class="pgain">' + fmtAmt(S.stats ? (S.stats.gainTotal || 0) : 0) + '</div></div>';
+        '<div class="pgain">' + fmtAmt(p.day || 0) + '</div></div>';
       me.onclick = () => showPlayerProfile('me');
       row.appendChild(me);
     } else {
@@ -7821,7 +7833,7 @@ function renderPlayers(){
       div.innerHTML = '<div class="pava">' +
         (o.frame ? frameStageHTML(o.frame, frameFaceHTML(o.photo || null, o.color || '#888', (o.name || 'あ')[0]))
                  : '<div class="face0" style="' + (o.photo ? 'background-image:url(' + o.photo + ');background-size:cover;background-position:center' : 'background:' + (o.color || '#888')) + '">' + (o.photo ? '' : (o.name || 'あ')[0]) + '</div>') +
-        '<div class="pgain">' + fmtAmt(o.gain || 0) + '</div></div>';
+        '<div class="pgain">' + fmtAmt(p.day || 0) + '</div></div>';
       div.onclick = () => showPlayerProfile('net:' + o.cid);
       row.appendChild(div);
     }
