@@ -800,16 +800,20 @@ select{font-size:var(--fs-base);font-family:inherit;padding:9px;border-radius:8p
 /* ===== モーダル ===== */
 #modalOverlay{position:absolute;inset:0;background:rgba(0,0,0,.65);display:none;z-index:57}
 #modalOverlay.open{display:block}
-#modalPanel{position:absolute;left:0;right:0;bottom:0;max-height:82%;overflow-y:auto;overflow-x:hidden;
+#modalPanel{position:absolute;left:0;right:0;bottom:0;max-height:82%;overflow:hidden;display:flex;flex-direction:column;
   background:linear-gradient(180deg,#5a3d22,#3d2716);border-top:2px solid var(--gold);border-radius:var(--r-l) var(--r-l) 0 0;padding:var(--sp-lg) 14px 22px;
   box-shadow:0 -8px 30px rgba(0,0,0,.45)}
+/* review172：スクロールはシート全体ではなく本文(#modalBody)だけが担当する（iOSで確実に動く構造） */
+#modalBody{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+/* review172：ルール画面はタブが場所を取るためシートを高くする */
+#modalPanel:has(.ruleTabs){max-height:93%}
 #modalOverlay.open #modalPanel{animation:sheetIn var(--dur-med) var(--ease-out)}
 @keyframes sheetIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 #modalPanel h2{font-size:19px;color:#FFD968;margin-bottom:8px}
 #modalPanel h3{font-size:17px;color:#FFD968;margin:10px 0 4px}
 #modalPanel p,#modalPanel li{font-size:var(--fs-base);line-height:1.5}
 #modalPanel ul{padding-left:20px}
-#modalClose{position:sticky;top:0;float:right;font-family:inherit;font-size:var(--fs-base);font-weight:bold;padding:8px 14px;border-radius:10px;
+#modalClose{position:absolute;top:var(--sp-lg);right:14px;font-family:inherit;font-size:var(--fs-base);font-weight:bold;padding:8px 14px;border-radius:10px;
   border:2px solid #E6B34D;background:#8e2432;color:#fff;cursor:pointer;z-index:2}
 /* ===== 写真の編集（切り取り） review68 ===== */
 #cropOverlay{position:absolute;inset:0;background:rgba(0,0,0,.65);display:none;z-index:56}
@@ -2314,11 +2318,15 @@ body.mpLive #mpClockVeil{display:none}
     <!-- ================= フレンド（review156、旧・交換タブ） ================= -->
     <section class="view" id="view-friend">
       <div class="mission fvHead">
-        <h3>トーク</h3>
-        <p>あなたのID：<b id="fvMyPid">-----</b></p>
-        <div class="talkHeadBtns">
-          <button type="button" class="claimBtn sub" onclick="openGroupCreate()">＋ グループ作成</button>
-          <button type="button" class="claimBtn sub" onclick="openFriendModal()">フレンド管理<span id="fvReqBadge"></span></button>
+        <div class="fvHeadTop">
+          <div class="fvHeadTxt">
+            <h3>トーク</h3>
+            <p class="fvHeadId">あなたのID：<b id="fvMyPid">-----</b></p>
+          </div>
+          <div class="talkHeadBtns">
+            <button type="button" class="talkRoundBtn" onclick="openGroupCreate()" title="グループ作成" aria-label="グループ作成">👥</button>
+            <button type="button" class="talkRoundBtn" onclick="openFriendModal()" title="フレンド管理" aria-label="フレンド管理">👤<span id="fvReqBadge"></span></button>
+          </div>
         </div>
       </div>
       <div id="friendViewRoot"></div>
@@ -2339,7 +2347,7 @@ body.mpLive #mpClockVeil{display:none}
         </div>
         <div class="setMenuGroup">
           <button type="button" class="setRow" onclick="setPageOpen('notify')"><span class="setRowIco">🔔</span><span class="setRowName">通知</span><span class="setRowChev">›</span></button>
-          <button type="button" class="setRow" onclick="setPageOpen('request')"><span class="setRowIco">📮</span><span class="setRowName">要望BOX</span><span class="setRowChev">›</span></button>
+          <button type="button" class="setRow" onclick="setPageOpen('request')"><span class="setRowIco">📮</span><span class="setRowName">要望BOX</span><span class="setRowDot" id="reqRowDot" style="display:none"></span><span class="setRowChev">›</span></button>
           <button type="button" class="setRow" onclick="setPageOpen('admin')"><span class="setRowIco">⚙</span><span class="setRowName">運営メニュー</span><span class="setRowChev">›</span></button>
         </div>
       </div>
@@ -2564,7 +2572,7 @@ body.mpLive #mpClockVeil{display:none}
   <div id="reqOverlay">
     <div id="reqPanel">
       <button id="reqClose" type="button" onclick="closeRequests()">閉じる</button>
-      <div class="shopHead"><h3>📮 要望BOX</h3><p>運営への要望を送れます。写真も付けられます。送った要望は自分だけが見れて、編集・削除もできます。採用されると報酬30,000ゴールドがもらえます</p></div>
+      <div class="shopHead"><h3>📮 要望BOX</h3><p>運営への要望を送れます。写真も付けられます。送った要望は自分だけが見れて、編集・削除もできます。運営から返信が届くこともあり、返事を書いてやり取りできます。採用されると報酬30,000ゴールドがもらえます</p></div>
       <div id="reqFormTitle">要望を書く</div>
       <textarea id="reqText" maxlength="1000" placeholder="こうしてほしい、などを書いてください"></textarea>
       <div id="reqPhotoPrev" style="display:none"></div>
@@ -3723,7 +3731,7 @@ const MP = {
   _giftInbox: {}, _giftAcks: {},
   _freqIn: {}, _friendsSrv: null, _fnotice: {}, _pidBusy: false,
   _chatMeta: {}, _chatMsgs: {}, _chatRead: {}, _chatPairs: {}, // チャット（review156）
-  _gchat: {}, _official: {}, _myReqs: {}, _allReqs: {}, _adminSub: false, // 全チャット・公式・要望（review158）
+  _gchat: {}, _official: {}, _myReqs: {}, _allReqs: {}, _adminSub: false, _myReqReplies: {}, _allReqReplies: {}, _adminRepSub: false, // 全チャット・公式・要望（review158）／要望返信（review175）
   _groups: {}, _gMsgs: {}, _gMeta: {}, _gRead: {}, _gSubs: {}, // グループチャット（review158）
   _freshSave: false, _idRestored: false, _fbUid: null, _restoredPid: null, // フレンド（review134）
   poolVal: null, _poolChain: null, _poolInitTried: false, _poolSaveAt: 0, // 共通プール（review132）
@@ -3817,6 +3825,7 @@ const MP = {
       F.onValue(F.ref(F.db, MP_NS + '/gchat'), s => { MP._gchat = s.val() || {}; mpSocialPump(); });
       F.onValue(F.ref(F.db, MP_NS + '/official'), s => { MP._official = s.val() || {}; mpSocialPump(); });
       F.onValue(F.ref(F.db, MP_NS + '/requests/' + MP.clientId), s => { MP._myReqs = s.val() || {}; mpSocialPump(); });
+      F.onValue(F.ref(F.db, MP_NS + '/reqreplies/' + MP.clientId), s => { MP._myReqReplies = s.val() || {}; mpSocialPump(); });
       F.onValue(F.ref(F.db, MP_NS + '/gchatmeta/' + MP.clientId), s => { MP._gMeta = s.val() || {}; mpGroupSync(); mpSocialPump(); });
       mpClaimPid();
       F.onValue(F.ref(F.db, MP_NS + '/pool'), s => mpPoolOnValue(s.val()));
@@ -3922,8 +3931,8 @@ const MP = {
     }
     /* 全チャット・公式・要望（review158）：ストアから拾う */
     if(MP.clientId){
-      const gc = {}, ofc = {}, allReq = {};
-      const preG2 = MP_NS + '/gchat/', preO = MP_NS + '/official/', preRq = MP_NS + '/requests/';
+      const gc = {}, ofc = {}, allReq = {}, allRep = {};
+      const preG2 = MP_NS + '/gchat/', preO = MP_NS + '/official/', preRq = MP_NS + '/requests/', preRp = MP_NS + '/reqreplies/';
       Object.keys(MP._store).forEach(p => {
         if(p.indexOf(preG2) === 0){ const rest = p.slice(preG2.length); if(rest.indexOf('/') < 0) gc[rest] = MP._store[p]; }
         else if(p.indexOf(preO) === 0){ const rest = p.slice(preO.length); if(rest.indexOf('/') < 0) ofc[rest] = MP._store[p]; }
@@ -3931,9 +3940,16 @@ const MP = {
           const rest = p.slice(preRq.length); const sl = rest.indexOf('/');
           if(sl > 0){ const rc = rest.slice(0, sl), rr = rest.slice(sl + 1); if(rr.indexOf('/') < 0){ (allReq[rc] = allReq[rc] || {})[rr] = MP._store[p]; } }
         }
+        else if(p.indexOf(preRp) === 0){
+          const rest = p.slice(preRp.length); const s1 = rest.indexOf('/');
+          if(s1 > 0){ const rc = rest.slice(0, s1), tail = rest.slice(s1 + 1); const s2 = tail.indexOf('/');
+            if(s2 > 0){ const rr = tail.slice(0, s2), mm = tail.slice(s2 + 1); if(mm.indexOf('/') < 0){ ((allRep[rc] = allRep[rc] || {})[rr] = (allRep[rc][rr] || {}))[mm] = MP._store[p]; } } }
+        }
       });
       MP._gchat = gc; MP._official = ofc; MP._allReqs = allReq;
       MP._myReqs = allReq[MP.clientId] || {};
+      MP._allReqReplies = allRep;
+      MP._myReqReplies = allRep[MP.clientId] || {};
       mpSocialPump();
     }
     /* グループチャット（review158）：グループ情報・会話・控え・既読をストアから拾う */
@@ -4248,9 +4264,9 @@ function mpRankingsUpdated(){
   const now = Date.now();
   if(now - rankModalRefreshAt < 3000) return;
   rankModalRefreshAt = now;
-  const st = $('modalPanel').scrollTop;
+  const st = $('modalBody').scrollTop;
   showModal(rankModalKind);
-  $('modalPanel').scrollTop = st;
+  $('modalBody').scrollTop = st;
 }
 /* 指定日の rankdaily スナップショットを1回だけ読む（読めなかったら null） */
 function mpFetchDaily(dateStr, cb){
@@ -4809,9 +4825,9 @@ function refreshFriendModal(force){
   if(nEl) friendSearchName = nEl.value;
   if(iEl) friendSearchId = iEl.value;
   const activeId = document.activeElement ? document.activeElement.id : '';
-  const st = $('modalPanel').scrollTop;
+  const st = $('modalBody').scrollTop;
   renderFriendModal();
-  $('modalPanel').scrollTop = st;
+  $('modalBody').scrollTop = st;
   if(activeId === 'frSearchName' || activeId === 'frSearchId'){
     const el = $(activeId);
     if(el){ el.focus(); try{ el.setSelectionRange(el.value.length, el.value.length); }catch(e){} }
@@ -4863,12 +4879,12 @@ function renderFriendUI(){
   renderTabBadges();
   renderPlayers();
   if(friendModalOpen) refreshFriendModal();
-  else if(rankModalKind){ const st = $('modalPanel').scrollTop; showModal(rankModalKind); $('modalPanel').scrollTop = st; }
+  else if(rankModalKind){ const st = $('modalBody').scrollTop; showModal(rankModalKind); $('modalBody').scrollTop = st; }
   else if(profileOpenWho && $('modalBody') && $('modalBody').querySelector('.profStats')){
     /* プロフィールを開いたままフレンド状態が変わったら、ボタン表示を最新に開き直す */
-    const st2 = $('modalPanel').scrollTop;
+    const st2 = $('modalBody').scrollTop;
     showPlayerProfile(profileOpenWho);
-    $('modalPanel').scrollTop = st2;
+    $('modalBody').scrollTop = st2;
   }
   if(chatOpenCid) mpChatHeadRender();
   const fvEl = $('view-friend');
@@ -5497,6 +5513,9 @@ function reqDelete(rid){
   if(!(MP._myReqs || {})[rid]) return;
   askConfirm('この要望を削除しますか？', () => {
     mpGiftDelete(MP_NS + '/requests/' + MP.clientId + '/' + rid);
+    mpGiftDelete(MP_NS + '/reqreplies/' + MP.clientId + '/' + rid);
+    if(MP._myReqReplies) delete MP._myReqReplies[rid];
+    if(MP._allReqReplies && MP._allReqReplies[MP.clientId]) delete MP._allReqReplies[MP.clientId][rid];
     if(MP.mode === 'local' && MP._myReqs) delete MP._myReqs[rid];
     if(editingReqId === rid) reqCancelEditFn();
     renderMyReqList();
@@ -5507,15 +5526,111 @@ function renderMyReqList(){
   const box = $('reqList'); if(!box) return;
   const arr = myReqList();
   if(!arr.length){ box.innerHTML = '<div class="chatEmpty">まだ要望を送っていません</div>'; return; }
-  box.innerHTML = arr.map(r =>
-    '<div class="reqItem' + (r.adopted ? ' adopted' : '') + '">' +
+  box.innerHTML = arr.map(r => {
+    const unread = reqReplyUnreadForMe(r.rid);
+    const threadOpen = !!reqThreadOpen['me:' + r.rid];
+    return '<div class="reqItem' + (r.adopted ? ' adopted' : '') + '">' +
     '<div class="reqMeta">' + chatDateLabel(r.ts || 0) + ' ' + chatTimeLabel(r.ts || 0) + ((r.upd && r.upd !== r.ts) ? '（編集済み）' : '') + '</div>' +
     (r.adopted ? '<div style="margin-top:5px"><span class="adoptBadge">🎉 採用されました！報酬 ' + fmt(ADOPT_REWARD) + ' ゴールド</span></div>' : '') +
     (r.text ? '<div class="reqText">' + mpEsc(String(r.text)) + '</div>' : '') +
     (r.img ? '<img class="chatImg reqImg" src="' + r.img + '" alt="" onclick="openPhotoView(this.src)">' : '') +
     '<div class="reqBtns"><button type="button" class="frMiniBtn sub" onclick="reqStartEdit(\'' + r.rid + '\')">編集</button>' +
-    '<button type="button" class="frMiniBtn sub" onclick="reqDelete(\'' + r.rid + '\')">削除</button></div></div>'
+    '<button type="button" class="frMiniBtn sub" onclick="reqDelete(\'' + r.rid + '\')">削除</button>' +
+    '<button type="button" class="frMiniBtn sub" onclick="reqThreadToggleMe(\'' + r.rid + '\')">💬 運営とのやり取り' + (unread > 0 ? '<span class="repNewDot"></span>' : '') + '</button></div>' +
+    (threadOpen ? reqThreadHtml('me', MP.clientId, r.rid) : '') + '</div>';
+  }).join('');
+}
+
+
+/* ---------- 要望ごとの返信スレッド（review175） ----------
+   返信は要望IDに紐づけて MP_NS + '/reqreplies/{cid}/{rid}/{mid}' = {from:'admin'|'player', name, text, ts} に保存する。
+   要望本体（requests/）とは別ノードなので、要望の編集・採用の set 上書きで返信が消えることはない。
+   プレイヤー側は自分の分だけ購読（MP._myReqReplies）、運営は運営ビューを開いたときだけ全体を購読（MP._allReqReplies）。
+   未読判定：プレイヤー側は M.reqReplyRead（rid→最後にスレッドを開いた時刻）、運営側は localStorage 'hcAdminReplyRead'。
+   一覧は pump で再描画されるため、展開状態と入力中の下書きはモジュール変数に保持して復元する */
+let reqThreadOpen = {};
+let reqThreadDraft = {};
+function reqRepliesOf(cid, rid){
+  const src = (cid === MP.clientId) ? (MP._myReqReplies || {}) : ((MP._allReqReplies || {})[cid] || {});
+  const sub = src[rid] || {}; const arr = [];
+  Object.keys(sub).forEach(mid => { const m = sub[mid]; if(m) arr.push(Object.assign({mid: mid}, m)); });
+  arr.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+  return arr;
+}
+function reqThreadKey(side, cid, rid){ return side === 'me' ? 'me:' + rid : 'ad:' + cid + '/' + rid; }
+function reqThreadTid(key){ return 'rrt_' + key.replace(/[^a-zA-Z0-9]+/g, '_'); }
+function reqThreadMsgsHtml(cid, rid){
+  const arr = reqRepliesOf(cid, rid);
+  if(!arr.length) return '<div class="reqRepEmpty">まだ返信はありません。運営への返事はここに書けます</div>';
+  return arr.map(m =>
+    '<div class="reqRepMsg">' +
+    '<div class="reqRepMeta">' + (m.from === 'admin' ? '運営' : mpEsc(m.name || 'プレイヤー')) + ' ・ ' + chatDateLabel(m.ts || 0) + ' ' + chatTimeLabel(m.ts || 0) + '</div>' +
+    '<div class="reqRepText' + (m.from === 'admin' ? ' fromAdmin' : '') + '">' + mpEsc(String(m.text || '')) + '</div></div>'
   ).join('');
+}
+function reqThreadHtml(side, cid, rid){
+  const key = reqThreadKey(side, cid, rid);
+  return '<div class="reqThread">' + reqThreadMsgsHtml(cid, rid) +
+    '<div class="reqRepForm"><textarea class="reqRepInput" id="' + reqThreadTid(key) + '" maxlength="500" placeholder="返信を書く" oninput="reqThreadDraftSet(\'' + key + '\', this)">' + mpEsc(reqThreadDraft[key] || '') + '</textarea>' +
+    '<button type="button" class="frMiniBtn" onclick="reqReplySend(\'' + side + '\',\'' + cid + '\',\'' + rid + '\')">送信</button></div></div>';
+}
+function reqThreadDraftSet(key, el){ reqThreadDraft[key] = el.value; }
+function reqReplyMarkReadMe(rid){
+  if(typeof M === 'undefined' || !M) return;
+  if(!M.reqReplyRead || typeof M.reqReplyRead !== 'object') M.reqReplyRead = {};
+  M.reqReplyRead[rid] = MP.serverNow();
+  mpSaveState();
+}
+function reqReplyUnreadForMe(rid){
+  const read = (typeof M !== 'undefined' && M && M.reqReplyRead) ? (M.reqReplyRead[rid] || 0) : 0;
+  return reqRepliesOf(MP.clientId, rid).filter(m => m.from === 'admin' && (m.ts || 0) > read).length;
+}
+function reqReplyAnyUnreadForMe(){
+  let n = 0;
+  Object.keys(MP._myReqReplies || {}).forEach(rid => { n += reqReplyUnreadForMe(rid); });
+  return n;
+}
+function adminReplyReadMap(){
+  try{ return JSON.parse(localStorage.getItem('hcAdminReplyRead') || '{}'); }catch(e){ return {}; }
+}
+function adminReplyUnread(cid, rid){
+  const read = adminReplyReadMap()[cid + '/' + rid] || 0;
+  return reqRepliesOf(cid, rid).filter(m => m.from === 'player' && (m.ts || 0) > read).length;
+}
+function adminReplyMarkRead(cid, rid){
+  try{ const map = adminReplyReadMap(); map[cid + '/' + rid] = MP.serverNow(); localStorage.setItem('hcAdminReplyRead', JSON.stringify(map)); }catch(e){}
+}
+function reqThreadToggleMe(rid){
+  const key = 'me:' + rid;
+  reqThreadOpen[key] = !reqThreadOpen[key];
+  if(reqThreadOpen[key]) reqReplyMarkReadMe(rid);
+  renderMyReqList(); renderTabBadges();
+}
+function reqThreadToggleAdmin(cid, rid){
+  const key = 'ad:' + cid + '/' + rid;
+  reqThreadOpen[key] = !reqThreadOpen[key];
+  if(reqThreadOpen[key]) adminReplyMarkRead(cid, rid);
+  renderAdminReqs(); renderTabBadges();
+}
+function reqReplySend(side, cid, rid){
+  const key = reqThreadKey(side, cid, rid);
+  const ta = $(reqThreadTid(key));
+  const text = (ta ? ta.value : (reqThreadDraft[key] || '')).trim();
+  if(!text){ toast('返信を書いてください'); return; }
+  if(MP.mode === 'off'){ toast('接続できていないため送れません'); return; }
+  const mid = mpChatNewId();
+  const msg = {from: side === 'me' ? 'player' : 'admin', name: side === 'me' ? ((S.profile && S.profile.name) || 'プレイヤー') : '運営', text: text, ts: MP.serverNow()};
+  mpChatWrite(MP_NS + '/reqreplies/' + cid + '/' + rid + '/' + mid, msg);
+  if(MP.mode === 'local'){
+    if(!MP._allReqReplies[cid]) MP._allReqReplies[cid] = {};
+    if(!MP._allReqReplies[cid][rid]) MP._allReqReplies[cid][rid] = {};
+    MP._allReqReplies[cid][rid][mid] = msg;
+    if(cid === MP.clientId) MP._myReqReplies = MP._allReqReplies[cid];
+  }
+  delete reqThreadDraft[key];
+  if(side === 'me'){ reqReplyMarkReadMe(rid); renderMyReqList(); }
+  else { adminReplyMarkRead(cid, rid); renderAdminReqs(); }
+  toast('返信を送りました');
 }
 
 /* ---------- 運営ビュー（合言葉） ---------- */
@@ -5535,6 +5650,11 @@ function mpAdminSubscribe(){
     MP._adminSub = true;
     const F = MP._fb;
     try{ F.onValue(F.ref(F.db, MP_NS + '/requests'), s => { MP._allReqs = s.val() || {}; if(adminOpen) renderAdmin(); }); }catch(e){}
+  }
+  if(MP.mode === 'fb' && MP._fb && !MP._adminRepSub){
+    MP._adminRepSub = true;
+    const F2 = MP._fb;
+    try{ F2.onValue(F2.ref(F2.db, MP_NS + '/reqreplies'), s => { MP._allReqReplies = s.val() || {}; if(adminOpen) renderAdmin(); }); }catch(e){}
   }
 }
 function openAdmin(){
@@ -5614,7 +5734,9 @@ function renderAdminReqs(){
       '<div class="reqMeta">' + mpEsc(r.name || 'プレイヤー') + ' さん ・ ' + chatDateLabel(r.ts || 0) + ' ' + chatTimeLabel(r.ts || 0) + ((r.upd && r.upd !== r.ts) ? '（編集済み）' : '') + '</div>' +
       (r.text ? '<div class="reqText">' + mpEsc(String(r.text)) + '</div>' : '') +
       (r.img ? '<img class="chatImg reqImg" src="' + r.img + '" alt="" onclick="openPhotoView(this.src)">' : '') +
-      '<div class="reqBtns">' + btns + '</div></div>';
+      '<div class="reqBtns">' + btns +
+      '<button type="button" class="frMiniBtn sub" onclick="reqThreadToggleAdmin(\'' + r.cid + '\',\'' + r.rid + '\')">💬 やり取り' + (adminReplyUnread(r.cid, r.rid) > 0 ? '<span class="repNewDot"></span>' : '') + '</button></div>' +
+      (reqThreadOpen['ad:' + r.cid + '/' + r.rid] ? reqThreadHtml('ad', r.cid, r.rid) : '') + '</div>';
   }).join('');
 }
 /* 採用：印を付け、報酬30,000ゴールドを譲渡と同じ gifts で送る（二重送信・二重受け取り防止つき） */
@@ -6207,7 +6329,7 @@ function renderFriendView(force){
   });
   root.innerHTML = h;
   const rb = $('fvReqBadge');
-  if(rb) rb.textContent = pendN > 0 ? '（申請' + pendN + '件）' : '';
+  if(rb) rb.textContent = pendN > 0 ? String(pendN) : '';
   if(view) view.scrollTop = keepScroll;
 }
 /* トーク一覧の時刻表示：今日は HH:MM、昨日は「昨日」、それ以前は M/D */
@@ -7840,7 +7962,7 @@ let savedListScroll = 0;    // 一覧のスクロール位置（プレビュー�
 let modalScrollRestore = null;
 function prizeTap(id){
   const d = DECO[id]; if(!d) return;
-  savedListScroll = $('modalPanel').scrollTop;
+  savedListScroll = $('modalBody').scrollTop;
   previewBackFn = prizeBackFn;
   const t = d.type;
   if(t === 'frame') showFramePreview(id);
@@ -7875,7 +7997,7 @@ function pzTabPick(box, key){
   pzTabSel[box] = key;
   document.querySelectorAll('#modalBody .pzTab').forEach(b => b.classList.toggle('on', b.dataset.tab === key));
   document.querySelectorAll('#modalBody .pzPanel').forEach(p => { p.style.display = p.dataset.panel === key ? '' : 'none'; });
-  $('modalPanel').scrollTop = 0;
+  $('modalBody').scrollTop = 0;
 }
 /* 種類タブ（review136）：装飾ガチャ一覧で、レアリティと種類の両方で絞り込む。
    選択は保持され、プレビューから戻っても同じ絞り込みが復帰する */
@@ -7895,7 +8017,7 @@ function pzKindPick(kind){
     const has = kind === 'all' || !!p.querySelector('.pzGrpWrap[data-kind="' + kind + '"]');
     emp.style.display = has ? 'none' : '';
   });
-  $('modalPanel').scrollTop = 0;
+  $('modalBody').scrollTop = 0;
 }
 function showPrizeGold(){
   prizeBackFn = null;
@@ -8717,7 +8839,10 @@ function renderTabBadges(){
   if(gd) gd.style.display = (S.tickets.gold + S.tickets.deco + S.tickets.prem) > 0 ? 'block' : 'none';
   /* フレンド申請が届いている間は設定タブにも赤い丸を出す（review134。ミッションと同じ流儀） */
   const fd = document.querySelector('#tabbar button[data-view="settings"] .tabDot');
-  if(fd) fd.style.display = mpFriendPendingCount() > 0 ? 'block' : 'none';
+  if(fd) fd.style.display = (mpFriendPendingCount() > 0 || (typeof reqReplyAnyUnreadForMe === 'function' && reqReplyAnyUnreadForMe() > 0)) ? 'block' : 'none';
+  /* 要望への運営返信が未読の間は、設定の要望BOX行にも赤い丸を出す（review175） */
+  const rqd = $('reqRowDot');
+  if(rqd) rqd.style.display = (typeof reqReplyAnyUnreadForMe === 'function' && reqReplyAnyUnreadForMe() > 0) ? 'block' : 'none';
   /* フレンドタブの赤バッジ（review158）：未読合計数（申請＋個人＋グループ＋公式）。
      未読がないときはバッジ自体を出さない */
   const frb = $('friendTabBadge');
@@ -9484,7 +9609,7 @@ function startFxDemoLoop(val){
   /* 「演出を見る」を押したとき盤面がモーダルの表示範囲の外にあると、
      再生していても目に入らないため、盤面が見える位置までスクロールする
      （review68。開いた直後の自動再生では盤面が既に見えているので動かない） */
-  const demo = document.getElementById('fxDemo'), panel = $('modalPanel');
+  const demo = document.getElementById('fxDemo'), panel = $('modalBody');
   if(demo && panel){
     const dr = demo.getBoundingClientRect(), pr = panel.getBoundingClientRect();
     if(dr.top < pr.top || dr.bottom > pr.bottom) demo.scrollIntoView({block:'center'});
@@ -9533,7 +9658,7 @@ function renderPresence(){
 function ruleTabPick(key){
   document.querySelectorAll('#modalBody .ruleTabBtn').forEach(b => b.classList.toggle('on', b.dataset.rtab === key));
   document.querySelectorAll('#modalBody .rulePanel').forEach(p => p.classList.toggle('on', p.dataset.rpanel === key));
-  $('modalPanel').scrollTop = 0;
+  $('modalBody').scrollTop = 0;
 }
 function ruleTabsHtml(){
   const tabs = [['play','遊び方'],['bet','配当'],['bonus','BONUS'],['gacha','ガチャ'],['mission','ミッション'],['salary','お給料'],['talk','トーク'],['chat','全チャット'],['gift','譲渡'],['request','要望BOX'],['rank','ランキング'],['code','コード']];
@@ -9581,7 +9706,7 @@ function rulePanelsHtml(){
     '<h3>グループで渡す</h3><p>グループチャットでは、自分以外の全員に同じ額をまとめて渡せます（人数分のゴールドが必要です）。</p>' +
     '<p>渡した・もらった記録は、設定の「譲渡の履歴」と、その相手とのチャットに残ります。</p></div>';
   h += '<div class="rulePanel" data-rpanel="request">' +
-    '<h3>要望BOX</h3><p>設定の「要望BOX」から、運営への要望を送れます。写真もつけられます。送ったあとも、編集したり消したりできます。</p>' +
+    '<h3>要望BOX</h3><p>設定の「要望BOX」から、運営への要望を送れます。写真もつけられます。送ったあとも、編集したり消したりできます。運営から返信が届くこともあり、返事を書いてやり取りできます。</p>' +
     '<h3>採用されると</h3><p>要望が採用されると印がついて、30,000ゴールドが届きます（オフラインのときは、次に開いたときに受け取れます）。</p></div>';
   h += '<div class="rulePanel" data-rpanel="rank">' +
     '<h3>ランキング</h3><p>上の「本日」「累計」から見られます。その日の純利益（本日）と、今までの純利益（累計）の順位です。</p>' +
@@ -9599,7 +9724,7 @@ function openModal(html){
   stopFxDemo();
   $('modalBody').innerHTML = html;
   $('modalOverlay').classList.add('open');
-  $('modalPanel').scrollTop = (modalScrollRestore !== null) ? modalScrollRestore : 0;
+  $('modalBody').scrollTop = (modalScrollRestore !== null) ? modalScrollRestore : 0;
   modalScrollRestore = null;
 }
 function closeModal(){ stopFxDemo(); $('modalOverlay').classList.remove('open'); prizeBackFn = null; previewBackFn = null; rankModalKind = null; friendModalOpen = false; profileOpenWho = null; }
@@ -10249,7 +10374,7 @@ window.__mpLoadFirebase();
 #excClose{position:absolute;top:10px;right:12px;font-family:inherit;font-size:var(--fs-base);font-weight:bold;padding:8px 14px;border-radius:10px;
   border:2px solid #E6B34D;background:#8e2432;color:#fff;cursor:pointer;z-index:2}
 #excPanel .shopHead{padding-right:96px}
-.fvHead{margin-top:6px}
+.fvHead{margin-top:6px;padding:8px 12px}
 .fvLast{font-size:13px;color:#c8ab72;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fvChatBtn{position:relative}
 .frUnread{position:absolute;top:-7px;right:-7px;min-width:19px;height:19px;border-radius:999px;background:#e5323e;color:#fff;
@@ -10395,6 +10520,15 @@ window.__mpLoadFirebase();
 .reqText{margin-top:4px;font-size:15.5px;line-height:1.55;white-space:pre-wrap;word-break:break-word;color:#FFF0D2}
 .reqImg{margin-top:8px}
 .reqBtns{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.reqThread{margin-top:9px;border-top:1px dashed rgba(230,179,77,.35);padding-top:8px}
+.reqRepEmpty{font-size:13px;color:#a68a54;padding:2px 0 4px}
+.reqRepMsg{margin:7px 0}
+.reqRepMeta{font-size:12px;color:#a68a54}
+.reqRepText{font-size:14.5px;line-height:1.55;white-space:pre-wrap;word-break:break-word;color:#FFF0D2;background:rgba(255,255,255,.06);border-radius:10px;padding:7px 10px;margin-top:2px}
+.reqRepText.fromAdmin{background:rgba(230,179,77,.14)}
+.reqRepForm{display:flex;gap:6px;margin-top:9px;align-items:stretch}
+.reqRepInput{flex:1;min-width:0;font-family:inherit;font-size:14.5px;line-height:1.45;color:#FFF0D2;background:rgba(0,0,0,.28);border:1px solid rgba(230,179,77,.45);border-radius:10px;padding:8px 10px;resize:vertical;min-height:40px}
+.repNewDot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#e5323e;margin-left:6px;vertical-align:middle;box-shadow:0 0 6px rgba(229,50,62,.85)}
 .adoptBadge{display:inline-block;background:linear-gradient(180deg,#F5C542,#dfa91f);color:#2a1a08;
   font-size:12.5px;font-weight:bold;border-radius:999px;padding:3px 10px}
 /* 運営ビュー */
@@ -10412,8 +10546,19 @@ window.__mpLoadFirebase();
 #passPanel h3{color:#FFD968;margin-bottom:6px}
 #passInput{width:100%;box-sizing:border-box;margin-top:10px;padding:11px 12px;font-size:16px;border-radius:10px;
   border:1px solid rgba(230,179,77,.5);background:rgba(0,0,0,.3);color:#fff;outline:none}
-.talkHeadBtns{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
-#fvReqBadge{color:#ff9d9d;font-weight:bold}
+.fvHeadTop{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.fvHeadTop h3{margin:0}
+.fvHeadTxt{display:flex;flex-direction:column;gap:1px;min-width:0}
+.fvHeadTxt h3{font-size:15.5px;line-height:1.2}
+.fvHead p.fvHeadId{font-size:12.5px;line-height:1.3;margin:0;color:#8a6d3b;white-space:nowrap}
+.talkHeadBtns{display:flex;gap:8px;flex:none}
+.talkRoundBtn{position:relative;width:42px;height:42px;border-radius:50%;border:2px solid var(--gold);
+  background:linear-gradient(180deg,#6b4e2a,#4a3319);color:#fff;font-size:19px;line-height:1;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;padding:0;box-shadow:var(--sh-soft)}
+.talkRoundBtn:active{transform:scale(.94)}
+#fvReqBadge{position:absolute;top:-6px;right:-6px;min-width:19px;height:19px;border-radius:999px;background:#e5323e;color:#fff;
+  font-size:11.5px;line-height:19px;text-align:center;padding:0 4px;box-sizing:border-box;border:1.5px solid #ffe9ea;box-shadow:0 1px 4px rgba(0,0,0,.45)}
+#fvReqBadge:empty{display:none}
 .talkBanner{display:flex;justify-content:space-between;align-items:center;margin:10px 0 2px;padding:11px 14px;
   border-radius:12px;background:rgba(229,50,62,.16);border:1px solid rgba(229,50,62,.55);color:#ffb3b3;
   font-weight:bold;cursor:pointer}
