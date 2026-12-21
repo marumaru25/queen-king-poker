@@ -3981,7 +3981,8 @@ const MP = {
   othersList(){
     const now = MP.serverNow();
     return Object.keys(MP.others).map(cid => Object.assign({cid: cid}, MP.others[cid]))
-      .filter(o => o.cid !== MP.clientId && o.ts && (now - o.ts) < 45000)
+      /* review215：表示名が「あなた」のプレイヤーは一覧の元データから除外する */
+      .filter(o => o.cid !== MP.clientId && o.name !== 'あなた' && o.ts && (now - o.ts) < 45000)
       .sort((a,b) => (b.ts||0) - (a.ts||0));
   },
   presencePayload(){
@@ -4659,6 +4660,9 @@ function mpGiftDelete(path){
 }
 function mpGiftHistoryPush(entry){
   if(!M) return;
+  /* review215：相手名が「あなた」の記録は、表示名を「プレイヤー」にして保存する
+     （履歴・チャット内システム表示など、記録から名前を出す箇所すべてに効く） */
+  if(entry && entry.name === 'あなた') entry.name = 'プレイヤー';
   if(!Array.isArray(M.giftHistory)) M.giftHistory = [];
   M.giftHistory.unshift(entry);
   M.giftHistory = M.giftHistory.slice(0, 50);
@@ -4723,10 +4727,12 @@ function mpGiftProcess(){
     mpGiftWrite(MP_NS + '/giftack/' + g.from + '/' + gid,
       {to: MP.clientId, toName: (S.profile && S.profile.name) || 'あなた', amount: g.amount, ts: MP.serverNow()});
     mpGiftDelete(path);
+    /* review215：送り主の表示名が「あなた」の場合は「プレイヤー」として記録・表示する */
+    const fromDisp = (g.fromName && g.fromName !== 'あなた') ? g.fromName : 'プレイヤー';
     if(g.kind === 'adopt') sysPush('gift_' + gid, 'adopt', '要望が採用されました！報酬 ' + fmtGold(g.amount) + ' ゴールドを受け取りました');
-    else sysPush('gift_' + gid, 'gift', (g.fromName || 'プレイヤー') + 'さんから ' + fmtGold(g.amount) + ' ゴールドを受け取りました');
+    else sysPush('gift_' + gid, 'gift', fromDisp + 'さんから ' + fmtGold(g.amount) + ' ゴールドを受け取りました');
     if(g.kind === 'adopt') toast('要望が採用されて ' + fmt(g.amount) + ' ゴールドを受け取りました');
-    else toast((g.fromName || 'プレイヤー') + 'さんから ' + fmt(g.amount) + ' ゴールドを受け取りました');
+    else toast(fromDisp + 'さんから ' + fmt(g.amount) + ' ゴールドを受け取りました');
   });
   const acks = MP._giftAcks || {};
   Object.keys(acks).forEach(gid => {
@@ -4801,10 +4807,10 @@ function renderGiftHistory(){
     const d = new Date(h.ts || 0);
     const ds = (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
     if(h.dir === 'out')
-      return '<div class="histItem"><span>' + ds + '<br>' + mpEsc(h.name) + 'さんへ</span><span class="lose">-' + fmt(h.amount) + '<br>' + (h.claimed ? '受取済み' : '受取待ち') + '</span></div>';
+      return '<div class="histItem"><span>' + ds + '<br>' + mpEsc(mpDispName(h.name)) + 'さんへ</span><span class="lose">-' + fmt(h.amount) + '<br>' + (h.claimed ? '受取済み' : '受取待ち') + '</span></div>'; /* review215：相手名の変換 */
     if(h.kind === 'adopt')
       return '<div class="histItem"><span>' + ds + '<br>要望の採用報酬</span><span class="win">+' + fmt(h.amount) + '</span></div>';
-    return '<div class="histItem"><span>' + ds + '<br>' + mpEsc(h.name) + 'さんから</span><span class="win">+' + fmt(h.amount) + '</span></div>';
+    return '<div class="histItem"><span>' + ds + '<br>' + mpEsc(mpDispName(h.name)) + 'さんから</span><span class="win">+' + fmt(h.amount) + '</span></div>'; /* review215：相手名の変換 */
   }).join('');
 }
 
@@ -4833,7 +4839,11 @@ function mpFriendNewId(){ return 'f' + Date.now().toString(36) + Math.floor(Math
 function mpIsFriend(cid){ return !!(cid && M && M.friends && M.friends[cid]); }
 function mpFriendPendingIn(cid){ return !!(MP._freqIn && MP._freqIn[cid]); }
 function mpFriendPendingOut(cid){ return !!(M && M.friendOut && M.friendOut[cid]); }
-function mpFriendPendingCount(){ return MP._freqIn ? Object.keys(MP._freqIn).length : 0; }
+function mpFriendPendingCount(){
+  if(!MP._freqIn) return 0;
+  /* review215：表示名が「あなた」の申請者は件数にも数えない */
+  return Object.keys(MP._freqIn).filter(cid => mpFreqDispName(cid) !== 'あなた').length;
+}
 /* プレイヤーIDの確保：すでに他人のIDだったら引き直して再挑戦する */
 function mpClaimPid(){
   if(!M || !MP.clientId || M.pidClaimed || MP._pidBusy || MP.banned) return;
@@ -5091,6 +5101,32 @@ function friendButtonsHtml(cid, who){
 }
 /* 相手の表示用情報：オンライン中はプレゼンス、なければランキング公開データ、
    どちらも無ければローカルの控え（フレンド名・申請先の名前） */
+/* ================= 「あなた」の全表示除外（review215） =================
+   本人指示「全部！！！」：表示名が正確に「あなた」のプレイヤーは、
+   ランキング（review211）だけでなく、名前が出る全ての表示から除外する。
+   判定は「そのプレイヤーの現在の表示名（friendPlayerInfo の解決結果、
+   または各データに保存された名前）が正確に『あなた』かどうか」。
+   自分（MP.clientId）は対象外（自分の名前が「あなた」の場合は review210 の
+   名前BANで接続時に停止されるため通常到達しない）。チャットの「あなた：」
+   のような自分を指す日本語表現はプレイヤー名ではないので対象外。
+   対象箇所：MP.othersList（かけている人・プレイヤー行の元データ）、
+   フレンド検索、フレンドモーダル（届いた申請・フレンド一覧・申請中と
+   申請件数）、トーク一覧、グループ作成のメンバー選択、グループチャットの
+   発言、全チャットの発言と1行帯、グループ譲渡モーダルの名前表示、
+   プロフィール表示（開く入口のガード）、運営ビューの要望一覧、
+   譲渡履歴・システムメッセージに記録される相手名（保存時・表示時の変換） */
+function mpNameIsAnata(name){ return name === 'あなた'; }
+function mpCidIsAnata(cid){
+  if(!cid || cid === MP.clientId) return false;
+  return friendPlayerInfo(cid).name === 'あなた';
+}
+/* 記録表示用の名前変換：相手名が「あなた」なら「プレイヤー」として出す */
+function mpDispName(name){ return (!name || name === 'あなた') ? 'プレイヤー' : name; }
+/* 申請者の表示名（申請時に保存された名前を優先し、無ければ公開データから解決） */
+function mpFreqDispName(cid){
+  const s = (MP._freqIn || {})[cid];
+  return (s && s.name) || friendPlayerInfo(cid).name;
+}
 function friendPlayerInfo(cid){
   const o = MP.others[cid];
   const now = MP.serverNow();
@@ -5122,7 +5158,9 @@ function friendProfileWho(info){
    自分は対象外。表示データが引けない相手は何もしない */
 function openProfileByCid(cid){
   if(!cid || cid === MP.clientId) return;
-  const who = friendProfileWho(friendPlayerInfo(cid));
+  const info = friendPlayerInfo(cid);
+  if(info.name === 'あなた') return; /* review215 */
+  const who = friendProfileWho(info);
   if(who) showPlayerProfile(who);
 }
 function friendRowHtml(info, btnsHtml, lastLine){
@@ -5144,7 +5182,7 @@ function renderFriendModal(){
   let h = '<div id="friendModalRoot"><h2>フレンド</h2>' +
     '<p>あなたのID：<b>' + myPid + '</b><br><span class="frNote">名前か5桁の数字IDで検索して、フレンド申請を送れます</span></p>';
   /* 届いた申請 */
-  const inCids = Object.keys(MP._freqIn || {});
+  const inCids = Object.keys(MP._freqIn || {}).filter(cid => mpFreqDispName(cid) !== 'あなた'); /* review215 */
   if(inCids.length){
     h += '<h3 class="frSec">届いた申請</h3>';
     inCids.forEach(cid => {
@@ -5157,9 +5195,11 @@ function renderFriendModal(){
   }
   /* フレンド一覧（オンライン優先→名前順） */
   const fCids = M ? Object.keys(M.friends || {}) : [];
-  h += '<h3 class="frSec">フレンド一覧（' + fCids.length + '人）</h3>';
+  /* review215：表示名が「あなた」のフレンドは一覧に出さない（人数も表示分で数える） */
+  const fInfos = fCids.map(cid => friendPlayerInfo(cid)).filter(info => info.name !== 'あなた');
+  h += '<h3 class="frSec">フレンド一覧（' + fInfos.length + '人）</h3>';
   if(!fCids.length) h += '<p>まだフレンドがいません</p>';
-  fCids.map(cid => friendPlayerInfo(cid))
+  fInfos
     .sort((a, b) => ((b.online ? 1 : 0) - (a.online ? 1 : 0)) || (a.name < b.name ? -1 : 1))
     .forEach(info => {
       h += friendRowHtml(info,
@@ -5167,7 +5207,7 @@ function renderFriendModal(){
         '<button type="button" class="frMiniBtn sub" onclick="event.stopPropagation();friendAct(\'remove\',\'' + info.cid + '\',null)">解除</button>');
     });
   /* 申請中 */
-  const oCids = M ? Object.keys(M.friendOut || {}) : [];
+  const oCids = (M ? Object.keys(M.friendOut || {}) : []).filter(cid => friendPlayerInfo(cid).name !== 'あなた'); /* review215 */
   if(oCids.length){
     h += '<h3 class="frSec">申請中</h3>';
     oCids.forEach(cid => {
@@ -5229,6 +5269,7 @@ function friendSearch(kind, q){
   const out = [];
   Object.keys(map).forEach(cid => {
     const info = friendPlayerInfo(cid);
+    if(info.name === 'あなた') return; /* review215：全表示除外 */
     if(kind === 'id'){
       const digits = q.replace(/\D/g, '');
       if(digits && info.pid && info.pid === digits.padStart(5, '0')) out.push(info);
@@ -5487,9 +5528,9 @@ function renderChatMsgs(stick){
     if(dl !== lastDay){ lastDay = dl; h += '<div class="chatDate"><span>' + dl + '</span></div>'; }
     if(it.kind === 'sys'){
       if(it.dir === 'out')
-        h += '<div class="chatSys"><span>' + mpEsc(it.name) + 'さんに ' + fmt(it.amount) + ' ゴールドを渡しました' + (it.claimed ? '（受取済み）' : '（受取待ち）') + '</span></div>';
+        h += '<div class="chatSys"><span>' + mpEsc(mpDispName(it.name)) + 'さんに ' + fmt(it.amount) + ' ゴールドを渡しました' + (it.claimed ? '（受取済み）' : '（受取待ち）') + '</span></div>';
       else
-        h += '<div class="chatSys"><span>' + mpEsc(it.name) + 'さんから ' + fmt(it.amount) + ' ゴールドを受け取りました</span></div>';
+        h += '<div class="chatSys"><span>' + mpEsc(mpDispName(it.name)) + 'さんから ' + fmt(it.amount) + ' ゴールドを受け取りました</span></div>';
     } else if(it.from === MP.clientId){
       const peerRead = (MP._peerRead && MP._peerRead[chatOpenCid]) || 0;
       const rd = (it.ts && peerRead >= it.ts) ? '<span class="chatRead">既読</span>' : '';
@@ -5862,7 +5903,14 @@ let gchatTickerSig = '';
 function renderGchatTicker(){
   const el = $('gchatTickerText'); if(!el) return;
   const list = gchatList();
-  const t = gchatLineText(list.length ? list[list.length - 1] : null);
+  /* review215：1行帯も「あなた」の発言は飛ばして、直前の表示できる発言を出す */
+  let lastMsg = null;
+  for(let i = list.length - 1; i >= 0; i--){
+    const m = list[i];
+    if(m.from !== MP.clientId && (m.name === 'あなた' || friendPlayerInfo(m.from).name === 'あなた')) continue;
+    lastMsg = m; break;
+  }
+  const t = gchatLineText(lastMsg);
   if(t === gchatTickerSig) return;
   gchatTickerSig = t; el.textContent = t;
 }
@@ -5941,7 +5989,8 @@ function openPresencePopup(){
 function renderGchatMsgs(stick){
   const box = $('gchatMsgs'); if(!box) return;
   const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 140;
-  const items = gchatList().slice(-100);
+  /* review215：表示名が「あなた」のプレイヤーの発言は出さない */
+  const items = gchatList().filter(m => !(m.from !== MP.clientId && (m.name === 'あなた' || friendPlayerInfo(m.from).name === 'あなた'))).slice(-100);
   let h = '', lastDay = '';
   if(!items.length) h = '<div class="chatEmpty">まだメッセージがありません。<br>みんなへの最初のメッセージを送ってみよう</div>';
   items.forEach(m => {
@@ -6056,7 +6105,12 @@ const SYS_HEADS = {
   salary: '⏰ お給料',
   roulette: '🎡 復活ルーレット'
 };
-function sysList(){ return (typeof M !== 'undefined' && M && Array.isArray(M.sysMsgs)) ? M.sysMsgs : []; }
+function sysList(){
+  const a = (typeof M !== 'undefined' && M && Array.isArray(M.sysMsgs)) ? M.sysMsgs : [];
+  /* review215：ギフト受け取り文面に送り主名として「あなた」が埋め込まれた
+     保存済みメッセージは、表示・未読件数・最新文プレビューの対象から外す */
+  return a.filter(m => !(m && m.kind === 'gift' && typeof m.text === 'string' && m.text.indexOf('あなたさんから') === 0));
+}
 function sysUnreadCount(){ return sysList().filter(m => m && !m.read).length; }
 function sysPush(key, kind, text, extra){
   if(typeof M === 'undefined' || !M) return false;
@@ -6621,8 +6675,10 @@ function renderAdminReqs(){
     Object.keys(sub).forEach(rid => { const r = sub[rid]; if(r) arr.push(Object.assign({cid: cid, rid: rid}, r)); });
   });
   arr.sort((a, b) => (b.ts || 0) - (a.ts || 0));
-  if(!arr.length){ box.innerHTML = '<div class="chatEmpty">まだ要望は届いていません</div>'; return; }
-  box.innerHTML = arr.map(r => {
+  /* review215：表示名が「あなた」のプレイヤーの要望は運営ビューにも出さない */
+  const disp = arr.filter(r => r.name !== 'あなた');
+  if(!disp.length){ box.innerHTML = '<div class="chatEmpty">まだ要望は届いていません</div>'; return; }
+  box.innerHTML = disp.map(r => {
     let btns;
     if(r.adopted){
       btns = '<span class="adoptBadge">🎉 採用済み</span>' +
@@ -6769,6 +6825,7 @@ function renderGroupCreate(){
     '<div class="frSearchRow"><input type="text" id="grpNameInput" maxlength="20" placeholder="グループ名（空ならメンバー名から自動）" value="' + mpEsc(grpCreateName || '') + '"></div>';
   if(!friends.length) h += '<p>まだフレンドがいません</p>';
   friends.map(cid => friendPlayerInfo(cid))
+    .filter(info => info.name !== 'あなた') /* review215：メンバー候補に出さない */
     .sort((a, b) => (a.name < b.name ? -1 : 1))
     .forEach(info => {
       const on = !!grpCreateSel[info.cid];
@@ -6847,7 +6904,7 @@ function grpItems(){
   /* 譲渡のシステムメッセージ（このグループのメンバー宛てに自分が渡した分） */
   (M && Array.isArray(M.giftHistory) ? M.giftHistory : []).forEach(hst => {
     if(hst.dir === 'out' && hst.gid === grpOpenGid)
-      arr.push({kind: 'sys', text: hst.name + 'さんに ' + fmt(hst.amount) + ' ゴールドを渡しました', ts: hst.ts || 0});
+      arr.push({kind: 'sys', text: mpDispName(hst.name) + 'さんに ' + fmt(hst.amount) + ' ゴールドを渡しました', ts: hst.ts || 0}); /* review215：相手名の変換 */
   });
   arr.sort((a, b) => (a.ts || 0) - (b.ts || 0));
   return arr.slice(-200);
@@ -6855,7 +6912,11 @@ function grpItems(){
 function renderGrpMsgs(stick){
   const box = $('grpMsgs'); if(!box || !grpOpenGid) return;
   const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 140;
-  const items = grpItems();
+  /* review215：表示名が「あなた」のメンバーの発言は出さない */
+  const items = grpItems().filter(m => {
+    if(m.kind === 'sys' || m.from === MP.clientId) return true;
+    return (m.name || friendPlayerInfo(m.from).name) !== 'あなた';
+  });
   const memberN = grpMembers(grpOpenGid).length;
   let h = '', lastDay = '';
   if(!items.length) h = '<div class="chatEmpty">まだメッセージがありません</div>';
@@ -6948,9 +7009,11 @@ function renderGroupGift(){
   const cap = (typeof mpGiftCap === 'function') ? mpGiftCap() : 0;
   const chips = [100, 500, 1000, 5000, 10000].map(v =>
     '<button type="button" class="giftChip' + (grpGiftAmount === v ? ' on' : '') + '" onclick="grpGiftSet(' + v + ')">' + fmt(v) + '</button>').join('');
-  const nfNote = nonFriends.length
-    ? '<p><span class="frNote">フレンドでない ' + nonFriends.length + ' 人（' +
-      nonFriends.map(cid => mpEsc((groupInfo(gid).members || {})[cid] || friendPlayerInfo(cid).name)).join('、') +
+  /* review215：名前を表示する相手からは「あなた」を除く（人数も表示分で数える） */
+  const nfDisp = nonFriends.filter(cid => ((groupInfo(gid).members || {})[cid] || friendPlayerInfo(cid).name) !== 'あなた');
+  const nfNote = nfDisp.length
+    ? '<p><span class="frNote">フレンドでない ' + nfDisp.length + ' 人（' +
+      nfDisp.map(cid => mpEsc((groupInfo(gid).members || {})[cid] || friendPlayerInfo(cid).name)).join('、') +
       '）には渡せません（譲渡はフレンドだけです）</span></p>' : '';
   const h = '<div id="grpGiftRoot"><h2>全員に譲渡</h2>' +
     '<p><span class="frNote">フレンドの ' + others.length + ' 人に、同じ額ずつ渡します</span></p>' + nfNote +
@@ -7218,10 +7281,12 @@ function renderFriendView(force){
   /* トーク行（フレンド＋グループ、最新メッセージ順） */
   const rows = [];
   Object.keys(friends).forEach(cid => {
+    if(friendPlayerInfo(cid).name === 'あなた') return; /* review215：トーク一覧に出さない */
     const meta = (MP._chatMeta && MP._chatMeta[cid]) || null;
     rows.push({kind: 'friend', cid: cid, ts: meta ? (meta.ts || 0) : 0});
   });
   if(typeof myGroupList === 'function') myGroupList().forEach(g => {
+    if(g.name === 'あなた') return; /* review215：グループ名が「あなた」のものは出さない */
     const meta = (MP._gMeta && MP._gMeta[g.gid]) || null;
     rows.push({kind: 'group', gid: g.gid, ts: meta ? (meta.ts || 0) : (g.ts || 0)});
   });
@@ -7245,7 +7310,8 @@ function renderFriendView(force){
       const g = groupInfo(r.gid);
       const un = mpGroupUnreadCount(r.gid);
       const meta = (MP._gMeta && MP._gMeta[r.gid]) || null;
-      const last = meta ? ((meta.from === MP.clientId ? 'あなた：' : (meta.fromName ? meta.fromName + '：' : '')) + String(meta.text || '')) : 'グループができました';
+      /* review215：発言者名が「あなた」の場合は名前前置を出さない（自分を指す「あなた：」は従来どおり） */
+      const last = meta ? ((meta.from === MP.clientId ? 'あなた：' : (meta.fromName && meta.fromName !== 'あなた' ? meta.fromName + '：' : '')) + String(meta.text || '')) : 'グループができました';
       h += '<div class="talkRow" onclick="openGroupChat(\'' + r.gid + '\')">' +
         '<div class="talkAva grpAva">👥</div>' +
         '<div class="talkMain"><div class="talkTop"><span class="talkName">' + mpEsc(g.name || 'グループ') + '</span>' +
@@ -8499,6 +8565,7 @@ function showPlayerProfile(who){
     }
   } else if(typeof who === 'string' && who.indexOf('net:') === 0){
     const o = MP.others[who.slice(4)]; if(!o) return;
+    if(o.name === 'あなた') return; /* review215：プロフィールも開かない */
     targetCid = who.slice(4);
     photo = o.photo || null; color = o.color || '#888'; letter = (o.name || 'あ')[0]; frameKey = o.frame || null; ncolor = o.ncolor || null;
     maxGold = o.maxGold || 0; maxWin = o.maxWin || 0; pstats = o.pstats || null;
@@ -8522,6 +8589,7 @@ function showPlayerProfile(who){
     /* オフラインの相手（フレンド一覧・検索から開く）：ランキング公開データで出せる範囲のプロフィール（review134） */
     const rkCid = who.slice(3);
     const e = (MP.rankings && MP.rankings[rkCid]) || null; if(!e) return;
+    if(e.name === 'あなた') return; /* review215：プロフィールも開かない */
     targetCid = rkCid; rkEntry = e;
     photo = e.photo || null; color = e.color || '#888'; letter = (e.name || 'あ')[0]; frameKey = e.frame || null; ncolor = e.ncolor || null;
     if(e.title) titleHtml = '<div class="profMTitle">「' + e.title + '」</div>';
