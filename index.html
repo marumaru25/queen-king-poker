@@ -726,6 +726,7 @@ select{font-size:var(--fs-base);font-family:inherit;padding:9px;border-radius:8p
 .chipCss{flex:1 1 0;min-width:0;max-width:52px;aspect-ratio:1/1;height:auto;border-radius:50%;background:radial-gradient(circle at 35% 35%,#f4f6fa,#8d99ae 65%,#6e7a8d);
   border:4px dashed #e8ecf3;color:#223;font-weight:bold;font-size:15px;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
 .decoItem .eq{display:inline-block;margin-top:4px;font-weight:bold;color:#8effa1}
+.decoItem .decoExpRemain{margin-top:4px;font-weight:bold;color:#FFD968}
 .decoItem button{font-family:inherit;font-size:var(--fs-base);padding:6px 12px;border-radius:8px;border:2px solid #E6B34D;background:#6b4527;color:#FFF0D2;cursor:pointer;margin-top:4px}
 .decoItem.locked{opacity:.45}
 /* 装飾一覧の種類見出しと未所持表示（2026-12-18：所持のみ表示・種類ごとにまとめる） */
@@ -3404,6 +3405,7 @@ function defaultState(){
     chatBg: '',
     shards: 0,
     owned: {},               // decoId -> true
+    decoExp: {},             // 装飾の期限（review187）：decoId -> 期限の時刻（ミリ秒）。対象は装飾7種のみ
     stampSets: {cat: true},   // 所持スタンプセット（review163：スタンプはセット単位で所持。猫セットは最初から所持）
     equip: {frame:null, cardset:'default', chip:'default', theme:'default', winfx:'default', title:null, plate:null},
     profile: {name:'あなた', color:'#BC4546', photo:null, nameColor:null},   // photo: アイコン写真（dataURL、端末からアップロード）／nameColor: 名前の色（review143、未設定は null＝従来色）
@@ -3503,6 +3505,9 @@ function load(){
     if(!S.rescue || typeof S.rescue !== 'object' || typeof S.rescue.count !== 'number' || typeof S.rescue.date !== 'string') S.rescue = {date: todayStr(), count: 0};
     // 特別コード第2弾（review184）の最終使用時刻（旧セーブには無いので用意する）
     if(!S.rescue2 || typeof S.rescue2 !== 'object' || typeof S.rescue2.last !== 'number') S.rescue2 = {last: 0};
+    // 装飾の期限（review187）：旧セーブには無いので用意する。既存の所持品への期限付けは
+    // init 側の sweepDecoExp() が「この版の初回読み込み」として、その時点＋1週間で行う
+    if(!S.decoExp || typeof S.decoExp !== 'object') S.decoExp = {};
     // スタンプのセット化（review163）：旧セーブの単品所持をセット所持に読み替える
     migrateStampSets();
   }catch(e){}
@@ -8112,9 +8117,64 @@ function dupShardGain(id){
   const d = DECO[id];
   return (d && DUP_SHARDS[d.rarity] !== undefined) ? DUP_SHARDS[d.rarity] : 1;
 }
+/* ================= 装飾の期限（review187・本人決定） =================
+   対象は装飾7種（フレーム／カードセット／チップ／プレート／称号／テーマ／WIN演出）の全275件。
+   スタンプ・トーク着せ替え・券・お給料UPなどには付けない。
+   期限は1週間。かぶると期限が＋1週間延びる（かけら補償は従来どおり併用）。
+   期限切れは起動時と画面表示時に整理し、装備中だったものはデフォルトへ戻す。
+   この版の初回読み込みでは、既存の所持品すべてに「その時点＋1週間」の期限が付く */
+const DECO_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const DECO_EXP_TYPES = {frame:1, cardset:1, chip:1, plate:1, title:1, theme:1, winfx:1};
+function decoExpTarget(id){ const d = DECO[id]; return !!(d && DECO_EXP_TYPES[d.type]); }
+function decoExpRemainText(id){
+  const exp = S.decoExp && S.decoExp[id];
+  if(!exp) return '';
+  const ms = exp - Date.now();
+  if(ms <= 0) return '期限切れ';
+  const days = Math.ceil(ms / 86400000);
+  if(days >= 1) return 'あと' + days + '日';
+  return 'あと' + Math.max(1, Math.ceil(ms / 3600000)) + '時間';
+}
+/* 期限の整理：期限切れの所持を取り消し、装備が外れたらデフォルトへ戻す。
+   期限レコードの無い所持品（この版で初めて見る所持品＝移行分）には、その時点＋1週間を付ける。
+   変更があったときだけ保存する。戻り値：変更があったか */
+function sweepDecoExp(){
+  if(!S.decoExp || typeof S.decoExp !== 'object') S.decoExp = {};
+  const now = Date.now();
+  let changed = false;
+  Object.keys(S.owned || {}).forEach(id => {
+    if(!decoExpTarget(id)) return;
+    const exp = S.decoExp[id];
+    if(typeof exp !== 'number' || !exp){ S.decoExp[id] = now + DECO_WEEK_MS; changed = true; return; }
+    if(exp <= now){ delete S.owned[id]; delete S.decoExp[id]; changed = true; }
+  });
+  /* 所持していない装飾の期限レコードは掃除する */
+  Object.keys(S.decoExp).forEach(id => { if(!S.owned[id]){ delete S.decoExp[id]; changed = true; } });
+  if(changed){
+    /* 装備の後始末：装備中の装飾が所持に無ければデフォルトへ戻す */
+    const defs = {frame: null, cardset: 'default', chip: 'default', theme: 'default', winfx: 'default', title: null, plate: null};
+    Object.keys(defs).forEach(slot => {
+      const cur = S.equip[slot];
+      if(cur === defs[slot] || cur === null || cur === undefined || cur === '' || cur === 'default') return;
+      const still = Object.keys(DECO).some(id => S.owned[id] && DECO[id].type === slot && (slot === 'frame' ? id === cur : DECO[id].val === cur));
+      if(!still) S.equip[slot] = defs[slot];
+    });
+    if(typeof applyEquip === 'function') applyEquip();
+    save();
+  }
+  return changed;
+}
 function giveDeco(id){
-  if(S.owned[id]){ const g = dupShardGain(id); S.shards += g; toast('かぶり かけら+' + g, 'dup'); return false; }
-  S.owned[id] = true; return true;
+  if(S.owned[id]){
+    const g = dupShardGain(id); S.shards += g;
+    /* かぶりは期限も＋1週間（review187）。期限が過ぎていたら今から1週間に数え直す */
+    if(decoExpTarget(id)){ if(!S.decoExp || typeof S.decoExp !== 'object') S.decoExp = {}; S.decoExp[id] = Math.max(S.decoExp[id] || 0, Date.now()) + DECO_WEEK_MS; }
+    toast('かぶり かけら+' + g, 'dup'); return false;
+  }
+  S.owned[id] = true;
+  /* 新規入手は期限1週間（review187） */
+  if(decoExpTarget(id)){ if(!S.decoExp || typeof S.decoExp !== 'object') S.decoExp = {}; S.decoExp[id] = Date.now() + DECO_WEEK_MS; }
+  return true;
 }
 /* ===== ガチャ確率（review97・本人決定で大改修） =====
    かけらは全ガチャ共通で約30%（当選で1個）。残り70%は従来の中身を従来比率のまま比例配分する。
@@ -8277,7 +8337,10 @@ function prizeTap(id){
   else if(t === 'chatbg') showChatbgPreview(id);
 }
 function pzItem(id){
-  return '<div class="pzItem tap" onclick="prizeTap(\'' + id + '\')">' + pzDecoThumb(DECO[id]) + '<div class="pzNm">' + decoNameHtml(DECO[id]) + '</div></div>';
+  /* 装飾の期限（review187）：所持している対象の装飾には残り時間を表示する */
+  let expHtml = '';
+  if(S.owned[id] && decoExpTarget(id)){ const rt = decoExpRemainText(id); if(rt) expHtml = '<div class="pzPc">' + rt + '</div>'; }
+  return '<div class="pzItem tap" onclick="prizeTap(\'' + id + '\')">' + pzDecoThumb(DECO[id]) + '<div class="pzNm">' + decoNameHtml(DECO[id]) + '</div>' + expHtml + '</div>';
 }
 /* トークガチャの中身一覧用：スタンプセットのタイル（review163） */
 function pzStampSetItem(set){
@@ -8335,6 +8398,7 @@ function showPrizeGold(){
   openModal('<div class="pzWrap">' + html + '</div>');
 }
 function showPrizeDeco(){
+  sweepDecoExp();   /* 装飾の期限（review187）：一覧表示時に期限切れを整理する */
   prizeBackFn = showPrizeDeco;
   const RATES = DECO_TABLE.filter(e => e[0] !== 'shard'); // 確率は DECO_TABLE（rollBox と共用）から引く
   const SHARD_P = DECO_TABLE[0][1];
@@ -8562,6 +8626,7 @@ function pickGachaBoxIfNeeded(){
   if(alt) selGachaBox = alt;
 }
 function enterGachaView(){
+  sweepDecoExp();   /* 装飾の期限（review187）：画面表示時に期限切れを整理する */
   /* 演出の途中で他の画面へ移って戻ってきても、演出状態と結果表示を保持する
      （2026-12-17 レビュー項目3）。idle のときだけ初期化し直す */
   if(gachaAnim && gachaAnim.phase !== 'idle'){ updateGachaControls(); return; }
@@ -8787,6 +8852,8 @@ function buildGachaRevealDOM(){
     const resDeco = res.decoId ? DECO[res.decoId] : null;
     html += '<span class="gRName">' + (resDeco ? decoNameHtml(resDeco) : res.name) + '</span>';
     if(res.decoId && res.isNew === false) html += '<div>所持済み → かけら +' + (res.dupShards || 1) + '</div>';
+    /* 装飾の期限（review187）：新規は「期限1週間」、かぶりは「期限＋1週間」を出す */
+    if(res.decoId && decoExpTarget(res.decoId)) html += '<div>' + (res.isNew === false ? '期限＋1週間（' + decoExpRemainText(res.decoId) + '）' : '期限1週間（' + decoExpRemainText(res.decoId) + '）') + '</div>';
     if(res.shard) html += '<div>かけらはガチャタブの「福袋・かけら交換」で券と交換できるよ</div>';
     if(toastDeferred && toastDeferred.length) html += '<div>' + toastDeferred.map(o => o.m).join('／') + '</div>';
     toastDeferred = null;
@@ -8945,6 +9012,8 @@ function showGachaSingle(res){
   html += '<div class="grSingleName">' + (resDeco ? decoNameHtml(resDeco) : res.name) + '</div>';
   if(res.decoId && res.isNew === true) html += '<div class="gDetailStat"><span class="gNewBadge">NEW</span></div>';
   else if(res.decoId && res.isNew === false) html += '<div class="gDetailStat">所持済み → かけら +' + (res.dupShards || 1) + '</div>';
+  /* 装飾の期限（review187）：新規は「期限1週間」、かぶりは「期限＋1週間」を出す */
+  if(res.decoId && decoExpTarget(res.decoId)) html += '<div class="gDetailStat">' + (res.isNew === false ? '期限＋1週間（' + decoExpRemainText(res.decoId) + '）' : '期限1週間（' + decoExpRemainText(res.decoId) + '）') + '</div>';
   html += grSalaryHtml(res);
   if(res.shard) html += '<div class="gDetailStat"><img class="shardIco" src="' + IMG.shard + '" alt=""> かけら ×1（所持 ' + S.shards + ' 個）</div>' +
     '<button type="button" class="grNoteBtn plain" onclick="gotoExchangeFromGRes()">かけらはガチャタブの「福袋・かけら交換」で券と交換できるよ</button>';
@@ -9005,6 +9074,8 @@ function gachaCellTap(i){
   html += '<div class="gDetailName">' + (resDeco ? decoNameHtml(resDeco) : r.name) + '</div>';
   if(r.decoId && r.isNew === true) html += '<div class="gDetailStat"><span class="gNewBadge">NEW</span></div>';
   else if(r.decoId && r.isNew === false) html += '<div class="gDetailStat">所持済み → かけら +' + (r.dupShards || 1) + '</div>';
+  /* 装飾の期限（review187）：新規は「期限1週間」、かぶりは「期限＋1週間」を出す */
+  if(r.decoId && decoExpTarget(r.decoId)) html += '<div class="gDetailStat">' + (r.isNew === false ? '期限＋1週間（' + decoExpRemainText(r.decoId) + '）' : '期限1週間（' + decoExpRemainText(r.decoId) + '）') + '</div>';
   if(r.shard) html += '<div class="gDetailStat"><img class="shardIco" src="' + IMG.shard + '" alt=""> かけら ×1（所持 ' + S.shards + ' 個）</div>';
   html += grSalaryHtml(r);
   if(resDeco){
@@ -9462,6 +9533,7 @@ function applySetPage(){
 }
 function setDecoKindPick(kind){ setDecoKind = kind; renderSettings(); }
 function renderSettings(){
+  sweepDecoExp();   /* 装飾の期限（review187）：画面表示時に期限切れを整理する */
   // 再構築で一覧のスクロール位置が巻き戻らないよう、描き直し前後で保持する（2026-12-18 本人指示）
   const vsEl = $('setPanes');
   const keepScroll = vsEl ? vsEl.scrollTop : 0;
@@ -9579,6 +9651,8 @@ function renderSettings(){
       let inner = thumbHtml +
         '<div>' + decoNameHtml(d) + '</div><div class="rarity r' + d.rarity + '">' + RARITY_NAMES[d.rarity] + '</div>';
       if(isEquipped(id)) inner += '<div class="eq">装備中</div>';
+      /* 装飾の期限（review187）：対象の装飾には残り時間を表示する */
+      if(DECO_EXP_TYPES[type]){ const rt = decoExpRemainText(id); if(rt) inner += '<div class="decoExpRemain">' + rt + '</div>'; }
       if(d.type === 'chatbg' && (S.chatBg || '') === d.val) inner += '<div class="eq">使用中</div>';
       if(d.type === 'frame'){ div.style.cursor = 'pointer'; div.onclick = () => showFramePreview(id); }
       else if(d.type === 'cardset'){ div.style.cursor = 'pointer'; div.onclick = () => showCardsetPreview(id); }
@@ -10014,7 +10088,8 @@ function rulePanelsHtml(){
     '<h3>ガチャは4種類</h3><ul><li>ゴールドガチャ：ゴールド券1枚で1回。ゴールドか「かけら」が出ます</li><li>装飾ガチャ：装飾券1枚、または3,000ゴールドで1回。フレーム・カード・チップ・プレート・称号・テーマ・WIN演出などの装飾が出ます</li><li>プレミアムガチャ：プレミアム券1枚で1回。レア以上か「かけら」が出て、給料UP・王冠フレームなど、ここだけの当たりもあります</li><li>トークガチャ：スタンプセットやトークの着せ替えが出ます（準備中・coming soon）</li></ul>' +
     '<h3>出る割合</h3><p>装飾ガチャは、かけら30.9%／ノーマル22.3%／レア18.6%／スーパーレア17.7%／ウルトラレア7.7%／レジェンド2.8%。ほかのガチャも「かけら」は30%です。詳しくは各ガチャの「中身」から見られます。</p>' +
     '<h3>かけら</h3><p>かぶった装飾も、レア度に応じてかけら1〜5個になります。かけらは「福袋・かけら交換」で券に交換できます（3個→ゴールド券、10個→プレミアム券）。ゴールド福袋（500／2,000／10,000ゴールド、中身はゴールドだけの運試し）もここにあります。</p>' +
-    '<h3>10連</h3><p>どのガチャも10連ができます（装飾は券10枚、または30,000ゴールド）。装飾ガチャの10連は、1枠だけレア以上が確定します。</p></div>';
+    '<h3>10連</h3><p>どのガチャも10連ができます（装飾は券10枚、または30,000ゴールド）。装飾ガチャの10連は、1枠だけレア以上が確定します。</p>' +
+    '<h3>装飾の期限</h3><p>装飾には1週間の期限があります。期限が来ると手元からなくなります（装備中だった場合は、自動で元に戻ります）。同じ装飾がかぶると、期限が1週間延びます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="mission">' +
     '<h3>ミッション</h3><p>デイリーは毎日11枚（固定8種＋ランダム3種）で、毎日リセットされます。常設は31種の段階式で、少しずつ進められます。</p><p>達成したら「受け取る」ボタンで報酬がもらえます。報酬はゴールドや、装飾券・プレミアム券などです。</p>' +
     '<h3>ログイン報酬</h3><p>ミッション画面の一番上にあります。7日サイクルで、今日の分をタップして受け取ります（自動ではもらえません）。受け取り忘れた日は、あとから受け取れません。</p>' +
@@ -10323,6 +10398,9 @@ function showModal(kind){
 function init(){
   load();
   mpLoadState();
+  /* 装飾の期限（review187）：起動時に期限切れを整理する。この版の初回読み込みでは、
+     既存の所持品すべてに「今＋1週間」の期限が付く */
+  sweepDecoExp();
   // 旧セーブ移行判定：受け取り記録（loginClaimDates）がないセーブは旧版で、
   // 旧版はログイン時に自動付与していたため、今サイクルの経過日は受け取り済みとして移行する
   let loginMigrate = false;
