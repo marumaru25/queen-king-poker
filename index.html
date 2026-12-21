@@ -4483,10 +4483,29 @@ MP.publishRanking = function(){
 /* review198（本人決定）：review138/140 で入れていた「累計ベット5回未満の人は
    ランキング等に出さない」表示条件は削除した。回数に関係なく全員が対象になる。
    公開データの rounds は残すが、表示条件には使わない */
+/* 本日ランキングに出すか（今日ベットしたか）の判定（review219 ハイブリッド）：
+   dayRounds（今日ベットした局数）がある人はそれで判定し（1以上で表示）、
+   dayRounds が無い人（旧版プレイヤー等）は今日の純利益（dayProfit）が
+   0 でない人を「今日ベットした」とみなして表示する。dayProfit が 0 の人は、
+   賭けていないか賭けて収支ゼロか区別できないため表示しない */
+function mpBetTodayByData(dayRounds, dayProfit){
+  if(typeof dayRounds === 'number') return dayRounds >= 1;
+  return (dayProfit || 0) !== 0;
+}
+/* 自分の行の判定（review219）：自分のセーブの局数を優先し、局数がまだ
+   無い（数え始める前＝今日の途中で新しい版に切り替えた場合など）は、
+   自分の今日の純利益が 0 でないかで判定する */
+function mpBetTodaySelf(today){
+  if(!M || M.rankDay !== today) return false;
+  if(typeof M.rankDayRounds === 'number' && M.rankDayRounds >= 1) return true;
+  return (M.rankDayProfit || 0) !== 0;
+}
 /* ランキングの行を作る：本日＝サーバー日が今日 かつ 今日ベットした人だけ
-   （review218。本日ランキングの表示条件は下記参照）、累計＝全員。
+   （review218。本日ランキングの表示条件は下記参照。review219 で判定を
+   ハイブリッド化した）、累計＝全員。
    累計の回数による除外はしない（review198 で条件削除）。
-   自分の行は公開データが届いていなくても必ず含める。
+   自分の行は公開データが届いていなくても必ず含める（本日は今日ベット
+   したときだけ）。
    同点は clientId 順で全端末一致。行には本当の順位（rank）とアイコン用情報を付ける */
 function mpRankRows(kind){
   const today = mpTodayStr();
@@ -4500,22 +4519,26 @@ function mpRankRows(kind){
     if(kind === 'day'){
       if(e.day !== today) return;
       /* review218（本人指示「本日のランキングの今日まだかけてないひとは表示しない」）：
-         本日ランキングは今日ベットした人だけ出す。判定には公開データの
-         dayRounds（今日ベットした局数）を使い、1以上でない人は出さない。
-         dayRounds が無い公開データ（旧版のプレイヤー等）は「今日ベット
-         していない」扱いで出さない。自分の行だけは公開データでなく自分の
-         セーブ（M.rankDayRounds）で判定する（公開の反映待ちでも正しく出る） */
-      const dayRounds = isMe ? ((M && M.rankDay === today) ? (M.rankDayRounds || 0) : 0) : (e.dayRounds || 0);
-      if(dayRounds < 1) return;
+         本日ランキングは今日ベットした人だけ出す。
+         review219（緊急修正）：公開直後は dayRounds を送る新しい版の人が
+         ほぼおらず、本日ランキングが空っぽになったため、判定をハイブリッドに
+         変更した。dayRounds がある人はそれで判定し（1以上で表示）、
+         dayRounds が無い人（旧版プレイヤー等）は今日の純利益（dayProfit）が
+         0 でない人を「今日ベットした」とみなして表示する（dayProfit が
+         0 の人は出さない）。自分の行は自分のセーブで同じ考え方で判定する
+         （mpBetTodaySelf：局数を優先し、まだ無い場合は純利益で判定） */
+      const betToday = isMe ? mpBetTodaySelf(today) : mpBetTodayByData(e.dayRounds, e.dayProfit);
+      if(!betToday) return;
       rows.push({cid: cid, name: e.name || 'プレイヤー', profit: e.dayProfit || 0, me: isMe, photo: e.photo || null, color: e.color || '#888', ncolor: e.ncolor || null, frame: e.frame || null});
     } else {
       rows.push({cid: cid, name: e.name || 'プレイヤー', profit: e.total || 0, me: isMe, photo: e.photo || null, color: e.color || '#888', ncolor: e.ncolor || null, frame: e.frame || null});
     }
   });
-  /* review218：本日ランキングでは、公開データに自分の行がまだ無い場合の
-     自分の行も、今日ベットしていないときは出さない（自分のセーブで判定） */
-  const myDayRoundsFb = (M && M.rankDay === today) ? (M.rankDayRounds || 0) : 0;
-  if(MP.clientId && !seenMe && (kind !== 'day' || myDayRoundsFb >= 1)){
+  /* review218/219：本日ランキングでは、公開データに自分の行がまだ無い
+     場合の自分の行も、今日ベットしていないときは出さない
+     （自分のセーブでハイブリッド判定する） */
+  const myBetTodayFb = mpBetTodaySelf(today);
+  if(MP.clientId && !seenMe && (kind !== 'day' || myBetTodayFb)){
     const mine = kind === 'day' ? ((M && M.rankDay === today) ? (M.rankDayProfit || 0) : 0) : (S.totalProfit || 0);
     const myFrame = (S.equip && S.equip.frame && DECO[S.equip.frame]) ? DECO[S.equip.frame].img : null;
     rows.push({cid: MP.clientId, name: (S.profile && S.profile.name) || 'あなた', profit: mine, me: true,
