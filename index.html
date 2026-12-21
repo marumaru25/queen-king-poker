@@ -2638,6 +2638,7 @@ body.mpLive #mpClockVeil{display:none}
       <div id="gchatMsgs" class="chatBgArea"></div>
       <div id="gStampPanel" class="stampPanel" style="display:none"></div>
       <div id="gMenu" class="chatMenu" style="display:none"></div>
+      <div id="gchatLockNote" style="display:none"></div>
       <div id="gchatInputRow">
         <button class="chatToolBtn plusBtn" type="button" onclick="toggleChatMenu('global')" title="メニュー">＋</button>
         <input type="text" id="gchatInput" maxlength="500" placeholder="みんなにメッセージ" autocomplete="off">
@@ -3732,6 +3733,7 @@ function mpIdentityResolveIdb(){
       M.clientId = rec.cid; MP.clientId = rec.cid;
       if(rec.pid && /^\d{5}$/.test(rec.pid)){ M.pid = rec.pid; M.pidClaimed = false; }
       M.profileSetup = true; // 復元されたアカウントは初回セットアップ済みとして扱う
+      M.createdAt = 0; // 復元されたアカウントは既存扱い（review190の全チャット制限の対象外）
       MP._idRestored = true;
       mpSaveState(); mpIdentityStore();
       if(typeof renderPlayers === 'function') renderPlayers();
@@ -3761,6 +3763,7 @@ function mpFbResolveIdentity(F, done){
           M.clientId = mapped.cid; MP.clientId = mapped.cid;
           if(mapped.pid && /^\d{5}$/.test(mapped.pid)){ M.pid = mapped.pid; M.pidClaimed = false; }
           M.profileSetup = true;
+          M.createdAt = 0; // 復元されたアカウントは既存扱い（review190の全チャット制限の対象外）
           MP._idRestored = true;
           mpSaveState();
           toast('以前のアカウントに戻りました');
@@ -3791,7 +3794,7 @@ function mpLoadState(){
        同じアカウントの clientId を復元する（review137） */
     MP._freshSave = true;
     const restoredCid = mpIdentityReadLocal();
-    M = { clientId: restoredCid || mpNewClientId(), granted: false, profileSetup: !!restoredCid, lastSettledRound: 0, pendingBets: {}, eco: null };
+    M = { clientId: restoredCid || mpNewClientId(), granted: false, profileSetup: !!restoredCid, lastSettledRound: 0, pendingBets: {}, eco: null, createdAt: restoredCid ? 0 : Date.now() };
     if(restoredCid) MP._idRestored = true;
     const fresh = mpEcoSnapshot();
     fresh.gold = 0; // 初回付与アニメーションで 0 → 30,000 になる（review135）
@@ -3818,6 +3821,9 @@ function mpLoadState(){
   if(S.stats){ if(typeof S.stats.giftOut !== 'number') S.stats.giftOut = 0; if(typeof S.stats.giftIn !== 'number') S.stats.giftIn = 0; }
   /* 初回セットアップ（review123）：この項目が無い既存セーブは設定済みとして扱い、セットアップは出さない */
   if(typeof M.profileSetup !== 'boolean') M.profileSetup = true;
+  /* アカウント作成時刻（review190）：新規アカウントの全チャット制限（作成から30分）の判定に使う。
+     この項目が無い既存セーブは 0（記録なし＝制限期間は過ぎている扱い）にして、今遊んでいる人を制限しない */
+  if(typeof M.createdAt !== 'number') M.createdAt = 0;
   /* 名前の所有（review177）：自分が使ったことのある名前の控えと、名前変更の回数（料金判定用）。
      初回セットアップでの名前決定は変更回数に数えない */
   if(!Array.isArray(M.myNames)) M.myNames = [];
@@ -5592,7 +5598,33 @@ function gchatPrune(){
   const arr = keys.map(k => [k, msgs[k].ts || 0]).sort((a, b) => a[1] - b[1]);
   arr.slice(0, Math.min(80, arr.length - 250)).forEach(([k]) => { mpGiftDelete(MP_NS + '/gchat/' + k); delete MP._gchat[k]; });
 }
+/* 新規アカウントの全チャット制限（review190）：アカウント作成から30分は全チャットへ投稿できない。
+   読むのは自由で、個人チャット・グループチャット・公式チャットは対象外。
+   M.createdAt が 0（記録なし）の既存プレイヤーは、制限期間を過ぎている扱いにする */
+const GCHAT_NEWBIE_LIMIT_MS = 30 * 60 * 1000;
+function gchatNewbieLeftMs(){
+  if(typeof M === 'undefined' || !M || typeof M.createdAt !== 'number' || !(M.createdAt > 0)) return 0;
+  const left = M.createdAt + GCHAT_NEWBIE_LIMIT_MS - Date.now();
+  return left > 0 ? left : 0;
+}
+function gchatNewbieNote(){
+  return 'あと' + Math.ceil(gchatNewbieLeftMs() / 60000) + '分で全チャットに書けるようになります';
+}
+let gchatLockTimer = null;
+function renderGchatLock(){
+  const left = gchatNewbieLeftMs();
+  const note = $('gchatLockNote'), inp = $('gchatInput'), btn = $('gchatSend');
+  if(note){
+    if(left > 0){ note.style.display = ''; note.textContent = '🔒 ' + gchatNewbieNote(); }
+    else note.style.display = 'none';
+  }
+  if(inp){ inp.disabled = left > 0; inp.placeholder = left > 0 ? 'まだ書けません' : 'みんなにメッセージ'; }
+  if(btn){ btn.disabled = left > 0; btn.style.opacity = left > 0 ? '.45' : ''; }
+  if(gchatLockTimer){ clearInterval(gchatLockTimer); gchatLockTimer = null; }
+  if(left > 0 && gchatOpen) gchatLockTimer = setInterval(renderGchatLock, 15000);
+}
 function gchatSendPayload(payload){
+  if(gchatNewbieLeftMs() > 0){ toast(gchatNewbieNote()); return false; }
   if(MP.mode === 'off'){ toast('接続できていないため送れません'); return false; }
   const ts = MP.serverNow();
   const mid = mpChatNewId();
@@ -5617,9 +5649,11 @@ function openGchat(){
   applyChatBg();
   const o = $('gchatOverlay'); if(o) o.classList.add('open');
   renderGchatMsgs(true);
+  renderGchatLock();
 }
 function closeGchat(){
   gchatOpen = false;
+  if(gchatLockTimer){ clearInterval(gchatLockTimer); gchatLockTimer = null; }
   toggleChatMenu('global', false);
   const o = $('gchatOverlay'); if(o) o.classList.remove('open');
 }
@@ -10864,6 +10898,9 @@ window.__mpLoadFirebase();
   border:1px solid rgba(230,179,77,.5);background:rgba(0,0,0,.35);color:#FFF0D2;outline:none}
 #gchatSend{font-family:inherit;font-size:15.5px;font-weight:bold;padding:11px 20px;border-radius:999px;flex:none;cursor:pointer;
   border:1px solid rgba(255,240,210,.75);color:#2a1a08;background:linear-gradient(180deg,#F5C542,#dfa91f)}
+#gchatLockNote{flex:none;padding:9px 14px;font-size:13.5px;line-height:1.5;color:#FFE9B8;text-align:center;
+  background:rgba(0,0,0,.35);border-top:1px solid rgba(230,179,77,.4)}
+#gchatSend:disabled{cursor:default}
 .chatToolBtn{font-family:inherit;font-size:19px;line-height:1;padding:10px 11px;border-radius:999px;flex:none;cursor:pointer;
   border:1px solid rgba(230,179,77,.55);background:rgba(0,0,0,.35)}
 /* 写真・スタンプの吹き出し内表示 */
