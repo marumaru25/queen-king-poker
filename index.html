@@ -721,6 +721,11 @@ body.chip-img .chip.sel{filter:drop-shadow(0 3px 5px rgba(0,0,0,.55))}
 .bankJarImg{display:block;margin:0 auto;width:200px;max-width:64%;height:auto;-webkit-touch-callout:none}
 /* 貯金箱の分かりやすさ改善（review197）：状態の内訳ボックス・セクション見出し・1件ごとの明細カード */
 .bankLead{font-size:16px;line-height:1.55;margin-top:2px}
+/* 貯金箱の変動レート表示（review201：今日のレートを大きく見せる） */
+.bankRateBox{margin-top:10px;background:rgba(0,0,0,.25);border:1.5px solid rgba(230,179,77,.55);border-radius:var(--r-m);padding:10px 6px;text-align:center}
+.bankRateBox .lab{font-size:16px;font-weight:bold;color:#E9CA91;line-height:1.3}
+.bankRateBig{font-size:34px;font-weight:bold;color:#FFD968;line-height:1.2;margin-top:2px}
+.bankRateBox .sub{font-size:16px;line-height:1.45;margin-top:3px}
 .bankSec{margin-top:20px}
 .bankSecTitle{font-size:18px;font-weight:bold;color:#FFD968;border-bottom:1px solid rgba(230,179,77,.35);padding-bottom:4px;margin-bottom:8px}
 .bankTotalLab{font-size:16px;font-weight:bold;color:#E9CA91}
@@ -2380,7 +2385,7 @@ body.mpLive #mpClockVeil{display:none}
       <div class="gStage1 boxGold" id="gStage1">
         <div class="gHead">
           <h3 id="selBoxName">ゴールドガチャ</h3>
-          <p id="selBoxDesc">ゴールド 100〜5,000 が当たる</p>
+          <p id="selBoxDesc">ゴールド 1,000〜50,000 が当たる</p>
           <p class="haveRow"><img class="timgS" id="selTicketImg" alt="ゴールド券"><span id="selTicketName">ゴールド券</span> <span class="ticketCnt" id="cntSel">0</span>枚<span id="selShardWrap" style="display:none">　<img class="shardIco" id="selShardIco" alt=""> かけら <span class="ticketCnt" id="cntShard">0</span>個<span class="shardBar"><span id="shardFill"></span></span><span id="shardNext"></span></span></p>
         </div>
         <div class="gExcRow"><button class="excOpenBtn" id="excOpenBtn" type="button" onclick="openExchange()">福袋・かけら交換</button></div>
@@ -2444,6 +2449,11 @@ body.mpLive #mpClockVeil{display:none}
         <h3>ログイン報酬</h3>
         <div id="loginBoard"></div>
         <p style="margin-top:9px">ログイン <span id="streakDisp">1日目</span>（<span id="lbWeek">1</span>週目・7日ごとに繰り返し）</p>
+      </div>
+      <div class="mission" id="claimAllCard" style="display:none">
+        <h3>まとめて受け取り</h3>
+        <p id="claimAllText"></p>
+        <button class="claimBtn ready" id="claimAllBtn" type="button" style="margin-top:8px">すべて受け取る</button>
       </div>
       <div class="mtabs">
         <button class="mtab on" id="mtabDaily" type="button">デイリー</button>
@@ -2732,6 +2742,21 @@ body.mpLive #mpClockVeil{display:none}
     </div>
   </div>
 
+  <div id="rouletteOverlay">
+    <div id="roulettePanel">
+      <div id="rouletteTitle">🎡 復活ルーレット</div>
+      <div id="rouletteSub">当たったゴールドが、そのまま所持ゴールドに入ります</div>
+      <div id="rouletteWheelWrap">
+        <div id="roulettePointer">▼</div>
+        <div id="rouletteWheel"></div>
+        <div id="rouletteHub">🎡</div>
+      </div>
+      <div id="rouletteResult"></div>
+      <button type="button" id="rouletteSpinBtn" onclick="spinRoulette()">回す！</button>
+      <button type="button" id="rouletteCloseBtn" onclick="closeRoulette()">閉じる</button>
+    </div>
+  </div>
+
   <div id="reqOverlay">
     <div id="reqPanel">
       <button id="reqClose" type="button" onclick="closeRequests()">閉じる</button>
@@ -2816,7 +2841,7 @@ body.mpLive #mpClockVeil{display:none}
         <button class="claimBtn" id="setupPhotoRemove" type="button" style="display:none">写真を消す</button>
         <input type="file" id="setupPhotoInput" accept="image/*" style="display:none">
       </div>
-      <p class="setupNote">写真は選ばなくても大丈夫です。あとから設定でも変えられます</p>
+      <p class="setupNote">写真は必ず選んでください。あとから設定でも変えられます</p>
       <p class="setupLabel">名前</p>
       <input type="text" id="setupNameInput" maxlength="10" placeholder="名前を入力してね">
       <p id="setupWarn" style="display:none">名前を入力してください</p>
@@ -3899,6 +3924,8 @@ function mpLoadState(){
   if(typeof M.pidClaimed !== 'boolean') M.pidClaimed = false;
   /* システムメッセージ（review200）：お金の受け取り通知の控え（この端末のセーブに保存する） */
   if(!Array.isArray(M.sysMsgs)) M.sysMsgs = [];
+  /* 復活ルーレット（review204）：トリガー別の最終通知時刻（クールダウン管理） */
+  if(!M.roul || typeof M.roul !== 'object') M.roul = {brokeAt: 0, bigAt: 0};
   if(typeof M.poolLast !== 'number') M.poolLast = null;
   S.pool = (typeof M.poolLast === 'number') ? M.poolLast : MP_POOL_INIT;
   S.live = null;
@@ -5836,15 +5863,18 @@ const SYS_HEADS = {
   settle: '🏆 ランキング報酬',
   adopt: '🎉 要望の採用',
   bank: '🏦 貯金箱',
-  salary: '⏰ お給料'
+  salary: '⏰ お給料',
+  roulette: '🎡 復活ルーレット'
 };
 function sysList(){ return (typeof M !== 'undefined' && M && Array.isArray(M.sysMsgs)) ? M.sysMsgs : []; }
 function sysUnreadCount(){ return sysList().filter(m => m && !m.read).length; }
-function sysPush(key, kind, text){
+function sysPush(key, kind, text, extra){
   if(typeof M === 'undefined' || !M) return false;
   if(!Array.isArray(M.sysMsgs)) M.sysMsgs = [];
   if(M.sysMsgs.some(m => m && m.key === key)) return false;
-  M.sysMsgs.push({key: key, kind: kind, text: text, ts: MP.serverNow(), read: false});
+  const msg = {key: key, kind: kind, text: text, ts: MP.serverNow(), read: false};
+  if(extra) Object.keys(extra).forEach(k => { msg[k] = extra[k]; });
+  M.sysMsgs.push(msg);
   if(M.sysMsgs.length > 100) M.sysMsgs = M.sysMsgs.slice(-100);
   save();
   renderTabBadges();
@@ -5883,8 +5913,14 @@ function renderSysMsgs(){
   items.forEach(m => {
     const dl = chatDateLabel(m.ts || 0);
     if(dl !== lastDay){ lastDay = dl; h += '<div class="chatDate"><span>' + dl + '</span></div>'; }
+    let act = '';
+    if(m.kind === 'roulette'){
+      act = m.rUsed
+        ? '<div class="sysUsed">✅ 使用済み（+' + fmtGold(m.rPrize || 0) + ' ゴールド）</div>'
+        : '<button type="button" class="sysRouletteBtn" onclick="openRoulette(\'' + m.key + '\')">🎡 復活ルーレットを回す</button>';
+    }
     h += '<div class="sysPost"><div class="sysHead">' + (SYS_HEADS[m.kind] || '🔔 システム') + '</div>' +
-      '<div class="sysText">' + mpEsc(String(m.text || '')) + '</div>' +
+      '<div class="sysText">' + mpEsc(String(m.text || '')) + '</div>' + act +
       '<div class="sysTime">' + chatTimeLabel(m.ts || 0) + '</div></div>';
   });
   box.innerHTML = h;
@@ -5898,10 +5934,9 @@ function sysCheckBank(){
   const now = Date.now();
   S.bank.deps.forEach(d => {
     if(!bankIsMature(d, now)) return;
-    const bonus = bankBonusOf(d);
     sysPush('bank_' + d.at + '_' + d.amt, 'bank',
       '貯金箱の ' + fmtGold(d.amt) + ' ゴールドがおろせるようになりました' +
-      (bonus > 0 ? '（ボーナス +' + fmtGold(bonus) + ' ゴールド）' : ''));
+      '（ボーナスはおろす日のレートで決まります）');
   });
 }
 /* お給料チェック：今の給料サイクル（S.salaryStart）で受け取れるようになったら1回だけ通知する。
@@ -5912,7 +5947,135 @@ function sysCheckSalary(){
   sysPush('salary_' + S.salaryStart, 'salary',
     'お給料 ' + fmtGold(salaryAmount()) + ' ゴールドが受け取れるようになりました');
 }
-function sysCheck(){ sysCheckBank(); sysCheckSalary(); }
+function sysCheck(){ sysCheckBank(); sysCheckSalary(); sysCheckBroke(); }
+
+/* ---------- 復活ルーレット（review204・本人指示） ----------
+   破産（所持ゴールドが最低ベット50未満）や大負け（1局の純損失が大きい）のときに、
+   システムメッセージ（review200）経由で「復活ルーレット」のチャンスが届く。
+   通知1件につき1回だけ回せて、当たったゴールドがそのまま所持ゴールドに入る。
+   特別コードの救済（あにゃさま系）とは別枠の仕組みで、そちらは無変更。
+   - 大負けのしきい値：1局の純損失 50,000 以上。ライブ精算（showdown）と
+     不在精算（mpSettlePastRound）の両方で判定する
+   - 破産：sysCheck の定期チェック（sysCheckBroke）で判定する。初回ゴールド付与前・
+     セットアップ前は対象外。未精算のベット（pendingBets／対局中の自ベット）がある間も対象外
+   - 悪用防止：未使用のルーレット通知がある間は新しい通知を出さない。
+     クールダウンは破産24時間／大負け12時間（最終通知時刻を M.roul に保存）
+   - ルーレットは12マス均等（マスを一様に抽選）。金額の内訳は
+     3,000×4マス／5,000×3マス／10,000×2マス／20,000×2マス／50,000×1マスで、
+     確率はマス数÷12、期待値は約11,417ゴールド。最低額3,000でも最低ベット50の
+     60回分は遊べる */
+const ROULETTE_SEGS = [3000, 10000, 5000, 20000, 3000, 5000, 50000, 3000, 10000, 5000, 20000, 3000];
+const ROULETTE_SEG_COLORS = ['#8e2432', '#24507e', '#c9962e', '#4a2c10'];
+const ROULETTE_BIGLOSS = 50000;
+const ROULETTE_BROKE_CD = 24 * 3600 * 1000;
+const ROULETTE_BIG_CD = 12 * 3600 * 1000;
+let rouletteState = null;
+function rouletteHasUnused(){
+  return sysList().some(m => m && m.kind === 'roulette' && !m.rUsed);
+}
+function rouletteNotify(reason, detail){
+  if(typeof M === 'undefined' || !M) return false;
+  if(!M.roul || typeof M.roul !== 'object') M.roul = {brokeAt: 0, bigAt: 0};
+  if(rouletteHasUnused()) return false;
+  const now = MP.serverNow();
+  if(reason === 'broke'){
+    if(now - (M.roul.brokeAt || 0) < ROULETTE_BROKE_CD) return false;
+  } else if(reason === 'big'){
+    if(now - (M.roul.bigAt || 0) < ROULETTE_BIG_CD) return false;
+  } else return false;
+  const text = reason === 'broke'
+    ? '所持ゴールドが 50 未満になりました。復活ルーレットで立て直そう！'
+    : '1局で ' + fmtGold(detail || 0) + ' ゴールドの大負けでした。復活ルーレットのチャンスが届きました！';
+  if(!sysPush('roulette_' + reason + '_' + now, 'roulette', text, {rUsed: false, rPrize: 0, rReason: reason})) return false;
+  if(reason === 'broke') M.roul.brokeAt = now; else M.roul.bigAt = now;
+  save();
+  toast('🎡 復活ルーレットのチャンスが届きました');
+  return true;
+}
+/* 破産チェック：所持ゴールドが最低ベット（50）未満で、ベットできる局が作れない状態か。
+   sysCheck（起動時・30秒ごと・日次チェック時）から呼ばれる */
+function sysCheckBroke(){
+  if(typeof M === 'undefined' || !M || typeof S === 'undefined' || !S) return;
+  if(!M.granted || !M.profileSetup) return;
+  if(typeof S.gold !== 'number' || S.gold >= 50) return;
+  if(M.pendingBets && Object.keys(M.pendingBets).length) return;
+  if(typeof G !== 'undefined' && G && !G.settled && G.bets && G.bets.player && betTotalOf(G.bets.player) > 0) return;
+  rouletteNotify('broke', 0);
+}
+function buildRouletteWheel(){
+  const wheel = $('rouletteWheel'); if(!wheel) return;
+  const n = ROULETTE_SEGS.length, step = 360 / n;
+  let grad = 'conic-gradient(from 0deg';
+  for(let i = 0; i < n; i++){
+    const col = ROULETTE_SEGS[i] === 50000 ? '#E6B34D' : ROULETTE_SEG_COLORS[i % ROULETTE_SEG_COLORS.length];
+    grad += ', ' + col + ' ' + (i * step) + 'deg ' + ((i + 1) * step) + 'deg';
+  }
+  grad += ')';
+  wheel.style.background = grad;
+  wheel.style.transition = 'none';
+  wheel.style.transform = 'rotate(0deg)';
+  let labels = '';
+  for(let i = 0; i < n; i++){
+    const mid = i * step + step / 2;
+    labels += '<div class="rSegLabel' + (ROULETTE_SEGS[i] === 50000 ? ' gold' : '') +
+      '" style="transform:rotate(' + mid + 'deg) translateY(-104px)">' + fmtGold(ROULETTE_SEGS[i]) + '</div>';
+  }
+  wheel.innerHTML = labels;
+}
+function openRoulette(key){
+  const m = sysList().find(x => x && x.key === key);
+  if(!m || m.kind !== 'roulette' || m.rUsed){
+    toast('このルーレットは使用済みです');
+    renderSysMsgs();
+    return;
+  }
+  rouletteState = {key: key, spinning: false, prize: 0};
+  buildRouletteWheel();
+  const res = $('rouletteResult'); if(res) res.textContent = '';
+  const btn = $('rouletteSpinBtn');
+  if(btn){ btn.disabled = false; btn.textContent = '回す！'; }
+  const o = $('rouletteOverlay'); if(o) o.classList.add('open');
+}
+function closeRoulette(){
+  if(rouletteState && rouletteState.spinning) return;
+  const o = $('rouletteOverlay'); if(o) o.classList.remove('open');
+}
+function spinRoulette(){
+  if(!rouletteState || rouletteState.spinning) return;
+  const m = sysList().find(x => x && x.key === rouletteState.key);
+  if(!m || m.kind !== 'roulette' || m.rUsed){ closeRoulette(); renderSysMsgs(); return; }
+  const n = ROULETTE_SEGS.length, step = 360 / n;
+  const idx = Math.floor(Math.random() * n);
+  const prize = ROULETTE_SEGS[idx];
+  /* 結果は回す前に確定して加算・保存する（回転中に再読み込みしても、二重加算にも
+     取りこぼしにもならない）。アニメーションは結果の発表として後から見せる */
+  m.rUsed = true; m.rPrize = prize;
+  S.gold += prize;
+  rouletteState.spinning = true; rouletteState.prize = prize;
+  save(); renderGold();
+  const btn = $('rouletteSpinBtn');
+  if(btn){ btn.disabled = true; btn.textContent = '回転中…'; }
+  const reduced = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const dur = reduced ? 200 : 4300;
+  const wheel = $('rouletteWheel');
+  if(wheel){
+    const center = idx * step + step / 2;
+    const target = 360 * 6 + ((360 - center) % 360);
+    wheel.style.transition = 'none';
+    wheel.style.transform = 'rotate(0deg)';
+    void wheel.offsetWidth;
+    wheel.style.transition = 'transform ' + dur + 'ms cubic-bezier(.1,.7,.08,1)';
+    wheel.style.transform = 'rotate(' + target + 'deg)';
+  }
+  setTimeout(() => {
+    if(rouletteState) rouletteState.spinning = false;
+    const res = $('rouletteResult');
+    if(res) res.innerHTML = '🎉 <b>+' + fmtGold(prize) + ' ゴールド</b> 当たり！';
+    if(btn) btn.textContent = '使用済み';
+    if(typeof sfxTone === 'function'){ try{ sfxTone(880, 0, .12, 'triangle', .15); sfxTone(1318, .1, .2, 'triangle', .15); }catch(e){} }
+    renderSysMsgs();
+  }, dur + 80);
+}
 
 /* ---------- 要望BOX（プレイヤー側） ---------- */
 function myReqList(){
@@ -6922,6 +7085,8 @@ function mpSettlePastRound(n, myBets){
   const myBet = betTotalOf(myBets), myPay = payoutFor(myBets, winner, hits, winZone);
   S.gold += myPay;
   const myNet = myPay - myBet;
+  /* 復活ルーレット（review204）：不在中の精算でも大負けは通知する */
+  if(myBet > 0 && myNet <= -ROULETTE_BIGLOSS) rouletteNotify('big', -myNet);
   S.daily.profits.player += myNet;
   S.totalProfit += myNet;
   mpRankAddNet(myNet);
@@ -6961,6 +7126,8 @@ function mpCatchUp(){
   const list = Object.keys(M.pendingBets).map(Number).filter(n => n < cur).sort((a,b)=>a-b).slice(-50);
   list.forEach(n => { mpSettlePastRound(n, M.pendingBets[n]); delete M.pendingBets[n]; });
   if(list.length){ save(); MP.publishRanking(); }
+  /* 復活ルーレット（review204）：不在中の精算で破産していたら通知する */
+  if(list.length) sysCheckBroke();
 }
 
 /* 初回オープン時のスタートゴールド付与アニメーション（穏やかなカウントアップのみ。額は MP_START_GOLD） */
@@ -6995,7 +7162,10 @@ function mpFinishGrant(){
    みんな版を初めて開いた人（プロフィール未設定）だけ、ゲーム開始前に
    アイコン写真と名前を決めてもらう。順番は セットアップ→初回付与→ゲーム開始で、
    どちらも二重には出ない。完了印は M.profileSetup（MULTI セーブ内）。
-   写真の切り取りは既存の編集画面（cropOverlay）をそのまま使う */
+   写真の切り取りは既存の編集画面（cropOverlay）をそのまま使う
+   review202：本人の決定で名前と写真の両方を必須化した。必須化は新規
+   セットアップ（profileSetup===false）だけで、既存プレイヤーは
+   セットアップ自体が出ないため、写真なしで始めた人も締め出されない */
 let setupOpen = false;
 function mpShowSetup(){
   const ov = $('setupOverlay'); if(!ov) return;
@@ -7018,6 +7188,8 @@ function renderSetupAva(){
     av.textContent = (name || 'あ')[0];
   }
   const rm = $('setupPhotoRemove'); if(rm) rm.style.display = S.profile.photo ? '' : 'none';
+  const wn = $('setupWarn');
+  if(wn && S.profile.photo && wn.textContent === '写真を選んでください') wn.style.display = 'none';
 }
 let setupBusy = false;
 function mpFinishSetup(){
@@ -7027,6 +7199,12 @@ function mpFinishSetup(){
   if(!name){
     if(w){ w.textContent = '名前を入力してください'; w.style.display = ''; }
     try{ inp.focus(); }catch(e){}
+    return;
+  }
+  /* 写真必須（review202）：S.profile.photo は切り取り編集画面で「決定」して
+     保存されたときにだけ入る。デフォルトの頭文字アイコンでは進めない */
+  if(!S.profile.photo){
+    if(w){ w.textContent = '写真を選んでください'; w.style.display = ''; }
     return;
   }
   if(setupBusy) return;
@@ -7652,6 +7830,10 @@ function showdown(){
   /* 自動貯金（review193）：純利益がプラスの局は、設定した割合分を精算直後に貯金箱へ回す */
   const bankSavedAmt = alreadySettled ? 0 : bankAutoSave(myNet);
   if(bankSavedAmt > 0) toast('貯金箱に ' + fmt(bankSavedAmt) + ' 自動貯金');
+  /* 復活ルーレット（review204）：大負け（1局の純損失が大きい）の通知と、精算で
+     ゴールドが最低ベット未満になった場合の破産チェック */
+  if(!alreadySettled && myBet > 0 && myNet <= -ROULETTE_BIGLOSS) rouletteNotify('big', -myNet);
+  if(!alreadySettled) sysCheckBroke();
   // BONUS 強い役賞（みんな版はボットなし・review111：自分のベットだけで判定）
   // 共通プール（review132）：割合分の取り分はプールから原子的に差し引いて受け取る
   if(!alreadySettled && winner !== 'T' && winScore[0] >= 7){
@@ -8327,7 +8509,11 @@ function claimSalary(){
    所持ゴールド（S.gold）とは別枠の金庫。支払いはすべて S.gold からという既存構造のままなので、
    貯金箱の中身はベット・譲渡・福袋・ガチャ等には使えない（負けて全部なくなるのを防ぐ）。
    データは S.bank に持ち、みんな版エコノミー（MULTI_KEY の eco）に含めて保存する。
-   - ロックは預け入れごとに3日間。3日たつと、預け入れごとに +3%（切り捨て）のボーナス付きで引き出せる
+   - ロックは預け入れごとに3日間。3日たつと引き出せる（ボーナス付き）
+   - ボーナスは review201 で変動制に変更（本人決定：株みたいに変動制／適用はおろす日のレート）：
+     レートは日替わりで、日付から決定的に決まるため全プレイヤー共通（0.5%〜10%、平均約3%）。
+     適用レートは預けた日ではなく実際におろす日のレート。預け入れごとに切り捨て。
+     既存の預け入れ分も区別なく変動制の対象（預け入れデータにレートは持たない）
    - ボーナスの支払いは1日合計100,000まで（暴走防止の上限）。上限を超えた分はその日は払われない
      （元金は全額引き出せる。日付が変われば上限はリセットされる）
    - ロック中の今すぐ引き出しは元金のみ（ボーナスなし）。確認ダイアログを挟む
@@ -8338,8 +8524,19 @@ function claimSalary(){
      （判定は従来どおり S.gold のみ。貯金箱は「使えないお金」として分離するのが守り貯金箱の前提のため。
      判定コード自体は無変更） */
 const BANK_LOCK_MS = 3 * 24 * 60 * 60 * 1000;   // ロック期間：3日間
-const BANK_BONUS_RATE = 0.03;                    // ボーナス：+3%
 const BANK_BONUS_DAY_CAP = 100000;               // ボーナス支払いの上限：1日合計100,000まで
+/* ボーナスレート（review201・本人決定：株みたいに変動制）。
+   レートは日替わりで、日付文字列から mpHash/mpRng（局のカードと同じ決定的計算）で決まるため、
+   全プレイヤー・全端末で同じ日は同じレートになる。範囲 0.5%〜10%、分布は u^2.8 のべき乗で
+   平均は約3%（普段は低め、たまに高い日がある）。0.1%刻みに丸める。
+   適用されるのは預けた日ではなく「実際におろす日」のレート（3日たてばおろせる。
+   高いレートの日まで待っておろすこともできる）。早出しはボーナスなし（従来どおり） */
+function bankRateForDate(dateStr){
+  const u = mpRng(mpHash('holdem-bank-rate:' + dateStr))();
+  return Math.round((0.5 + 9.5 * Math.pow(u, 2.8)) * 10) / 10;
+}
+function bankTodayRate(){ return bankRateForDate(todayStr()); }
+function bankRateText(){ return bankTodayRate().toFixed(1) + '%'; }
 function defaultBank(){ return {deps: [], goal: 0, autoPct: 0, bonusDate: '', bonusPaid: 0}; }
 function normBank(o){
   const b = defaultBank();
@@ -8353,7 +8550,7 @@ function normBank(o){
 }
 function bankTotal(){ return (S.bank ? S.bank.deps : []).reduce((a, d) => a + d.amt, 0); }
 function bankIsMature(d, now){ return d.at + BANK_LOCK_MS <= now; }
-function bankBonusOf(d){ return Math.floor(d.amt * BANK_BONUS_RATE); }
+function bankBonusOf(d){ return Math.floor(d.amt * bankTodayRate() / 100); } /* 今日おろした場合のボーナス（おろす日のレートで決まる） */
 /* 今日まだ払えるボーナスの残り枠 */
 function bankBonusRoom(){
   if(!S.bank) return 0;
@@ -8460,13 +8657,14 @@ function renderBank(){
   if(mBonus > room) mBonus = room;
   let h = '';
   h += '<div class="bankJarWrap"><img class="bankJarImg" src="' + IMG.bankjar + '" alt="貯金箱"></div>';
-  h += '<p class="bankLead">お金を入れておくと、ベットや買い物で なくす心配がありません。<br>入れてから 3日たつと、3% ふえて おろせるようになります。</p>';
+  h += '<p class="bankLead">お金を入れておくと、ベットや買い物で なくす心配がありません。<br>入れてから 3日たつと、ボーナスつきで おろせるようになります。</p>';
+  h += '<div class="bankRateBox"><div class="lab">今日のボーナスレート</div><div class="bankRateBig">' + bankRateText() + '</div><div class="sub">レートは毎日変わります。<br>ボーナスは、おろす日のレートで決まります。</div></div>';
   /* ---- いまの状態（合計／おろせる分／おろせない分） ---- */
   h += '<div class="bankSec"><div class="bankSecTitle">いまの貯金箱</div>';
   h += '<p class="bankTotalLab">貯金箱に入っているお金</p>';
   h += '<div class="bankBig">' + fmtGold(total) + ' <span style="font-size:16px">ゴールド</span></div>';
   h += '<div class="bankStatRow">';
-  h += '<div class="bankStat ready"><div class="lab">いま おろせる</div><div class="num">' + fmtGold(mPrin + mBonus) + '</div><div class="sub">' + (mPrin > 0 ? '元金 ' + fmtGold(mPrin) + '<br>＋ ボーナス ' + fmtGold(mBonus) : 'まだ ありません') + '</div></div>';
+  h += '<div class="bankStat ready"><div class="lab">いま おろせる</div><div class="num">' + fmtGold(mPrin + mBonus) + '</div><div class="sub">' + (mPrin > 0 ? '元金 ' + fmtGold(mPrin) + '<br>＋ ボーナス ' + fmtGold(mBonus) + '<br>（今日のレート ' + bankRateText() + '）' : 'まだ ありません') + '</div></div>';
   h += '<div class="bankStat"><div class="lab">まだ おろせない</div><div class="num">' + fmtGold(lPrin) + '</div><div class="sub">' + (lPrin > 0 ? '3日たつと<br>おろせます' : 'ありません') + '</div></div>';
   h += '</div>';
   if(bonusCapped) h += '<p class="bankNote">※ ボーナスは 1日に 100,000 までです</p>';
@@ -8495,7 +8693,7 @@ function renderBank(){
   h += '<div class="bankRow"><input type="text" id="bankAmtInput" inputmode="numeric" autocomplete="off" placeholder="入れる金額" value="' + bankAmtDraft + '" oninput="bankAmtIn(this.value)" style="flex:1;min-width:120px"></div>';
   h += '<div class="bankRow">' + [1000, 5000, 10000, 50000].map(v => '<button type="button" class="bankChip" onclick="bankQuick(' + v + ')">' + fmt(v) + '</button>').join('') + '<button type="button" class="bankChip" onclick="bankQuick(\'all\')">全額</button></div>';
   h += '<p style="margin-top:8px"><button class="claimBtn" type="button" onclick="bankDepositTap()">貯金箱に入れる</button></p>';
-  h += '<p class="bankNote">入れたお金は 3日間 おろせません。<br>3日たつと、入れた分に 3% のボーナスが ついて、おろせるようになります。</p>';
+  h += '<p class="bankNote">入れたお金は 3日間 おろせません。<br>3日たつと おろせるようになります。ボーナスは おろす日のレートで決まります（今日のレートは ' + bankRateText() + '）。</p>';
   h += '</div>';
   /* ---- 入れたお金の一覧（1つずつ） ---- */
   if(S.bank.deps.length){
@@ -8504,16 +8702,16 @@ function renderBank(){
       const b = bankBonusOf(d);
       const amtLine = '<div class="amt">' + fmtGold(d.amt) + ' ゴールド' + (d.auto ? '<span class="bankAutoTag">自動で入った分</span>' : '') + '</div>';
       if(bankIsMature(d, now)){
-        return '<div class="bankDep ready">' + amtLine + '<div class="st"><b style="color:#8fe3b0">いま おろせます</b><br>ボーナス +' + fmtGold(b) + ' がついて、<b>' + fmtGold(d.amt + b) + '</b> ゴールド おろせます</div></div>';
+        return '<div class="bankDep ready">' + amtLine + '<div class="st"><b style="color:#8fe3b0">いま おろせます</b><br>今日おろすと ボーナス +' + fmtGold(b) + '（レート ' + bankRateText() + '）がついて、<b>' + fmtGold(d.amt + b) + '</b> ゴールド おろせます</div></div>';
       }
-      return '<div class="bankDep">' + amtLine + '<div class="st">あと ' + bankRemainText(d, now) + ' で おろせるようになります<br>そのとき ボーナス +' + fmtGold(b) + ' がついて、<b>' + fmtGold(d.amt + b) + '</b> ゴールドになります</div></div>';
+      return '<div class="bankDep">' + amtLine + '<div class="st">あと ' + bankRemainText(d, now) + ' で おろせるようになります<br>ボーナスは おろす日のレートで決まります</div></div>';
     }).join('');
     h += '</div>';
   }
   /* ---- おろす ---- */
   h += '<div class="bankSec"><div class="bankSecTitle">お金をおろす</div>';
   h += '<p><button class="claimBtn" type="button" onclick="bankWithdrawMature()"' + (mPrin > 0 ? '' : ' disabled') + '>お金をおろす' + (mPrin > 0 ? '（' + fmtGold(mPrin + mBonus) + ' ゴールド）' : '') + '</button></p>';
-  if(mPrin > 0) h += '<p class="bankNote">3日たった分を おろします。<br>（元金 ' + fmtGold(mPrin) + ' ＋ ボーナス ' + fmtGold(mBonus) + '）</p>';
+  if(mPrin > 0) h += '<p class="bankNote">3日たった分を おろします。<br>（元金 ' + fmtGold(mPrin) + ' ＋ ボーナス ' + fmtGold(mBonus) + ' ＝ 今日のレート ' + bankRateText() + '）</p>';
   else h += '<p class="bankNote">おろせるお金は まだありません。<br>入れてから 3日たつと、ここから おろせます。</p>';
   h += '<p style="margin-top:10px"><button class="bankSubBtn" type="button" onclick="bankWithdrawEarly()"' + (lPrin > 0 ? '' : ' disabled') + '>待たずに 今すぐおろす' + (lPrin > 0 ? '（' + fmtGold(lPrin) + ' ゴールド）' : '') + '</button></p>';
   h += '<p class="bankNote">まだ おろせない分を、今すぐ おろすこともできます。<br>その場合は ボーナスは つきません（元金だけ もどります）。</p>';
@@ -8522,7 +8720,7 @@ function renderBank(){
   h += '<div class="bankSec"><div class="bankSecTitle">自動で貯める</div>';
   h += '<p class="bankNote2">' + (S.bank.autoPct === 0 ? 'いまは <b>オフ</b> です（自動では 貯まりません）' : 'いまは <b>' + S.bank.autoPct + '%</b> に設定しています') + '</p>';
   h += '<div class="bankRow">' + [0, 10, 20, 30].map(p => '<button type="button" class="bankChip' + (S.bank.autoPct === p ? ' on' : '') + '" onclick="bankAutoPctSet(' + p + ')">' + (p === 0 ? 'オフ' : p + '%') + '</button>').join('') + '</div>';
-  h += '<p class="bankNote">ゲームに勝って ふえたお金（利益）の中から、選んだ割合が 自動で貯金箱に入ります。<br>自動で入ったお金も、3日たつと 3% ふえて おろせます。</p>';
+  h += '<p class="bankNote">ゲームに勝って ふえたお金（利益）の中から、選んだ割合が 自動で貯金箱に入ります。<br>自動で入ったお金も、3日たつと おろせます（ボーナスは おろす日のレートで決まります）。</p>';
   h += '</div>';
   h += '<p class="bankMsg" style="color:' + (bankMsgColor || 'inherit') + '">' + bankMsg + '</p>';
   el.innerHTML = h;
@@ -8611,10 +8809,11 @@ function giveDeco(id){
    かけらは全ガチャ共通で約30%（当選で1個）。残り70%は従来の中身を従来比率のまま比例配分する。
    装飾：かけら30.9／ノーマル22.3／レア18.6／スーパーレア17.7／ウルトラレア7.7／レジェンド2.8（合計100%）
    ゴールド：かけら30＋金額テーブル×0.7（30/30/20/12/6/2 → 21/21/14/8.4/4.2/1.4）
+   ※金額は review203（本人指示）で10倍に変更：1,000／3,000／5,000／10,000／30,000／50,000。確率は無変更
    プレミアム：かけら30＋レア度×0.7（40/32/20/8 → 28/22.4/14/5.6）
    確率はこの表だけに持ち、抽選と排出窓が共用する */
 const DECO_TABLE = [['shard', 30.9], [0, 22.3], [1, 18.6], [2, 17.7], [3, 7.7], [4, 2.8]];
-const GOLD_TABLE = [['shard', 30], [100, 21], [300, 21], [500, 14], [1000, 8.4], [3000, 4.2], [5000, 1.4]];
+const GOLD_TABLE = [['shard', 30], [1000, 21], [3000, 21], [5000, 14], [10000, 8.4], [30000, 4.2], [50000, 1.4]];
 const PREM_TABLE = [['shard', 30], [1, 28], [2, 22.4], [3, 14], [4, 5.6]];
 /* 装飾ガチャ10連の確定枠（レア以上）用：レア以上の配分（18.6/17.7/7.7/2.8）を100%に正規化したもの */
 const DECO_RAREUP_TABLE = [[1, 39.7], [2, 37.8], [3, 16.5], [4, 6.0]];
@@ -9757,7 +9956,59 @@ function renderMissions(){
   if(tp) tp.classList.toggle('on', missionTab === 'perm');
   $('streakDisp').textContent = S.streak + '日目';
   renderLoginBoard();
+  renderClaimAll();
   renderTabBadges();
+}
+/* ================= ミッション一括受け取り（review203・本人指示） =================
+   受け取り可能になっているミッション報酬（デイリー＋常設）をボタン1つで全部
+   まとめて受け取る。今日のログイン報酬が未受け取りのときも一緒に受け取る
+   （同じ画面の「受け取れるもの」を全部まとめるため。ボード単体の受け取りは従来どおり）。
+   受け取り後は、合計（ゴールド・券・かけら）をモーダルで見せる */
+function collectClaimable(){
+  ensureFixedDaily();
+  const items = [];
+  if(S.daily && S.daily.missions){
+    MISSION_DEFS.concat(FIXED_DAILY_DEFS).forEach(def => {
+      const m = S.daily.missions[def.id];
+      if(m && m.done && !m.claimed) items.push({kind: 'daily', def: def, m: m});
+    });
+  }
+  if(!S.perm) S.perm = {counts: {}, claimed: {}};
+  if(!S.perm.claimed) S.perm.claimed = {};
+  PERM_MISSION_DEFS.forEach(def => {
+    if(!S.perm.claimed[def.id] && permProgress(def.id) >= def.target) items.push({kind: 'perm', def: def});
+  });
+  const login = (S.streak > 0 && !loginTodayClaimed()) ? (LOGIN_REWARDS[loginCycleDay()] || null) : null;
+  return {items: items, login: login};
+}
+function renderClaimAll(){
+  const card = $('claimAllCard'); if(!card) return;
+  const c = collectClaimable();
+  const n = c.items.length + (c.login ? 1 : 0);
+  card.style.display = n ? '' : 'none';
+  if(n) $('claimAllText').textContent = '受け取れる報酬が ' + n + '件あります（ミッション' + (c.login ? '＋今日のログイン報酬' : '') + '）';
+}
+function claimAllRewards(){
+  const c = collectClaimable();
+  if(!c.items.length && !c.login) return;
+  const totals = {coin: 0, gold: 0, deco: 0, prem: 0, shards: 0};
+  const addR = r => { Object.keys(r || {}).forEach(k => { if(k === 'coin') totals.coin += r[k]; else if(totals[k] !== undefined) totals[k] += r[k]; }); };
+  c.items.forEach(it => {
+    grantReward(it.def.reward); addR(it.def.reward);
+    if(it.kind === 'daily') it.m.claimed = true; else S.perm.claimed[it.def.id] = true;
+  });
+  let loginGot = false;
+  if(c.login){
+    const rw = grantLoginReward();
+    if(rw){ loginGot = true; if(rw.ticket) totals[rw.ticket] += rw.n; if(rw.gold) totals.coin += rw.gold; if(rw.shards) totals.shards += rw.shards; }
+  }
+  const n = c.items.length + (loginGot ? 1 : 0);
+  renderGold(); renderTickets(); renderMissions(); save();
+  const lines = [];
+  if(totals.coin) lines.push('<p>ゴールド +' + fmt(totals.coin) + '</p>');
+  ['gold', 'deco', 'prem'].forEach(k => { if(totals[k]) lines.push('<p>' + TICKET_INFO[k].name + ' ×' + totals[k] + '</p>'); });
+  if(totals.shards) lines.push('<p>かけら ×' + totals.shards + '</p>');
+  openModal('<h2>まとめて受け取り</h2><p>' + n + '件の報酬を受け取りました</p>' + lines.join(''));
 }
 /* ログイン報酬ボード（2026-12-18 本人指示で作り替え）：
    7日サイクルで全ての日に報酬があり、7日終わったら翌週も同じボードを繰り返す。
@@ -9783,17 +10034,22 @@ function pruneLoginClaims(){
   const keep = {}; for(let i = 0; i < 8; i++) keep[daysAgoStr(i)] = true;
   S.loginClaimDates = S.loginClaimDates.filter(ds => keep[ds]);
 }
-function claimLoginReward(){
-  const cyc = loginCycleDay(); if(!cyc || loginTodayClaimed()) return;
-  const rw = LOGIN_REWARDS[cyc]; if(!rw) return;
+/* ログイン報酬の付与だけを行う部分（review203で分離）：付与した報酬を返す。
+   一括受け取り（claimAllRewards）からも使うため、表示・保存は呼び出し側に任せる */
+function grantLoginReward(){
+  const cyc = loginCycleDay(); if(!cyc || loginTodayClaimed()) return null;
+  const rw = LOGIN_REWARDS[cyc]; if(!rw) return null;
   if(rw.ticket) S.tickets[rw.ticket] += rw.n;
   if(rw.gold) S.gold += rw.gold;
-  let extra = '';
   if(rw.shards) S.shards += rw.shards;
   if(!Array.isArray(S.loginClaimDates)) S.loginClaimDates = [];
   S.loginClaimDates.push(todayStr());
   pruneLoginClaims();
-  toast('ログイン報酬 ' + rw.name + ' もらえた！' + extra);
+  return rw;
+}
+function claimLoginReward(){
+  const rw = grantLoginReward(); if(!rw) return;
+  toast('ログイン報酬 ' + rw.name + ' もらえた！');
   renderGold(); renderTickets(); renderMissions(); save();
 }
 function renderLoginBoard(){
@@ -10598,7 +10854,7 @@ function rulePanelsHtml(){
     '<p>上限になっているときに給料UPが当たると、代わりにゴールド150,000がもらえます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="bank">' +
     '<h3>貯金箱</h3><p>下の「貯金箱」タブで、所持ゴールドの一部を貯金箱に移せます。貯金箱の中身はベットや買い物には使えません（負けて全部なくなるのを防げます）。</p>' +
-    '<h3>ロックとボーナス</h3><p>入れたゴールドは、入れた分ごとに3日間ロックされます。3日たつと、+3%のボーナス付きで引き出せます。ロック中に今すぐ引き出すこともできますが、その分はボーナスなしです。ボーナスは1日に100,000までです。</p>' +
+    '<h3>ロックとボーナス</h3><p>入れたゴールドは、入れた分ごとに3日間ロックされます。3日たつと引き出せます。引き出すとき、その日のボーナスレート（0.5%〜10%の間で毎日変わります。全員共通です）でボーナスが付きます。ボーナスはおろす日のレートで決まるので、高いレートの日まで待ってからおろすこともできます。ロック中に今すぐ引き出すこともできますが、その分はボーナスなしです。ボーナスは1日に100,000までです。</p>' +
     '<h3>目標と自動貯金</h3><p>目標金額を決めると、貯まった割合がバーで見られます。自動貯金を設定すると、勝った局の純利益から選んだ割合（10%／20%／30%）が自動で貯金箱に入ります（自動で入った分も、3日ロックとボーナスの対象です）。</p></div>';
   h += '<div class="rulePanel" data-rpanel="talk">' +
     '<h3>フレンド</h3><p>申請して、相手が承認するとフレンドになります。探し方は、名前の一部で検索するか、5桁のID（完全一致）で検索。自分のIDは設定の「フレンド」で見られます。</p>' +
@@ -10989,6 +11245,7 @@ function init(){
     if(gachaAnim && (gachaAnim.phase === 'turning' || gachaAnim.phase === 'dropping' || gachaAnim.phase === 'opening')) gachaSkip();
   });
   $('mtabDaily').onclick = () => { missionTab = 'daily'; renderMissions(); };
+  $('claimAllBtn').onclick = () => { claimAllRewards(); };
   $('mtabPerm').onclick = () => { missionTab = 'perm'; renderMissions(); };
   $('photoInput').addEventListener('change', e => {
     const f = e.target.files && e.target.files[0];
@@ -11131,6 +11388,9 @@ window.PokerGame = {
   mpSettleCheck: () => mpDailySettleCheck(),
   sysMsgs: () => (M ? (M.sysMsgs || []) : []), sysUnread: () => sysUnreadCount(),
   openSys: () => openSys(), sysCheck: () => sysCheck(),
+  rouletteNotify: (r, d) => rouletteNotify(r, d), openRoulette: k => openRoulette(k),
+  spinRoulette: () => spinRoulette(), rouletteState: () => rouletteState,
+  rouletteSegs: () => ROULETTE_SEGS, roulCd: () => (M ? M.roul : null),
   mpPool: () => ({ val: MP.poolVal, view: poolView(), disp: S.pool, last: M ? M.poolLast : null }),
   poolAdd: a => { mpPoolAdd(a); },
   poolTakePct: pct => new Promise(res => mpPoolTakePct(pct, res)),
@@ -11409,6 +11669,40 @@ window.__mpLoadFirebase();
 .sysHead{color:#A9CFF5;font-weight:bold;font-size:14px}
 .sysText{margin-top:5px;font-size:16px;line-height:1.55;white-space:pre-wrap;word-break:break-word;color:#FFF0D2}
 .sysTime{margin-top:6px;font-size:11.5px;color:#8fa8c4;text-align:right}
+/* システムメッセージ内のルーレットボタン・使用済み表示（review204） */
+.sysRouletteBtn{margin-top:9px;font-family:inherit;font-size:15.5px;font-weight:bold;color:#2a1a08;
+  padding:10px 18px;border-radius:999px;border:1px solid rgba(255,240,210,.75);cursor:pointer;
+  background:linear-gradient(180deg,#F5C542,#dfa91f)}
+.sysUsed{margin-top:7px;font-size:13.5px;color:#A9CFF5;font-weight:bold}
+/* 復活ルーレット（review204）：カジノの世界観に合わせた金のルーレット */
+#rouletteOverlay{position:absolute;inset:0;background:rgba(10,5,2,.9);display:none;z-index:58;
+  align-items:center;justify-content:center;padding:16px;box-sizing:border-box}
+#rouletteOverlay.open{display:flex}
+#roulettePanel{width:100%;max-width:340px;background:linear-gradient(180deg,#3d2716,#241505);
+  border:2px solid #E6B34D;border-radius:18px;padding:18px 16px 16px;text-align:center;
+  box-shadow:0 0 0 4px rgba(230,179,77,.18),0 16px 40px rgba(0,0,0,.6);box-sizing:border-box}
+#rouletteTitle{color:#FFD968;font-size:20px;font-weight:bold}
+#rouletteSub{color:#c8ab72;font-size:12.5px;margin-top:4px;line-height:1.5}
+#rouletteWheelWrap{position:relative;width:264px;height:264px;margin:16px auto 6px}
+#rouletteWheel{position:absolute;inset:0;border-radius:50%;border:6px solid #E6B34D;
+  box-shadow:0 0 0 3px #7a5a16,0 10px 26px rgba(0,0,0,.55);box-sizing:border-box;overflow:hidden}
+.rSegLabel{position:absolute;left:50%;top:50%;width:64px;margin-left:-32px;height:16px;margin-top:-8px;
+  text-align:center;font-size:11px;font-weight:bold;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.85);
+  pointer-events:none}
+.rSegLabel.gold{color:#2a1a08;text-shadow:none}
+#roulettePointer{position:absolute;top:-9px;left:50%;transform:translateX(-50%);z-index:3;
+  color:#FFD968;font-size:24px;line-height:1;text-shadow:0 2px 4px rgba(0,0,0,.7)}
+#rouletteHub{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#ffe9a8,#E6B34D 55%,#a87c1e);
+  border:2px solid #7a5a16;display:flex;align-items:center;justify-content:center;font-size:24px;z-index:2}
+#rouletteResult{min-height:26px;color:#FFF3C4;font-size:17px;margin:8px 0 4px}
+#rouletteSpinBtn{font-family:inherit;font-size:17px;font-weight:bold;color:#2a1a08;padding:12px 34px;
+  border-radius:999px;border:1px solid rgba(255,240,210,.8);cursor:pointer;
+  background:linear-gradient(180deg,#F5C542,#dfa91f);margin-top:6px}
+#rouletteSpinBtn:disabled{opacity:.55;cursor:default}
+#rouletteCloseBtn{display:block;margin:12px auto 0;font-family:inherit;font-size:14px;font-weight:bold;
+  color:#E9CA91;padding:8px 22px;border-radius:999px;border:1px solid rgba(230,179,77,.55);
+  background:rgba(0,0,0,.35);cursor:pointer}
 /* フレンドタブのシステム行 */
 .sysBadge{width:44px;height:44px;border-radius:50%;background:linear-gradient(180deg,#5b7a9e,#3c5a7d);
   display:flex;align-items:center;justify-content:center;font-size:21px;flex:none}
@@ -11614,6 +11908,7 @@ window.__mpLoadFirebase();
 #grpOverlay,
 #officialOverlay,
 #sysOverlay,
+#rouletteOverlay,
 #reqOverlay,
 #adminOverlay,
 #passOverlay,
@@ -11644,6 +11939,7 @@ window.__mpLoadFirebase();
 #grpOverlay button,
 #officialOverlay button,
 #sysOverlay button,
+#rouletteOverlay button,
 #reqOverlay button,
 #adminOverlay button,
 #passOverlay button,
