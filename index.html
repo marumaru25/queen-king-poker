@@ -5391,11 +5391,33 @@ function closeOfficial(){
   officialOpen = false;
   const o = $('officialOverlay'); if(o) o.classList.remove('open');
 }
+/* 公式チャットの先頭に固定表示する初回ウェルカムお知らせ（review170 本人指示）。
+   Firebase の投稿ではなくコード組み込みのため、初めて開いた人にも全員に必ず表示され、
+   運営ビューの投稿一覧（officialList 由来）には載らないので運営からも消せない。 */
+const OFFICIAL_WELCOME_TEXT = [
+  'はじめまして、運営です！',
+  'いつもホールデムカジノで遊んでくれてありがとうございます。',
+  '',
+  'この公式チャットでは、アップデートやお知らせをお伝えしていきます。',
+  '',
+  'フレンドは、相手の名前か5桁のIDで検索して追加できます（自分のIDは設定のプロフィールで見れます）。',
+  '',
+  '通知は、Safariの共有ボタンから「ホーム画面に追加」して、そのアイコンから開くと届くようになります。',
+  '',
+  'ご要望や、不具合・困ったことがあったら、設定の「ご要望BOX」から送ってください。送ってくれた要望が採用されると、30,000ゴールドをプレゼントします！',
+  '',
+  'これからもよろしくお願いします。',
+  '',
+  'アップデートが反映されないときは、Safariなどのブラウザで更新ボタン（再読み込み）を押すと、最新版にアップデートされます。お知らせで新しいアップデートをお伝えしたときは、一度更新してから遊んでみてください！'
+].join('\n');
+function officialWelcomeHtml(){
+  return '<div class="ofcPost"><div class="ofcHead">📣 運営からのお知らせ</div>' +
+    '<div class="ofcText">' + mpEsc(OFFICIAL_WELCOME_TEXT) + '</div></div>';
+}
 function renderOfficialMsgs(){
   const box = $('officialMsgs'); if(!box) return;
   const items = officialList();
-  let h = '', lastDay = '';
-  if(!items.length) h = '<div class="chatEmpty">まだお知らせがありません</div>';
+  let h = officialWelcomeHtml(), lastDay = '';
   items.forEach(m => {
     const dl = chatDateLabel(m.ts || 0);
     if(dl !== lastDay){ lastDay = dl; h += '<div class="chatDate"><span>' + dl + '</span></div>'; }
