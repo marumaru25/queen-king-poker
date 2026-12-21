@@ -2807,7 +2807,7 @@ body.mpLive #mpClockVeil{display:none}
         <h3 class="frSec">届いた要望</h3>
         <div id="adminReqs"></div>
         <h3 class="frSec">禁止アカウント（BAN）</h3>
-        <p class="adminBanNote">clientIdを指定して禁止／解除できます。禁止された端末は次に読み込んだ時点で止まり、データは消去されます。名前が「あなた」「あ」「削除」のアカウントは自動で禁止されます。</p>
+        <p class="adminBanNote">clientIdを指定して禁止／解除できます。禁止された端末は次に読み込んだ時点で止まり、データは消去されます。名前が「あなた」「あ」「削除」「た」のアカウントは自動で禁止されます。</p>
         <input type="text" id="adminBanInput" placeholder="clientId" autocomplete="off">
         <div class="reqFormBtns">
           <button type="button" class="claimBtn" onclick="adminBanAdd()">禁止に追加</button>
@@ -5165,8 +5165,9 @@ function friendButtonsHtml(cid, who){
    発言、全チャットの発言と1行帯、グループ譲渡モーダルの名前表示、
    プロフィール表示（開く入口のガード）、運営ビューの要望一覧、
    譲渡履歴・システムメッセージに記録される相手名（保存時・表示時の変換） */
-/* 除外対象の名前（完全一致のみ。review220で『あなた』『あ』『削除』の3名に拡張） */
-const MP_EXCLUDED_NAMES = ['あなた', 'あ', '削除'];
+/* 除外対象の名前（完全一致のみ。review220で『あなた』『あ』『削除』の3名に拡張、
+   review221で『た』を追加し4名にした） */
+const MP_EXCLUDED_NAMES = ['あなた', 'あ', '削除', 'た'];
 function mpNameIsExcluded(name){ return MP_EXCLUDED_NAMES.indexOf(name) >= 0; }
 function mpCidIsExcluded(cid){
   if(!cid || cid === MP.clientId) return false;
