@@ -3432,6 +3432,7 @@ function defaultState(){
     perm: {counts: {}, claimed: {}},   // 常設ミッションの累計カウントと受取済み
     usedCodes: [],            // 隠しコード報酬で使用済みのコード（同じコードは1回だけ使える）
     rescue: {date: todayStr(), count: 0},  // 特別コード（あにゃさま〜・review69）の当日使用回数。日付が変われば0に戻る
+    rescue2: {last: 0},       // 特別コード第2弾（あにゃさまほんとうに〜・review184）の最終使用時刻（ミリ秒）。30分に1回だけ使える
     live: null                // 対局中の保存（再読み込み時にその局を精算まで進めるため。精算後は null）
   };
 }
@@ -3500,6 +3501,8 @@ function load(){
     if(!Array.isArray(S.usedCodes)) S.usedCodes = [];
     // 特別コード（review69）の当日使用回数（旧セーブには無いので用意する）
     if(!S.rescue || typeof S.rescue !== 'object' || typeof S.rescue.count !== 'number' || typeof S.rescue.date !== 'string') S.rescue = {date: todayStr(), count: 0};
+    // 特別コード第2弾（review184）の最終使用時刻（旧セーブには無いので用意する）
+    if(!S.rescue2 || typeof S.rescue2 !== 'object' || typeof S.rescue2.last !== 'number') S.rescue2 = {last: 0};
     // スタンプのセット化（review163）：旧セーブの単品所持をセット所持に読み替える
     migrateStampSets();
   }catch(e){}
@@ -9305,6 +9308,13 @@ const RESCUE_CODE = 'あにゃさまたすけてください';
 const RESCUE_AMOUNT = 3000;
 const RESCUE_GOLD_LIMIT = 50;
 const RESCUE_DAILY_LIMIT = 10;
+/* 特別コード第2弾（review184・本人仕様）：日本語フレーズそのものがコード。
+   50,000ゴールドもらえる。所持ゴールドの条件はなし。30分に1回だけ使える
+   （最終使用時刻を S.rescue2.last に記録し、30分経つまで再使用不可）。
+   既存の特別コード（所持50未満・3,000・1日10回）とは別枠の仕組み */
+const RESCUE2_CODE = 'あにゃさまほんとうにたすけてください';
+const RESCUE2_AMOUNT = 50000;
+const RESCUE2_INTERVAL_MS = 30 * 60 * 1000;
 function redeemCode(){
   const inp = $('codeInput'), msg = $('codeMsg');
   const show = (text, color) => { msg.textContent = text; msg.style.color = color || ''; };
@@ -9313,6 +9323,7 @@ function redeemCode(){
      入力方法の揺れで使えない事故が起きないようにする */
   const jp = (inp.value || '').normalize('NFKC').replace(/[\s　]+/g, '');
   if(jp === RESCUE_CODE){ redeemRescueCode(show, inp); return; }
+  if(jp === RESCUE2_CODE){ redeemRescue2Code(show, inp); return; }
   const code = (inp.value || '').trim().toUpperCase();
   if(!/^[A-Z0-9]{4}$/.test(code)){ show('4文字のコードを入力してください', '#ff9d9d'); return; }
   if(S.usedCodes.includes(code)){ show('使用済みです', '#ff9d9d'); return; }
@@ -9337,6 +9348,24 @@ function redeemRescueCode(show, inp){
   const left = RESCUE_DAILY_LIMIT - S.rescue.count;
   show(fmt(RESCUE_AMOUNT) + 'ゴールド もらえた！（今日はあと' + left + '回使えるよ）', '#8effa1');
   toast(fmt(RESCUE_AMOUNT) + 'ゴールド もらえた！');
+  renderGold(); save();
+}
+/* 特別コード第2弾の受け取り（review184）：条件なし・50,000ゴールド・30分に1回まで。
+   30分以内の再使用では残り時間を案内してゴールドは増やさない */
+function redeemRescue2Code(show, inp){
+  const now = Date.now();
+  const last = (S.rescue2 && typeof S.rescue2.last === 'number') ? S.rescue2.last : 0;
+  const remain = RESCUE2_INTERVAL_MS - (now - last);
+  if(last > 0 && remain > 0){
+    const min = Math.min(30, Math.ceil(remain / 60000));
+    show('このコードは30分に1回だけ使えます（あと' + min + '分待ってね）', '#ff9d9d');
+    return;
+  }
+  S.rescue2 = {last: now};
+  S.gold += RESCUE2_AMOUNT;
+  inp.value = '';
+  show(fmt(RESCUE2_AMOUNT) + 'ゴールド もらえた！', '#8effa1');
+  toast(fmt(RESCUE2_AMOUNT) + 'ゴールド もらえた！');
   renderGold(); save();
 }
 
