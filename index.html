@@ -2807,7 +2807,7 @@ body.mpLive #mpClockVeil{display:none}
         <h3 class="frSec">届いた要望</h3>
         <div id="adminReqs"></div>
         <h3 class="frSec">禁止アカウント（BAN）</h3>
-        <p class="adminBanNote">clientIdを指定して禁止／解除できます。禁止された端末は次に読み込んだ時点で止まり、データは消去されます。名前が「あなた」のままのアカウントは自動で禁止されます。</p>
+        <p class="adminBanNote">clientIdを指定して禁止／解除できます。禁止された端末は次に読み込んだ時点で止まり、データは消去されます。名前が「あなた」「あ」「削除」のアカウントは自動で禁止されます。</p>
         <input type="text" id="adminBanInput" placeholder="clientId" autocomplete="off">
         <div class="reqFormBtns">
           <button type="button" class="claimBtn" onclick="adminBanAdd()">禁止に追加</button>
@@ -3982,8 +3982,8 @@ const MP = {
   othersList(){
     const now = MP.serverNow();
     return Object.keys(MP.others).map(cid => Object.assign({cid: cid}, MP.others[cid]))
-      /* review215：表示名が「あなた」のプレイヤーは一覧の元データから除外する */
-      .filter(o => o.cid !== MP.clientId && o.name !== 'あなた' && o.ts && (now - o.ts) < 45000)
+      /* review215：表示名が除外対象のプレイヤーは一覧の元データから除外する（review220で対象を3名に拡張） */
+      .filter(o => o.cid !== MP.clientId && !mpNameIsExcluded(o.name) && o.ts && (now - o.ts) < 45000)
       .sort((a,b) => (b.ts||0) - (a.ts||0));
   },
   presencePayload(){
@@ -4462,10 +4462,12 @@ function mpRankPayload(){
    セットアップ完了時は mpFinishSetup が profileSetup を立ててから
    publishPresence／publishRanking を呼ぶので、その時点から従来どおり
    登録が始まる。review210 の名前BAN・review211 の表示除外・review212 の
-   決算除外とは独立に効く（多重の守り） */
+   決算除外とは独立に効く（多重の守り）
+   review220：公開ゲートの名前条件も除外対象の集合（『あなた』『あ』
+   『削除』）で判定する */
 function mpCanPublish(){
   return !!(typeof M !== 'undefined' && M && M.profileSetup === true &&
-    typeof S !== 'undefined' && S && S.profile && S.profile.name && S.profile.name !== 'あなた');
+    typeof S !== 'undefined' && S && S.profile && S.profile.name && !mpNameIsExcluded(S.profile.name));
 }
 /* 自分の成績を公開する（ランキング表示と日次決算の両方の元データになる） */
 MP.publishRanking = function(){
@@ -4549,8 +4551,9 @@ function mpRankRows(kind){
      順位を数え直すため、並び替えと順位付けの前に取り除く。
      これは表示側の除外。決算（日次TOP3の山分け）も review212 で同じ除外を
      行うようになったが、決算側は mpRankRows を使わず、mpSettleDailyOnline が
-     rankdaily のスナップショット側で別途除外する（この関数の変更とは独立） */
-  for(let i = rows.length - 1; i >= 0; i--){ if(rows[i].name === 'あなた') rows.splice(i, 1); }
+     rankdaily のスナップショット側で別途除外する（この関数の変更とは独立）
+     review220：除外対象は『あなた』『あ』『削除』の3名に拡張した */
+  for(let i = rows.length - 1; i >= 0; i--){ if(mpNameIsExcluded(rows[i].name)) rows.splice(i, 1); }
   rows.sort((a, b) => (b.profit - a.profit) || (a.cid < b.cid ? -1 : (a.cid > b.cid ? 1 : 0)));
   rows.forEach((r, i) => { r.rank = i + 1; });
   return rows;
@@ -4612,8 +4615,9 @@ function mpSettleDailyOnline(dateStr){
        純利益合計）も除外後の3人で計算する。母数（ranksettle の poolBase）と
        プール自体の扱いは無変更。スナップショットは全端末共通で名前も含まれる
        ため、全端末が同じ除外・同じ順位・同じ割合になる。名前が無い旧データは
-       「あなた」と断定できないため除外しない */
-    const rows = all.filter(r => r.profit > 0 && r.name !== 'あなた')
+       除外対象と断定できないため除外しない。review220で除外対象を
+       『あなた』『あ』『削除』の3名に拡張した */
+    const rows = all.filter(r => r.profit > 0 && !mpNameIsExcluded(r.name))
       .sort((a, b) => (b.profit - a.profit) || (a.cid < b.cid ? -1 : (a.cid > b.cid ? 1 : 0))).slice(0, 3);
     /* 母数は決算日ごとに確定した全員共通の値（review133。各自が読み直すと
        先に受け取った人の分だけ母数が減り、×20% が残高に繰り返しかかって
@@ -4701,9 +4705,10 @@ function mpGiftDelete(path){
 }
 function mpGiftHistoryPush(entry){
   if(!M) return;
-  /* review215：相手名が「あなた」の記録は、表示名を「プレイヤー」にして保存する
-     （履歴・チャット内システム表示など、記録から名前を出す箇所すべてに効く） */
-  if(entry && entry.name === 'あなた') entry.name = 'プレイヤー';
+  /* review215：相手名が除外対象の記録は、表示名を「プレイヤー」にして保存する
+     （履歴・チャット内システム表示など、記録から名前を出す箇所すべてに効く。
+     review220で対象を『あなた』『あ』『削除』の3名に拡張） */
+  if(entry && mpNameIsExcluded(entry.name)) entry.name = 'プレイヤー';
   if(!Array.isArray(M.giftHistory)) M.giftHistory = [];
   M.giftHistory.unshift(entry);
   M.giftHistory = M.giftHistory.slice(0, 50);
@@ -4768,8 +4773,8 @@ function mpGiftProcess(){
     mpGiftWrite(MP_NS + '/giftack/' + g.from + '/' + gid,
       {to: MP.clientId, toName: (S.profile && S.profile.name) || 'あなた', amount: g.amount, ts: MP.serverNow()});
     mpGiftDelete(path);
-    /* review215：送り主の表示名が「あなた」の場合は「プレイヤー」として記録・表示する */
-    const fromDisp = (g.fromName && g.fromName !== 'あなた') ? g.fromName : 'プレイヤー';
+    /* review215：送り主の表示名が除外対象の場合は「プレイヤー」として記録・表示する（review220で対象を3名に拡張） */
+    const fromDisp = (g.fromName && !mpNameIsExcluded(g.fromName)) ? g.fromName : 'プレイヤー';
     if(g.kind === 'adopt') sysPush('gift_' + gid, 'adopt', '要望が採用されました！報酬 ' + fmtGold(g.amount) + ' ゴールドを受け取りました');
     else sysPush('gift_' + gid, 'gift', fromDisp + 'さんから ' + fmtGold(g.amount) + ' ゴールドを受け取りました');
     if(g.kind === 'adopt') toast('要望が採用されて ' + fmt(g.amount) + ' ゴールドを受け取りました');
@@ -4882,8 +4887,8 @@ function mpFriendPendingIn(cid){ return !!(MP._freqIn && MP._freqIn[cid]); }
 function mpFriendPendingOut(cid){ return !!(M && M.friendOut && M.friendOut[cid]); }
 function mpFriendPendingCount(){
   if(!MP._freqIn) return 0;
-  /* review215：表示名が「あなた」の申請者は件数にも数えない */
-  return Object.keys(MP._freqIn).filter(cid => mpFreqDispName(cid) !== 'あなた').length;
+  /* review215：表示名が除外対象の申請者は件数にも数えない（review220で対象を3名に拡張） */
+  return Object.keys(MP._freqIn).filter(cid => !mpNameIsExcluded(mpFreqDispName(cid))).length;
 }
 /* プレイヤーIDの確保：すでに他人のIDだったら引き直して再挑戦する */
 function mpClaimPid(){
@@ -5142,12 +5147,16 @@ function friendButtonsHtml(cid, who){
 }
 /* 相手の表示用情報：オンライン中はプレゼンス、なければランキング公開データ、
    どちらも無ければローカルの控え（フレンド名・申請先の名前） */
-/* ================= 「あなた」の全表示除外（review215） =================
+/* ================= 除外対象名の全表示除外（review215／review220） =================
    本人指示「全部！！！」：表示名が正確に「あなた」のプレイヤーは、
    ランキング（review211）だけでなく、名前が出る全ての表示から除外する。
+   review220（本人決定「ランキングに出さないし、削除！！！」）：対象を
+   『あなた』『あ』『削除』の3名に拡張した。「あ」「削除」も「あなた」と
+   同じ扱い（表示除外・決算除外・名前BAN・公開ゲート）にする。
    判定は「そのプレイヤーの現在の表示名（friendPlayerInfo の解決結果、
-   または各データに保存された名前）が正確に『あなた』かどうか」。
-   自分（MP.clientId）は対象外（自分の名前が「あなた」の場合は review210 の
+   または各データに保存された名前）が除外対象の名前に完全一致するか」
+   （部分一致は対象外）。
+   自分（MP.clientId）は対象外（自分の名前が除外対象の場合は review210 の
    名前BANで接続時に停止されるため通常到達しない）。チャットの「あなた：」
    のような自分を指す日本語表現はプレイヤー名ではないので対象外。
    対象箇所：MP.othersList（かけている人・プレイヤー行の元データ）、
@@ -5156,13 +5165,15 @@ function friendButtonsHtml(cid, who){
    発言、全チャットの発言と1行帯、グループ譲渡モーダルの名前表示、
    プロフィール表示（開く入口のガード）、運営ビューの要望一覧、
    譲渡履歴・システムメッセージに記録される相手名（保存時・表示時の変換） */
-function mpNameIsAnata(name){ return name === 'あなた'; }
-function mpCidIsAnata(cid){
+/* 除外対象の名前（完全一致のみ。review220で『あなた』『あ』『削除』の3名に拡張） */
+const MP_EXCLUDED_NAMES = ['あなた', 'あ', '削除'];
+function mpNameIsExcluded(name){ return MP_EXCLUDED_NAMES.indexOf(name) >= 0; }
+function mpCidIsExcluded(cid){
   if(!cid || cid === MP.clientId) return false;
-  return friendPlayerInfo(cid).name === 'あなた';
+  return mpNameIsExcluded(friendPlayerInfo(cid).name);
 }
-/* 記録表示用の名前変換：相手名が「あなた」なら「プレイヤー」として出す */
-function mpDispName(name){ return (!name || name === 'あなた') ? 'プレイヤー' : name; }
+/* 記録表示用の名前変換：相手名が除外対象なら「プレイヤー」として出す */
+function mpDispName(name){ return (!name || mpNameIsExcluded(name)) ? 'プレイヤー' : name; }
 /* 申請者の表示名（申請時に保存された名前を優先し、無ければ公開データから解決） */
 function mpFreqDispName(cid){
   const s = (MP._freqIn || {})[cid];
@@ -5200,7 +5211,7 @@ function friendProfileWho(info){
 function openProfileByCid(cid){
   if(!cid || cid === MP.clientId) return;
   const info = friendPlayerInfo(cid);
-  if(info.name === 'あなた') return; /* review215 */
+  if(mpNameIsExcluded(info.name)) return; /* review215／review220 */
   const who = friendProfileWho(info);
   if(who) showPlayerProfile(who);
 }
@@ -5223,7 +5234,7 @@ function renderFriendModal(){
   let h = '<div id="friendModalRoot"><h2>フレンド</h2>' +
     '<p>あなたのID：<b>' + myPid + '</b><br><span class="frNote">名前か5桁の数字IDで検索して、フレンド申請を送れます</span></p>';
   /* 届いた申請 */
-  const inCids = Object.keys(MP._freqIn || {}).filter(cid => mpFreqDispName(cid) !== 'あなた'); /* review215 */
+  const inCids = Object.keys(MP._freqIn || {}).filter(cid => !mpNameIsExcluded(mpFreqDispName(cid))); /* review215／review220 */
   if(inCids.length){
     h += '<h3 class="frSec">届いた申請</h3>';
     inCids.forEach(cid => {
@@ -5236,8 +5247,8 @@ function renderFriendModal(){
   }
   /* フレンド一覧（オンライン優先→名前順） */
   const fCids = M ? Object.keys(M.friends || {}) : [];
-  /* review215：表示名が「あなた」のフレンドは一覧に出さない（人数も表示分で数える） */
-  const fInfos = fCids.map(cid => friendPlayerInfo(cid)).filter(info => info.name !== 'あなた');
+  /* review215：表示名が除外対象のフレンドは一覧に出さない（人数も表示分で数える。review220で対象を3名に拡張） */
+  const fInfos = fCids.map(cid => friendPlayerInfo(cid)).filter(info => !mpNameIsExcluded(info.name));
   h += '<h3 class="frSec">フレンド一覧（' + fInfos.length + '人）</h3>';
   if(!fCids.length) h += '<p>まだフレンドがいません</p>';
   fInfos
@@ -5248,7 +5259,7 @@ function renderFriendModal(){
         '<button type="button" class="frMiniBtn sub" onclick="event.stopPropagation();friendAct(\'remove\',\'' + info.cid + '\',null)">解除</button>');
     });
   /* 申請中 */
-  const oCids = (M ? Object.keys(M.friendOut || {}) : []).filter(cid => friendPlayerInfo(cid).name !== 'あなた'); /* review215 */
+  const oCids = (M ? Object.keys(M.friendOut || {}) : []).filter(cid => !mpCidIsExcluded(cid)); /* review215／review220 */
   if(oCids.length){
     h += '<h3 class="frSec">申請中</h3>';
     oCids.forEach(cid => {
@@ -5310,7 +5321,7 @@ function friendSearch(kind, q){
   const out = [];
   Object.keys(map).forEach(cid => {
     const info = friendPlayerInfo(cid);
-    if(info.name === 'あなた') return; /* review215：全表示除外 */
+    if(mpNameIsExcluded(info.name)) return; /* review215：全表示除外（review220で対象を3名に拡張） */
     if(kind === 'id'){
       const digits = q.replace(/\D/g, '');
       if(digits && info.pid && info.pid === digits.padStart(5, '0')) out.push(info);
@@ -5603,8 +5614,9 @@ function fvDoSearch(kind){
    - 禁止リスト：MP_NS + '/banned/{clientId}'。クライアントは接続直後に
      自分の分を購読し（fb）、ローカル中継ではストア到着ごとに確認する。
      起動時チェックに加え、sysCheck（30秒ごと）でも名前BANを再判定する
-   - 名前BAN：プロフィールの名前が正確に「あなた」のままのアカウントも
-     禁止対象にする。ただし初回セットアップ前（M.profileSetup===false）は
+   - 名前BAN：プロフィールの名前が除外対象（『あなた』『あ』『削除』。
+     review220で拡張）のアカウントも禁止対象にする。判定は
+     mpNameIsExcluded。ただし初回セットアップ前（M.profileSetup===false）は
      対象にしない（新規プレイヤーが名前を決める前に止まらないため）
    - 禁止が確定したら：①サーバー側の自分のデータ（ranking／presence／
      rankdaily の自分の分）を自分で削除する ②端末内のセーブを全消去する
@@ -5616,7 +5628,7 @@ function fvDoSearch(kind){
      また ident/{UID} の対応表は残すため、同じブラウザで再読み込みして
      identity が復元されても、禁止リストに残っている限り再び止まる */
 function mpBanNameHit(){
-  return !!(M && M.profileSetup === true && S && S.profile && S.profile.name === 'あなた');
+  return !!(M && M.profileSetup === true && S && S.profile && mpNameIsExcluded(S.profile.name));
 }
 function mpBanCheckNow(){
   if(MP.banned) return true;
@@ -5944,11 +5956,11 @@ let gchatTickerSig = '';
 function renderGchatTicker(){
   const el = $('gchatTickerText'); if(!el) return;
   const list = gchatList();
-  /* review215：1行帯も「あなた」の発言は飛ばして、直前の表示できる発言を出す */
+  /* review215：1行帯も除外対象の発言は飛ばして、直前の表示できる発言を出す（review220で対象を3名に拡張） */
   let lastMsg = null;
   for(let i = list.length - 1; i >= 0; i--){
     const m = list[i];
-    if(m.from !== MP.clientId && (m.name === 'あなた' || friendPlayerInfo(m.from).name === 'あなた')) continue;
+    if(m.from !== MP.clientId && (mpNameIsExcluded(m.name) || mpCidIsExcluded(m.from))) continue;
     lastMsg = m; break;
   }
   const t = gchatLineText(lastMsg);
@@ -6030,8 +6042,8 @@ function openPresencePopup(){
 function renderGchatMsgs(stick){
   const box = $('gchatMsgs'); if(!box) return;
   const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 140;
-  /* review215：表示名が「あなた」のプレイヤーの発言は出さない */
-  const items = gchatList().filter(m => !(m.from !== MP.clientId && (m.name === 'あなた' || friendPlayerInfo(m.from).name === 'あなた'))).slice(-100);
+  /* review215：表示名が除外対象のプレイヤーの発言は出さない（review220で対象を3名に拡張） */
+  const items = gchatList().filter(m => !(m.from !== MP.clientId && (mpNameIsExcluded(m.name) || mpCidIsExcluded(m.from)))).slice(-100);
   let h = '', lastDay = '';
   if(!items.length) h = '<div class="chatEmpty">まだメッセージがありません。<br>みんなへの最初のメッセージを送ってみよう</div>';
   items.forEach(m => {
@@ -6148,9 +6160,11 @@ const SYS_HEADS = {
 };
 function sysList(){
   const a = (typeof M !== 'undefined' && M && Array.isArray(M.sysMsgs)) ? M.sysMsgs : [];
-  /* review215：ギフト受け取り文面に送り主名として「あなた」が埋め込まれた
-     保存済みメッセージは、表示・未読件数・最新文プレビューの対象から外す */
-  return a.filter(m => !(m && m.kind === 'gift' && typeof m.text === 'string' && m.text.indexOf('あなたさんから') === 0));
+  /* review215：ギフト受け取り文面に送り主名として除外対象の名前が埋め込まれた
+     保存済みメッセージは、表示・未読件数・最新文プレビューの対象から外す
+     （review220で『あさんから』『削除さんから』も対象に追加。文面は
+     「名前＋さんから」で始まるため、部分一致の別名には誤って一致しない） */
+  return a.filter(m => !(m && m.kind === 'gift' && typeof m.text === 'string' && MP_EXCLUDED_NAMES.some(n => m.text.indexOf(n + 'さんから') === 0)));
 }
 function sysUnreadCount(){ return sysList().filter(m => m && !m.read).length; }
 function sysPush(key, kind, text, extra){
@@ -6716,8 +6730,8 @@ function renderAdminReqs(){
     Object.keys(sub).forEach(rid => { const r = sub[rid]; if(r) arr.push(Object.assign({cid: cid, rid: rid}, r)); });
   });
   arr.sort((a, b) => (b.ts || 0) - (a.ts || 0));
-  /* review215：表示名が「あなた」のプレイヤーの要望は運営ビューにも出さない */
-  const disp = arr.filter(r => r.name !== 'あなた');
+  /* review215：表示名が除外対象のプレイヤーの要望は運営ビューにも出さない（review220で対象を3名に拡張） */
+  const disp = arr.filter(r => !mpNameIsExcluded(r.name));
   if(!disp.length){ box.innerHTML = '<div class="chatEmpty">まだ要望は届いていません</div>'; return; }
   box.innerHTML = disp.map(r => {
     let btns;
@@ -6866,7 +6880,7 @@ function renderGroupCreate(){
     '<div class="frSearchRow"><input type="text" id="grpNameInput" maxlength="20" placeholder="グループ名（空ならメンバー名から自動）" value="' + mpEsc(grpCreateName || '') + '"></div>';
   if(!friends.length) h += '<p>まだフレンドがいません</p>';
   friends.map(cid => friendPlayerInfo(cid))
-    .filter(info => info.name !== 'あなた') /* review215：メンバー候補に出さない */
+    .filter(info => !mpNameIsExcluded(info.name)) /* review215：メンバー候補に出さない（review220で対象を3名に拡張） */
     .sort((a, b) => (a.name < b.name ? -1 : 1))
     .forEach(info => {
       const on = !!grpCreateSel[info.cid];
@@ -6953,10 +6967,10 @@ function grpItems(){
 function renderGrpMsgs(stick){
   const box = $('grpMsgs'); if(!box || !grpOpenGid) return;
   const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 140;
-  /* review215：表示名が「あなた」のメンバーの発言は出さない */
+  /* review215：表示名が除外対象のメンバーの発言は出さない（review220で対象を3名に拡張） */
   const items = grpItems().filter(m => {
     if(m.kind === 'sys' || m.from === MP.clientId) return true;
-    return (m.name || friendPlayerInfo(m.from).name) !== 'あなた';
+    return !mpNameIsExcluded(m.name || friendPlayerInfo(m.from).name);
   });
   const memberN = grpMembers(grpOpenGid).length;
   let h = '', lastDay = '';
@@ -7050,8 +7064,8 @@ function renderGroupGift(){
   const cap = (typeof mpGiftCap === 'function') ? mpGiftCap() : 0;
   const chips = [100, 500, 1000, 5000, 10000].map(v =>
     '<button type="button" class="giftChip' + (grpGiftAmount === v ? ' on' : '') + '" onclick="grpGiftSet(' + v + ')">' + fmt(v) + '</button>').join('');
-  /* review215：名前を表示する相手からは「あなた」を除く（人数も表示分で数える） */
-  const nfDisp = nonFriends.filter(cid => ((groupInfo(gid).members || {})[cid] || friendPlayerInfo(cid).name) !== 'あなた');
+  /* review215：名前を表示する相手からは除外対象を除く（人数も表示分で数える。review220で対象を3名に拡張） */
+  const nfDisp = nonFriends.filter(cid => !mpNameIsExcluded((groupInfo(gid).members || {})[cid] || friendPlayerInfo(cid).name));
   const nfNote = nfDisp.length
     ? '<p><span class="frNote">フレンドでない ' + nfDisp.length + ' 人（' +
       nfDisp.map(cid => mpEsc((groupInfo(gid).members || {})[cid] || friendPlayerInfo(cid).name)).join('、') +
@@ -7322,12 +7336,12 @@ function renderFriendView(force){
   /* トーク行（フレンド＋グループ、最新メッセージ順） */
   const rows = [];
   Object.keys(friends).forEach(cid => {
-    if(friendPlayerInfo(cid).name === 'あなた') return; /* review215：トーク一覧に出さない */
+    if(mpCidIsExcluded(cid)) return; /* review215：トーク一覧に出さない（review220で対象を3名に拡張） */
     const meta = (MP._chatMeta && MP._chatMeta[cid]) || null;
     rows.push({kind: 'friend', cid: cid, ts: meta ? (meta.ts || 0) : 0});
   });
   if(typeof myGroupList === 'function') myGroupList().forEach(g => {
-    if(g.name === 'あなた') return; /* review215：グループ名が「あなた」のものは出さない */
+    if(mpNameIsExcluded(g.name)) return; /* review215：グループ名が除外対象のものは出さない（review220で対象を3名に拡張） */
     const meta = (MP._gMeta && MP._gMeta[g.gid]) || null;
     rows.push({kind: 'group', gid: g.gid, ts: meta ? (meta.ts || 0) : (g.ts || 0)});
   });
@@ -7351,8 +7365,8 @@ function renderFriendView(force){
       const g = groupInfo(r.gid);
       const un = mpGroupUnreadCount(r.gid);
       const meta = (MP._gMeta && MP._gMeta[r.gid]) || null;
-      /* review215：発言者名が「あなた」の場合は名前前置を出さない（自分を指す「あなた：」は従来どおり） */
-      const last = meta ? ((meta.from === MP.clientId ? 'あなた：' : (meta.fromName && meta.fromName !== 'あなた' ? meta.fromName + '：' : '')) + String(meta.text || '')) : 'グループができました';
+      /* review215：発言者名が除外対象の場合は名前前置を出さない（自分を指す「あなた：」は従来どおり。review220で対象を3名に拡張） */
+      const last = meta ? ((meta.from === MP.clientId ? 'あなた：' : (meta.fromName && !mpNameIsExcluded(meta.fromName) ? meta.fromName + '：' : '')) + String(meta.text || '')) : 'グループができました';
       h += '<div class="talkRow" onclick="openGroupChat(\'' + r.gid + '\')">' +
         '<div class="talkAva grpAva">👥</div>' +
         '<div class="talkMain"><div class="talkTop"><span class="talkName">' + mpEsc(g.name || 'グループ') + '</span>' +
@@ -8553,9 +8567,10 @@ function mpRowPlayers(){
      削除した。回数に関係なくオンライン全員から選ぶ */
   const list = [];
   list.push({ cid: MP.clientId || '', me: true, day: mpRowDayProfit(MP.clientId, true) });
-  /* review211（本人指示）：表示名が正確に「あなた」のプレイヤーはプレイヤー行にも
-     出さない（ランキング表示の除外とそろえる。表示だけの除外でデータは無変更） */
-  MP.othersList().forEach(o => { if(o.name === 'あなた') return; list.push({ cid: o.cid, me: false, day: mpRowDayProfit(o.cid, false), o: o }); });
+  /* review211（本人指示）：表示名が除外対象のプレイヤーはプレイヤー行にも
+     出さない（ランキング表示の除外とそろえる。表示だけの除外でデータは無変更。
+     review220で対象を『あなた』『あ』『削除』の3名に拡張） */
+  MP.othersList().forEach(o => { if(mpNameIsExcluded(o.name)) return; list.push({ cid: o.cid, me: false, day: mpRowDayProfit(o.cid, false), o: o }); });
   list.sort((a, b) => (b.day - a.day) || (a.cid < b.cid ? -1 : (a.cid > b.cid ? 1 : 0)));
   return list.slice(0, 5);
 }
@@ -8612,7 +8627,7 @@ function showPlayerProfile(who){
     }
   } else if(typeof who === 'string' && who.indexOf('net:') === 0){
     const o = MP.others[who.slice(4)]; if(!o) return;
-    if(o.name === 'あなた') return; /* review215：プロフィールも開かない */
+    if(mpNameIsExcluded(o.name)) return; /* review215：プロフィールも開かない（review220で対象を3名に拡張） */
     targetCid = who.slice(4);
     photo = o.photo || null; color = o.color || '#888'; letter = (o.name || 'あ')[0]; frameKey = o.frame || null; ncolor = o.ncolor || null;
     maxGold = o.maxGold || 0; maxWin = o.maxWin || 0; pstats = o.pstats || null;
@@ -8636,7 +8651,7 @@ function showPlayerProfile(who){
     /* オフラインの相手（フレンド一覧・検索から開く）：ランキング公開データで出せる範囲のプロフィール（review134） */
     const rkCid = who.slice(3);
     const e = (MP.rankings && MP.rankings[rkCid]) || null; if(!e) return;
-    if(e.name === 'あなた') return; /* review215：プロフィールも開かない */
+    if(mpNameIsExcluded(e.name)) return; /* review215：プロフィールも開かない（review220で対象を3名に拡張） */
     targetCid = rkCid; rkEntry = e;
     photo = e.photo || null; color = e.color || '#888'; letter = (e.name || 'あ')[0]; frameKey = e.frame || null; ncolor = e.ncolor || null;
     if(e.title) titleHtml = '<div class="profMTitle">「' + e.title + '」</div>';
