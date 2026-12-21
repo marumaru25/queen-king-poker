@@ -9719,7 +9719,9 @@ function gResShow(){
 }
 function closeGRes(){ $('gResOverlay').classList.remove('open'); }
 /* 1回の結果：ステージ中央に大きく鎮座させ、下に名前とレア度を金のあしらいで */
+let lastGachaSingle = null;
 function showGachaSingle(res){
+  lastGachaSingle = res;
   const box = lastGachaBox; if(!box || !GACHA_BOX_INFO[box]) return;
   const key = resultGlowKey(res);
   const halo = 'rgba(' + (GLOW_RGB[key] !== undefined ? GLOW_RGB[key] : GLOW_RGB.gold) + ',.32)';
@@ -9737,6 +9739,22 @@ function showGachaSingle(res){
   html += grSalaryHtml(res);
   if(res.shard) html += '<div class="gDetailStat"><img class="shardIco" src="' + IMG.shard + '" alt=""> かけら ×1（所持 ' + S.shards + ' 個）</div>' +
     '<button type="button" class="grNoteBtn plain" onclick="gotoExchangeFromGRes()">かけらはガチャタブの「福袋・かけら交換」で券と交換できるよ</button>';
+  if(resDeco){
+    /* その場で装備できる導線（review208）：10連詳細（review105・項目8）と同じ並びを1回の結果画面にもそろえる。
+       装飾以外（ゴールド・券・かけら・給料UP）には decoId が無いのでボタンは出ない */
+    html += '<div class="gDetailInfo">種類：' + (DECO_TYPE_LABELS[resDeco.type] || '') + '</div>';
+    if(resDeco.type === 'stamp'){
+      html += '<div class="gDetailInfo">チャットのスタンプボタンから送れます</div>';
+    } else if(resDeco.type === 'chatbg'){
+      html += '<div class="grEquipWrap">' + ((S.chatBg || '') === resDeco.val
+        ? '<span class="grEquipOn">使用中</span>'
+        : '<button class="grEquipBtn" type="button" onclick="useChatBg(\'' + res.decoId + '\');showGachaSingle(lastGachaSingle)">着せ替えに使う</button>') + '</div>';
+    } else {
+      html += '<div class="grEquipWrap">' + (isEquipped(res.decoId)
+        ? '<span class="grEquipOn">装備中</span>'
+        : '<button class="grEquipBtn" type="button" onclick="equipFromGSingle(\'' + res.decoId + '\')">装備する</button>') + '</div>';
+    }
+  }
   html += grBtnsHtml();
   openGRes(html);
 }
@@ -9831,6 +9849,12 @@ function gachaCellNav(d){
 function equipFromGDetail(id){
   equipDeco(id);
   if(gDetailIdx >= 0) gachaCellTap(gDetailIdx);
+}
+/* 1回の結果からその場で装備する（review208）。詳細版の equipFromGDetail と対の処理で、
+   装備後に1回結果画面を描き直して「装備中」表示へ切り替える */
+function equipFromGSingle(id){
+  equipDeco(id);
+  if(lastGachaSingle) showGachaSingle(lastGachaSingle);
 }
 function gachaGridAgain(count){
   closeGRes();
