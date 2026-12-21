@@ -3918,6 +3918,7 @@ function mpLoadState(){
   /* ランキング用（review117）：サーバー日ベースの当日純利益・決算済み記録・決算用の前日退避 */
   if(typeof M.rankDay !== 'string') M.rankDay = null;
   if(typeof M.rankDayProfit !== 'number') M.rankDayProfit = 0;
+  if(typeof M.rankDayRounds !== 'number') M.rankDayRounds = 0; // 今日ベットした局数（review218）
   if(!M.dailySettled || typeof M.dailySettled !== 'object') M.dailySettled = {};
   if(!('rankSettle' in M)) M.rankSettle = null;
   /* 譲渡用（review120）：受け取り済み印・受け取り確認済み印・履歴 */
@@ -4424,16 +4425,20 @@ function ncStyleAttr(c){ c = ncValid(c); return c ? ('color:' + c + ';text-shado
 /* 名前テキストを色つき span で包む（色が無ければ中身をそのまま返す） */
 function ncSpan(c, inner){ const st = ncStyleAttr(c); return st ? '<span style="' + st + '">' + inner + '</span>' : inner; }
 /* 自分の純利益を「サーバー日」の当日分へ加算する。日が変わっていたら、
-   前日分を決算用に退避（rankSettle）してから当日分を 0 に戻す */
-function mpRankAddNet(net){
+   前日分を決算用に退避（rankSettle）してから当日分を 0 に戻す。
+   あわせて「今日ベットした局数」（M.rankDayRounds）も数える（review218）：
+   ベットした局の精算のときだけ bet（その局のベット合計）を受け取り、
+   bet > 0 のときだけ +1 する。本日ランキングの表示条件に使う */
+function mpRankAddNet(net, bet){
   if(!M) return;
   const today = mpTodayStr();
   if(M.rankDay !== today){
     if(M.rankDay && !(M.dailySettled && M.dailySettled[M.rankDay]))
       M.rankSettle = {date: M.rankDay, profit: M.rankDayProfit || 0};
-    M.rankDay = today; M.rankDayProfit = 0;
+    M.rankDay = today; M.rankDayProfit = 0; M.rankDayRounds = 0;
   }
   M.rankDayProfit = (M.rankDayProfit || 0) + net;
+  if(bet > 0) M.rankDayRounds = (M.rankDayRounds || 0) + 1;
 }
 function mpRankPayload(){
   const p = MP.presencePayload();
@@ -4446,6 +4451,7 @@ function mpRankPayload(){
     total: S.totalProfit || 0,
     day: (M && M.rankDay) ? M.rankDay : today,
     dayProfit: (M && M.rankDay === today) ? (M.rankDayProfit || 0) : 0,
+    dayRounds: (M && M.rankDay === today) ? (M.rankDayRounds || 0) : 0, // 今日ベットした局数（review218）。本日ランキングの表示条件に使う
     ts: MP.serverNow() };
 }
 /* review214（本人指示）：初回セットアップが完了していないアカウントは、
@@ -4477,8 +4483,9 @@ MP.publishRanking = function(){
 /* review198（本人決定）：review138/140 で入れていた「累計ベット5回未満の人は
    ランキング等に出さない」表示条件は削除した。回数に関係なく全員が対象になる。
    公開データの rounds は残すが、表示条件には使わない */
-/* ランキングの行を作る：本日＝サーバー日が今日の人だけ、累計＝全員。
-   回数による除外はしない（review198 で条件削除）。
+/* ランキングの行を作る：本日＝サーバー日が今日 かつ 今日ベットした人だけ
+   （review218。本日ランキングの表示条件は下記参照）、累計＝全員。
+   累計の回数による除外はしない（review198 で条件削除）。
    自分の行は公開データが届いていなくても必ず含める。
    同点は clientId 順で全端末一致。行には本当の順位（rank）とアイコン用情報を付ける */
 function mpRankRows(kind){
@@ -4492,12 +4499,23 @@ function mpRankRows(kind){
     if(isMe) seenMe = true;
     if(kind === 'day'){
       if(e.day !== today) return;
+      /* review218（本人指示「本日のランキングの今日まだかけてないひとは表示しない」）：
+         本日ランキングは今日ベットした人だけ出す。判定には公開データの
+         dayRounds（今日ベットした局数）を使い、1以上でない人は出さない。
+         dayRounds が無い公開データ（旧版のプレイヤー等）は「今日ベット
+         していない」扱いで出さない。自分の行だけは公開データでなく自分の
+         セーブ（M.rankDayRounds）で判定する（公開の反映待ちでも正しく出る） */
+      const dayRounds = isMe ? ((M && M.rankDay === today) ? (M.rankDayRounds || 0) : 0) : (e.dayRounds || 0);
+      if(dayRounds < 1) return;
       rows.push({cid: cid, name: e.name || 'プレイヤー', profit: e.dayProfit || 0, me: isMe, photo: e.photo || null, color: e.color || '#888', ncolor: e.ncolor || null, frame: e.frame || null});
     } else {
       rows.push({cid: cid, name: e.name || 'プレイヤー', profit: e.total || 0, me: isMe, photo: e.photo || null, color: e.color || '#888', ncolor: e.ncolor || null, frame: e.frame || null});
     }
   });
-  if(MP.clientId && !seenMe){
+  /* review218：本日ランキングでは、公開データに自分の行がまだ無い場合の
+     自分の行も、今日ベットしていないときは出さない（自分のセーブで判定） */
+  const myDayRoundsFb = (M && M.rankDay === today) ? (M.rankDayRounds || 0) : 0;
+  if(MP.clientId && !seenMe && (kind !== 'day' || myDayRoundsFb >= 1)){
     const mine = kind === 'day' ? ((M && M.rankDay === today) ? (M.rankDayProfit || 0) : 0) : (S.totalProfit || 0);
     const myFrame = (S.equip && S.equip.frame && DECO[S.equip.frame]) ? DECO[S.equip.frame].img : null;
     rows.push({cid: MP.clientId, name: (S.profile && S.profile.name) || 'あなた', profit: mine, me: true,
@@ -4625,7 +4643,7 @@ function mpDailySettleCheck(){
     mpSettleDailyOnline(M.rankSettle.date);
   }
   if(M.rankDay !== today){
-    M.rankDay = today; M.rankDayProfit = 0;
+    M.rankDay = today; M.rankDayProfit = 0; M.rankDayRounds = 0;
     mpSaveState();
     MP.publishRanking();
   }
@@ -7411,6 +7429,11 @@ function mpRoundOffset(){ return (MP.gameNow() - MP_EPOCH) % MP_ROUND_MS; }
 
 /* 閉じていた間にベットしたまま精算されていない局を、決定デッキから精算する（表示なし） */
 function mpSettlePastRound(n, myBets){
+  /* 二重精算ガード（review217）：ライブ精算（showdown）済みの局が pendingBets に
+     残っていた場合にここで再精算すると、払戻・統計・ミッション進捗が二重に入る。
+     showdown 側のガード（review194）とそろえ、M.lastSettledRound 以下の局は
+     精算済みとして何もしない（呼び出し側は pendingBets の該当局を削除するので滞留しない） */
+  if(M && n <= (M.lastSettledRound || 0)) return;
   roulAidObserve();
   const deck = mpDeckFor(n);
   const qHole = [deck[0], deck[1]], kHole = [deck[2], deck[3]], board = [deck[4], deck[5], deck[6], deck[7], deck[8]];
@@ -7429,7 +7452,7 @@ function mpSettlePastRound(n, myBets){
   if(myBet > 0 && myNet <= -ROULETTE_BIGLOSS) rouletteNotify('big', -myNet);
   S.daily.profits.player += myNet;
   S.totalProfit += myNet;
-  mpRankAddNet(myNet);
+  mpRankAddNet(myNet, myBet);
   if(S.stats){
     if(myPay > S.stats.maxWin) S.stats.maxWin = myPay;
     if(myNet > 0) S.stats.gainTotal = (S.stats.gainTotal || 0) + myNet;
@@ -8160,7 +8183,7 @@ function showdown(){
   if(!alreadySettled){
     S.daily.profits.player += myNet;
     S.totalProfit += myNet;
-    mpRankAddNet(myNet);
+    mpRankAddNet(myNet, myBet);
   }
   /* プロフィール統計（review66）：1回の最高払戻（この局の払戻合計 myPay）と、
      自分の「増えた分だけの累計」（ボットの gainTotal と同じ数え方）。
@@ -8296,13 +8319,14 @@ function updateMissions(winner, winScore, myBet, myPay){
   if(myWinBet) d.winZoneHits++;
   if(myBet > 0 && myPay > myBet) d.winStreak++; else if(myBet > 0) d.winStreak = 0;
   const hits = holeHits(G.qHole, G.kHole);
-  /* タイ的中系ミッションの数え方（review152・本人決定）：
-     タイ局では、タイゾーン（tie）の的中だけでなく、タイになった役ゾーン
-     （handZoneOf(winScore)）の的中も「タイ的中」として数える。
-     1局で両方に賭けて両方当たっても、既存のカウンタの流儀どおり進捗は1回分だけ
-     （d.tieHits／P.tieHit は1局につき最大+1、デイリーの tieHit は達成フラグ1） */
-  const tieZone = handZoneOf(winScore);
-  const tieMissionHit = winner === 'T' && ((G.bets.player.tie || 0) > 0 || (G.bets.player[tieZone] || 0) > 0);
+  /* タイ的中系ミッションの数え方（review217・本人申告を受けて review152 から変更）：
+     「タイ的中」は、タイ局でタイゾーン（tie）にベットして的中したときだけ数える。
+     タイになった役ゾーンへのベットは配当こそ付く（review116）が、そのゾーンの
+     的中であって「タイに的中」ではないため、ミッション進捗には数えない
+     （review152 では役ゾーンの的中も数えていたが、「的中してないのにミッションが
+     終わってる」という本人の申告と文面「タイかAAに的中」に合わせて改めた）。
+     進捗は1局につき最大+1（d.tieHits／P.tieHit、デイリーの tieHit は達成フラグ1） */
+  const tieMissionHit = winner === 'T' && (G.bets.player.tie || 0) > 0;
   // デイリー固定ミッション用カウンタ（review90）
   if(myBet > 0) d.betRounds = (d.betRounds || 0) + 1;
   if(tieMissionHit) d.tieHits = (d.tieHits || 0) + 1;
