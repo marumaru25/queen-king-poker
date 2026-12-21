@@ -2379,6 +2379,7 @@ body.mpLive #mpClockVeil{display:none}
         </div>
         <p style="margin-top:10px">名前</p>
         <input type="text" id="nameInput" maxlength="10">
+        <p id="nameFeeNote" style="margin-top:6px"></p>
         <p style="margin-top:8px">色</p>
         <div class="colorRow" id="colorRow"></div>
         <p style="margin-top:8px">名前の色</p>
@@ -3704,6 +3705,10 @@ function mpLoadState(){
   if(S.stats){ if(typeof S.stats.giftOut !== 'number') S.stats.giftOut = 0; if(typeof S.stats.giftIn !== 'number') S.stats.giftIn = 0; }
   /* 初回セットアップ（review123）：この項目が無い既存セーブは設定済みとして扱い、セットアップは出さない */
   if(typeof M.profileSetup !== 'boolean') M.profileSetup = true;
+  /* 名前の所有（review177）：自分が使ったことのある名前の控えと、名前変更の回数（料金判定用）。
+     初回セットアップでの名前決定は変更回数に数えない */
+  if(!Array.isArray(M.myNames)) M.myNames = [];
+  if(typeof M.nameChanges !== 'number') M.nameChanges = 0;
   /* 共通プール（review132）：最後に取得した共有プール額の控え（未接続時の表示用）。
      ローカルセーブの pool 値は以後使わず、表示は「最後に取得した共有額→無ければ初期値」にする */
   /* フレンド（review134）：フレンド一覧（サーバー辺の写し）・申請中・通知の処理済み印 */
@@ -3828,6 +3833,7 @@ const MP = {
       F.onValue(F.ref(F.db, MP_NS + '/reqreplies/' + MP.clientId), s => { MP._myReqReplies = s.val() || {}; mpSocialPump(); });
       F.onValue(F.ref(F.db, MP_NS + '/gchatmeta/' + MP.clientId), s => { MP._gMeta = s.val() || {}; mpGroupSync(); mpSocialPump(); });
       mpClaimPid();
+      mpEnsureMyName();
       F.onValue(F.ref(F.db, MP_NS + '/pool'), s => mpPoolOnValue(s.val()));
       MP.publishPresence();
       MP.publishRanking();
@@ -3903,6 +3909,7 @@ const MP = {
       MP._freqIn = fq; MP._friendsSrv = fe; MP._fnotice = fn;
       mpFriendPump();
       mpClaimPid();
+      mpEnsureMyName();
     }
     /* チャット（review156）：会話・最後のメッセージ控え・既読をストアから拾う */
     if(MP.clientId){
@@ -4592,6 +4599,104 @@ function mpClaimPid(){
       setTimeout(() => mpClaimPid(), 300);
     }
   }
+}
+
+/* ================= 名前の所有（review177） =================
+   本人の決定：同じ名前は使えない。1度使った名前はその人にしか使えない。
+   - 所有登録は MP_NS + '/names/{名前キー}' → clientId。名前キーは Firebase の
+     キーに使えない文字を避けるため encodeURIComponent し、'.' も %2E にする
+   - 確保は Firebase がトランザクション、ローカル中継はストア確認
+     （プレイヤーID確保 mpClaimPid と同じ流儀）
+   - 自分が過去に使った名前（M.myNames）は自分のものとして戻れる。
+     所有は名前を変えた後も消さない
+   - 既存プレイヤーの今の名前は接続時に自分のものとして登録を試みる。
+     すでに同名の別プレイヤーがいる等で取れなくても、強制的に改名は
+     させない（守るのは新規の名前決定・変更から）
+   - 名前変更の料金：1回目まで無料、2回目から1回 50,000 ゴールド
+     （M.nameChanges で数える。初回セットアップは数えない）。
+     所有チェックで止まった場合と残高不足の場合は引かない */
+const NAME_CHANGE_FEE = 50000;
+function mpNameKey(name){ return encodeURIComponent(String(name)).replace(/\./g, '%2E'); }
+function mpMyNamesAdd(name){
+  if(!M || !name) return;
+  if(!Array.isArray(M.myNames)) M.myNames = [];
+  if(M.myNames.indexOf(name) < 0){ M.myNames.push(name); mpSaveState(); }
+}
+/* 名前を自分のものとして確保する。結果は cb('ok' | 'taken' | 'offline') */
+function mpClaimName(name, cb){
+  name = (name || '').trim();
+  if(!name || !M || !MP.clientId){ cb('offline'); return; }
+  if(Array.isArray(M.myNames) && M.myNames.indexOf(name) >= 0){ cb('ok'); return; }
+  if(MP.mode === 'fb' && MP._fb){
+    const F = MP._fb;
+    F.runTransaction(F.ref(F.db, MP_NS + '/names/' + mpNameKey(name)), cur => {
+      if(cur === null || cur === undefined) return MP.clientId;
+      if(cur === MP.clientId) return cur;
+      return undefined; /* 他人の名前なので中止 */
+    }).then(res => {
+      if(res && res.committed){ mpMyNamesAdd(name); cb('ok'); }
+      else cb('taken');
+    }).catch(() => cb('offline'));
+  } else if(MP.mode === 'local'){
+    const key = MP_NS + '/names/' + mpNameKey(name);
+    const cur = MP._store[key];
+    if(cur === undefined || cur === null || cur === MP.clientId){
+      if(cur !== MP.clientId) MP._localSend(key, MP.clientId, false);
+      mpMyNamesAdd(name);
+      cb('ok');
+    } else cb('taken');
+  } else cb('offline');
+}
+/* 接続時：既存プレイヤーの今の名前を自分のものとして登録しておく。
+   デフォルト名「あなた」（名前未設定の控え）は対象外。取れなくても何もしない */
+function mpEnsureMyName(){
+  if(!M || !MP.clientId) return;
+  const cur = ((S.profile && S.profile.name) || '').trim();
+  if(!cur || cur === 'あなた') return;
+  mpClaimName(cur, () => {});
+}
+/* 名前変更の料金（0 なら今回無料） */
+function mpNameChangeFee(){
+  return (M && typeof M.nameChanges === 'number' && M.nameChanges >= 1) ? NAME_CHANGE_FEE : 0;
+}
+let nameChangeBusy = false;
+function mpChangeName(raw){
+  const inp = $('nameInput');
+  const name = (raw || '').trim().slice(0, 10);
+  const revert = () => { if(inp) inp.value = S.profile.name || ''; };
+  if(!name){ revert(); return; }
+  if(name === (S.profile.name || '')){ revert(); return; }
+  if(nameChangeBusy) return;
+  /* 料金がかかる回で残高不足なら、所有チェックの前に止める（引かない） */
+  const fee = mpNameChangeFee();
+  if(fee > 0 && S.gold < fee){
+    toast('ゴールドが足りません（名前変更には ' + fmt(fee) + ' ゴールド必要です）');
+    revert(); renderSettings();
+    return;
+  }
+  const doChange = () => {
+    if(nameChangeBusy) return;
+    nameChangeBusy = true;
+    mpClaimName(name, r => {
+      nameChangeBusy = false;
+      if(r === 'taken'){
+        toast('その名前はもう使われています');
+        revert(); renderSettings();
+        return;
+      }
+      /* 成功したときにだけ料金を引く */
+      if(fee > 0) S.gold -= fee;
+      S.profile.name = name;
+      if(M){ M.nameChanges = (M.nameChanges || 0) + 1; mpSaveState(); }
+      save(); renderGold(); renderSettings(); renderPlayers();
+      MP.publishPresence(); MP.publishRanking();
+      toast('名前を変更しました');
+    });
+  };
+  if(fee > 0){
+    revert();
+    askConfirm('名前の変更には ' + fmt(fee) + ' ゴールドかかります。変更しますか？', doChange);
+  } else doChange();
 }
 /* 購読イベントが連続しても処理は1回にまとめる（譲渡と同じ） */
 let friendPumpTimer = null;
@@ -6565,24 +6670,37 @@ function renderSetupAva(){
   }
   const rm = $('setupPhotoRemove'); if(rm) rm.style.display = S.profile.photo ? '' : 'none';
 }
+let setupBusy = false;
 function mpFinishSetup(){
   const inp = $('setupNameInput'); if(!inp) return;
   const name = (inp.value || '').trim().slice(0, 10);
+  const w = $('setupWarn');
   if(!name){
-    const w = $('setupWarn'); if(w) w.style.display = '';
+    if(w){ w.textContent = '名前を入力してください'; w.style.display = ''; }
     try{ inp.focus(); }catch(e){}
     return;
   }
-  S.profile.name = name;
-  if(M) M.profileSetup = true;
-  setupOpen = false;
-  const ov = $('setupOverlay'); if(ov) ov.classList.remove('open');
-  renderSettings(); renderPlayers();
-  save();
-  /* 決めた名前・アイコンを即座にみんなへ公開する（未接続なら接続時の公開で伝わる） */
-  MP.publishPresence(); MP.publishRanking();
-  /* セットアップの次は初回ゴールド付与（未付与のときだけ） */
-  if(!MP.granted) mpShowGrant();
+  if(setupBusy) return;
+  setupBusy = true;
+  /* 名前の所有（review177）：他の人が使っている名前は使えない */
+  mpClaimName(name, r => {
+    setupBusy = false;
+    if(r === 'taken'){
+      if(w){ w.textContent = 'その名前はもう使われています。別の名前を入力してください'; w.style.display = ''; }
+      try{ inp.focus(); }catch(e){}
+      return;
+    }
+    S.profile.name = name;
+    if(M) M.profileSetup = true;
+    setupOpen = false;
+    const ov = $('setupOverlay'); if(ov) ov.classList.remove('open');
+    renderSettings(); renderPlayers();
+    save();
+    /* 決めた名前・アイコンを即座にみんなへ公開する（未接続なら接続時の公開で伝わる） */
+    MP.publishPresence(); MP.publishRanking();
+    /* セットアップの次は初回ゴールド付与（未付与のときだけ） */
+    if(!MP.granted) mpShowGrant();
+  });
 }
 
 
@@ -9223,6 +9341,11 @@ function renderSettings(){
     paEl.style.marginTop = ''; paEl.style.marginBottom = ''; paEl.style.marginLeft = ''; paEl.style.marginRight = '';
   }
   if(document.activeElement !== $('nameInput')) $('nameInput').value = S.profile.name;
+  /* 名前変更の料金の案内（review177） */
+  const nfn = $('nameFeeNote');
+  if(nfn) nfn.textContent = (M && typeof M.nameChanges === 'number' && M.nameChanges >= 1)
+    ? '名前変更は1回につき50,000ゴールドかかります'
+    : '名前変更は1回目まで無料です（2回目から1回50,000ゴールド）';
   // 色ドット
   const cr = $('colorRow'); cr.innerHTML = '';
   AVA_COLORS.forEach(c => {
@@ -10166,7 +10289,7 @@ function init(){
   });
   $('cropOk').onclick = applyCropEditor;
   $('cropCancel').onclick = closeCropEditor;
-  $('nameInput').addEventListener('change', () => { S.profile.name = $('nameInput').value.trim() || 'あなた'; renderSettings(); save(); MP.publishPresence(); MP.publishRanking(); });
+  $('nameInput').addEventListener('change', () => { mpChangeName($('nameInput').value); });
   /* 名前の色の自由選択（review143）：選んでいる間はその場でプレビューし、確定（change）で保存と公開まで行う */
   const ncpWire = $('nameColorPick');
   if(ncpWire){
