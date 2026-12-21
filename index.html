@@ -4941,7 +4941,10 @@ function friendPlayerInfo(cid){
     photo: (o && o.photo) || (rk && rk.photo) || null,
     pid: (o && o.pid) || (rk && rk.pid) || null,
     total: rk ? (rk.total || 0) : null,
-    online: online
+    online: online,
+    /* 最終アクティブ（review182）：presence と ranking の最終公開時刻の新しい方。
+       同じ人が複数の cid を持つ場合に、現行の宛先と古い残骸を見分けるために使う */
+    lastActive: Math.max((o && o.ts) || 0, (rk && rk.ts) || 0)
   };
 }
 function friendProfileWho(info){
@@ -4952,9 +4955,11 @@ function friendProfileWho(info){
 function friendRowHtml(info, btnsHtml, lastLine){
   const face = '<div class="face0" style="width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;color:#fff;flex:none;' +
     (info.photo ? 'background-image:url(' + info.photo + ');background-size:cover;background-position:center' : 'background:' + info.color) + '">' + (info.photo ? '' : mpEsc((info.name || 'あ')[0])) + '</div>';
+  const staleDays = (!info.online && info.lastActive) ? Math.floor((MP.serverNow() - info.lastActive) / 86400000) : 0;
   const sub = (info.online ? '<span class="frOn">オンライン</span>' : '<span class="frOff">オフライン</span>') +
     (info.total !== null ? '　累計純利益 ' + fmt(info.total) : '') +
-    (info.pid ? '　ID ' + info.pid : '');
+    (info.pid ? '　ID ' + info.pid : '') +
+    (staleDays >= 1 ? '　最終ログイン ' + staleDays + '日前' : '');
   const who = friendProfileWho(info);
   return '<div class="frRow"' + (who ? ' onclick="showPlayerProfile(\'' + who + '\')"' : '') + '>' + face +
     '<div class="frMain"><div class="frName">' + ncSpan(info.ncolor, mpEsc(info.name)) + '</div>' +
@@ -5056,6 +5061,10 @@ function friendSearch(kind, q){
       if(digits && info.pid && info.pid === digits.padStart(5, '0')) out.push(info);
     } else if(info.name && info.name.toLowerCase().indexOf(q.toLowerCase()) >= 0) out.push(info);
   });
+  /* 鮮度順（review182）：オンライン→最終アクティブが新しい順に並べてから切る。
+     同じ人の古い cid（使われていない端末・ブラウザの残骸）が上位に来て、
+     現行の宛先が埋もれたり30件から漏れたりしないようにする */
+  out.sort((a, b) => ((b.online ? 1 : 0) - (a.online ? 1 : 0)) || ((b.lastActive || 0) - (a.lastActive || 0)));
   return out.slice(0, 30);
 }
 function friendDoSearch(kind){
@@ -7818,7 +7827,8 @@ function showPlayerProfile(who){
     ? '<div class="profStat"><span class="psLabel">累計純利益</span><span class="psVal">' + fmt(rkEntry.total || 0) + '</span></div>' +
       '<div class="profStat"><span class="psLabel">総譲渡ゴールド</span><span class="psVal">' + fmt(rkEntry.giftOut || 0) + '</span></div>' +
       '<div class="profStat"><span class="psLabel">総受取ゴールド</span><span class="psVal">' + fmt(rkEntry.giftIn || 0) + '</span></div>' +
-      (rkEntry.pid ? '<div class="profStat"><span class="psLabel">プレイヤーID</span><span class="psVal">' + rkEntry.pid + '</span></div>' : '')
+      (rkEntry.pid ? '<div class="profStat"><span class="psLabel">プレイヤーID</span><span class="psVal">' + rkEntry.pid + '</span></div>' : '') +
+      ((rkEntry.ts && (MP.serverNow() - rkEntry.ts) >= 86400000) ? '<div class="profStat"><span class="psLabel">最終ログイン</span><span class="psVal">' + Math.floor((MP.serverNow() - rkEntry.ts) / 86400000) + '日前</span></div>' : '')
     : '<div class="profStat"><span class="psLabel">最高所持ゴールド</span><span class="psVal">' + fmt(maxGold) + '</span></div>' +
     '<div class="profStat"><span class="psLabel">1回での最高獲得ゴールド</span><span class="psVal">' + fmt(maxWin) + '</span></div>' +
     '<div class="profStat"><span class="psLabel">総対局数</span><span class="psVal">' + fmtCnt(ps.rounds) + '局</span></div>' +
