@@ -1382,10 +1382,26 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
   #fxDemo{--charImgHQ:min(100px,max(0px,(50cqw - 137px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 137px) * 1.045))}
   :root{--charH:76px;--charImgH:100px;--charImgHQ:min(100px,max(0px,(50cqw - 124px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 124px) * 1.045));--charImgDY:-11px;--boardTop:30px;--boardH:47px;--holeH:47px;--winFont:21px}
   #tabbar button{padding:8px 0 7px}
-  .zcol h3{margin-bottom:0;line-height:1.1}
+  .zcol h3{margin-bottom:0;line-height:1}
   .pava{width:48px;height:48px}
   .pava .face0{width:48px;height:48px}
+
+  :root{--zlLH:.88}
+  #gchatTicker{margin-top:2px;padding:2px 10px}
+  #histBar{margin-top:1px;padding-top:1px;padding-bottom:1px}
+  #timerWrap{margin-top:0}
+  #topmenu button{padding:5px 1px;line-height:1.1}
+  #tabbar button{padding:7px 0 6px}
+  .chip{padding:5px 0}
+  #playersRow{padding-bottom:5px}
+  #salaryBtn{padding:6px 11px;line-height:1.1}
+  #winZones .zone{padding:0 3px 1px}
+  #winZones .zone .zmult{line-height:.9}
 }
+/* --- review180（2026-12-21）: 全チャット1行帯（review158）追加で増えた分の
+   縦予算を、ステージ3以下の余白・ゾーン名行間・対戦エリア（ステージ管理分のみ）で
+   取り戻し、手役パネル最下段（フォーカード等）の見切れを解消。review126の幅比
+   レイアウトとキャラ配置・ゾーン内レイアウトは変更していない --- */
 /* --- ステージ3: 〜760px（ブラウザUI表示時の標準iPhone相当） --- */
 @media (max-height:760px){
   #fxDemo{--charImgHQ:min(100px,max(0px,(50cqw - 132px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 132px) * 1.045))}
@@ -1396,27 +1412,32 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
   #vsText{font-size:19px}
   #boardRow .face.front .suit{font-size:19px}
   #topmenu{padding:1px 6px;gap:var(--sp-xs)}
-  #topmenu button{padding:6px 1px;line-height:1.1}
-  #tabbar button{padding:8px 0 7px}
+  #topmenu button{padding:5px 1px;line-height:1.1}
+  #tabbar button{padding:7px 0 6px}
   /* 低い画面でもタイマーバーは消さず、ステータスバー下端の2pxバーとして出す（項目11） */
-  #timerWrap{display:block;margin-top:1px}
+  #timerWrap{display:block;margin-top:0}
   #timerBarOuter{height:2px;border:none}
-  #bonusBar{margin-top:0;padding:1px 9px}
+  #bonusBar{margin-top:0;padding:0 9px}
   #winZones{padding:1px;gap:3px}
-  #winZones .zone{padding:1px 3px 1px}
+  #winZones .zone{padding:0 3px 1px}
   #winZones .zone .dots{padding-top:0}
-  .zcol h3{margin-bottom:0;line-height:1.1}
+  .zcol h3{margin-bottom:0;line-height:1}
   .zcol.hand{padding:1px 3px 2px}
   .zcol.hand .hgrid{gap:1px}
   .hgrid .zone{padding:1px 1px 1px}
   .hgrid .zone .dots{padding-top:0}
   .hgrid .zone .noshow{padding-top:0}
-  #playersRow{margin-top:8px;padding-bottom:6px}
+  #playersRow{margin-top:8px;padding-bottom:5px}
   #chipBar{margin-top:3px;padding:2px 4px}
-  .chip{padding:6px 0}
+  .chip{padding:5px 0}
   /* プレイヤー行はアバター+金額を横組みグリッドにして縦を圧縮（〜700pxのステージと同じ） */
   .pava{width:44px;height:44px}
   .pava .face0{width:44px;height:44px;font-size:19px}
+
+  :root{--zlLH:.88}
+  #gchatTicker{margin-top:2px;padding:2px 10px}
+  #histBar{margin-top:1px;padding-top:1px;padding-bottom:1px}
+  #winZones .zone .zmult{line-height:.9}
 }
 /* --- ステージ3a: 〜745px（2026-12-18 追加：ステージ3下端は結果表示時の伸び
    （ノーショー切替・役名表示）まで含めると予算が不足し、手役パネルの最下段が
@@ -1424,7 +1445,7 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
 @media (max-height:745px){
   #fxDemo{--charImgHQ:min(100px,max(0px,(50cqw - 132px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 132px) * 1.045))}
   :root{--charH:70px;--charImgH:100px;--charImgHQ:min(100px,max(0px,(50cqw - 119px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 119px) * 1.045));--charImgDY:-17px;--boardTop:24px;--boardH:46px;--holeH:45px}
-  #salaryBtn{padding:6px 11px;line-height:1.2}
+  #salaryBtn{padding:6px 11px;line-height:1.1}
   #winZones .zone .win{font-size:19px}
   #playersRow{padding-bottom:5px}
   #chipBar{margin-top:2px}
@@ -1434,14 +1455,14 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
 /* --- ステージ3b: 〜730px（ステージ3下端の予算不足を補う中間段階） --- */
 @media (max-height:730px){
   #fxDemo{--charImgHQ:min(100px,max(0px,(50cqw - 132px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 132px) * 1.045))}
-  :root{--charH:64px;--charImgH:100px;--charImgHQ:min(100px,max(0px,(50cqw - 119px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 119px) * 1.045));--charImgDY:-21px;--boardTop:20px;--boardH:44px;--zlLH:.95;--titleFs:18px;--titleBtm:18px}
+  :root{--charH:64px;--charImgH:100px;--charImgHQ:min(100px,max(0px,(50cqw - 119px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 119px) * 1.045));--charImgDY:-21px;--boardTop:20px;--boardH:44px;--zlLH:.84;--titleFs:18px;--titleBtm:18px}
   #vsText{font-size:16px}
   #boardRow .face.front{font-size:17px}
   #boardRow .face.front .suit{font-size:18px}
-  #salaryBtn{padding:6px 11px;line-height:1.2}
+  #salaryBtn{padding:6px 11px;line-height:1.1}
   #winZones .zone .win{font-size:19px}
-  #winZones .zone{padding:1px 3px 1px}
-  .chip{padding:6px 0}
+  #winZones .zone{padding:0 3px 1px}
+  .chip{padding:5px 0}
   #chipBar{margin-top:2px}
   .pava{width:44px;height:44px}
   .pava .face0{width:44px;height:44px}
@@ -1455,10 +1476,18 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
   #playersRow{padding-bottom:5px}
   .pava{width:42px;height:42px}
   .pava .face0{width:42px;height:42px}
+
+  :root{--zlLH:.79}
+  .chip{padding:4px 0}
+  #tabbar button{padding:6px 0 5px}
+  #histBar .hbDot{width:10px;height:10px}
+  #winZones .zone .zmult{line-height:.85}
+
+  #winZones .zone{padding:0 3px}
 }
 /* --- ステージ4: 〜700px（375×667級） --- */
 @media (max-height:700px){
-  :root{--charH:54px;--charImgHQ:var(--charH);--charImgHK:var(--charH);--charImgDY:0px;--boardTop:14px;--boardW:39px;--boardH:40px;--holeW:34px;--holeH:38px;--dotS:9px;--dotGap:1px;--handNameH:16px;--winFont:19px;--zlLH:.95;--titleFs:21px;--titleBtm:6px;
+  :root{--charH:46px;--charImgHQ:var(--charH);--charImgHK:var(--charH);--charImgDY:0px;--boardTop:12px;--boardW:39px;--boardH:34px;--holeW:34px;--holeH:38px;--dotS:8px;--dotGap:1px;--handNameH:16px;--winFont:19px;--zlLH:.86;--titleFs:21px;--titleBtm:6px;
     /* この段階からホールカードは外寄せ（女王=左端／王=右端、2026-12-18に余白0まで寄せた）
        になるため、タイトルの空き幅は「内側カード端＝2*holeW+4」が基準になる
        （--titleSide 自体は従来どおりで、カードとの間隔が 3px→5px に広がる） */
@@ -1499,21 +1528,28 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
   .side.king .holes{justify-content:flex-end;padding-right:0;transform:none}
   .pchip{min-width:0}
   .zone .dots{padding-top:1px}
-  #tabbar button{padding:8px 0 7px}
+  #tabbar button{padding:7px 0 6px}
   .noshow{line-height:calc(var(--dotS) + 1px)}
   #winZones{padding:1px}
   .zcol h3{line-height:1.0}
   .hgrid .zone .zmult{line-height:.9}
   .zone .dots{padding-top:0}
+
+  #salaryBtn{padding:4px 11px}
 }
+@media (max-height:672px){
+  :root{--charH:40px;--boardTop:10px;--boardH:30px;--zlLH:.80}
+  #tabbar button{padding:6px 0 5px}
+}
+
 /* --- ステージ5: 〜640px --- */
 @media (max-height:640px){
-  :root{--charH:46px;--boardTop:11px;--boardW:36px;--boardH:36px;--holeW:32px;--holeH:37px;--winFont:18px;--zlLH:.86;--dotS:9px;--handNameH:16px;--titleFs:19px;--titleBtm:5px}
+  :root{--charH:36px;--boardTop:9px;--boardW:36px;--boardH:27px;--holeW:32px;--holeH:37px;--winFont:18px;--zlLH:.76;--dotS:8px;--handNameH:16px;--titleFs:19px;--titleBtm:5px}
   #boardRow .face.front{font-size:15px;line-height:1}
   #boardRow .face.front .suit{font-size:16px;line-height:1}
   #topmenu{padding:1px 5px;gap:3px}
-  #topmenu button{padding:5px 1px;line-height:1.05}
-  #tabbar button{padding:7px 0 6px}
+  #topmenu button{padding:4px 1px;line-height:1.05}
+  #tabbar button{padding:6px 0 5px}
   #phaseMsg{min-height:16px}
   #resultLine{line-height:1.05;margin-top:0}
   #salaryBtn{padding:5px 10px}
@@ -1524,20 +1560,22 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
   #winZones{padding:1px}
   .zcol h3{line-height:1.0}
   #bonusBar{margin-top:0;padding:0 8px}
-  #tabbar button{padding:7px 0 6px}
+  #tabbar button{padding:6px 0 5px}
   #chipBar{margin-top:0}
   #winZones{margin-top:0}
   #playersRow{margin-top:8px}
+
+  #winZones .zone{padding:0 3px}
 }
 /* --- ステージ5b: 〜620px（ステージ5下端の予算不足を補う中間段階） --- */
 @media (max-height:620px){
-  :root{--charH:40px;--boardTop:8px;--boardH:34px;--holeH:35px;--dotS:8px;--zlLH:.76;--titleFs:18px;--titleBtm:4px}
+  :root{--charH:32px;--boardTop:7px;--boardH:25px;--holeH:35px;--dotS:8px;--zlLH:.70;--titleFs:18px;--titleBtm:4px}
   #boardRow .face.front{font-size:15px}
   #boardRow .face.front .suit{font-size:15px}
   #salaryBtn{padding:5px 10px;line-height:1.2}
   #goldDisp{font-size:17px}
-  .chip{padding:5px 0}
-  #tabbar button{padding:7px 0 6px}
+  .chip{padding:4px 0}
+  #tabbar button{padding:6px 0 5px}
   .pava{width:40px;height:40px}
   .pava .face0{width:40px;height:40px;font-size:17px}
   #winZones .zone{padding:1px 3px 1px}
@@ -1547,9 +1585,16 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
   #resultLine{margin-top:0;font-size:16px}
   #winZones .zone{padding:0 3px}
 }
+@media (max-height:600px){
+  :root{--charH:26px;--boardTop:6px;--boardH:20px;--zlLH:.62}
+  .pava{width:38px;height:38px}
+  .pava .face0{width:38px;height:38px}
+  #tabbar button{padding:5px 0 4px}
+}
+
 /* --- ステージ6: 〜580px（高さ560級の最小画面） --- */
 @media (max-height:580px){
-  :root{--charH:24px;--boardTop:0px;--boardW:32px;--boardH:32px;--holeW:28px;--holeH:30px;--dotS:8px;--winFont:17px;--zlLH:.8;--titleFs:16px;--titleBtm:3px}
+  :root{--charH:20px;--boardTop:0px;--boardW:32px;--boardH:32px;--holeW:28px;--holeH:30px;--dotS:8px;--winFont:17px;--zlLH:.66;--titleFs:16px;--titleBtm:3px}
   #boardRow .face.front{font-size:13px}
   #boardRow .face.front .suit{font-size:14px}
   .side .holes .face.front{font-size:13px;line-height:1}
@@ -1584,11 +1629,19 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
   #resultLine{margin-top:0}
   #winZones .zone .zmult{line-height:.85}
 }
+@media (max-height:578px){
+  :root{--charH:18px;--zlLH:.60}
+  #tabbar button{padding:5px 0 4px}
+  .chip{padding:3px 0}
+  .pava{width:38px;height:38px}
+  .pava .face0{width:38px;height:38px}
+}
+
 /* --- ステージ7: 〜560px（2026-12-18 追加：セーフエリアで実予算が560を切る
    小型機・ブラウザUI表示時の最終段階。手役パネルの min-content が入り切らず
    最下段が切れるため、固定要素を全体に少しずつ詰める） --- */
 @media (max-height:560px){
-  :root{--charH:21px;--boardH:30px;--winFont:16px;--zlLH:.74}
+  :root{--charH:18px;--boardH:30px;--winFont:16px;--zlLH:.66}
   #topmenu button{padding:3px 1px}
   #timerWrap{margin-top:0}
   #salaryBtn{padding:3px 10px}
@@ -1680,9 +1733,21 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
   #fxDemo{--charImgHQ:min(100px,max(0px,(50cqw - 137px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 137px) * 1.045))}
   #app>*{--charH:76px;--charImgH:100px;--charImgHQ:min(100px,max(0px,(50cqw - 124px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 124px) * 1.045));--charImgDY:-11px;--boardTop:30px;--boardH:47px;--holeH:47px;--winFont:21px}
   #tabbar button{padding:8px 0 7px}
-  .zcol h3{margin-bottom:0;line-height:1.1}
+  .zcol h3{margin-bottom:0;line-height:1}
   .pava{width:48px;height:48px}
   .pava .face0{width:48px;height:48px}
+
+  #app>*{--zlLH:.88}
+  #gchatTicker{margin-top:2px;padding:2px 10px}
+  #histBar{margin-top:1px;padding-top:1px;padding-bottom:1px}
+  #timerWrap{margin-top:0}
+  #topmenu button{padding:5px 1px;line-height:1.1}
+  #tabbar button{padding:7px 0 6px}
+  .chip{padding:5px 0}
+  #playersRow{padding-bottom:5px}
+  #salaryBtn{padding:6px 11px;line-height:1.1}
+  #winZones .zone{padding:0 3px 1px}
+  #winZones .zone .zmult{line-height:.9}
 }
 @container (max-height:760px){
   #fxDemo{--charImgHQ:min(100px,max(0px,(50cqw - 132px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 132px) * 1.045))}
@@ -1693,32 +1758,37 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
   #vsText{font-size:19px}
   #boardRow .face.front .suit{font-size:19px}
   #topmenu{padding:1px 6px;gap:var(--sp-xs)}
-  #topmenu button{padding:6px 1px;line-height:1.1}
-  #tabbar button{padding:8px 0 7px}
+  #topmenu button{padding:5px 1px;line-height:1.1}
+  #tabbar button{padding:7px 0 6px}
   /* 低い画面でもタイマーバーは消さず、ステータスバー下端の2pxバーとして出す（項目11） */
-  #timerWrap{display:block;margin-top:1px}
+  #timerWrap{display:block;margin-top:0}
   #timerBarOuter{height:2px;border:none}
-  #bonusBar{margin-top:0;padding:1px 9px}
+  #bonusBar{margin-top:0;padding:0 9px}
   #winZones{padding:1px;gap:3px}
-  #winZones .zone{padding:1px 3px 1px}
+  #winZones .zone{padding:0 3px 1px}
   #winZones .zone .dots{padding-top:0}
-  .zcol h3{margin-bottom:0;line-height:1.1}
+  .zcol h3{margin-bottom:0;line-height:1}
   .zcol.hand{padding:1px 3px 2px}
   .zcol.hand .hgrid{gap:1px}
   .hgrid .zone{padding:1px 1px 1px}
   .hgrid .zone .dots{padding-top:0}
   .hgrid .zone .noshow{padding-top:0}
-  #playersRow{margin-top:8px;padding-bottom:6px}
+  #playersRow{margin-top:8px;padding-bottom:5px}
   #chipBar{margin-top:3px;padding:2px 4px}
-  .chip{padding:6px 0}
+  .chip{padding:5px 0}
   /* プレイヤー行はアバター+金額を横組みグリッドにして縦を圧縮（〜700pxのステージと同じ） */
   .pava{width:44px;height:44px}
   .pava .face0{width:44px;height:44px;font-size:19px}
+
+  #app>*{--zlLH:.88}
+  #gchatTicker{margin-top:2px;padding:2px 10px}
+  #histBar{margin-top:1px;padding-top:1px;padding-bottom:1px}
+  #winZones .zone .zmult{line-height:.9}
 }
 @container (max-height:745px){
   #fxDemo{--charImgHQ:min(100px,max(0px,(50cqw - 132px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 132px) * 1.045))}
   #app>*{--charH:70px;--charImgH:100px;--charImgHQ:min(100px,max(0px,(50cqw - 119px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 119px) * 1.045));--charImgDY:-17px;--boardTop:24px;--boardH:46px;--holeH:45px}
-  #salaryBtn{padding:6px 11px;line-height:1.2}
+  #salaryBtn{padding:6px 11px;line-height:1.1}
   #winZones .zone .win{font-size:19px}
   #playersRow{padding-bottom:5px}
   #chipBar{margin-top:2px}
@@ -1727,14 +1797,14 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
 }
 @container (max-height:730px){
   #fxDemo{--charImgHQ:min(100px,max(0px,(50cqw - 132px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 132px) * 1.045))}
-  #app>*{--charH:64px;--charImgH:100px;--charImgHQ:min(100px,max(0px,(50cqw - 119px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 119px) * 1.045));--charImgDY:-21px;--boardTop:20px;--boardH:44px;--zlLH:.95;--titleFs:18px;--titleBtm:18px}
+  #app>*{--charH:64px;--charImgH:100px;--charImgHQ:min(100px,max(0px,(50cqw - 119px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 119px) * 1.045));--charImgDY:-21px;--boardTop:20px;--boardH:44px;--zlLH:.84;--titleFs:18px;--titleBtm:18px}
   #vsText{font-size:16px}
   #boardRow .face.front{font-size:17px}
   #boardRow .face.front .suit{font-size:18px}
-  #salaryBtn{padding:6px 11px;line-height:1.2}
+  #salaryBtn{padding:6px 11px;line-height:1.1}
   #winZones .zone .win{font-size:19px}
-  #winZones .zone{padding:1px 3px 1px}
-  .chip{padding:6px 0}
+  #winZones .zone{padding:0 3px 1px}
+  .chip{padding:5px 0}
   #chipBar{margin-top:2px}
   .pava{width:44px;height:44px}
   .pava .face0{width:44px;height:44px}
@@ -1745,9 +1815,17 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
   #playersRow{padding-bottom:5px}
   .pava{width:42px;height:42px}
   .pava .face0{width:42px;height:42px}
+
+  #app>*{--zlLH:.79}
+  .chip{padding:4px 0}
+  #tabbar button{padding:6px 0 5px}
+  #histBar .hbDot{width:10px;height:10px}
+  #winZones .zone .zmult{line-height:.85}
+
+  #winZones .zone{padding:0 3px}
 }
 @container (max-height:700px){
-  #app>*{--charH:54px;--charImgHQ:var(--charH);--charImgHK:var(--charH);--charImgDY:0px;--boardTop:14px;--boardW:39px;--boardH:40px;--holeW:34px;--holeH:38px;--dotS:9px;--dotGap:1px;--handNameH:16px;--winFont:19px;--zlLH:.95;--titleFs:21px;--titleBtm:6px;
+  #app>*{--charH:46px;--charImgHQ:var(--charH);--charImgHK:var(--charH);--charImgDY:0px;--boardTop:12px;--boardW:39px;--boardH:34px;--holeW:34px;--holeH:38px;--dotS:8px;--dotGap:1px;--handNameH:16px;--winFont:19px;--zlLH:.86;--titleFs:21px;--titleBtm:6px;
     /* この段階からホールカードは外寄せ（女王=左端／王=右端、2026-12-18に余白0まで寄せた）
        になるため、タイトルの空き幅は「内側カード端＝2*holeW+4」が基準になる
        （--titleSide 自体は従来どおりで、カードとの間隔が 3px→5px に広がる） */
@@ -1788,20 +1866,27 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
   .side.king .holes{justify-content:flex-end;padding-right:0;transform:none}
   .pchip{min-width:0}
   .zone .dots{padding-top:1px}
-  #tabbar button{padding:8px 0 7px}
+  #tabbar button{padding:7px 0 6px}
   .noshow{line-height:calc(var(--dotS) + 1px)}
   #winZones{padding:1px}
   .zcol h3{line-height:1.0}
   .hgrid .zone .zmult{line-height:.9}
   .zone .dots{padding-top:0}
+
+  #salaryBtn{padding:4px 11px}
 }
+@container (max-height:672px){
+  #app>*{--charH:40px;--boardTop:10px;--boardH:30px;--zlLH:.80}
+  #tabbar button{padding:6px 0 5px}
+}
+
 @container (max-height:640px){
-  #app>*{--charH:46px;--boardTop:11px;--boardW:36px;--boardH:36px;--holeW:32px;--holeH:37px;--winFont:18px;--zlLH:.86;--dotS:9px;--handNameH:16px;--titleFs:19px;--titleBtm:5px}
+  #app>*{--charH:36px;--boardTop:9px;--boardW:36px;--boardH:27px;--holeW:32px;--holeH:37px;--winFont:18px;--zlLH:.76;--dotS:8px;--handNameH:16px;--titleFs:19px;--titleBtm:5px}
   #boardRow .face.front{font-size:15px;line-height:1}
   #boardRow .face.front .suit{font-size:16px;line-height:1}
   #topmenu{padding:1px 5px;gap:3px}
-  #topmenu button{padding:5px 1px;line-height:1.05}
-  #tabbar button{padding:7px 0 6px}
+  #topmenu button{padding:4px 1px;line-height:1.05}
+  #tabbar button{padding:6px 0 5px}
   #phaseMsg{min-height:16px}
   #resultLine{line-height:1.05;margin-top:0}
   #salaryBtn{padding:5px 10px}
@@ -1812,19 +1897,21 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
   #winZones{padding:1px}
   .zcol h3{line-height:1.0}
   #bonusBar{margin-top:0;padding:0 8px}
-  #tabbar button{padding:7px 0 6px}
+  #tabbar button{padding:6px 0 5px}
   #chipBar{margin-top:0}
   #winZones{margin-top:0}
   #playersRow{margin-top:8px}
+
+  #winZones .zone{padding:0 3px}
 }
 @container (max-height:620px){
-  #app>*{--charH:40px;--boardTop:8px;--boardH:34px;--holeH:35px;--dotS:8px;--zlLH:.76;--titleFs:18px;--titleBtm:4px}
+  #app>*{--charH:32px;--boardTop:7px;--boardH:25px;--holeH:35px;--dotS:8px;--zlLH:.70;--titleFs:18px;--titleBtm:4px}
   #boardRow .face.front{font-size:15px}
   #boardRow .face.front .suit{font-size:15px}
   #salaryBtn{padding:5px 10px;line-height:1.2}
   #goldDisp{font-size:17px}
-  .chip{padding:5px 0}
-  #tabbar button{padding:7px 0 6px}
+  .chip{padding:4px 0}
+  #tabbar button{padding:6px 0 5px}
   .pava{width:40px;height:40px}
   .pava .face0{width:40px;height:40px;font-size:17px}
   #winZones .zone{padding:1px 3px 1px}
@@ -1834,8 +1921,15 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
   #resultLine{margin-top:0;font-size:16px}
   #winZones .zone{padding:0 3px}
 }
+@container (max-height:600px){
+  #app>*{--charH:26px;--boardTop:6px;--boardH:20px;--zlLH:.62}
+  .pava{width:38px;height:38px}
+  .pava .face0{width:38px;height:38px}
+  #tabbar button{padding:5px 0 4px}
+}
+
 @container (max-height:580px){
-  #app>*{--charH:24px;--boardTop:0px;--boardW:32px;--boardH:32px;--holeW:28px;--holeH:30px;--dotS:8px;--winFont:17px;--zlLH:.8;--titleFs:16px;--titleBtm:3px}
+  #app>*{--charH:20px;--boardTop:0px;--boardW:32px;--boardH:32px;--holeW:28px;--holeH:30px;--dotS:8px;--winFont:17px;--zlLH:.66;--titleFs:16px;--titleBtm:3px}
   #boardRow .face.front{font-size:13px}
   #boardRow .face.front .suit{font-size:14px}
   .side .holes .face.front{font-size:13px;line-height:1}
@@ -1870,8 +1964,16 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
   #resultLine{margin-top:0}
   #winZones .zone .zmult{line-height:.85}
 }
+@container (max-height:578px){
+  #app>*{--charH:18px;--zlLH:.60}
+  #tabbar button{padding:5px 0 4px}
+  .chip{padding:3px 0}
+  .pava{width:38px;height:38px}
+  .pava .face0{width:38px;height:38px}
+}
+
 @container (max-height:560px){
-  #app>*{--charH:21px;--boardH:30px;--winFont:16px;--zlLH:.74}
+  #app>*{--charH:18px;--boardH:30px;--winFont:16px;--zlLH:.66}
   #topmenu button{padding:3px 1px}
   #timerWrap{margin-top:0}
   #salaryBtn{padding:3px 10px}
@@ -1997,7 +2099,7 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
     --titleBtm:calc(18px + clamp(0px, 100cqh - 730px, 15px) * 0.13333 + clamp(0px, 100cqh - 760px, 25px) * -0.04000 + clamp(0px, 100cqh - 820px, 60px) * 0.06667);
     --winFont:calc(19px + clamp(0px, 100cqh - 715px, 15px) * 0.06667 + clamp(0px, 100cqh - 760px, 25px) * 0.04000 + clamp(0px, 100cqh - 785px, 35px) * 0.02857);
     --handNameH:calc(16px + clamp(0px, 100cqh - 820px, 60px) * 0.03333);
-    --dotS:calc(10px + clamp(0px, 100cqh - 820px, 60px) * 0.03333);
+    --dotS:calc(9px + clamp(0px, 100cqh - 785px, 35px) * 0.02857 + clamp(0px, 100cqh - 820px, 60px) * 0.03333);
     --pavaS:calc(42px + clamp(0px, 100cqh - 715px, 15px) * 0.13333 + clamp(0px, 100cqh - 760px, 25px) * 0.16000 + clamp(0px, 100cqh - 785px, 35px) * 0.17143);
     --charSub:calc(119px + clamp(0px, 100cqh - 760px, 25px) * 0.20000 + clamp(0px, 100cqh - 820px, 60px) * 0.08333 + clamp(0px, 100cqh - 880px, 52px) * 0.09615);
     --charCap:calc(96px + clamp(0px, 100cqh - 715px, 15px) * 0.26667 + clamp(0px, 100cqh - 880px, 52px) * 0.15385);
@@ -2022,7 +2124,7 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
     --titleBtm:calc(18px + clamp(0px, 100cqh - 730px, 15px) * 0.13333 + clamp(0px, 100cqh - 760px, 25px) * -0.04000 + clamp(0px, 100cqh - 820px, 60px) * 0.06667);
     --winFont:calc(19px + clamp(0px, 100cqh - 715px, 15px) * 0.06667 + clamp(0px, 100cqh - 760px, 25px) * 0.04000 + clamp(0px, 100cqh - 785px, 35px) * 0.02857);
     --handNameH:calc(16px + clamp(0px, 100cqh - 820px, 60px) * 0.03333);
-    --dotS:calc(10px + clamp(0px, 100cqh - 820px, 60px) * 0.03333);
+    --dotS:calc(9px + clamp(0px, 100cqh - 785px, 35px) * 0.02857 + clamp(0px, 100cqh - 820px, 60px) * 0.03333);
     --pavaS:calc(42px + clamp(0px, 100cqh - 715px, 15px) * 0.13333 + clamp(0px, 100cqh - 760px, 25px) * 0.16000 + clamp(0px, 100cqh - 785px, 35px) * 0.17143);
     --charSub:calc(119px + clamp(0px, 100cqh - 760px, 25px) * 0.20000 + clamp(0px, 100cqh - 820px, 60px) * 0.08333 + clamp(0px, 100cqh - 880px, 52px) * 0.09615);
     --charCap:calc(96px + clamp(0px, 100cqh - 715px, 15px) * 0.26667 + clamp(0px, 100cqh - 880px, 52px) * 0.15385);
