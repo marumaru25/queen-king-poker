@@ -677,6 +677,28 @@ body.chip-img .chip.sel{filter:drop-shadow(0 3px 5px rgba(0,0,0,.55))}
 /* ===== 設定・プロフィール ===== */
 .setCard{background:var(--panel);border:1px solid var(--panel-line);border-radius:var(--r-m);padding:14px;margin-top:var(--sp-md);box-shadow:var(--sh-soft)}
 .setCard h3{font-size:17px;color:#FFD968;margin-bottom:8px}
+/* 設定の一覧→個別ページ方式（review168）：トップは横長行のメニュー一覧、行タップで個別ページへ。
+   セクション自体はスクロールさせず、一覧と個別ページの中身だけがそれぞれスクロールする */
+#view-settings.active{display:flex;flex-direction:column;overflow:hidden}
+.setMenu{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding-bottom:var(--sp-md)}
+.setMenuGroup{background:var(--panel);border:1px solid var(--panel-line);border-radius:var(--r-m);margin-top:var(--sp-md);box-shadow:var(--sh-soft);overflow:hidden}
+.setRow{display:flex;align-items:center;gap:12px;width:100%;padding:13px 14px;background:none;border:none;border-bottom:1px solid rgba(169,126,63,.28);font-family:inherit;font-size:16px;color:#FFF0D2;cursor:pointer;text-align:left;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.setMenuGroup .setRow:last-child{border-bottom:none}
+.setRow:active{background:rgba(230,179,77,.14)}
+.setRowIco{width:36px;height:36px;flex:none;display:flex;align-items:center;justify-content:center;font-size:19px;background:rgba(0,0,0,.28);border:1.5px solid rgba(230,179,77,.5);border-radius:10px}
+.setRowName{flex:1;font-weight:bold}
+.setRowDot{width:10px;height:10px;border-radius:50%;background:#e5484d;flex:none}
+.setRowChev{color:#E6B34D;font-size:22px;font-weight:bold;line-height:1;flex:none}
+.setPageHead{display:none;align-items:center;gap:12px;margin-top:var(--sp-md);flex:none}
+.setPageHead.on{display:flex}
+.setBackBtn{font-family:inherit;font-size:15.5px;font-weight:bold;color:#2a1a08;padding:9px 14px;border-radius:999px;border:1.5px solid #E6B34D;background:linear-gradient(180deg,#FFE9A8,#E6B34D);cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.setBackBtn:active{transform:scale(.96)}
+.setPageTitle{font-size:18px;font-weight:bold;color:#FFD968}
+.setPanes{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden}
+.setPane{display:none}
+.setPane.on{display:block}
+/* 個別ページではカード見出しがページタイトルと重複するため隠す */
+.setPane .setCard > h3{display:none}
 #profHead{display:flex;align-items:center;gap:var(--sp-md)}
 /* プロフィール欄の所持ガチャ券（券の絵＋枚数、2026-12-17 本人指示） */
 #profTickets{display:flex;flex-direction:column;gap:var(--sp-sm);margin-top:var(--sp-md)}
@@ -2298,7 +2320,30 @@ body.mpLive #mpClockVeil{display:none}
 
     <!-- ================= 設定 ================= -->
     <section class="view" id="view-settings">
-      <div class="setCard">
+      <div class="setMenu" id="setMenu">
+        <div class="setMenuGroup">
+          <button type="button" class="setRow" onclick="setPageOpen('profile')"><span class="setRowIco">👤</span><span class="setRowName">プロフィール</span><span class="setRowChev">›</span></button>
+          <button type="button" class="setRow" onclick="setPageOpen('friend')"><span class="setRowIco">👥</span><span class="setRowName">フレンド</span><span class="setRowDot" id="friendRowDot" style="display:none"></span><span class="setRowChev">›</span></button>
+          <button type="button" class="setRow" onclick="setPageOpen('deco')"><span class="setRowIco">👑</span><span class="setRowName">装飾</span><span class="setRowChev">›</span></button>
+        </div>
+        <div class="setMenuGroup">
+          <button type="button" class="setRow" onclick="setPageOpen('salary')"><span class="setRowIco">⏰</span><span class="setRowName">時給</span><span class="setRowChev">›</span></button>
+          <button type="button" class="setRow" onclick="setPageOpen('code')"><span class="setRowIco">🔑</span><span class="setRowName">コード入力</span><span class="setRowChev">›</span></button>
+          <button type="button" class="setRow" onclick="setPageOpen('gift')"><span class="setRowIco">📜</span><span class="setRowName">譲渡の履歴</span><span class="setRowChev">›</span></button>
+        </div>
+        <div class="setMenuGroup">
+          <button type="button" class="setRow" onclick="setPageOpen('notify')"><span class="setRowIco">🔔</span><span class="setRowName">通知</span><span class="setRowChev">›</span></button>
+          <button type="button" class="setRow" onclick="setPageOpen('request')"><span class="setRowIco">📮</span><span class="setRowName">要望BOX</span><span class="setRowChev">›</span></button>
+          <button type="button" class="setRow" onclick="setPageOpen('admin')"><span class="setRowIco">⚙</span><span class="setRowName">運営メニュー</span><span class="setRowChev">›</span></button>
+        </div>
+      </div>
+      <div class="setPageHead" id="setPageHead">
+        <button type="button" class="setBackBtn" onclick="setPageBack()">‹ 戻る</button>
+        <div class="setPageTitle" id="setPageTitle"></div>
+      </div>
+      <div class="setPanes" id="setPanes" style="display:none">
+        <div class="setPane on" data-pane="profile">
+<div class="setCard">
         <h3>プロフィール</h3>
         <div id="profHead">
           <div id="profAva"><div class="face0" id="profFace">あ</div><div id="profStage" style="display:none"></div></div>
@@ -2336,53 +2381,32 @@ body.mpLive #mpClockVeil{display:none}
         <p style="margin-top:8px">プレート</p>
         <select id="plateSelect"></select>
       </div>
-
-      <div class="setCard">
+        </div>
+        <div class="setPane" data-pane="friend">
+<div class="setCard">
         <h3>フレンド</h3>
         <p>あなたのID：<b id="myPid">-----</b></p>
         <p class="frCardNote">名前か5桁の数字IDで検索して、フレンド申請を送れます</p>
         <p style="margin-top:10px"><button class="claimBtn" id="friendOpenBtn" type="button">フレンドを開く<span class="frDot" id="friendBtnDot" style="display:none"></span></button></p>
         <p id="friendPendingInfo" style="margin-top:8px;color:#ff9d9d;font-weight:bold"></p>
       </div>
-
-      <div class="setCard">
-        <h3>通知</h3>
-        <p class="frCardNote">オンにすると、ゲームを開いている間（別の画面を見ているときも含む）に、個人・グループ・公式・全チャットの新着を端末の通知で知らせます。ゲームを完全に閉じている間の通知は、今の仕組みでは届きません</p>
-        <p style="margin-top:10px"><button class="claimBtn" type="button" id="notifyToggleBtn" onclick="toggleNotify()">通知をオンにする</button></p>
-        <p id="notifyState" style="margin-top:8px;color:#c8ab72"></p>
-      </div>
-
-      <div class="setCard">
-        <h3>📮 要望BOX</h3>
-        <p class="frCardNote">運営に「こうしてほしい」を送れます。写真も付けられます。送った要望は自分だけが見れて、あとから編集・削除もできます。採用されると報酬30,000ゴールドがもらえます</p>
-        <p style="margin-top:10px"><button class="claimBtn" type="button" onclick="openRequests()">要望BOXを開く</button></p>
-      </div>
-
-      <div class="setCard">
-        <h3>運営メニュー</h3>
-        <p class="frCardNote">運営用です。合言葉を入れると、届いた要望の確認・採用（報酬30,000ゴールド）と、公式お知らせの投稿ができます</p>
-        <p style="margin-top:10px"><button class="claimBtn sub" type="button" onclick="openPassGate()">運営メニューを開く</button></p>
-      </div>
-
-      <div class="setCard">
-        <h3>今賭けている人</h3>
-        <p class="frCardNote">タップするとプロフィールが開きます。フレンド申請もプロフィールからできます</p>
-        <div id="presenceList"></div>
-      </div>
-
-      <div class="setCard">
+        </div>
+        <div class="setPane" data-pane="deco">
+<div class="setCard">
         <h3>装飾</h3>
         <div class="pzKindTabs" id="decoKindTabs" style="margin:0 0 8px"></div>
         <div class="decoGrid" id="decoGrid"></div>
       </div>
-
-      <div class="setCard">
+        </div>
+        <div class="setPane" data-pane="salary">
+<div class="setCard">
         <h3>時給</h3>
         <p id="salaryInfo"></p>
         <p style="margin-top:6px"><button class="claimBtn" id="salaryBtn2">受け取る</button></p>
       </div>
-
-      <div class="setCard">
+        </div>
+        <div class="setPane" data-pane="code">
+<div class="setCard">
         <h3>コード入力</h3>
         <div style="display:flex;gap:8px;align-items:center">
           <input type="text" id="codeInput" autocomplete="off" autocapitalize="characters" maxlength="20" placeholder="コードを入力" style="flex:1;min-width:0;letter-spacing:.35em;text-transform:uppercase">
@@ -2390,12 +2414,37 @@ body.mpLive #mpClockVeil{display:none}
         </div>
         <p id="codeMsg" style="margin-top:8px;min-height:24px;font-weight:bold"></p>
       </div>
-
-      <div class="setCard">
+        </div>
+        <div class="setPane" data-pane="gift">
+<div class="setCard">
         <h3>ゴールド譲渡の履歴</h3>
         <div id="giftHistory"></div>
       </div>
-
+        </div>
+        <div class="setPane" data-pane="notify">
+<div class="setCard">
+        <h3>通知</h3>
+        <p class="frCardNote">オンにすると、ゲームを開いている間（別の画面を見ているときも含む）に、個人・グループ・公式・全チャットの新着を端末の通知で知らせます。ゲームを完全に閉じている間の通知は、今の仕組みでは届きません</p>
+        <p style="margin-top:10px"><button class="claimBtn" type="button" id="notifyToggleBtn" onclick="toggleNotify()">通知をオンにする</button></p>
+        <p id="notifyState" style="margin-top:8px;color:#c8ab72"></p>
+        <p class="frCardNote" style="margin-top:10px">📱 iPhoneでは、ブラウザで開いている間は通知が届きません。届くようにするには：<br>① Safariでゲームを開く<br>② 共有ボタンから「ホーム画面に追加」<br>③ ホーム画面のアイコンから開いて、通知をオンにする</p>
+      </div>
+        </div>
+        <div class="setPane" data-pane="request">
+<div class="setCard">
+        <h3>📮 要望BOX</h3>
+        <p class="frCardNote">運営に「こうしてほしい」を送れます。写真も付けられます。送った要望は自分だけが見れて、あとから編集・削除もできます。採用されると報酬30,000ゴールドがもらえます</p>
+        <p style="margin-top:10px"><button class="claimBtn" type="button" onclick="openRequests()">要望BOXを開く</button></p>
+      </div>
+        </div>
+        <div class="setPane" data-pane="admin">
+<div class="setCard">
+        <h3>運営メニュー</h3>
+        <p class="frCardNote">運営用です。合言葉を入れると、届いた要望の確認・採用（報酬30,000ゴールド）と、公式お知らせの投稿ができます</p>
+        <p style="margin-top:10px"><button class="claimBtn sub" type="button" onclick="openPassGate()">運営メニューを開く</button></p>
+      </div>
+        </div>
+      </div>
     </section>
   </div>
 
@@ -2464,6 +2513,7 @@ body.mpLive #mpClockVeil{display:none}
       <div id="gchatHead">
         <button class="chatBackBtn" type="button" onclick="closeGchat()">‹ 戻る</button>
         <div><div id="gchatTitle">全チャット</div><div id="gchatSub">みんなで話せる場所です</div></div>
+        <button id="gPresenceBtn" type="button" onclick="openPresencePopup()">かけている人</button>
       </div>
       <div id="gchatMsgs" class="chatBgArea"></div>
       <div id="gStampPanel" class="stampPanel" style="display:none"></div>
@@ -4789,6 +4839,7 @@ function renderFriendCard(){
   const pidEl = $('myPid'); if(pidEl) pidEl.textContent = (M && M.pid) || '-----';
   const n = mpFriendPendingCount();
   const dot = $('friendBtnDot'); if(dot) dot.style.display = n > 0 ? 'block' : 'none';
+  const rdot = $('friendRowDot'); if(rdot) rdot.style.display = n > 0 ? 'block' : 'none';
   const un = (typeof mpChatAnyUnread === 'function') ? mpChatAnyUnread() : 0;
   const info = $('friendPendingInfo');
   if(info){
@@ -5266,6 +5317,13 @@ function closeGchat(){
   gchatOpen = false;
   toggleChatMenu('global', false);
   const o = $('gchatOverlay'); if(o) o.classList.remove('open');
+}
+/* 今賭けている人（review167：設定から全チャット内の小ボタン→ポップアップへ移転） */
+function openPresencePopup(){
+  openModal('<h2>今賭けている人</h2>' +
+    '<p class="frCardNote">タップするとプロフィールが開きます。フレンド申請もプロフィールからできます</p>' +
+    '<div id="presenceList"></div>');
+  renderPresence();
 }
 function renderGchatMsgs(stick){
   const box = $('gchatMsgs'); if(!box) return;
@@ -6190,7 +6248,7 @@ function mpOnRoundBets(n, all){
     if(cid === MP.clientId) return;
     const z = (all[cid] && all[cid].z) || {};
     Object.keys(others).forEach(k => others[k] += (z[k] || 0));
-    /* 設定「今賭けている人」用：ベットした実プレイヤーの検出時刻を記録する（review118） */
+    /* 「今賭けている人」用：ベットした実プレイヤーの検出時刻を記録する（review118。全チャット内ポップアップ表示はreview167） */
     if(Object.keys(z).some(k => (z[k] || 0) > 0)) MP.bettors[cid] = MP.serverNow();
   });
   G.bets.others = others;
@@ -8907,10 +8965,24 @@ function applyEquip(){
 }
 /* 設定の所持装飾一覧の種類タブ（review136）：選択は保持され、再描画でも維持される */
 let setDecoKind = 'all';
+/* 設定の一覧→個別ページ方式（review168）：トップはメニュー一覧、行タップで個別ページ、戻るで一覧へ。
+   setPage が null のとき一覧、キーが入っているときはそのページだけを表示する。再描画でも状態は保持される */
+let setPage = null;
+const SET_PAGE_TITLES = {profile:'プロフィール', friend:'フレンド', deco:'装飾', salary:'時給', code:'コード入力', gift:'譲渡の履歴', notify:'通知', request:'要望BOX', admin:'運営メニュー'};
+function setPageOpen(key){ setPage = key; applySetPage(); const p = $('setPanes'); if(p) p.scrollTop = 0; }
+function setPageBack(){ setPage = null; applySetPage(); }
+function applySetPage(){
+  const open = !!setPage;
+  const menu = $('setMenu'); if(menu) menu.style.display = open ? 'none' : '';
+  const head = $('setPageHead'); if(head) head.classList.toggle('on', open);
+  const panes = $('setPanes'); if(panes) panes.style.display = open ? '' : 'none';
+  if(open){ const t = $('setPageTitle'); if(t) t.textContent = SET_PAGE_TITLES[setPage] || ''; }
+  document.querySelectorAll('#view-settings .setPane').forEach(p => p.classList.toggle('on', p.dataset.pane === setPage));
+}
 function setDecoKindPick(kind){ setDecoKind = kind; renderSettings(); }
 function renderSettings(){
   // 再構築で一覧のスクロール位置が巻き戻らないよう、描き直し前後で保持する（2026-12-18 本人指示）
-  const vsEl = $('view-settings');
+  const vsEl = $('setPanes');
   const keepScroll = vsEl ? vsEl.scrollTop : 0;
   // アイコン写真（アップロード済みなら写真、なければ色＋頭文字）
   const pf0 = $('profFace');
@@ -8991,12 +9063,13 @@ function renderSettings(){
   const grid = $('decoGrid'); grid.innerHTML = '';
   const kt = $('decoKindTabs');
   if(kt){
-    kt.innerHTML = PZ_KINDS.map(([k, label]) => {
+    kt.innerHTML = PZ_KINDS.filter(([k]) => k !== 'stamp').map(([k, label]) => {
       const n = k === 'all' ? Object.keys(DECO).filter(id => S.owned[id]).length : ownedOfType(k).length;
       return '<button type="button" class="pzKindTab' + (setDecoKind === k ? ' on' : '') + '" onclick="setDecoKindPick(\'' + k + '\')">' + label + (n ? ' ' + n : '') + '</button>';
     }).join('');
   }
-  const DECO_TYPE_ORDER = [['frame','フレーム'],['cardset','カードセット'],['chip','チップ'],['plate','名前プレート'],['title','称号'],['theme','テーブルテーマ'],['winfx','WIN演出'],['stamp','スタンプ'],['chatbg','トーク着せ替え']];
+  if(setDecoKind === 'stamp') setDecoKind = 'all';   /* review165：設定にスタンプ表示は出さない */
+  const DECO_TYPE_ORDER = [['frame','フレーム'],['cardset','カードセット'],['chip','チップ'],['plate','名前プレート'],['title','称号'],['theme','テーブルテーマ'],['winfx','WIN演出'],['chatbg','トーク着せ替え']];
   DECO_TYPE_ORDER.forEach(([type, label]) => {
     if(setDecoKind !== 'all' && type !== setDecoKind) return;
     const head = document.createElement('div'); head.className = 'decoTypeHead'; head.textContent = label;
@@ -9039,6 +9112,7 @@ function renderSettings(){
   renderNotifyCard();
   renderFriendCard();
   renderSalary();
+  applySetPage();
   if(vsEl) vsEl.scrollTop = keepScroll;
 }
 /* ================= かけら交換（review97で作り替え） =================
@@ -10137,6 +10211,8 @@ window.__mpLoadFirebase();
   border:1px solid rgba(255,240,210,.75);cursor:pointer;background:linear-gradient(180deg,#F5C542,#dfa91f)}
 #gchatTitle,#officialTitle{color:#FFF3C4;font-size:17px;font-weight:bold}
 #gchatSub,#officialSub{color:#c8ab72;font-size:12px;margin-top:1px}
+#gPresenceBtn{margin-left:auto;flex:none;font-family:inherit;font-size:12.5px;font-weight:bold;color:#E9CA91;
+  padding:7px 11px;border-radius:999px;border:1px solid rgba(230,179,77,.55);background:rgba(0,0,0,.35);cursor:pointer}
 #gchatMsgs,#officialMsgs{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:14px 12px 10px;
   -webkit-overflow-scrolling:touch}
 #gchatInputRow{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));flex:none;
