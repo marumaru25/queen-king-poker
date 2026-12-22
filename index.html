@@ -8867,22 +8867,36 @@ function placeBet(who, zone, amount){
   }
   return false; /* みんな版はボットのベットなし（review111） */
 }
-/* ================= 長押しベット（review238・本人指示） =================
+/* ================= 長押しベット（review238・本人指示／review239で停止条件を強化） =================
    全チャット帯右端のトグルがオンの時だけ、ゾーンを長押しすると選んだ
    チップが一定間隔で積まれ続ける。オフの時は従来のタップのみで、
    この仕組みは何もしない。受付開始・締切・残高の判定は通常ベット
-   （placeBet）と完全に同じ経路を通る。指を離す／ゾーンから外れる／
-   締切・残高不足・局の切り替わりで止まる */
+   （placeBet）と完全に同じ経路を通る。
+   止まる条件（review239）：指を離す／ゾーンから外れる／締切・残高不足・
+   局の切り替わり／アプリ・タブ切替で画面が隠れる。
+   タッチでは暗黙のポインタキャプチャで pointerleave が離すまで来ない
+   ため、「ゾーンから外れる」はポインタの座標で判定する。pointerup が
+   届かない割り込みに備え、画面が隠れた・フォーカスが外れた時も止める */
 let lbTimer = null, lbZoneEl = null, lbCount = 0, lbSuppressUntil = 0;
+let lbPointerId = null, lbLastX = null, lbLastY = null;
 const LB_HOLD_MS = 200, LB_REPEAT_MS = 70;
 function lbClearTimer(){ if(lbTimer){ clearTimeout(lbTimer); clearInterval(lbTimer); lbTimer = null; } }
-function lbPressStart(z){
+/* 指がいまもゾーンの上にあるか（最終座標とゾーンの矩形で判定） */
+function lbPointerInside(){
+  if(!lbZoneEl || lbLastX === null || lbLastY === null) return false;
+  const r = lbZoneEl.getBoundingClientRect();
+  return lbLastX >= r.left && lbLastX <= r.right && lbLastY >= r.top && lbLastY <= r.bottom;
+}
+function lbPressStart(z, e){
   if(!S || !S.longBet) return;
   lbClearTimer();
   lbCount = 0; lbZoneEl = z;
+  lbPointerId = e ? e.pointerId : null;
+  lbLastX = e ? e.clientX : null; lbLastY = e ? e.clientY : null;
   lbTimer = setTimeout(() => {
     const step = () => {
       if(lbZoneEl !== z){ lbPressEnd(); return; }
+      if(!lbPointerInside()){ lbPressEnd(); return; }
       if(placeBet('player', z.dataset.zone, selectedChip)) lbCount++;
       else lbPressEnd();
     };
@@ -8895,7 +8909,19 @@ function lbPressEnd(){
   lbClearTimer();
   /* 長押しで賭けた分は、離した直後のクリックでもう1回賭けない */
   if(lbCount > 0) lbSuppressUntil = Date.now() + 500;
-  lbZoneEl = null; lbCount = 0;
+  lbZoneEl = null; lbCount = 0; lbPointerId = null; lbLastX = lbLastY = null;
+}
+/* 終了系イベントは、追跡中のポインタのものだけに反応する（review239） */
+function lbEndForEvent(e){
+  if(lbPointerId !== null && e && e.pointerId !== undefined && e.pointerId !== lbPointerId) return;
+  lbPressEnd();
+}
+/* 指の移動を追跡し、ゾーンの外に出たら即止める（review239） */
+function lbMoveTrack(e){
+  if(!lbZoneEl) return;
+  if(lbPointerId !== null && e.pointerId !== undefined && e.pointerId !== lbPointerId) return;
+  lbLastX = e.clientX; lbLastY = e.clientY;
+  if(!lbPointerInside()) lbPressEnd();
 }
 function showBanner(txt, ms){
   /* ゲーム進行のバナー（「選択完了 スタート」等）はメイン画面でのみ表示する。
@@ -13004,15 +13030,23 @@ function init(){
     if(Date.now() < (G.betOpenAt || 0)) return; /* カットイン中はまだ受け付けない（review235） */
     if(!placeBet('player', z.dataset.zone, selectedChip)) toast('ゴールド不足');
   });
-  /* 長押しベット（review238）：トグルがオンの時だけ長押しを拾う */
+  /* 長押しベット（review238／review239）：トグルがオンの時だけ長押しを拾う。
+     終了判定は追跡中のポインタに限定し、移動で外れたら止める */
   document.querySelectorAll('.zone').forEach(z => {
-    z.addEventListener('pointerdown', e => { if(e.button && e.button > 0) return; lbPressStart(z); });
-    z.addEventListener('pointerup', lbPressEnd);
-    z.addEventListener('pointercancel', lbPressEnd);
-    z.addEventListener('pointerleave', lbPressEnd);
+    z.addEventListener('pointerdown', e => { if(e.button && e.button > 0) return; lbPressStart(z, e); });
+    z.addEventListener('pointermove', lbMoveTrack);
+    z.addEventListener('pointerup', lbEndForEvent);
+    z.addEventListener('pointercancel', lbEndForEvent);
+    z.addEventListener('pointerleave', lbEndForEvent);
+    z.addEventListener('lostpointercapture', lbEndForEvent);
     z.addEventListener('contextmenu', e => { if(S.longBet) e.preventDefault(); });
   });
-  window.addEventListener('pointerup', lbPressEnd);
+  window.addEventListener('pointerup', lbEndForEvent);
+  window.addEventListener('pointercancel', lbEndForEvent);
+  /* アプリ切替・タブ切替・割り込みで pointerup が届かない場合の保険（review239） */
+  document.addEventListener('visibilitychange', () => { if(document.hidden) lbPressEnd(); });
+  window.addEventListener('blur', () => lbPressEnd());
+  window.addEventListener('pagehide', () => lbPressEnd());
   $('confirmOk').onclick = () => confirmAnswer(true);
   $('confirmCancel').onclick = () => confirmAnswer(false);
   $('salaryBtn').onclick = claimSalary;
