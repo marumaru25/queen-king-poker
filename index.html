@@ -4791,6 +4791,9 @@ function mpRankPayload(){
     giftOut: S.stats ? (S.stats.giftOut || 0) : 0,
     giftIn: S.stats ? (S.stats.giftIn || 0) : 0,
     rounds: S.stats ? (S.stats.rounds || 0) : 0, // 累計ベット局数（review198：表示条件には使わないが公開データには残す）
+    maxGold: S.stats ? (S.stats.maxGold || 0) : 0, // プロフィール表示用（review242）
+    maxWin: S.stats ? (S.stats.maxWin || 0) : 0, // プロフィール表示用（review242）
+    pstats: S.stats || null, // プロフィール統計一式（review242：オフライン相手のプロフィールでも全項目出すため）
     total: S.totalProfit || 0,
     day: (M && M.rankDay) ? M.rankDay : today,
     dayProfit: (M && M.rankDay === today) ? (M.rankDayProfit || 0) : 0,
@@ -9618,6 +9621,7 @@ function showPlayerProfile(who){
   let frameKey = null, photo = null, color = '#888', letter = '?', maxGold = 0, maxWin = 0;
   let targetCid = null, rkEntry = null; // フレンド操作の対象と、オフライン相手のランキング公開データ（review134）
   let titleHtml = '', nameHtml = '', pstats = null, ncolor = null;
+  let rateUnknown = false; // 的中率の元データ（hitRounds）が無い相手は率を出さない（review242）
   if(who === 'me'){
     photo = S.profile.photo; color = S.profile.color; letter = (S.profile.name || 'あ')[0]; ncolor = myNameColor();
     if(S.equip.frame && DECO[S.equip.frame]) frameKey = DECO[S.equip.frame].img;
@@ -9660,6 +9664,16 @@ function showPlayerProfile(who){
     if(mpNameIsMasked(e.name)) return; /* review215：プロフィールも開かない（review220で対象を3名に拡張）。review227：非表示名も開かない */
     targetCid = rkCid; rkEntry = e;
     photo = e.photo || null; color = e.color || '#888'; letter = (e.name || 'あ')[0]; frameKey = e.frame || null; ncolor = e.ncolor || null;
+    /* プロフィール統計（review242）：ランキング公開データに統計一式があれば全項目出す。
+       無い相手（旧版の記録）は、既に公開されている rounds／giftOut／giftIn だけを
+       実数として補い、残りは normPStats の初期値（0／まだなし）で出す。数値は作らない */
+    maxGold = e.maxGold || 0; maxWin = e.maxWin || 0;
+    const rkPs = Object.assign({}, (e.pstats && typeof e.pstats === 'object') ? e.pstats : {});
+    if(typeof rkPs.rounds !== 'number' && typeof e.rounds === 'number') rkPs.rounds = e.rounds;
+    if(typeof rkPs.giftOut !== 'number' && typeof e.giftOut === 'number') rkPs.giftOut = e.giftOut;
+    if(typeof rkPs.giftIn !== 'number' && typeof e.giftIn === 'number') rkPs.giftIn = e.giftIn;
+    if(!(e.pstats && typeof e.pstats.hitRounds === 'number')) rateUnknown = true; /* 旧記録は的中数が未公開なので率は出さない */
+    pstats = rkPs;
     if(e.title) titleHtml = '<div class="profMTitle">「' + e.title + '」</div>';
     const ePlId = e.plate ? Object.keys(DECO).find(id => DECO[id].type === 'plate' && DECO[id].val === e.plate) : null;
     if(ePlId && DECO[ePlId].img && IMG[DECO[ePlId].img]){
@@ -9674,15 +9688,12 @@ function showPlayerProfile(who){
   if(frameKey && FRAME_M[frameKey] && FRAME_MASK[frameKey]) ava = frameStageHTML(frameKey, frameFaceHTML(photo, color, letter));
   else ava = '<div class="pfBig" style="' + (photo ? 'background-image:url(' + photo + ')' : 'background:' + color) + '">' + (photo ? '' : letter) + '</div>';
   const ps = normPStats(pstats);
-  const rateTxt = ps.rounds > 0 ? (ps.hitRounds / ps.rounds * 100).toFixed(1) + '%' : 'まだなし';
-  /* オフライン相手（rk:）はランキング公開データにある項目だけを出す（review134） */
-  const statsRows = rkEntry
-    ? '<div class="profStat"><span class="psLabel">累計純利益</span><span class="psVal">' + fmt(rkEntry.total || 0) + '</span></div>' +
-      '<div class="profStat"><span class="psLabel">総譲渡ゴールド</span><span class="psVal">' + fmt(rkEntry.giftOut || 0) + '</span></div>' +
-      '<div class="profStat"><span class="psLabel">総受取ゴールド</span><span class="psVal">' + fmt(rkEntry.giftIn || 0) + '</span></div>' +
-      (rkEntry.pid ? '<div class="profStat"><span class="psLabel">プレイヤーID</span><span class="psVal">' + rkEntry.pid + '</span></div>' : '') +
-      ((rkEntry.ts && (MP.serverNow() - rkEntry.ts) >= 86400000) ? '<div class="profStat"><span class="psLabel">最終ログイン</span><span class="psVal">' + Math.floor((MP.serverNow() - rkEntry.ts) / 86400000) + '日前</span></div>' : '')
-    : '<div class="profStat"><span class="psLabel">最高所持ゴールド</span><span class="psVal">' + fmt(maxGold) + '</span></div>' +
+  const rateTxt = (!rateUnknown && ps.rounds > 0) ? (ps.hitRounds / ps.rounds * 100).toFixed(1) + '%' : 'まだなし';
+  /* 統計の全項目（review66／67／129 の確定仕様）。自分・オンライン相手・
+     オフライン相手（rk:）の全経路で同じ項目を出す（review242 で rk: も全項目化。
+     rk: は従来どおり 累計純利益／プレイヤーID／最終ログイン も併せて出す） */
+  const fullRows =
+    '<div class="profStat"><span class="psLabel">最高所持ゴールド</span><span class="psVal">' + fmt(maxGold) + '</span></div>' +
     '<div class="profStat"><span class="psLabel">1回での最高獲得ゴールド</span><span class="psVal">' + fmt(maxWin) + '</span></div>' +
     '<div class="profStat"><span class="psLabel">総対局数</span><span class="psVal">' + fmtCnt(ps.rounds) + '局</span></div>' +
     '<div class="profStat"><span class="psLabel">ベット的中率</span><span class="psVal">' + rateTxt + '</span></div>' +
@@ -9692,7 +9703,13 @@ function showPlayerProfile(who){
     '<div class="profStat"><span class="psLabel">総勝ちゴールド</span><span class="psVal">' + fmt(ps.winGold) + '</span></div>' +
     '<div class="profStat"><span class="psLabel">総負けゴールド</span><span class="psVal">' + fmt(ps.loseGold) + '</span></div>' +
     '<div class="profStat"><span class="psLabel">総譲渡ゴールド</span><span class="psVal">' + fmt(ps.giftOut) + '</span></div>' +
-    '<div class="profStat"><span class="psLabel">総受取ゴールド</span><span class="psVal">' + fmt(ps.giftIn) + '</span></div>' +
+    '<div class="profStat"><span class="psLabel">総受取ゴールド</span><span class="psVal">' + fmt(ps.giftIn) + '</span></div>';
+  const statsRows = rkEntry
+    ? '<div class="profStat"><span class="psLabel">累計純利益</span><span class="psVal">' + fmt(rkEntry.total || 0) + '</span></div>' +
+      fullRows +
+      (rkEntry.pid ? '<div class="profStat"><span class="psLabel">プレイヤーID</span><span class="psVal">' + rkEntry.pid + '</span></div>' : '') +
+      ((rkEntry.ts && (MP.serverNow() - rkEntry.ts) >= 86400000) ? '<div class="profStat"><span class="psLabel">最終ログイン</span><span class="psVal">' + Math.floor((MP.serverNow() - rkEntry.ts) / 86400000) + '日前</span></div>' : '')
+    : fullRows +
     ((typeof who === 'string' && who.indexOf('net:') === 0 && (MP.others[who.slice(4)] || {}).pid)
       ? '<div class="profStat"><span class="psLabel">プレイヤーID</span><span class="psVal">' + MP.others[who.slice(4)].pid + '</span></div>' : '');
   /* 譲渡・フレンド操作ボタンは統計より上（名前の直下）に出す（review143 追加指示）。
