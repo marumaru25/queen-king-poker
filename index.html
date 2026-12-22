@@ -250,8 +250,12 @@ body.cf-moon .face.front,body.cf-emerald .face.front,body.cf-royal .face.front{t
 #histDots .hbDot.t{background:radial-gradient(circle at 35% 30%,#c9c9c9,#8f8f8f 70%)}
 #histGo{flex:none;background:none;border:none;color:#FFD968;font-size:16px;font-weight:bold;line-height:1;padding:0 3px;cursor:pointer;font-family:inherit}
 /* フェーズ表示と結果は中央カラム（vsBox）の中に通常フローで置き、キャラには一切重ねない */
-#betStartFx{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:900;color:#FFD968;text-shadow:0 2px 0 #7a4d12,0 4px 18px rgba(0,0,0,.65);letter-spacing:.04em;opacity:0;pointer-events:none;transition:opacity .25s ease;z-index:40}
-#betStartFx.on{opacity:1}
+#betStartFx{position:absolute;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;gap:1cqw;padding:0 1.5cqw;box-sizing:border-box;background:radial-gradient(ellipse 125% 95% at 50% 42%,rgba(26,17,40,.46) 0%,rgba(11,7,18,.64) 72%,rgba(6,4,10,.72) 100%);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .4s ease,visibility 0s linear .4s}
+#betStartFx.on{opacity:1;visibility:visible;transition:opacity .4s ease}
+#betStartFx .vcChar{width:39cqw;max-width:200px;height:auto;filter:drop-shadow(0 8px 20px rgba(0,0,0,.55))}
+#betStartFx .vcVs{display:flex;flex-direction:column;align-items:center;gap:7px;flex:none}
+#betStartFx .vcVsBar{width:30px;height:1px;background:linear-gradient(90deg,rgba(233,201,121,0),#E9C979,rgba(233,201,121,0))}
+#betStartFx .vcVsTxt{font-family:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho","YuMincho",serif;font-size:11.5cqw;font-weight:700;letter-spacing:.06em;line-height:1;color:#F3D98B;background:linear-gradient(180deg,#FFF6DC 0%,#F3D98B 52%,#C79A3F 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 2px 7px rgba(0,0,0,.65))}
 #phaseMsg{margin-top:auto;white-space:nowrap;letter-spacing:-.04em;position:relative;z-index:7;
   background:rgba(20,10,4,.78);border:1px solid var(--panel-line);border-radius:10px;padding:1px 2px;
   text-align:center;font-size:var(--fs-base);color:#FFF0D2;font-weight:bold;line-height:1.2;min-height:22px}
@@ -2389,7 +2393,6 @@ body.mpLive #mpClockVeil{display:none}
       </div>
 
       <div id="battle">
-        <div id="betStartFx">ベットスタート！</div>
         <div id="gameTitle">HOLDEM CASINO</div>
         <div id="boardBar">
           <div id="boardRow"></div>
@@ -2702,6 +2705,11 @@ body.mpLive #mpClockVeil{display:none}
     </section>
   </div>
 
+    <div id="betStartFx" aria-hidden="true">
+    <img class="vcChar" id="vcImgQ" alt="">
+    <div class="vcVs"><span class="vcVsBar"></span><span class="vcVsTxt">VS</span><span class="vcVsBar"></span></div>
+    <img class="vcChar" id="vcImgK" alt="">
+  </div>
   <div id="banner"><div class="btxt" id="bannerTxt"></div></div>
 
   <div id="modalOverlay">
@@ -3976,7 +3984,7 @@ function mpIdentityResolveIdb(){
       MP._idRestored = true;
       mpSaveState(); mpIdentityStore();
       if(typeof renderPlayers === 'function') renderPlayers();
-      const sov = $('setupOverlay'); if(sov && sov.classList.contains('open')){ sov.classList.remove('open'); setupOpen = false; if(!MP.granted) mpShowGrant(); }
+      const sov = $('setupOverlay'); if(sov && sov.classList.contains('open')){ sov.classList.remove('open'); setupOpen = false; if(!MP.granted) mpGrantGate(); }
       toast('以前のアカウントに戻りました');
     } else {
       mpIdentityStore();
@@ -4200,6 +4208,9 @@ const MP = {
       try{ F.onValue(F.ref(F.db, MP_NS + '/warns/' + MP.clientId), s => { MP._myWarn = s.val() || null; mpWarnCheckNow(); }); }catch(e){}
       if(mpBanNameHit()){ mpBanExecute('name'); return; }
       if(MP.banned) return;
+      /* 初回付与の1回固定（review232）：接続と identity が確定した時点で、
+         付与済みの既存プレイヤーは grants へ backfill、未付与なら保留中の付与判定を行う */
+      try{ mpGrantOnConnect(); }catch(e){}
       F.onValue(F.ref(F.db, MP_NS + '/presence'), s => { MP.others = s.val() || {}; renderPlayers(); if(friendModalOpen) refreshFriendModal(); mpChatPump(); });
       F.onValue(F.ref(F.db, MP_NS + '/ranking'), s => { MP.rankings = s.val() || {}; mpRankingsUpdated(); renderPlayers(); if(friendModalOpen) refreshFriendModal(); });
       F.onValue(F.ref(F.db, MP_NS + '/gifts/' + MP.clientId), s => { MP._giftInbox = s.val() || {}; mpGiftPump(); });
@@ -4232,7 +4243,7 @@ const MP = {
     let ws;
     try{ ws = new WebSocket('ws://127.0.0.1:8977'); }catch(e){ MP.mode = 'off'; return; }
     MP._ws = ws;
-    ws.onopen = () => { MP.mode = 'local'; MP.publishPresence(); MP.publishRanking(); if(G) MP.attachRound(G.roundNo); };
+    ws.onopen = () => { MP.mode = 'local'; MP.publishPresence(); MP.publishRanking(); if(G) MP.attachRound(G.roundNo); try{ mpGrantOnConnect(); }catch(e){} };
     ws.onmessage = (ev) => {
       let m; try{ m = JSON.parse(ev.data); }catch(e){ return; }
       if(m.t === 'time'){ if(typeof m.s === 'number'){ MP.offset = m.s - Date.now(); MP.offsetKnown = true; } }
@@ -8018,6 +8029,90 @@ function mpCatchUp(){
   if(list.length) sysCheckBroke();
 }
 
+/* ================= 初回ゴールド付与のサーバー側1回固定（review232・本人決定） =================
+   アカウント作り直しで初回30,000を繰り返し受け取るのを構造的に止める。
+   - 記録は Firebase の MP_NS + '/grants/{clientId}' と MP_NS + '/grants_uid/{匿名認証UID}' の
+     2キー。付与の瞬間にトランザクションで両方を確認し、どちらかが存在すれば付与しない。
+     付与するときは両方に記録する
+   - 判定は初回付与の瞬間だけ。既存プレイヤー（付与済み）の残高には一切触らない。
+     既存プレイヤーは接続時に grants へ backfill 記録を入れる（同じ端末でセーブだけ
+     消して作り直した場合に2回目をもらえないように）
+   - 付与済みだった場合はアニメーションを出さず、お知らせだけ出す
+   - サーバー確認ができない（未接続・通信失敗）ときは付与を保留し、接続できたら
+     判定して付与する（確認なしで先に渡さない） */
+let mpGrantBusy = false, mpGrantRetry = 0;
+function mpGrantGate(){
+  if(!M || MP.granted || MP.banned) return;
+  if(M.profileSetup === false) return; /* セットアップ完了後に mpFinishSetup から呼ばれる（順番は セットアップ→付与） */
+  if(mpGrantBusy) return;
+  if(MP.mode === 'fb' && MP._fb){ mpGrantBusy = true; mpGrantCheckFb(); }
+  else if(MP.mode === 'local'){ mpGrantCheckLocal(); }
+  else MP._grantPending = true; /* 未接続：保留（接続時に mpGrantOnConnect から判定する） */
+}
+function mpGrantOnConnect(){
+  if(!M || MP.banned) return;
+  if(MP.granted){ mpGrantBackfill(); return; }
+  MP._grantPending = false;
+  mpGrantGate();
+}
+function mpGrantRetryLater(){
+  mpGrantBusy = false;
+  if(MP.granted || mpGrantRetry >= 10) return;
+  mpGrantRetry++;
+  MP._grantPending = true;
+  setTimeout(() => { if(!MP.granted) mpGrantGate(); }, 20000);
+}
+function mpGrantAlready(){
+  /* 付与済み：アニメーションは出さず、お知らせだけ。端末側の印も付けて再判定しない */
+  if(M) M.granted = true;
+  MP.granted = true;
+  save();
+  toast('初回ゴールドは受け取り済みです');
+}
+function mpGrantCheckFb(){
+  const F = MP._fb, cid = MP.clientId, uid = MP._fbUid;
+  const rec = {cid: cid, ts: MP.serverNow()};
+  let settled = false;
+  const failSafe = setTimeout(() => { if(!settled){ settled = true; mpGrantRetryLater(); } }, 20000);
+  const finish = fn => { if(settled) return; settled = true; clearTimeout(failSafe); mpGrantBusy = false; fn(); };
+  try{
+    F.runTransaction(F.ref(F.db, MP_NS + '/grants/' + cid), cur => (cur == null ? rec : undefined))
+      .then(r1 => {
+        if(!(r1 && r1.committed)){ finish(mpGrantAlready); return; } /* clientId 側に記録あり＝付与済み */
+        if(!uid){ finish(() => mpShowGrant()); return; } /* UID が取れない環境では clientId の記録で確定 */
+        F.runTransaction(F.ref(F.db, MP_NS + '/grants_uid/' + uid), cur => (cur == null ? rec : undefined))
+          .then(r2 => {
+            if(r2 && r2.committed) finish(() => mpShowGrant());
+            else finish(mpGrantAlready); /* UID 側に記録あり＝この端末（認証）は付与済み。clientId 側の記録はそのまま残す */
+          })
+          .catch(() => finish(mpGrantRetryLater));
+      })
+      .catch(() => finish(mpGrantRetryLater));
+  }catch(e){ finish(mpGrantRetryLater); }
+}
+function mpGrantCheckLocal(){
+  /* 検証用ローカル中継：共有ストアで同じ判定をする（UID キーはローカルには無いため clientId のみ） */
+  const p1 = MP_NS + '/grants/' + MP.clientId;
+  if(MP._store && MP._store[p1] != null){ mpGrantAlready(); return; }
+  MP._localSend(p1, {cid: MP.clientId, ts: MP.serverNow()}, false);
+  mpShowGrant();
+}
+function mpGrantBackfill(){
+  /* 既存プレイヤー（付与済み）の接続時：grants の2キーに「無ければ」記録を入れる。
+     残高には一切触らない */
+  const rec = {cid: MP.clientId, ts: MP.serverNow(), backfill: true};
+  if(MP.mode === 'fb' && MP._fb){
+    const F = MP._fb;
+    try{
+      F.runTransaction(F.ref(F.db, MP_NS + '/grants/' + MP.clientId), cur => (cur == null ? rec : undefined)).catch(() => {});
+      if(MP._fbUid) F.runTransaction(F.ref(F.db, MP_NS + '/grants_uid/' + MP._fbUid), cur => (cur == null ? rec : undefined)).catch(() => {});
+    }catch(e){}
+  } else if(MP.mode === 'local' && MP._store){
+    const p1 = MP_NS + '/grants/' + MP.clientId;
+    if(MP._store[p1] == null) MP._localSend(p1, rec, false);
+  }
+}
+
 /* 初回オープン時のスタートゴールド付与アニメーション（穏やかなカウントアップのみ。額は MP_START_GOLD） */
 function mpShowGrant(){
   const ov = $('grantOverlay'); if(!ov) return;
@@ -8114,7 +8209,7 @@ function mpFinishSetup(){
     /* 決めた名前・アイコンを即座にみんなへ公開する（未接続なら接続時の公開で伝わる） */
     MP.publishPresence(); MP.publishRanking();
     /* セットアップの次は初回ゴールド付与（未付与のときだけ） */
-    if(!MP.granted) mpShowGrant();
+    if(!MP.granted) mpGrantGate();
   });
 }
 
@@ -8176,7 +8271,7 @@ function mpInit(){
   mpStartClockGate();
   /* 初回セットアップ（review123）：未設定の新規プレイヤーは付与より先に名前・アイコンを決める */
   if(M && M.profileSetup === false) mpShowSetup();
-  else if(!MP.granted) mpShowGrant();
+  else if(!MP.granted) mpGrantGate();
   renderPlayers();
 }
 /* Firebase SDK の読み込みを見張る。読み込み失敗（__mpFb === null）でも諦めず、
@@ -8382,13 +8477,16 @@ function tickTimer(){
   }
 }
 function setPhaseMsg(t){ $('phaseMsg').textContent = t; }
-/* ベット開始の合図（review229）：開始の瞬間だけ大きく出す。フェードのみ・タップは妨げない */
+/* ベット開始の合図：原作のVSカットインを女王と王で上品にしたもの。
+   暗転＋左に女王・右に王＋中央にVS、フェードのみ・全体で約2秒・タップは妨げない */
 let betStartFxTimer = null;
 function showBetStartFx(){
   const el = $('betStartFx'); if(!el) return;
+  const q = $('vcImgQ'), k = $('vcImgK');
+  if(q && k && !q.getAttribute('src')){ q.src = IMG.queen; k.src = IMG.king; }
   el.classList.add('on');
   if(betStartFxTimer) clearTimeout(betStartFxTimer);
-  betStartFxTimer = setTimeout(() => el.classList.remove('on'), 1000);
+  betStartFxTimer = setTimeout(() => el.classList.remove('on'), 1600);
 }
 
 function zoneTotal(z){
@@ -9011,6 +9109,12 @@ function cancelGoldFlash(){
   renderGold();
 }
 function renderGold(){
+  /* 所持の桁数で金額フォントの段階クラスを付け替える（review231） */
+  const gdEl = $('goldDisp');
+  if(gdEl){ const dg = String(Math.floor(Math.abs(S.gold))).length;
+    gdEl.classList.toggle('gl7', dg === 7);
+    gdEl.classList.toggle('gl8', dg === 8);
+    gdEl.classList.toggle('gl9', dg >= 9); }
   if(goldPayActive){
     $('poolDisp').textContent = fmtPool(S.pool);
     renderSalary();
@@ -13263,4 +13367,12 @@ window.__mpLoadFirebase();
   .pava .face0{width:34px;height:34px;font-size:15px}
   .zcol.hand{padding:1px 3px 1px}
 }
+/* ===== review231：時給ボタンの形固定 =====
+   受取可能になると金額が付いて折り返し、縦長の楕円に崩れていたのを直す。
+   幅・高さは状態や金額で変わらない（1行・固定幅・中央寄せ）。 */
+#salaryBtn{flex:none;white-space:nowrap;width:27.5cqw;padding-left:1.2cqw;padding-right:1.2cqw;text-align:center}
+/* 所持ゴールドの桁数が大きい時は金額の文字を段階的に小さくして行に収める（全桁表示のまま） */
+#goldDisp.gl7{font-size:3.3cqw}
+#goldDisp.gl8{font-size:3cqw}
+#goldDisp.gl9{font-size:2.7cqw}
 </style>
