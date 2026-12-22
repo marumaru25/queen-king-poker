@@ -11904,11 +11904,14 @@ const RESCUE_AMOUNT = 3000;
 const RESCUE_GOLD_LIMIT = 50;
 const RESCUE_DAILY_LIMIT = 10;
 /* 特別コード第2弾（review184・本人仕様）：日本語フレーズそのものがコード。
-   50,000ゴールドもらえる。所持ゴールドの条件はなし。30分に1回だけ使える
+   50,000ゴールドもらえる。30分に1回だけ使える
    （最終使用時刻を S.rescue2.last に記録し、30分経つまで再使用不可）。
+   review245：受け取り条件として「所持ゴールド5,000以下のときだけ」を追加
+   （物差しは第1弾と同じ S.gold で、ATMの残高は含めない。5,000ちょうどは可）。
    既存の特別コード（所持50未満・3,000・1日10回）とは別枠の仕組み */
 const RESCUE2_CODE = 'あにゃさまほんとうにたすけてください';
 const RESCUE2_AMOUNT = 50000;
+const RESCUE2_GOLD_LIMIT = 5000;
 const RESCUE2_INTERVAL_MS = 30 * 60 * 1000;
 function redeemCode(){
   const inp = $('codeInput'), msg = $('codeMsg');
@@ -11969,11 +11972,14 @@ function redeemRescueCode(show, inp){
     renderGold(); save();
   });
 }
-/* 特別コード第2弾の受け取り（review184）：条件なし・50,000ゴールド・30分に1回まで。
+/* 特別コード第2弾の受け取り（review184）：50,000ゴールド・30分に1回まで。
+   review245：所持ゴールド5,000以下のときだけ受け取れる条件を追加
+   （物差しは第1弾と同じ S.gold で、ATMの残高は含めない。5,000ちょうどは可）。
    30分以内の再使用では残り時間を案内してゴールドは増やさない。
    review233：最終使用時刻は端末単位でサーバー（relief）にも記録し、使用時に
    トランザクションで確認・記録する。作り直しても30分の間隔はリセットされない */
 function redeemRescue2Code(show, inp){
+  if(S.gold > RESCUE2_GOLD_LIMIT){ show('ゴールドが5,000以下のときだけ使えます', '#ff9d9d'); return; }
   const now = ecoNow();
   const last = (S.rescue2 && typeof S.rescue2.last === 'number') ? S.rescue2.last : 0;
   const remain = RESCUE2_INTERVAL_MS - (now - last);
