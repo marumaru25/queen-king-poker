@@ -9667,12 +9667,26 @@ function showPlayerProfile(who){
     /* プロフィール統計（review242）：ランキング公開データに統計一式があれば全項目出す。
        無い相手（旧版の記録）は、既に公開されている rounds／giftOut／giftIn だけを
        実数として補い、残りは normPStats の初期値（0／まだなし）で出す。数値は作らない */
-    maxGold = e.maxGold || 0; maxWin = e.maxWin || 0;
-    const rkPs = Object.assign({}, (e.pstats && typeof e.pstats === 'object') ? e.pstats : {});
+    /* 統計の復元（review243）：ランキング側に無い統計は、presence の記録
+       （MP.others、その人が最後に接続したときの統計一式）がサーバーに残って
+       いれば、その実数で補う。合成は項目単位でランキング側を優先し、
+       maxGold／maxWin も ランキング→presence 本体→presence の pstats の順に
+       実数を探す。どちらにも無い項目は 0／まだなし のまま。数値は作らない。
+       本番確認（2026-12-23）：presence 15件すべてに pstats が残っており、
+       ランキングに統計が無い実在プレイヤー13名分がこの経路で復元できた */
+    const pr = (MP.others && MP.others[rkCid]) || null;
+    const prPs = (pr && pr.pstats && typeof pr.pstats === 'object') ? pr.pstats : null;
+    maxGold = (typeof e.maxGold === 'number') ? e.maxGold
+      : (pr && typeof pr.maxGold === 'number') ? pr.maxGold
+      : (prPs && typeof prPs.maxGold === 'number') ? prPs.maxGold : 0;
+    maxWin = (typeof e.maxWin === 'number') ? e.maxWin
+      : (pr && typeof pr.maxWin === 'number') ? pr.maxWin
+      : (prPs && typeof prPs.maxWin === 'number') ? prPs.maxWin : 0;
+    const rkPs = Object.assign({}, prPs || {}, (e.pstats && typeof e.pstats === 'object') ? e.pstats : {});
     if(typeof rkPs.rounds !== 'number' && typeof e.rounds === 'number') rkPs.rounds = e.rounds;
     if(typeof rkPs.giftOut !== 'number' && typeof e.giftOut === 'number') rkPs.giftOut = e.giftOut;
     if(typeof rkPs.giftIn !== 'number' && typeof e.giftIn === 'number') rkPs.giftIn = e.giftIn;
-    if(!(e.pstats && typeof e.pstats.hitRounds === 'number')) rateUnknown = true; /* 旧記録は的中数が未公開なので率は出さない */
+    if(typeof rkPs.hitRounds !== 'number') rateUnknown = true; /* 的中数がどちらの記録にも無い相手は率は出さない（review242／243） */
     pstats = rkPs;
     if(e.title) titleHtml = '<div class="profMTitle">「' + e.title + '」</div>';
     const ePlId = e.plate ? Object.keys(DECO).find(id => DECO[id].type === 'plate' && DECO[id].val === e.plate) : null;
