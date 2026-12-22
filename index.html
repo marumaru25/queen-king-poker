@@ -405,7 +405,7 @@ body.cb-img .face.back{background-image:var(--cbimg);background-size:cover;backg
 #bonusBar .bname{font-weight:bold;color:#FFD968}
 #bonusBar .bamt{font-weight:bold;color:#fff}
 /* ===== ベットゾーン ===== */
-.zone{font-family:inherit;text-align:left;width:100%;min-width:0;border-radius:var(--r-m);border:1px solid #b98f4e;cursor:pointer;touch-action:none;
+.zone{font-family:inherit;text-align:left;width:100%;min-width:0;border-radius:var(--r-m);border:1px solid #b98f4e;cursor:pointer;
   background:linear-gradient(180deg,#f8e7ba,#ecd09a);color:#5a4028;padding:4px 8px;font-size:var(--fs-base);position:relative;line-height:1.15;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.65),var(--sh-soft)}
 .zone:active{transform:scale(.97)}
@@ -2430,13 +2430,10 @@ body.mpLive #mpClockVeil{display:none}
       <div id="statusbar">
         <div class="row1">
           <div><span id="goldNorm">所持 <span id="goldDisp">5,000</span></span><span id="goldPay" style="display:none"></span></div>
-          <div class="sbRight">
-            <button id="longBetSw" type="button" role="switch" aria-checked="false" aria-label="長押しベットのオンオフ"><span class="lbLbl">長押し</span><span class="lbTrack"><span class="lbKnob"></span></span></button>
-            <button id="salaryBtn">時給</button>
-          </div>
+          <div id="timerText">ベット受付中</div>
+          <button id="salaryBtn">時給</button>
         </div>
         <div id="timerWrap">
-          <div id="timerText">ベット受付中</div>
           <div id="timerBarOuter"><div id="timerBar"></div></div>
         </div>
       </div>
@@ -3736,7 +3733,6 @@ function defaultState(){
     usedCodes: [],            // 隠しコード報酬で使用済みのコード（同じコードは1回だけ使える）
     rescue: {date: todayStr(), count: 0},  // 特別コード（あにゃさま〜・review69）の当日使用回数。日付が変われば0に戻る
     rescue2: {last: 0},       // 特別コード第2弾（あにゃさまほんとうに〜・review184）の最終使用時刻（ミリ秒）。30分に1回だけ使える
-    longBet: false,           // 長押しベット（review235）のオンオフ。ステータスバーのトグルで切り替える
     bank: {deps: [], goal: 0, autoPct: 0, bonusDate: '', bonusPaid: 0},   // 貯金箱（review193）：預け入れ一覧／目標金額／自動貯金割合／ボーナスの日次上限管理
     live: null                // 対局中の保存（再読み込み時にその局を精算まで進めるため。精算後は null）
   };
@@ -3809,8 +3805,6 @@ function load(){
     if(!S.rescue || typeof S.rescue !== 'object' || typeof S.rescue.count !== 'number' || typeof S.rescue.date !== 'string') S.rescue = {date: ecoTodayStr(), count: 0};
     // 特別コード第2弾（review184）の最終使用時刻（旧セーブには無いので用意する）
     if(!S.rescue2 || typeof S.rescue2 !== 'object' || typeof S.rescue2.last !== 'number') S.rescue2 = {last: 0};
-    // 長押しベット（review235）のオンオフ（旧セーブには無いので用意する）
-    if(typeof S.longBet !== 'boolean') S.longBet = false;
     // 装飾の期限（review187）：旧セーブには無いので用意する。既存の所持品への期限付けは
     // init 側の sweepDecoExp() が「この版の初回読み込み」として、その時点＋3日間で行う（review189）
     if(!S.decoExp || typeof S.decoExp !== 'object') S.decoExp = {};
@@ -8870,36 +8864,6 @@ function placeBet(who, zone, amount){
   }
   return false; /* みんな版はボットのベットなし（review111） */
 }
-/* ================= 長押しベット（review235・本人指示） =================
-   ステータスバーのトグルがオンの時だけ、ゾーンを長押しすると選んだ
-   チップが一定間隔で積まれ続ける。オフの時は従来のタップのみで、
-   この仕組みは何もしない。受付開始・締切・残高の判定は通常ベット
-   （placeBet）と完全に同じ経路を通る。指を離す／ゾーンから外れる／
-   締切・残高不足・局の切り替わりで止まる */
-let lbTimer = null, lbZoneEl = null, lbCount = 0, lbSuppressUntil = 0;
-const LB_HOLD_MS = 320, LB_REPEAT_MS = 160;
-function lbClearTimer(){ if(lbTimer){ clearTimeout(lbTimer); clearInterval(lbTimer); lbTimer = null; } }
-function lbPressStart(z){
-  if(!S || !S.longBet) return;
-  lbClearTimer();
-  lbCount = 0; lbZoneEl = z;
-  lbTimer = setTimeout(() => {
-    const step = () => {
-      if(lbZoneEl !== z){ lbPressEnd(); return; }
-      if(placeBet('player', z.dataset.zone, selectedChip)) lbCount++;
-      else lbPressEnd();
-    };
-    step();
-    if(lbZoneEl === z && lbTimer) lbTimer = setInterval(step, LB_REPEAT_MS);
-  }, LB_HOLD_MS);
-}
-function lbPressEnd(){
-  if(!lbZoneEl && !lbTimer) return;
-  lbClearTimer();
-  /* 長押しで賭けた分は、離した直後のクリックでもう1回賭けない */
-  if(lbCount > 0) lbSuppressUntil = Date.now() + 500;
-  lbZoneEl = null; lbCount = 0;
-}
 function showBanner(txt, ms){
   /* ゲーム進行のバナー（「選択完了 スタート」等）はメイン画面でのみ表示する。
      ガチャ／ミッション／設定を開いているときは出さない（2026-12-17 本人指示） */
@@ -9877,14 +9841,7 @@ function flushDeferredToasts(){
 const SALARY_MS = 4 * 60 * 60 * 1000;
 function salaryAmount(){ return 30000 + S.salaryBonus; }
 function salaryReady(){ return ecoNow() - S.salaryStart >= SALARY_MS; }
-function renderLongBetSw(){
-  const sw = $('longBetSw'); if(!sw) return;
-  const on = !!(typeof S !== 'undefined' && S && S.longBet);
-  sw.classList.toggle('on', on);
-  sw.setAttribute('aria-checked', on ? 'true' : 'false');
-}
 function renderSalary(){
-  renderLongBetSw();
   const ready = salaryReady();
   const b = $('salaryBtn');
   if(b){ b.disabled = !ready; b.textContent = ready ? '時給 ' + fmt(salaryAmount()) : '時給'; b.classList.toggle('ready', ready); }
@@ -13002,24 +12959,13 @@ function init(){
     c.classList.add('sel');
   });
   document.querySelectorAll('.zone').forEach(z => z.onclick = () => {
-    if(Date.now() < lbSuppressUntil){ lbSuppressUntil = 0; return; } /* 長押しベット直後のクリックは数えない */
     if(!G || G.phase !== 'bet' || Date.now() >= G.deadline){ toast('ベット終了'); return; }
     if(Date.now() < (G.betOpenAt || 0)) return; /* カットイン中はまだ受け付けない（review235） */
     if(!placeBet('player', z.dataset.zone, selectedChip)) toast('ゴールド不足');
   });
-  /* 長押しベット（review235）：トグルがオンの時だけ長押しを拾う */
-  document.querySelectorAll('.zone').forEach(z => {
-    z.addEventListener('pointerdown', e => { if(e.button && e.button > 0) return; lbPressStart(z); });
-    z.addEventListener('pointerup', lbPressEnd);
-    z.addEventListener('pointercancel', lbPressEnd);
-    z.addEventListener('pointerleave', lbPressEnd);
-    z.addEventListener('contextmenu', e => { if(S.longBet) e.preventDefault(); });
-  });
-  window.addEventListener('pointerup', lbPressEnd);
   $('confirmOk').onclick = () => confirmAnswer(true);
   $('confirmCancel').onclick = () => confirmAnswer(false);
   $('salaryBtn').onclick = claimSalary;
-  $('longBetSw').onclick = () => { S.longBet = !S.longBet; renderLongBetSw(); save(); };
   $('salaryBtn2').onclick = claimSalary;
   $('codeBtn').onclick = redeemCode;
   $('codeInput').addEventListener('keydown', e => { if(e.key === 'Enter') redeemCode(); });
@@ -13945,22 +13891,10 @@ window.__mpLoadFirebase();
   .pava .face0{width:34px;height:34px;font-size:15px}
   .zcol.hand{padding:1px 3px 1px}
 }
-/* ===== review231：時給ボタンの形崩れ修正 → review235：元の大きさへ =====
+/* ===== review231：時給ボタンの形固定 =====
    受取可能になると金額が付いて折り返し、縦長の楕円に崩れていたのを直す。
-   review231 では固定幅（27.5cqw）にしたが、review235 で本人の指示により
-   「元の大きさ」＝中身に合わせた自然な幅に戻した。折り返しと flex の
-   縮みだけは止めるので、受取可能時も1行のまま形は崩れない。 */
-#salaryBtn{flex:none;white-space:nowrap;width:auto;padding-left:1.2cqw;padding-right:1.2cqw;text-align:center}
-/* ===== review235：長押しベットの iOS 風トグル（時給ボタンの左） =====
-   iPhone のアラームのオンオフと同じ見た目：丸いつまみが左右に動く。
-   オン＝緑。大きさは状態や数字で変わらない */
-.sbRight{display:flex;align-items:center;gap:6px;flex:none}
-#longBetSw{display:flex;align-items:center;gap:5px;background:none;border:none;padding:0;margin:0;cursor:pointer;font-family:inherit;flex:none;-webkit-tap-highlight-color:transparent}
-#longBetSw .lbLbl{font-size:var(--fs-base);font-weight:bold;color:#E9CA91;white-space:nowrap}
-#longBetSw .lbTrack{width:51px;height:31px;border-radius:999px;background:#4d463f;position:relative;flex:none;transition:background .25s;box-shadow:inset 0 1px 3px rgba(0,0,0,.45)}
-#longBetSw .lbKnob{position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.35);transition:transform .25s}
-#longBetSw.on .lbTrack{background:#34C759}
-#longBetSw.on .lbKnob{transform:translateX(20px)}
+   幅・高さは状態や金額で変わらない（1行・固定幅・中央寄せ）。 */
+#salaryBtn{flex:none;white-space:nowrap;width:27.5cqw;padding-left:1.2cqw;padding-right:1.2cqw;text-align:center}
 /* 所持ゴールドの桁数が大きい時は金額の文字を段階的に小さくして行に収める（全桁表示のまま） */
 #goldDisp.gl7{font-size:3.3cqw}
 #goldDisp.gl8{font-size:3cqw}
