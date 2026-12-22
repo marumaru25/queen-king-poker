@@ -13891,10 +13891,15 @@ window.__mpLoadFirebase();
   .pava .face0{width:34px;height:34px;font-size:15px}
   .zcol.hand{padding:1px 3px 1px}
 }
-/* ===== review231：時給ボタンの形固定 =====
+/* ===== review231：時給ボタンの形崩れ修正 → review235：元の大きさへ =====
    受取可能になると金額が付いて折り返し、縦長の楕円に崩れていたのを直す。
-   幅・高さは状態や金額で変わらない（1行・固定幅・中央寄せ）。 */
-#salaryBtn{flex:none;white-space:nowrap;width:27.5cqw;padding-left:1.2cqw;padding-right:1.2cqw;text-align:center}
+   review231 では固定幅（27.5cqw）にしたが、review235 で本人の指示により
+   「元の大きさ」＝中身に合わせた自然な幅に戻した。折り返しと flex の
+   縮みだけは止めるので、受取可能時も1行のまま形は崩れない。
+   ※ review236 で長押しトグル撤去と一緒に固定幅へ巻き戻したが、
+     review237 で本人の指示により大きさだけ review235 の自然幅へ戻した
+     （長押しトグルは戻していない）。 */
+#salaryBtn{flex:none;white-space:nowrap;width:auto;padding-left:1.2cqw;padding-right:1.2cqw;text-align:center}
 /* 所持ゴールドの桁数が大きい時は金額の文字を段階的に小さくして行に収める（全桁表示のまま） */
 #goldDisp.gl7{font-size:3.3cqw}
 #goldDisp.gl8{font-size:3cqw}
