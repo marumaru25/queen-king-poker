@@ -3708,6 +3708,7 @@ function defaultState(){
     profile: {name:'あなた', color:'#BC4546', photo:null, nameColor:null},   // photo: アイコン写真（dataURL、端末からアップロード）／nameColor: 名前の色（review143、未設定は null＝従来色）
     salaryStart: Date.now(),
     salaryBonus: 0,          // 給料UP合計（最大30000）
+    salaryBetBase: null,     // 給料のベット条件（review246）：前回受け取り時点の総対局数（S.stats.rounds）。null＝条件なし（初回受け取り／この仕組み導入前の既存プレイヤー）
     streak: 0, lastLogin: '',
     loginClaimDates: [],     // ログイン報酬を受け取った日付（YYYY-MM-DD）の記録。今日分が入っていなければ未受け取り
     noShowAA: 0, noShowBig: 0,
@@ -3808,6 +3809,8 @@ function load(){
     if(!S.rescue2 || typeof S.rescue2 !== 'object' || typeof S.rescue2.last !== 'number') S.rescue2 = {last: 0};
     // 長押しベット（review238）のオンオフ（旧セーブには無いので用意する）
     if(typeof S.longBet !== 'boolean') S.longBet = false;
+    // 給料のベット条件（review246）：旧セーブには無いので null（条件なし）から始める
+    if(typeof S.salaryBetBase !== 'number') S.salaryBetBase = null;
     // 装飾の期限（review187）：旧セーブには無いので用意する。既存の所持品への期限付けは
     // init 側の sweepDecoExp() が「この版の初回読み込み」として、その時点＋3日間で行う（review189）
     if(!S.decoExp || typeof S.decoExp !== 'object') S.decoExp = {};
@@ -9930,7 +9933,17 @@ function flushDeferredToasts(){
 /* ================= 時給 ================= */
 const SALARY_MS = 4 * 60 * 60 * 1000;
 function salaryAmount(){ return 30000 + S.salaryBonus; }
-function salaryReady(){ return ecoNow() - S.salaryStart >= SALARY_MS; }
+const SALARY_BET_ROUNDS = 5;   // 給料のベット条件（review246・本人決定：貯めるだけ防止）：受け取りごとに必要なベット局数
+/* ベット条件の残り局数（review246）：基準（salaryBetBase）が無い間は条件なし＝残り0。
+   数え方は統計の総対局数（S.stats.rounds）の増分で、ライブで賭けた局も不在精算の局も両方入る
+   （recordPStats が両経路から呼ばれるため）。基準は受け取りのたびに取り直す */
+function salaryBetRemain(){
+  if(typeof S.salaryBetBase !== 'number') return 0;
+  const cur = S.stats ? (S.stats.rounds || 0) : 0;
+  const done = Math.max(0, cur - S.salaryBetBase);
+  return Math.max(0, SALARY_BET_ROUNDS - done);
+}
+function salaryReady(){ return ecoNow() - S.salaryStart >= SALARY_MS && salaryBetRemain() <= 0; }
 function renderLongBetSw(){
   const sw = $('longBetSw'); if(!sw) return;
   const on = !!(typeof S !== 'undefined' && S && S.longBet);
@@ -9940,15 +9953,24 @@ function renderLongBetSw(){
 function renderSalary(){
   renderLongBetSw();
   const ready = salaryReady();
+  const timeReady = ecoNow() - S.salaryStart >= SALARY_MS;
+  const betRemain = salaryBetRemain();
   const b = $('salaryBtn');
-  if(b){ b.disabled = !ready; b.textContent = ready ? '給料 ' + fmt(salaryAmount()) : '給料'; b.classList.toggle('ready', ready); }
+  if(b){
+    b.disabled = !ready;
+    b.textContent = ready ? '給料 ' + fmt(salaryAmount())
+      : (timeReady && betRemain > 0) ? '給料 あと' + betRemain + '局'
+      : '給料';
+    b.classList.toggle('ready', ready);
+  }
   const info = $('salaryInfo');
   if(info){
     const remain = SALARY_MS - (ecoNow() - S.salaryStart);
     const remainMin = Math.max(0, Math.ceil(remain / 60000));
     const salTxt = '給料 ' + fmt(salaryAmount()) + '（UP +' + S.salaryBonus + '）';
-    info.textContent = ready ? salTxt
-      : salTxt + ' ・ あと ' + Math.floor(remainMin / 60) + '時間' + (remainMin % 60) + '分';
+    if(ready) info.textContent = salTxt;
+    else if(timeReady && betRemain > 0) info.textContent = salTxt + ' ・ あと ' + betRemain + '局ベットで受け取り可能';
+    else info.textContent = salTxt + ' ・ あと ' + Math.floor(remainMin / 60) + '時間' + (remainMin % 60) + '分' + (betRemain > 0 ? ' ・ あと ' + betRemain + '局ベットが必要' : '');
     const b2 = $('salaryBtn2'); if(b2){ b2.disabled = !ready; b2.classList.toggle('ready', ready); }
   }
 }
@@ -9956,6 +9978,8 @@ function claimSalary(){
   if(!salaryReady()) return;
   S.gold += salaryAmount();
   S.salaryStart = ecoNow();
+  /* ベット条件の基準を取り直す（review246）：この受け取り以降に5局ベットするまで次は出ない */
+  S.salaryBetBase = S.stats ? (S.stats.rounds || 0) : 0;
   toast('給料 +' + fmt(salaryAmount()));
   renderGold(); save();
 }
@@ -12702,6 +12726,7 @@ function rulePanelsHtml(){
     '<ul><li>1日目：ゴールド券×1</li><li>2日目：ゴールド 2,000</li><li>3日目：装飾券×1</li><li>4日目：ゴールド 3,000</li><li>5日目：かけら×1</li><li>6日目：ゴールド 5,000</li><li>7日目：プレミアム券×1</li></ul></div>';
   h += '<div class="rulePanel" data-rpanel="salary">' +
     '<h3>お給料</h3><p>4時間ごとに30,000ゴールドが受け取れます。自動では増えないので、メイン画面の「給料」ボタン（設定の「給料」からも）で受け取ってください。</p>' +
+    '<p>給料を受け取ると、次を受け取るまでに5局ベットが必要です（はじめての給料はベットなしで受け取れます）。</p>' +
     '<h3>給料UP</h3><p>プレミアムガチャの「給料UP」が当たると、毎回のお給料がずっと増えます（ウルトラレア：+3,000、レジェンド：+10,000）。増えるのは合計+30,000までです。</p>' +
     '<p>上限になっているときに給料UPが当たると、代わりにゴールド150,000がもらえます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="bank">' +
