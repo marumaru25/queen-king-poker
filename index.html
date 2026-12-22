@@ -3486,6 +3486,20 @@ const SAVE_KEY = 'queenKingPokerV2';
 const OLD_SAVE_KEYS = ['queenKingPokerV1'];
 function todayStr(d){ d = d||new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function daysAgoStr(n){ const d = new Date(); d.setDate(d.getDate() - n); return todayStr(d); }
+/* ================= ローカル経済の時刻基準（review224・監査指摘3の修正） =================
+   お給料・特別コード・ログイン報酬・デイリーミッション・貯金箱・装飾の期限など
+   「端末内のお金と日付」の判定は、従来は端末時計（Date.now／ローカル日付）基準
+   だったため、端末の日時を進めるだけで制限をすり抜けられた。
+   対局・ランキングで使っているサーバー時刻（MP.serverNow：サーバー時刻との
+   差分を能動推定したもの）が分かっている間はそちらを基準にし、日付は
+   ランキングと同じ JST で数える。サーバー時刻がまだ分からない間
+   （未接続・推定前・オフライン）は従来どおり端末時計にフォールバックする */
+function ecoNow(){
+  try{ if(typeof MP !== 'undefined' && MP && MP.offsetKnown) return MP.serverNow(); }catch(e){}
+  return Date.now();
+}
+function ecoTodayStr(){ return mpDayStr(ecoNow()); }
+function ecoDaysAgoStr(n){ return mpDayStr(ecoNow() - n * 86400000); }
 /* プロフィール統計の追加項目（review67）の初期値と移行ヘルパー。
    rounds=ベットした局数（総対局数）／hitRounds=1つ以上のゾーンが的中した局数／
    totalBet=総ベット額／zoneHits=ゾーン別の的中回数／curStreak=現在の連勝数（内部用）／
@@ -3610,7 +3624,7 @@ function load(){
     // 隠しコード報酬の使用済みリスト（旧セーブには無いので用意する）
     if(!Array.isArray(S.usedCodes)) S.usedCodes = [];
     // 特別コード（review69）の当日使用回数（旧セーブには無いので用意する）
-    if(!S.rescue || typeof S.rescue !== 'object' || typeof S.rescue.count !== 'number' || typeof S.rescue.date !== 'string') S.rescue = {date: todayStr(), count: 0};
+    if(!S.rescue || typeof S.rescue !== 'object' || typeof S.rescue.count !== 'number' || typeof S.rescue.date !== 'string') S.rescue = {date: ecoTodayStr(), count: 0};
     // 特別コード第2弾（review184）の最終使用時刻（旧セーブには無いので用意する）
     if(!S.rescue2 || typeof S.rescue2 !== 'object' || typeof S.rescue2.last !== 'number') S.rescue2 = {last: 0};
     // 装飾の期限（review187）：旧セーブには無いので用意する。既存の所持品への期限付けは
@@ -3920,6 +3934,10 @@ function mpLoadState(){
   if(typeof M.rankDayProfit !== 'number') M.rankDayProfit = 0;
   if(typeof M.rankDayRounds !== 'number') M.rankDayRounds = 0; // 今日ベットした局数（review218）
   if(!M.dailySettled || typeof M.dailySettled !== 'object') M.dailySettled = {};
+  /* 受け取り待ち（review224）：日次決算の賞（pendingSettle）と強い役BONUS
+     （pendingBonus[局番号]）の未受け取り分。途中で閉じても次回に受け取れる */
+  if(!M.pendingSettle || typeof M.pendingSettle !== 'object') M.pendingSettle = null;
+  if(!M.pendingBonus || typeof M.pendingBonus !== 'object') M.pendingBonus = {};
   if(!('rankSettle' in M)) M.rankSettle = null;
   /* 譲渡用（review120）：受け取り済み印・受け取り確認済み印・履歴 */
   if(!M.giftClaimed || typeof M.giftClaimed !== 'object') M.giftClaimed = {};
@@ -4396,6 +4414,133 @@ function mpPoolSettleBase(dateStr, cb){
   }
 }
 
+/* ================= プール移動のタブ間冪等（review224・監査指摘4の修正） =================
+   日次決算の取り分・強い役BONUS・プール積立は、従来は端末内の印
+   （M.dailySettled／精算済みガード）だけで二重実行を防いでいたため、
+   同じブラウザで2タブ開くと両タブが独立に共有プールを動かせた。
+   共有側に「実行権」の印（MP_NS + '/claims/{種別}/{対象}/{clientId}'）を置き、
+   トランザクションで最初に確保した側だけが実際の移動を行う。
+   戻り値：cb('won' | 'done' | 'busy', amt)
+   - 'won'：この実行が確保した。移動を行い、終わったら mpClaimDone で完了を書く
+   - 'done'：別のタブ（または前回セッション）が移動まで完了している。
+     移動は二度行わず、完了時に記録された金額（amt）で付与だけを行う
+   - 'busy'：別のタブが処理中（確保から10分以内）。何もせず次回に再試行する。
+     確保から10分以上たった未完了の印は、確保したタブが落ちたとみなして
+     トランザクションで取り直せる（復旧用） */
+const MP_CLAIM_STALE_MS = 10 * 60 * 1000;
+function mpClaimRead(path, cb){
+  if(MP.mode === 'fb' && MP._fb){
+    const F = MP._fb;
+    let done = false;
+    const finish = v => { if(!done){ done = true; cb(v); } };
+    try{
+      const unsub = F.onValue(F.ref(F.db, path), s => { try{ unsub(); }catch(e){} finish(s.val()); });
+      setTimeout(() => finish(undefined), 6000); /* 読めなかったら undefined＝判定不能（'busy' 扱い） */
+    }catch(e){ finish(undefined); }
+  } else if(MP.mode === 'local'){
+    const v = MP._store[path];
+    cb(v === undefined ? null : v); /* 無い場合は null（undefined は読み取り失敗の印と区別する） */
+  } else cb(null);
+}
+function mpClaimOnce(key, cb){
+  const path = MP_NS + '/claims/' + key;
+  if(MP.mode === 'off'){ cb('won', null); return; }
+  mpClaimRead(path, cur => {
+    if(cur === undefined){ cb('busy', null); return; }
+    if(cur && cur.done){ cb('done', (typeof cur.amt === 'number') ? cur.amt : null); return; }
+    if(cur && typeof cur.ts === 'number' && MP.serverNow() - cur.ts <= MP_CLAIM_STALE_MS){ cb('busy', null); return; }
+    /* 無い、または未完了のまま古くなっている → トランザクションで確保を試みる */
+    if(MP.mode === 'fb' && MP._fb){
+      const F = MP._fb;
+      let done = false;
+      const finish = v => { if(!done){ done = true; cb(v, null); } };
+      try{
+        F.runTransaction(F.ref(F.db, path), c => {
+          if(c == null) return {cid: MP.clientId, ts: MP.serverNow(), done: false};
+          if(c.done) return undefined;
+          if(typeof c.ts === 'number' && MP.serverNow() - c.ts <= MP_CLAIM_STALE_MS) return undefined;
+          return {cid: MP.clientId, ts: MP.serverNow(), done: false};
+        }).then(res => finish(res && res.committed ? 'won' : 'busy'))
+          .catch(() => finish('busy'));
+      }catch(e){ finish('busy'); }
+    } else if(MP.mode === 'local'){
+      MP._localSend(path, {cid: MP.clientId, ts: MP.serverNow(), done: false}, false);
+      cb('won', null);
+    } else cb('won', null);
+  });
+}
+function mpClaimDone(key, amt){
+  const path = MP_NS + '/claims/' + key;
+  const val = {cid: MP.clientId, ts: MP.serverNow(), done: true};
+  if(typeof amt === 'number') val.amt = amt;
+  if(MP.mode === 'fb' && MP._fb){ const F = MP._fb; try{ F.set(F.ref(F.db, path), val); }catch(e){} }
+  else if(MP.mode === 'local'){ MP._localSend(path, val, false); }
+}
+function mpClaimRelease(key){
+  const path = MP_NS + '/claims/' + key;
+  if(MP.mode === 'fb' && MP._fb){ const F = MP._fb; try{ F.set(F.ref(F.db, path), null); }catch(e){} }
+  else if(MP.mode === 'local'){ MP._localDel(path); }
+}
+/* プール積立のタブ間冪等（review224）：同じ局の積立は、共有側の実行権を
+   取れたタブだけが行う（2タブで両方精算しても積立は1回だけ） */
+function mpPoolAddOnce(roundNo, delta){
+  delta = Math.floor(delta) || 0;
+  if(delta <= 0) return;
+  if(!roundNo || !MP.clientId){ mpPoolAdd(delta); return; }
+  mpClaimOnce('pooladd/' + roundNo + '/' + MP.clientId, st => {
+    if(st !== 'won') return;
+    mpPoolAdd(delta);
+    mpClaimDone('pooladd/' + roundNo + '/' + MP.clientId, delta);
+  });
+}
+
+/* ================= 強い役BONUSの受け取り待ち（review224・監査指摘6・4の修正） =================
+   従来はプールから差し引いた直後のコールバックでゴールドを足していたため、
+   その間にタブを閉じると「プールだけ減って受け取れない」ことがあった。
+   当選した時点で受け取り待ち（M.pendingBonus[局番号] = {pct}）をセーブに
+   記録し、受け取りは「実行権の確保→プールから差し引き→ゴールド加算→
+   記録の消去」を一体で行う。途中で閉じても記録が残るため、次回起動時・
+   定期チェック時に受け取り直せる。実行権の確保で2タブの二重受け取りも防ぐ */
+let mpBonusBusy = {};
+function mpBonusRegister(roundNo, pct, live){
+  if(!M || !roundNo) return;
+  if(!M.pendingBonus || typeof M.pendingBonus !== 'object') M.pendingBonus = {};
+  if(!M.pendingBonus[roundNo]) M.pendingBonus[roundNo] = {pct: pct, at: MP.serverNow()};
+  save();
+  mpBonusDeliver(roundNo, live);
+}
+function mpBonusGrant(roundNo, showToast, amt){
+  if(!M || !M.pendingBonus || !M.pendingBonus[roundNo]) return;
+  delete M.pendingBonus[roundNo];
+  if(typeof amt === 'number' && amt > 0){
+    S.gold += amt;
+    if(showToast) toast('BONUS +' + fmt(amt));
+    renderGold();
+  }
+  save();
+}
+function mpBonusDeliver(roundNo, live){
+  if(!M || MP.banned || !M.pendingBonus || !M.pendingBonus[roundNo]) return;
+  if(mpBonusBusy[roundNo]) return;
+  const rec = M.pendingBonus[roundNo];
+  const showToast = !!live;
+  mpBonusBusy[roundNo] = true;
+  mpClaimOnce('bonus/' + roundNo + '/' + MP.clientId, (st, amt) => {
+    if(st === 'busy'){ mpBonusBusy[roundNo] = false; return; } /* 別タブが処理中。受け取り待ちを残し次回再試行 */
+    if(st === 'done'){ mpBonusBusy[roundNo] = false; mpBonusGrant(roundNo, showToast, amt); return; }
+    mpPoolTakePct(rec.pct, award => {
+      mpBonusBusy[roundNo] = false;
+      if(award === null){ mpClaimRelease('bonus/' + roundNo + '/' + MP.clientId); return; } /* 取れなかった：印を外し、受け取り待ちを残して次回再試行 */
+      mpClaimDone('bonus/' + roundNo + '/' + MP.clientId, award);
+      mpBonusGrant(roundNo, showToast, award);
+    });
+  });
+}
+function mpBonusSweep(){
+  if(!M || !M.pendingBonus) return;
+  Object.keys(M.pendingBonus).forEach(k => mpBonusDeliver(Number(k), false));
+}
+
 /* ================= ランキングのオンライン化（review117） =================
    成績の公開先：MP_NS + '/ranking/{clientId}'（表示情報＋累計純利益＋当日純利益）
    日次スナップショット：MP_NS + '/rankdaily/{日付}/{clientId}'（24時決算の元データ）
@@ -4647,13 +4792,58 @@ function mpSettleDailyOnline(dateStr){
         mpSettling = false;
       };
       if(myRank > 0 && myShare > 0){
-        mpPoolTakeAmount(myShare, actual => {
-          if(actual === null){ mpSettling = false; return; } // 取れなかったので決算済みにせず、次回また試す
-          finish(actual);
-        });
+        /* review224（監査指摘4・6と同型の防止）：受け取り待ちを先にセーブへ
+           記録してから、共有側の実行権つきで受け取る（mpSettleDeliver）。
+           途中で閉じても次回に受け取り直せ、2タブでもプールの引き出しは1回だけ */
+        if(!M.pendingSettle || M.pendingSettle.date !== dateStr){
+          M.pendingSettle = {date: dateStr, rank: myRank, share: myShare, base: poolBase, top: rows.map(r => r.cid)};
+          save();
+        }
+        mpSettling = false;
+        mpSettleDeliver();
       } else {
         finish(0);
       }
+    });
+  });
+}
+/* 日次TOP3賞の受け取り（review224）：M.pendingSettle（受け取り待ち）をもとに、
+   共有側の実行権（claims/settle/{日付}/{clientId}）を確保してからプールを
+   引き出し、ゴールド・券の付与と一体で完了する。
+   - 'done'（別タブまたは前回セッションで引き出し済み）のときは、プールを
+     二度引きせず、引き出し時に記録された金額で付与だけを行う
+   - 'busy'（別タブが処理中）のときは何もせず、次回チェックで再試行する
+   - 引き出しに失敗したときは実行権を外し、受け取り待ちを残して次回再試行する */
+function mpSettleDeliver(){
+  if(!M || MP.banned) return;
+  const p = M.pendingSettle;
+  if(!p || !p.date || !(p.share > 0)) return;
+  if(M.dailySettled && M.dailySettled[p.date]){ M.pendingSettle = null; mpSaveState(); return; }
+  if(mpSettling) return;
+  mpSettling = true;
+  const key = 'settle/' + p.date + '/' + MP.clientId;
+  mpClaimOnce(key, (st, amt) => {
+    if(st === 'busy'){ mpSettling = false; return; }
+    const grant = actual => {
+      if(!M.dailySettled) M.dailySettled = {};
+      M.dailySettled[p.date] = {rank: p.rank, share: actual, base: p.base, top: p.top || []};
+      if(M.rankSettle && M.rankSettle.date === p.date) M.rankSettle = null;
+      M.pendingSettle = null;
+      S.gold += actual;
+      if(p.rank === 1) S.tickets.prem += 1;
+      else if(p.rank === 2) S.tickets.deco += 1;
+      else S.tickets.gold += 2;
+      toast('昨日' + p.rank + '位 BONUS +' + fmt(actual));
+      sysPush('settle_' + p.date, 'settle', '昨日のランキングで ' + p.rank + '位になりました！BONUS ' + fmtGold(actual) + ' ゴールドと ' + (p.rank === 1 ? 'プレミアム券' : (p.rank === 2 ? '装飾券' : 'ゴールド券×2')) + ' を受け取りました');
+      renderTickets(); renderGold();
+      save();
+      mpSettling = false;
+    };
+    if(st === 'done'){ grant((typeof amt === 'number') ? amt : p.share); return; }
+    mpPoolTakeAmount(p.share, actual => {
+      if(actual === null){ mpClaimRelease(key); mpSettling = false; return; } // 取れなかったので決算済みにせず、次回また試す
+      mpClaimDone(key, actual);
+      grant(actual);
     });
   });
 }
@@ -4674,6 +4864,9 @@ function mpDailySettleCheck(){
     mpSaveState();
     MP.publishRanking();
   }
+  /* review224：受け取り待ち（日次決算・強い役BONUS）が残っていたら受け取り直す */
+  if(M.pendingSettle && !(M.dailySettled && M.dailySettled[M.pendingSettle.date])) mpSettleDeliver();
+  mpBonusSweep();
   /* システムメッセージの定期チェック（review200）：貯金箱の成熟・お給料の受け取り可能を検知する */
   sysCheck();
 }
@@ -4940,7 +5133,7 @@ function mpClaimPid(){
      （M.nameChanges で数える。初回セットアップは数えない）。
      所有チェックで止まった場合と残高不足の場合は引かない */
 const NAME_CHANGE_FEE = 50000;
-function mpNameKey(name){ return encodeURIComponent(String(name)).replace(/\./g, '%2E'); }
+function mpNameKey(name){ return encodeURIComponent(mpNormalizeName(name)).replace(/\./g, '%2E'); }
 function mpMyNamesAdd(name){
   if(!M || !name) return;
   if(!Array.isArray(M.myNames)) M.myNames = [];
@@ -4948,7 +5141,7 @@ function mpMyNamesAdd(name){
 }
 /* 名前を自分のものとして確保する。結果は cb('ok' | 'taken' | 'offline') */
 function mpClaimName(name, cb){
-  name = (name || '').trim();
+  name = mpNormalizeName(name);
   if(!name || !M || !MP.clientId){ cb('offline'); return; }
   if(Array.isArray(M.myNames) && M.myNames.indexOf(name) >= 0){ cb('ok'); return; }
   if(MP.mode === 'fb' && MP._fb){
@@ -4975,7 +5168,7 @@ function mpClaimName(name, cb){
    デフォルト名「あなた」（名前未設定の控え）は対象外。取れなくても何もしない */
 function mpEnsureMyName(){
   if(!M || !MP.clientId || MP.banned) return;
-  const cur = ((S.profile && S.profile.name) || '').trim();
+  const cur = mpNormalizeName(S.profile && S.profile.name);
   if(!cur || cur === 'あなた') return;
   mpClaimName(cur, () => {});
 }
@@ -4986,10 +5179,10 @@ function mpNameChangeFee(){
 let nameChangeBusy = false;
 function mpChangeName(raw){
   const inp = $('nameInput');
-  const name = (raw || '').trim().slice(0, 10);
+  const name = mpNormalizeName(raw).slice(0, 10);
   const revert = () => { if(inp) inp.value = S.profile.name || ''; };
   if(!name){ revert(); return; }
-  if(name === (S.profile.name || '')){ revert(); return; }
+  if(name === mpNormalizeName(S.profile.name)){ revert(); return; }
   if(nameChangeBusy) return;
   /* 料金がかかる回で残高不足なら、所有チェックの前に止める（引かない） */
   const fee = mpNameChangeFee();
@@ -5165,10 +5358,18 @@ function friendButtonsHtml(cid, who){
    発言、全チャットの発言と1行帯、グループ譲渡モーダルの名前表示、
    プロフィール表示（開く入口のガード）、運営ビューの要望一覧、
    譲渡履歴・システムメッセージに記録される相手名（保存時・表示時の変換） */
-/* 除外対象の名前（完全一致のみ。review220で『あなた』『あ』『削除』の3名に拡張、
-   review221で『た』を追加し4名にした） */
+/* 除外対象の名前（review220で『あなた』『あ』『削除』の3名に拡張、
+   review221で『た』を追加し4名にした）。
+   review224（監査指摘5の修正）：判定は正規化した名前で行う。NFKC 正規化＋
+   ゼロ幅文字（U+200B–U+200D／U+FEFF）の除去＋前後空白の除去を挟むことで、
+   「あ」に不可視文字を付けた名前でも除外名として判定できる。
+   登録（セットアップ・名前変更・所有登録）でも同じ正規化を通し、
+   所有レジストリのキーも正規化後の名前で統一する */
 const MP_EXCLUDED_NAMES = ['あなた', 'あ', '削除', 'た'];
-function mpNameIsExcluded(name){ return MP_EXCLUDED_NAMES.indexOf(name) >= 0; }
+function mpNormalizeName(name){
+  return String(name == null ? '' : name).normalize('NFKC').replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
+}
+function mpNameIsExcluded(name){ return MP_EXCLUDED_NAMES.indexOf(mpNormalizeName(name)) >= 0; }
 function mpCidIsExcluded(cid){
   if(!cid || cid === MP.clientId) return false;
   return mpNameIsExcluded(friendPlayerInfo(cid).name);
@@ -5314,7 +5515,7 @@ function refreshFriendModal(force){
   }
 }
 function friendSearch(kind, q){
-  q = (q == null ? '' : String(q)).trim();
+  q = mpNormalizeName(q);
   if(!q) return [];
   const map = {};
   Object.keys(MP.rankings || {}).forEach(cid => { if(cid !== MP.clientId) map[cid] = true; });
@@ -5326,7 +5527,7 @@ function friendSearch(kind, q){
     if(kind === 'id'){
       const digits = q.replace(/\D/g, '');
       if(digits && info.pid && info.pid === digits.padStart(5, '0')) out.push(info);
-    } else if(info.name && info.name.toLowerCase().indexOf(q.toLowerCase()) >= 0) out.push(info);
+    } else if(info.name && mpNormalizeName(info.name).toLowerCase().indexOf(q.toLowerCase()) >= 0) out.push(info);
   });
   /* 鮮度順（review182）：オンライン→最終アクティブが新しい順に並べてから切る。
      同じ人の古い cid（使われていない端末・ブラウザの残骸）が上位に来て、
@@ -6165,7 +6366,7 @@ function sysList(){
      保存済みメッセージは、表示・未読件数・最新文プレビューの対象から外す
      （review220で『あさんから』『削除さんから』も対象に追加。文面は
      「名前＋さんから」で始まるため、部分一致の別名には誤って一致しない） */
-  return a.filter(m => !(m && m.kind === 'gift' && typeof m.text === 'string' && MP_EXCLUDED_NAMES.some(n => m.text.indexOf(n + 'さんから') === 0)));
+  return a.filter(m => !(m && m.kind === 'gift' && typeof m.text === 'string' && MP_EXCLUDED_NAMES.some(n => mpNormalizeName(m.text).indexOf(n + 'さんから') === 0)));
 }
 function sysUnreadCount(){ return sysList().filter(m => m && !m.read).length; }
 function sysPush(key, kind, text, extra){
@@ -6232,7 +6433,7 @@ function renderSysMsgs(){
    成熟する時点では金額は確定している） */
 function sysCheckBank(){
   if(typeof M === 'undefined' || !M || typeof S === 'undefined' || !S || !S.bank || !Array.isArray(S.bank.deps)) return;
-  const now = Date.now();
+  const now = ecoNow();
   S.bank.deps.forEach(d => {
     if(!bankIsMature(d, now)) return;
     sysPush('bank_' + d.at + '_' + d.amt, 'bank',
@@ -7481,8 +7682,9 @@ function mpSettlePastRound(n, myBets){
   const winScore = winner === 'Q' ? qScore : kScore;
   const winZone = handZoneOf(winScore);
   const hits = holeHits(qHole, kHole);
-  /* みんな版はボットなし（review111）：プール積立は自分のベットの1%だけ（共通プール・review132） */
-  mpPoolAdd(Math.floor(betTotalOf(myBets) * 0.01));
+  /* みんな版はボットなし（review111）：プール積立は自分のベットの1%だけ（共通プール・review132）。
+     review224：2タブで二重に積み立てないよう、共有側の実行権を取れた場合だけ積み立てる */
+  mpPoolAddOnce(n, Math.floor(betTotalOf(myBets) * 0.01));
   const myBet = betTotalOf(myBets), myPay = payoutFor(myBets, winner, hits, winZone);
   S.gold += myPay;
   const myNet = myPay - myBet;
@@ -7505,8 +7707,10 @@ function mpSettlePastRound(n, myBets){
     if(myBets[wz] >= 10000) elig.push({who:'player', amt: myBets[wz]});
     if(elig.length){
       /* 共通プール（review132）：取り分（自分のベットだけが対象なので割合分そのまま）を
-         プールから原子的に差し引いて受け取る。表示なし精算なので受け取りは裏で反映する */
-      mpPoolTakePct(pct, award => { if(award && award > 0){ S.gold += award; save(); renderGold(); } });
+         プールから原子的に差し引いて受け取る。表示なし精算なので受け取りは裏で反映する。
+         review224（監査指摘6・4）：受け取り待ちをセーブに記録してから受け取る
+         （途中で閉じても次回に受け取れ、2タブでも引き出しは1回だけ） */
+      mpBonusRegister(n, pct, false);
     }
   }
   pushHoleDots(hits);
@@ -7595,7 +7799,7 @@ function renderSetupAva(){
 let setupBusy = false;
 function mpFinishSetup(){
   const inp = $('setupNameInput'); if(!inp) return;
-  const name = (inp.value || '').trim().slice(0, 10);
+  const name = mpNormalizeName(inp.value).slice(0, 10);
   const w = $('setupWarn');
   if(!name){
     if(w){ w.textContent = '名前を入力してください'; w.style.display = ''; }
@@ -8210,7 +8414,8 @@ function showdown(){
   else if(winner === 'K'){ $('sideK').classList.add('winner'); $('sideQ').classList.add('dim'); coinShower($('sideK')); }
   setPhaseMsg(winner === 'T' ? 'タイ' : (winner === 'Q' ? '女王 WIN' : '王 WIN'));
   // プール積立（自分のベットの1%。みんな版はボットなし・review111。共通プール・review132）
-  if(!alreadySettled) mpPoolAdd(Math.floor(betTotalOf(G.bets.player) * 0.01));
+  /* review224：2タブで二重に積み立てないよう、共有側の実行権を取れた場合だけ積み立てる */
+  if(!alreadySettled) mpPoolAddOnce(G.roundNo, Math.floor(betTotalOf(G.bets.player) * 0.01));
   // 精算
   const myBet = betTotalOf(G.bets.player);
   const myPay = payoutFor(G.bets.player, winner, hits, winZone);
@@ -8246,13 +8451,9 @@ function showdown(){
     const pct = isRoyal ? 20 : (winScore[0] === 8 ? 10 : 5);
     const wz = winner === 'Q' ? 'qw' : 'kw';
     if((G.bets.player[wz] || 0) >= 10000){
-      mpPoolTakePct(pct, award => {
-        if(award && award > 0){
-          S.gold += award;
-          toast('BONUS +' + fmt(award));
-          save(); renderGold();
-        }
-      });
+      /* review224（監査指摘6・4）：受け取り待ちをセーブに記録してから受け取る。
+         途中で閉じても次回に受け取れ、2タブでもプールの引き出しは1回だけ */
+      mpBonusRegister(G.roundNo, pct, true);
     }
   }
   // 結果履歴ドットと連続未的中数の更新は公開タイミングへ移行済み（2026-12-16 本人指示）：
@@ -8324,13 +8525,12 @@ function settleDailyAwards(profits){
   S.pool -= paid;
 }
 function rolloverIfNeeded(){
-  const today = todayStr();
+  const today = ecoTodayStr();
   if(S.daily.date === today) return;
   // 前日分のTOP3賞は、みんな版では共有データ（rankdaily）からオンライン決算する（review117）
   mpDailySettleCheck();
   // 連続ログイン
-  const y = new Date(); y.setDate(y.getDate()-1);
-  if(S.lastLogin === todayStr(y)) S.streak += 1; else S.streak = 1;
+  if(S.lastLogin === ecoDaysAgoStr(1)) S.streak += 1; else S.streak = 1;
   S.lastLogin = today;
   // ログイン報酬は自動付与しない（2026-12-18 本人指示）：ボードで受け取る形にしたため、
   // ここでは受け取り記録の掃除だけ行い、受け取り自体は claimLoginReward で行う
@@ -8894,14 +9094,14 @@ function flushDeferredToasts(){
 /* ================= 時給 ================= */
 const SALARY_MS = 4 * 60 * 60 * 1000;
 function salaryAmount(){ return 30000 + S.salaryBonus; }
-function salaryReady(){ return Date.now() - S.salaryStart >= SALARY_MS; }
+function salaryReady(){ return ecoNow() - S.salaryStart >= SALARY_MS; }
 function renderSalary(){
   const ready = salaryReady();
   const b = $('salaryBtn');
   if(b){ b.disabled = !ready; b.textContent = ready ? '時給 ' + fmt(salaryAmount()) : '時給'; b.classList.toggle('ready', ready); }
   const info = $('salaryInfo');
   if(info){
-    const remain = SALARY_MS - (Date.now() - S.salaryStart);
+    const remain = SALARY_MS - (ecoNow() - S.salaryStart);
     const remainMin = Math.max(0, Math.ceil(remain / 60000));
     const salTxt = '時給 ' + fmt(salaryAmount()) + '（UP +' + S.salaryBonus + '）';
     info.textContent = ready ? salTxt
@@ -8912,7 +9112,7 @@ function renderSalary(){
 function claimSalary(){
   if(!salaryReady()) return;
   S.gold += salaryAmount();
-  S.salaryStart = Date.now();
+  S.salaryStart = ecoNow();
   toast('時給 +' + fmt(salaryAmount()));
   renderGold(); save();
 }
@@ -8946,7 +9146,7 @@ function bankRateForDate(dateStr){
   const u = mpRng(mpHash('holdem-bank-rate:' + dateStr))();
   return Math.round((0.5 + 9.5 * Math.pow(u, 2.8)) * 10) / 10;
 }
-function bankTodayRate(){ return bankRateForDate(todayStr()); }
+function bankTodayRate(){ return bankRateForDate(ecoTodayStr()); }
 function bankRateText(){ return bankTodayRate().toFixed(1) + '%'; }
 function defaultBank(){ return {deps: [], goal: 0, autoPct: 0, bonusDate: '', bonusPaid: 0}; }
 function normBank(o){
@@ -8965,11 +9165,11 @@ function bankBonusOf(d){ return Math.floor(d.amt * bankTodayRate() / 100); } /* 
 /* 今日まだ払えるボーナスの残り枠 */
 function bankBonusRoom(){
   if(!S.bank) return 0;
-  const paid = (S.bank.bonusDate === todayStr()) ? S.bank.bonusPaid : 0;
+  const paid = (S.bank.bonusDate === ecoTodayStr()) ? S.bank.bonusPaid : 0;
   return Math.max(0, BANK_BONUS_DAY_CAP - paid);
 }
 function bankAddBonusPaid(amt){
-  const t = todayStr();
+  const t = ecoTodayStr();
   if(S.bank.bonusDate !== t){ S.bank.bonusDate = t; S.bank.bonusPaid = 0; }
   S.bank.bonusPaid += amt;
 }
@@ -8979,11 +9179,11 @@ function bankDepositMove(amt, auto){
   if(!S.bank || amt <= 0 || amt > S.gold) return 0;
   S.gold -= amt;
   if(auto){
-    const t = todayStr();
+    const t = ecoTodayStr();
     const last = S.bank.deps[S.bank.deps.length - 1];
-    if(last && last.auto && todayStr(new Date(last.at)) === t){ last.amt += amt; return amt; }
+    if(last && last.auto && mpDayStr(last.at) === t){ last.amt += amt; return amt; }
   }
-  S.bank.deps.push({amt: amt, at: Date.now(), auto: !!auto});
+  S.bank.deps.push({amt: amt, at: ecoNow(), auto: !!auto});
   return amt;
 }
 /* 自動貯金：局の純利益（プラス分）の autoPct% を貯金箱へ。戻り値は実際に回した額 */
@@ -9015,7 +9215,7 @@ function bankDepositTap(){
   bankShowMsg(fmt(amt) + 'ゴールドを貯金箱に入れました（3日間ロック）', '#8fe3b0');
 }
 function bankWithdrawMature(){
-  const now = Date.now();
+  const now = ecoNow();
   const mature = S.bank.deps.filter(d => bankIsMature(d, now));
   if(!mature.length) return;
   const prin = mature.reduce((a, d) => a + d.amt, 0);
@@ -9029,12 +9229,12 @@ function bankWithdrawMature(){
   bankShowMsg(fmt(prin + bonus) + 'ゴールドを引き出しました' + (bonus > 0 ? '（ボーナス +' + fmt(bonus) + '）' : ''), '#8fe3b0');
 }
 function bankWithdrawEarly(){
-  const now = Date.now();
+  const now = ecoNow();
   const locked = S.bank.deps.filter(d => !bankIsMature(d, now));
   if(!locked.length) return;
   const prin = locked.reduce((a, d) => a + d.amt, 0);
   askConfirm('ロック中の ' + fmt(prin) + 'ゴールドを今すぐ引き出しますか？\n（ボーナスは付きません）', () => {
-    const now2 = Date.now();
+    const now2 = ecoNow();
     const lk = S.bank.deps.filter(d => !bankIsMature(d, now2));
     const p2 = lk.reduce((a, d) => a + d.amt, 0);
     if(p2 <= 0){ renderBank(); return; }
@@ -9056,7 +9256,7 @@ function bankAutoPctSet(p){ if(S.bank){ S.bank.autoPct = p; save(); } renderBank
 function renderBank(){
   const el = $('bankBody'); if(!el) return;
   if(!S.bank) S.bank = defaultBank();
-  const now = Date.now();
+  const now = ecoNow();
   const total = bankTotal();
   const mature = S.bank.deps.filter(d => bankIsMature(d, now));
   const locked = S.bank.deps.filter(d => !bankIsMature(d, now));
@@ -9162,7 +9362,7 @@ function decoExpTarget(id){ const d = DECO[id]; return !!(d && DECO_EXP_TYPES[d.
 function decoExpRemainText(id){
   const exp = S.decoExp && S.decoExp[id];
   if(!exp) return '';
-  const ms = exp - Date.now();
+  const ms = exp - ecoNow();
   if(ms <= 0) return '期限切れ';
   const days = Math.ceil(ms / 86400000);
   if(days >= 1) return 'あと' + days + '日';
@@ -9174,7 +9374,7 @@ function decoExpRemainText(id){
    変更があったときだけ保存する。戻り値：変更があったか */
 function sweepDecoExp(){
   if(!S.decoExp || typeof S.decoExp !== 'object') S.decoExp = {};
-  const now = Date.now();
+  const now = ecoNow();
   let changed = false;
   /* review189 移行：期限を3日間に変えるにあたり、この版の初回読み込みで既存の所持品すべての
      期限を「今＋3日間」に付け直す。付け直しは下の削除判定より前に行うので、付け直しの対象は消えない */
@@ -9208,12 +9408,12 @@ function sweepDecoExp(){
 function giveDeco(id){
   if(S.owned[id]){
     /* かぶりの補償は期限＋3日間のみ（review188・本人決定：レア度別かけら補償は廃止）。期限が過ぎていたら今から3日間に数え直す */
-    if(decoExpTarget(id)){ if(!S.decoExp || typeof S.decoExp !== 'object') S.decoExp = {}; S.decoExp[id] = Math.max(S.decoExp[id] || 0, Date.now()) + DECO_TERM_MS; toast('かぶり 期限＋3日間', 'dup'); }
+    if(decoExpTarget(id)){ if(!S.decoExp || typeof S.decoExp !== 'object') S.decoExp = {}; S.decoExp[id] = Math.max(S.decoExp[id] || 0, ecoNow()) + DECO_TERM_MS; toast('かぶり 期限＋3日間', 'dup'); }
     return false;
   }
   S.owned[id] = true;
   /* 新規入手は期限3日間（review187・期間は review189 で変更） */
-  if(decoExpTarget(id)){ if(!S.decoExp || typeof S.decoExp !== 'object') S.decoExp = {}; S.decoExp[id] = Date.now() + DECO_TERM_MS; }
+  if(decoExpTarget(id)){ if(!S.decoExp || typeof S.decoExp !== 'object') S.decoExp = {}; S.decoExp[id] = ecoNow() + DECO_TERM_MS; }
   return true;
 }
 /* ===== ガチャ確率（review97・本人決定で大改修） =====
@@ -10461,12 +10661,12 @@ const LOGIN_REWARDS = {
   7: {img: 'tprem', name: 'プレミアム券×1', ticket: 'prem', n: 1}
 };
 function loginCycleDay(){ return S.streak > 0 ? ((S.streak - 1) % 7) + 1 : 0; }
-function loginDateForDay(d){ return daysAgoStr(loginCycleDay() - d); }
+function loginDateForDay(d){ return ecoDaysAgoStr(loginCycleDay() - d); }
 function loginClaimedOn(ds){ return Array.isArray(S.loginClaimDates) && S.loginClaimDates.indexOf(ds) >= 0; }
-function loginTodayClaimed(){ return loginClaimedOn(todayStr()); }
+function loginTodayClaimed(){ return loginClaimedOn(ecoTodayStr()); }
 function pruneLoginClaims(){
   if(!Array.isArray(S.loginClaimDates)) S.loginClaimDates = [];
-  const keep = {}; for(let i = 0; i < 8; i++) keep[daysAgoStr(i)] = true;
+  const keep = {}; for(let i = 0; i < 8; i++) keep[ecoDaysAgoStr(i)] = true;
   S.loginClaimDates = S.loginClaimDates.filter(ds => keep[ds]);
 }
 /* ログイン報酬の付与だけを行う部分（review203で分離）：付与した報酬を返す。
@@ -10478,7 +10678,7 @@ function grantLoginReward(){
   if(rw.gold) S.gold += rw.gold;
   if(rw.shards) S.shards += rw.shards;
   if(!Array.isArray(S.loginClaimDates)) S.loginClaimDates = [];
-  S.loginClaimDates.push(todayStr());
+  S.loginClaimDates.push(ecoTodayStr());
   pruneLoginClaims();
   return rw;
 }
@@ -10589,7 +10789,7 @@ function redeemCode(){
 /* 特別コードの受け取り（review69）：所持ゴールド50未満のときだけ・1日10回まで */
 function redeemRescueCode(show, inp){
   if(S.gold >= RESCUE_GOLD_LIMIT){ show('所持ゴールドが50未満のときだけ使えます', '#ff9d9d'); return; }
-  const today = todayStr();
+  const today = ecoTodayStr();
   if(!S.rescue || S.rescue.date !== today) S.rescue = {date: today, count: 0};
   if(S.rescue.count >= RESCUE_DAILY_LIMIT){ show('今日はもう10回使いました（1日10回まで）', '#ff9d9d'); return; }
   S.rescue.count++;
@@ -10603,7 +10803,7 @@ function redeemRescueCode(show, inp){
 /* 特別コード第2弾の受け取り（review184）：条件なし・50,000ゴールド・30分に1回まで。
    30分以内の再使用では残り時間を案内してゴールドは増やさない */
 function redeemRescue2Code(show, inp){
-  const now = Date.now();
+  const now = ecoNow();
   const last = (S.rescue2 && typeof S.rescue2.last === 'number') ? S.rescue2.last : 0;
   const remain = RESCUE2_INTERVAL_MS - (now - last);
   if(last > 0 && remain > 0){
@@ -11590,16 +11790,16 @@ function init(){
   // 旧版はログイン時に自動付与していたため、今サイクルの経過日は受け取り済みとして移行する
   let loginMigrate = false;
   try{ const raw0 = localStorage.getItem(SAVE_KEY); if(raw0){ const p0 = JSON.parse(raw0); loginMigrate = !Array.isArray(p0.loginClaimDates); } }catch(e){}
-  const hadLoginToday = (S.lastLogin === todayStr());
+  const hadLoginToday = (S.lastLogin === ecoTodayStr());
   // 初回（lastLogin空）はログイン処理を通す
-  if(!S.lastLogin){ S.lastLogin = todayStr(); S.streak = 1; }
+  if(!S.lastLogin){ S.lastLogin = ecoTodayStr(); S.streak = 1; }
   rolloverIfNeeded();
   if(loginMigrate){
     if(!Array.isArray(S.loginClaimDates)) S.loginClaimDates = [];
     const cycM = loginCycleDay();
     for(let d = 1; d <= cycM; d++){
       if(d === cycM && !hadLoginToday) break;   // 今日分は旧版でもまだ付与されていない
-      const ds = daysAgoStr(cycM - d);
+      const ds = ecoDaysAgoStr(cycM - d);
       if(S.loginClaimDates.indexOf(ds) < 0) S.loginClaimDates.push(ds);
     }
     pruneLoginClaims(); renderTabBadges(); save();
@@ -11784,61 +11984,14 @@ document.addEventListener('visibilitychange', () => {
 });
 document.addEventListener('DOMContentLoaded', init);
 
-/* テスト用フック */
-window.PokerGame = {
-  get state(){ return S; },
-  get round(){ return G; },
-  placeBet: (zone, amt) => placeBet('player', zone, amt || selectedChip),
-  rigDeck: codes => { /* みんな版ではデッキは局番号から決定するため無効 */ },
-  mpState: () => ({ roundNo: G ? G.roundNo : null, phase: G ? G.phase : null, settled: G ? !!G.settled : null,
-    qHole: G ? G.qHole : null, kHole: G ? G.kHole : null, board: G ? G.board : null,
-    bets: G ? G.bets : null, clientId: MP.clientId, mode: MP.mode, offset: MP.offset,
-    gameNow: MP.gameNow(), roundOffset: mpRoundOffset(), granted: MP.granted, gold: S.gold }),
-  eval7: eval7, holeHits: holeHits, handZoneOf: handZoneOf, payoutFor: payoutFor,
-  startRound: startRound, endBetting: endBetting, showdown: showdown,
-  drawGold: () => rollBox('gold'), drawDeco: () => rollBox('deco'), drawPrem: () => rollBox('prem'),
-  rollBox: rollBox, rollResult: rollResult, gachaPull: gachaPull, showGachaResults: showGachaResults,
-  gachaSummaryText: gachaSummaryText, closeGRes: closeGRes,
-  setLastGacha: (box, results) => { lastGachaBox = box; lastGachaResults = results; },
-  gachaTables: () => ({deco: DECO_TABLE, gold: GOLD_TABLE, prem: PREM_TABLE, rareup: DECO_RAREUP_TABLE}),
-  openGachaStage: openGachaStage, gachaTurn: () => gachaPull(1, null), gachaOpenCapsule: gachaOpenCapsule,
-  selectGachaBox: selectGachaBox, switchGachaBox: switchGachaBox, get selGachaBox(){ return selGachaBox; },
-  giveDeco: giveDeco, dupShardGain: dupShardGain, gachaSummary: gachaSummary, gachaCellTap: gachaCellTap,
-  askConfirm: askConfirm, confirmAnswer: confirmAnswer,
-  get gachaPhase(){ return gachaAnim ? gachaAnim.phase : null; },
-  showModal: showModal, showFramePreview: showFramePreview, showChipPreview: showChipPreview,
-  mpGift: () => ({ history: M ? (M.giftHistory || []) : [], claimed: M ? Object.keys(M.giftClaimed || {}) : [],
-    acked: M ? Object.keys(M.giftAcked || {}) : [], inbox: MP._giftInbox || {}, acks: MP._giftAcks || {} }),
-  openGiftModal: openGiftModal, giftSetAmount: giftSetAmount, giftToConfirm: giftToConfirm,
-  mpSetup: () => ({ flag: M ? M.profileSetup : null, open: setupOpen }), finishSetup: () => mpFinishSetup(),
-  mpBan: () => ({ banned: !!MP.banned, reason: MP._banReason || null, nameHit: mpBanNameHit(), srvHit: !!MP._banSrvHit }),
-  mpFriend: () => ({ pid: M ? M.pid : null, claimed: M ? !!M.pidClaimed : false, friends: M ? M.friends : {}, out: M ? M.friendOut : {}, in: MP._freqIn || {}, srv: MP._friendsSrv || {}, notices: MP._fnotice || {} }),
-  mpIdentity: () => { let ls = null, ck = null; try{ const r = localStorage.getItem('queenKingPokerIdentityV1'); if(r) ls = JSON.parse(r); }catch(e){} try{ const m = /(?:^|;\s*)qkp_id=([A-Za-z0-9]+)/.exec(document.cookie || ''); if(m) ck = m[1]; }catch(e){} return { cid: M.clientId, pid: M.pid, freshSave: !!MP._freshSave, restored: !!MP._idRestored, ls: ls, cookie: ck }; },
-  mpIdentityIdb: () => mpIdbGetIdentity(),
-  friendSend: cid => mpFriendSend(cid), friendApprove: cid => mpFriendApprove(cid),
-  friendReject: cid => mpFriendReject(cid), friendRemove: cid => mpFriendRemove(cid), friendCancel: cid => mpFriendCancel(cid),
-  friendSearch: (kind, q) => friendSearch(kind, q), openFriendModal: () => openFriendModal(),
-  giftSendNow: (cid, amount) => { giftTarget = {cid: cid, name: mpGiftNameOf(cid)}; giftAmount = amount; mpGiftDoSend(); },
-  mpRank: () => ({ rankings: MP.rankings, day: mpRankRows('day'), all: mpRankRows('all'), today: mpTodayStr(),
-    M: M ? {rankDay: M.rankDay, rankDayProfit: M.rankDayProfit, dailySettled: M.dailySettled, rankSettle: M.rankSettle} : null }),
-  mpSettleCheck: () => mpDailySettleCheck(),
-  sysMsgs: () => (M ? (M.sysMsgs || []) : []), sysUnread: () => sysUnreadCount(),
-  openSys: () => openSys(), sysCheck: () => sysCheck(),
-  rouletteNotify: (r, d) => rouletteNotify(r, d), openRoulette: k => openRoulette(k),
-  spinRoulette: () => spinRoulette(), rouletteState: () => rouletteState,
-  rouletteSegs: () => ROULETTE_SEGS, roulCd: () => (M ? M.roul : null),
-  rouletteEligible: () => rouletteEligible(), bankTotal: () => bankTotal(),
-  rouletteCond: () => ({gold: (typeof S !== 'undefined' && S && typeof S.gold === 'number') ? S.gold : null, bank: bankTotal(), eligible: rouletteEligible()}),
-  roulAid: () => (M && M.roul ? (M.roul.aidGold || 0) : null),
-  mpPool: () => ({ val: MP.poolVal, view: poolView(), disp: S.pool, last: M ? M.poolLast : null }),
-  poolAdd: a => { mpPoolAdd(a); },
-  poolTakePct: pct => new Promise(res => mpPoolTakePct(pct, res)),
-  poolTakeAmt: amt => new Promise(res => mpPoolTakeAmount(amt, res)),
-  poolFetch: () => new Promise(res => mpPoolFetch(res)),
-  mpTestSetRankDay: (d, p) => { if(!M) return; M.rankDay = d; M.rankDayProfit = p; M.rankSettle = {date: d, profit: p}; mpSaveState(); MP.publishRanking(); },
-  claimSalary: claimSalary, salaryReady: salaryReady, salaryAmount: salaryAmount, salaryUpItem: salaryUpItem,
-  MULT: MULT
-};
+/* review224（監査指摘1・2の修正）：テスト用フック（window.PokerGame）は除去した。
+   日次決算を捏造できた mpTestSetRankDay や、共有プールを直接操作できる
+   poolAdd／poolTakePct／poolTakeAmt、セーブ本体への直接参照（state）など、
+   外部からお金の流れを書き換えられる窓口を本番に残さないため。
+   ゲーム本体の動作はこのオブジェクトに依存していない（内部関数の直接参照のみ）。
+   なお、ゴールド残高そのものは端末内セーブに置かれる構造（クライアント権威）
+   であり、保存データ自体の改ざんまではクライアント側だけでは防げない。
+   その限界と残る対策は review224/REPORT.md に明記した */
 
 </script>
 
