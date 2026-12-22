@@ -2431,7 +2431,7 @@ body.mpLive #mpClockVeil{display:none}
         <div class="row1">
           <div><span id="goldNorm">所持 <span id="goldDisp">5,000</span></span><span id="goldPay" style="display:none"></span></div>
           <div id="timerText">ベット受付中</div>
-          <button id="salaryBtn">時給</button>
+          <button id="salaryBtn">給料</button>
         </div>
         <div id="timerWrap">
           <div id="timerBarOuter"><div id="timerBar"></div></div>
@@ -2635,7 +2635,7 @@ body.mpLive #mpClockVeil{display:none}
           <button type="button" class="setRow" onclick="setPageOpen('deco')"><span class="setRowIco">👑</span><span class="setRowName">装飾</span><span class="setRowChev">›</span></button>
         </div>
         <div class="setMenuGroup">
-          <button type="button" class="setRow" onclick="setPageOpen('salary')"><span class="setRowIco">⏰</span><span class="setRowName">時給</span><span class="setRowChev">›</span></button>
+          <button type="button" class="setRow" onclick="setPageOpen('salary')"><span class="setRowIco">⏰</span><span class="setRowName">給料</span><span class="setRowChev">›</span></button>
           <button type="button" class="setRow" onclick="setPageOpen('code')"><span class="setRowIco">🔑</span><span class="setRowName">コード入力</span><span class="setRowChev">›</span></button>
           <button type="button" class="setRow" onclick="setPageOpen('gift')"><span class="setRowIco">📜</span><span class="setRowName">譲渡の履歴</span><span class="setRowChev">›</span></button>
         </div>
@@ -2709,7 +2709,7 @@ body.mpLive #mpClockVeil{display:none}
         </div>
         <div class="setPane" data-pane="salary">
 <div class="setCard">
-        <h3>時給</h3>
+        <h3>給料</h3>
         <p id="salaryInfo"></p>
         <p style="margin-top:6px"><button class="claimBtn" id="salaryBtn2">受け取る</button></p>
       </div>
@@ -9910,12 +9910,12 @@ function renderSalary(){
   renderLongBetSw();
   const ready = salaryReady();
   const b = $('salaryBtn');
-  if(b){ b.disabled = !ready; b.textContent = ready ? '時給 ' + fmt(salaryAmount()) : '時給'; b.classList.toggle('ready', ready); }
+  if(b){ b.disabled = !ready; b.textContent = ready ? '給料 ' + fmt(salaryAmount()) : '給料'; b.classList.toggle('ready', ready); }
   const info = $('salaryInfo');
   if(info){
     const remain = SALARY_MS - (ecoNow() - S.salaryStart);
     const remainMin = Math.max(0, Math.ceil(remain / 60000));
-    const salTxt = '時給 ' + fmt(salaryAmount()) + '（UP +' + S.salaryBonus + '）';
+    const salTxt = '給料 ' + fmt(salaryAmount()) + '（UP +' + S.salaryBonus + '）';
     info.textContent = ready ? salTxt
       : salTxt + ' ・ あと ' + Math.floor(remainMin / 60) + '時間' + (remainMin % 60) + '分';
     const b2 = $('salaryBtn2'); if(b2){ b2.disabled = !ready; b2.classList.toggle('ready', ready); }
@@ -9925,7 +9925,7 @@ function claimSalary(){
   if(!salaryReady()) return;
   S.gold += salaryAmount();
   S.salaryStart = ecoNow();
-  toast('時給 +' + fmt(salaryAmount()));
+  toast('給料 +' + fmt(salaryAmount()));
   renderGold(); save();
 }
 /* ================= 貯金箱（review193・本人決定：守り貯金箱＋ロック＆ボーナス＋目標＆自動貯金の全部入り） =================
@@ -10803,11 +10803,11 @@ function showPrizePrem(){
   html += '</div></div><div class="pzPanel" data-panel="3"' + pzPanelDisp('prem', '3') + '><div class="pzGrid">';
   html += tile(upTile, '給料UP +3,000', '0.75%');
   html += pzItem('themeroyal').replace('<div class="pzNm">', '<div class="pzPc">0.75%</div><div class="pzNm">');
-  html += '</div><p>※「給料UP +3,000」が当たると、お給料（4時間ごとに受け取れる時給）が +3,000 増えて、その増えた分はずっと続きます。何回も当たれば増え続けますが、上限は合計 +30,000 までです（上限のときに当たると、代わりにゴールド 150,000 がもらえます）。<br>※「テーブルテーマ・王宮」をすでに持っているときは、その分も「給料UP +3,000」になります。</p></div><div class="pzPanel" data-panel="4"' + pzPanelDisp('prem', '4') + '><div class="pzGrid">';
+  html += '</div><p>※「給料UP +3,000」が当たると、お給料（4時間ごとに受け取れる給料）が +3,000 増えて、その増えた分はずっと続きます。何回も当たれば増え続けますが、上限は合計 +30,000 までです（上限のときに当たると、代わりにゴールド 150,000 がもらえます）。<br>※「テーブルテーマ・王宮」をすでに持っているときは、その分も「給料UP +3,000」になります。</p></div><div class="pzPanel" data-panel="4"' + pzPanelDisp('prem', '4') + '><div class="pzGrid">';
   html += tile(upTile, '給料UP +10,000', '約0.17%');
   html += tile(im('tgold'), 'ゴールド券×2', '約0.165%');
   html += pzItem('crown').replace('<div class="pzNm">', '<div class="pzPc">約0.165%</div><div class="pzNm">');
-  html += '</div><p>※「給料UP +10,000」が当たると、お給料（4時間ごとに受け取れる時給）が +10,000 増えて、その増えた分はずっと続きます。上限は合計 +30,000 までで、上限のときに当たると、代わりにゴールド 150,000 がもらえます。<br>※「王冠フレーム」をすでに持っているときに当たると、代わりにゴールド 5,000 がもらえます。</p></div>';
+  html += '</div><p>※「給料UP +10,000」が当たると、お給料（4時間ごとに受け取れる給料）が +10,000 増えて、その増えた分はずっと続きます。上限は合計 +30,000 までで、上限のときに当たると、代わりにゴールド 150,000 がもらえます。<br>※「王冠フレーム」をすでに持っているときに当たると、代わりにゴールド 5,000 がもらえます。</p></div>';
   openModal('<div class="pzWrap">' + html + '</div>');
 }
 function showPrizeTalk(){
@@ -12031,7 +12031,7 @@ let setDecoKind = 'all';
 /* 設定の一覧→個別ページ方式（review168）：トップはメニュー一覧、行タップで個別ページ、戻るで一覧へ。
    setPage が null のとき一覧、キーが入っているときはそのページだけを表示する。再描画でも状態は保持される */
 let setPage = null;
-const SET_PAGE_TITLES = {profile:'プロフィール', friend:'フレンド', deco:'装飾', salary:'時給', code:'コード入力', gift:'譲渡の履歴', notify:'通知', request:'要望BOX', admin:'運営メニュー'};
+const SET_PAGE_TITLES = {profile:'プロフィール', friend:'フレンド', deco:'装飾', salary:'給料', code:'コード入力', gift:'譲渡の履歴', notify:'通知', request:'要望BOX', admin:'運営メニュー'};
 function setPageOpen(key){ setPage = key; applySetPage(); const p = $('setPanes'); if(p) p.scrollTop = 0; }
 function setPageBack(){ setPage = null; applySetPage(); }
 function applySetPage(){
@@ -12664,7 +12664,7 @@ function rulePanelsHtml(){
     '<h3>ログイン報酬</h3><p>ミッション画面の一番上にあります。7日サイクルで、今日の分をタップして受け取ります（自動ではもらえません）。受け取り忘れた日は、あとから受け取れません。</p>' +
     '<ul><li>1日目：ゴールド券×1</li><li>2日目：ゴールド 2,000</li><li>3日目：装飾券×1</li><li>4日目：ゴールド 3,000</li><li>5日目：かけら×1</li><li>6日目：ゴールド 5,000</li><li>7日目：プレミアム券×1</li></ul></div>';
   h += '<div class="rulePanel" data-rpanel="salary">' +
-    '<h3>お給料</h3><p>4時間ごとに30,000ゴールドが受け取れます。自動では増えないので、メイン画面の「時給」ボタン（設定の「時給」からも）で受け取ってください。</p>' +
+    '<h3>お給料</h3><p>4時間ごとに30,000ゴールドが受け取れます。自動では増えないので、メイン画面の「給料」ボタン（設定の「給料」からも）で受け取ってください。</p>' +
     '<h3>給料UP</h3><p>プレミアムガチャの「給料UP」が当たると、毎回のお給料がずっと増えます（ウルトラレア：+3,000、レジェンド：+10,000）。増えるのは合計+30,000までです。</p>' +
     '<p>上限になっているときに給料UPが当たると、代わりにゴールド150,000がもらえます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="bank">' +
