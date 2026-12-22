@@ -405,7 +405,7 @@ body.cb-img .face.back{background-image:var(--cbimg);background-size:cover;backg
 #bonusBar .bname{font-weight:bold;color:#FFD968}
 #bonusBar .bamt{font-weight:bold;color:#fff}
 /* ===== ベットゾーン ===== */
-.zone{font-family:inherit;text-align:left;width:100%;min-width:0;border-radius:var(--r-m);border:1px solid #b98f4e;cursor:pointer;
+.zone{font-family:inherit;text-align:left;width:100%;min-width:0;border-radius:var(--r-m);border:1px solid #b98f4e;cursor:pointer;touch-action:none;
   background:linear-gradient(180deg,#f8e7ba,#ecd09a);color:#5a4028;padding:4px 8px;font-size:var(--fs-base);position:relative;line-height:1.15;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.65),var(--sh-soft)}
 .zone:active{transform:scale(.97)}
@@ -2438,7 +2438,7 @@ body.mpLive #mpClockVeil{display:none}
         </div>
       </div>
 
-      <div id="gchatTicker" onclick="openGchat()"><span class="gcTickIco">💬</span><span id="gchatTickerText">全チャット：まだメッセージがありません</span><span class="gcTickGo">›</span></div>
+      <div id="gchatTicker" onclick="openGchat()"><span class="gcTickIco">💬</span><span id="gchatTickerText">全チャット：まだメッセージがありません</span><span class="gcTickGo">›</span><button id="longBetSw" type="button" role="switch" aria-checked="false" aria-label="長押しベットのオンオフ"><span class="lbTrack"><span class="lbKnob"></span></span></button></div>
       <div id="histBar">
         <div id="histDots"></div>
         <button id="histGo" type="button" aria-label="トレンドを開く">›</button>
@@ -3733,6 +3733,7 @@ function defaultState(){
     usedCodes: [],            // 隠しコード報酬で使用済みのコード（同じコードは1回だけ使える）
     rescue: {date: todayStr(), count: 0},  // 特別コード（あにゃさま〜・review69）の当日使用回数。日付が変われば0に戻る
     rescue2: {last: 0},       // 特別コード第2弾（あにゃさまほんとうに〜・review184）の最終使用時刻（ミリ秒）。30分に1回だけ使える
+    longBet: false,           // 長押しベット（review238）のオンオフ。全チャット帯右端のトグルで切り替える
     bank: {deps: [], goal: 0, autoPct: 0, bonusDate: '', bonusPaid: 0},   // 貯金箱（review193）：預け入れ一覧／目標金額／自動貯金割合／ボーナスの日次上限管理
     live: null                // 対局中の保存（再読み込み時にその局を精算まで進めるため。精算後は null）
   };
@@ -3805,6 +3806,8 @@ function load(){
     if(!S.rescue || typeof S.rescue !== 'object' || typeof S.rescue.count !== 'number' || typeof S.rescue.date !== 'string') S.rescue = {date: ecoTodayStr(), count: 0};
     // 特別コード第2弾（review184）の最終使用時刻（旧セーブには無いので用意する）
     if(!S.rescue2 || typeof S.rescue2 !== 'object' || typeof S.rescue2.last !== 'number') S.rescue2 = {last: 0};
+    // 長押しベット（review238）のオンオフ（旧セーブには無いので用意する）
+    if(typeof S.longBet !== 'boolean') S.longBet = false;
     // 装飾の期限（review187）：旧セーブには無いので用意する。既存の所持品への期限付けは
     // init 側の sweepDecoExp() が「この版の初回読み込み」として、その時点＋3日間で行う（review189）
     if(!S.decoExp || typeof S.decoExp !== 'object') S.decoExp = {};
@@ -8864,6 +8867,36 @@ function placeBet(who, zone, amount){
   }
   return false; /* みんな版はボットのベットなし（review111） */
 }
+/* ================= 長押しベット（review238・本人指示） =================
+   全チャット帯右端のトグルがオンの時だけ、ゾーンを長押しすると選んだ
+   チップが一定間隔で積まれ続ける。オフの時は従来のタップのみで、
+   この仕組みは何もしない。受付開始・締切・残高の判定は通常ベット
+   （placeBet）と完全に同じ経路を通る。指を離す／ゾーンから外れる／
+   締切・残高不足・局の切り替わりで止まる */
+let lbTimer = null, lbZoneEl = null, lbCount = 0, lbSuppressUntil = 0;
+const LB_HOLD_MS = 200, LB_REPEAT_MS = 70;
+function lbClearTimer(){ if(lbTimer){ clearTimeout(lbTimer); clearInterval(lbTimer); lbTimer = null; } }
+function lbPressStart(z){
+  if(!S || !S.longBet) return;
+  lbClearTimer();
+  lbCount = 0; lbZoneEl = z;
+  lbTimer = setTimeout(() => {
+    const step = () => {
+      if(lbZoneEl !== z){ lbPressEnd(); return; }
+      if(placeBet('player', z.dataset.zone, selectedChip)) lbCount++;
+      else lbPressEnd();
+    };
+    step();
+    if(lbZoneEl === z && lbTimer) lbTimer = setInterval(step, LB_REPEAT_MS);
+  }, LB_HOLD_MS);
+}
+function lbPressEnd(){
+  if(!lbZoneEl && !lbTimer) return;
+  lbClearTimer();
+  /* 長押しで賭けた分は、離した直後のクリックでもう1回賭けない */
+  if(lbCount > 0) lbSuppressUntil = Date.now() + 500;
+  lbZoneEl = null; lbCount = 0;
+}
 function showBanner(txt, ms){
   /* ゲーム進行のバナー（「選択完了 スタート」等）はメイン画面でのみ表示する。
      ガチャ／ミッション／設定を開いているときは出さない（2026-12-17 本人指示） */
@@ -9841,7 +9874,14 @@ function flushDeferredToasts(){
 const SALARY_MS = 4 * 60 * 60 * 1000;
 function salaryAmount(){ return 30000 + S.salaryBonus; }
 function salaryReady(){ return ecoNow() - S.salaryStart >= SALARY_MS; }
+function renderLongBetSw(){
+  const sw = $('longBetSw'); if(!sw) return;
+  const on = !!(typeof S !== 'undefined' && S && S.longBet);
+  sw.classList.toggle('on', on);
+  sw.setAttribute('aria-checked', on ? 'true' : 'false');
+}
 function renderSalary(){
+  renderLongBetSw();
   const ready = salaryReady();
   const b = $('salaryBtn');
   if(b){ b.disabled = !ready; b.textContent = ready ? '時給 ' + fmt(salaryAmount()) : '時給'; b.classList.toggle('ready', ready); }
@@ -12959,13 +12999,25 @@ function init(){
     c.classList.add('sel');
   });
   document.querySelectorAll('.zone').forEach(z => z.onclick = () => {
+    if(Date.now() < lbSuppressUntil){ lbSuppressUntil = 0; return; } /* 長押しベット直後のクリックは数えない */
     if(!G || G.phase !== 'bet' || Date.now() >= G.deadline){ toast('ベット終了'); return; }
     if(Date.now() < (G.betOpenAt || 0)) return; /* カットイン中はまだ受け付けない（review235） */
     if(!placeBet('player', z.dataset.zone, selectedChip)) toast('ゴールド不足');
   });
+  /* 長押しベット（review238）：トグルがオンの時だけ長押しを拾う */
+  document.querySelectorAll('.zone').forEach(z => {
+    z.addEventListener('pointerdown', e => { if(e.button && e.button > 0) return; lbPressStart(z); });
+    z.addEventListener('pointerup', lbPressEnd);
+    z.addEventListener('pointercancel', lbPressEnd);
+    z.addEventListener('pointerleave', lbPressEnd);
+    z.addEventListener('contextmenu', e => { if(S.longBet) e.preventDefault(); });
+  });
+  window.addEventListener('pointerup', lbPressEnd);
   $('confirmOk').onclick = () => confirmAnswer(true);
   $('confirmCancel').onclick = () => confirmAnswer(false);
   $('salaryBtn').onclick = claimSalary;
+  /* 長押しベットのトグル（review238）：帯のタップ（全チャットを開く）へ伝播させない */
+  $('longBetSw').onclick = e => { e.stopPropagation(); S.longBet = !S.longBet; renderLongBetSw(); save(); };
   $('salaryBtn2').onclick = claimSalary;
   $('codeBtn').onclick = redeemCode;
   $('codeInput').addEventListener('keydown', e => { if(e.key === 'Enter') redeemCode(); });
@@ -13300,6 +13352,12 @@ window.__mpLoadFirebase();
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gcTickIco{font-size:12px;flex:none}
 .gcTickGo{color:#FFD968;font-size:14px;font-weight:bold;flex:none}
+/* 長押しベットのトグル（review238：全チャット帯の右端・帯の高さに収まる大きさ） */
+#longBetSw{display:flex;align-items:center;background:none;border:none;padding:0;margin:0;cursor:pointer;flex:none;-webkit-tap-highlight-color:transparent}
+#longBetSw .lbTrack{width:40px;height:20px;border-radius:999px;background:#4d463f;position:relative;flex:none;transition:background .25s;box-shadow:inset 0 1px 3px rgba(0,0,0,.45)}
+#longBetSw .lbKnob{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:transform .25s}
+#longBetSw.on .lbTrack{background:#34C759}
+#longBetSw.on .lbKnob{transform:translateX(20px)}
 /* 全チャット・公式チャットの全画面 */
 #gchatOverlay,#officialOverlay,#sysOverlay{position:absolute;inset:0;background:#140a05;display:none;z-index:54}
 #gchatOverlay.open,#officialOverlay.open,#sysOverlay.open{display:block}
