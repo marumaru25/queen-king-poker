@@ -10532,15 +10532,15 @@ function giveDeco(id){
   return true;
 }
 /* ===== ガチャ確率（review97・本人決定で大改修） =====
-   かけらは当選で1個。ゴールド／プレミアムは約30%で、残りは従来比率のまま比例配分する。
+   かけらは当選で1個。ゴールドは約30%で、残りは従来比率のまま比例配分する。プレミアムは装飾と同じ比率（review240）。
    装飾：かけら60／ノーマル22／レア11／スーパーレア5／ウルトラレア1.5／レジェンド0.5（合計100%。review229・本人決定で変更）
    ゴールド：かけら30＋金額テーブル×0.7（30/30/20/12/6/2 → 21/21/14/8.4/4.2/1.4）
    ※金額は review203（本人指示）で10倍に変更：1,000／3,000／5,000／10,000／30,000／50,000。確率は無変更
-   プレミアム：かけら30＋レア度×0.7（40/32/20/8 → 28/22.4/14/5.6）
+   プレミアム：かけら60／レア33／スーパーレア5／ウルトラレア1.5／レジェンド0.5（装飾ガチャと同じ比率。装飾のノーマル22はレアに合算。review240・本人決定）
    確率はこの表だけに持ち、抽選と排出窓が共用する */
 const DECO_TABLE = [['shard', 60], [0, 22], [1, 11], [2, 5], [3, 1.5], [4, 0.5]];
 const GOLD_TABLE = [['shard', 30], [1000, 21], [3000, 21], [5000, 14], [10000, 8.4], [30000, 4.2], [50000, 1.4]];
-const PREM_TABLE = [['shard', 30], [1, 28], [2, 22.4], [3, 14], [4, 5.6]];
+const PREM_TABLE = [['shard', 60], [1, 33], [2, 5], [3, 1.5], [4, 0.5]];
 /* 装飾ガチャ10連の確定枠（レア以上）用：レア以上の配分（11/5/1.5/0.5）を100%に正規化したもの（review229） */
 const DECO_RAREUP_TABLE = [[1, 61.1], [2, 27.8], [3, 8.3], [4, 2.8]];
 const DECO_GOLD_PRICE = 3000;
@@ -10745,7 +10745,7 @@ function pzKindPick(kind){
 function showPrizeGold(){
   prizeBackFn = null;
   const goldTotal = GOLD_TABLE.filter(e => e[0] !== 'shard').reduce((s, e) => s + e[1], 0);
-  let html = '<h2>ゴールドガチャ</h2><p>ゴールド券1枚で1回（券専用・ゴールドでは引けません）。ゴールドか「かけら」が出ます。かけらは全ガチャ共通で30%です。</p>';
+  let html = '<h2>ゴールドガチャ</h2><p>ゴールド券1枚で1回（券専用・ゴールドでは引けません）。ゴールドか「かけら」が出ます。かけらは30%です。</p>';
   html += pzTabsHtml('gold', [['shard', 'かけら', GOLD_TABLE[0][1], ''], ['gold', 'ゴールド', goldTotal, '']]);
   html += '<div class="pzPanel" data-panel="shard"' + pzPanelDisp('gold', 'shard') + '><div class="pzGrid"><div class="pzItem"><img src="' + IMG.shard + '" alt=""><div class="pzNm">かけら ×1</div><div class="pzPc">' + GOLD_TABLE[0][1] + '%</div></div></div><p>かけら ×1 が出ます。ガチャタブの「福袋・かけら交換」で券と交換できます。</p></div>';
   html += '<div class="pzPanel" data-panel="gold"' + pzPanelDisp('gold', 'gold') + '><div class="pzGrid">';
@@ -10785,28 +10785,28 @@ function showPrizeDeco(){
   openModal('<div class="pzWrap">' + html + '</div>');
 }
 function showPrizePrem(){
-  // rollResult('prem') の分岐と一致：かけら30%＋レア28/スーパーレア22.4/ウルトラレア14/レジェンドレア5.6、
+  // rollResult('prem') の分岐と一致：かけら60%＋レア33/スーパーレア5/ウルトラレア1.5/レジェンドレア0.5、
   // レア〜ウルトラレアの内訳は半々、レジェンドレアの内訳は 34%/33%/33%
   prizeBackFn = showPrizePrem;
   const tile = (imgHtml, name, pct) => '<div class="pzItem">' + imgHtml + '<div class="pzNm">' + name + '</div><div class="pzPc">' + pct + '</div></div>';
   const im = k => '<img src="' + IMG[k] + '" alt="">';
   const upTile = '<span class="pzTile" style="margin:0 auto">給料UP</span>';
-  let html = '<h2>プレミアムガチャ</h2><p>プレミアム券1枚で1回（券専用・ゴールドでは引けません）。レア以上か「かけら」が出ます。かけらは全ガチャ共通で30%です。装飾はタップするとプレビューが見られます。</p>';
-  html += pzTabsHtml('prem', [['shard', 'かけら', 30, ''], ['1', 'レア', 28, 'r1'], ['2', 'スーパーレア', 22.4, 'r2'], ['3', 'ウルトラレア', 14, 'r3'], ['4', 'レジェンドレア', 5.6, 'r4']]);
-  html += '<div class="pzPanel" data-panel="shard"' + pzPanelDisp('prem', 'shard') + '><div class="pzGrid"><div class="pzItem"><img src="' + IMG.shard + '" alt=""><div class="pzNm">かけら ×1</div><div class="pzPc">30%</div></div></div><p>かけら ×1 が出ます。ガチャタブの「福袋・かけら交換」で券と交換できます。</p></div>';
+  let html = '<h2>プレミアムガチャ</h2><p>プレミアム券1枚で1回（券専用・ゴールドでは引けません）。レア以上か「かけら」が出ます。かけらは60%です。装飾はタップするとプレビューが見られます。</p>';
+  html += pzTabsHtml('prem', [['shard', 'かけら', 60, ''], ['1', 'レア', 33, 'r1'], ['2', 'スーパーレア', 5, 'r2'], ['3', 'ウルトラレア', 1.5, 'r3'], ['4', 'レジェンドレア', 0.5, 'r4']]);
+  html += '<div class="pzPanel" data-panel="shard"' + pzPanelDisp('prem', 'shard') + '><div class="pzGrid"><div class="pzItem"><img src="' + IMG.shard + '" alt=""><div class="pzNm">かけら ×1</div><div class="pzPc">60%</div></div></div><p>かけら ×1 が出ます。ガチャタブの「福袋・かけら交換」で券と交換できます。</p></div>';
   html += '<div class="pzPanel" data-panel="1"' + pzPanelDisp('prem', '1') + '><div class="pzGrid">';
-  html += tile(im('tgold'), 'ゴールド 1,000', '14%');
-  html += tile(im('tdeco'), '装飾券×2', '14%');
+  html += tile(im('tgold'), 'ゴールド 1,000', '16.5%');
+  html += tile(im('tdeco'), '装飾券×2', '16.5%');
   html += '</div></div><div class="pzPanel" data-panel="2"' + pzPanelDisp('prem', '2') + '><div class="pzGrid">';
-  html += tile(im('tgold'), 'ゴールド 3,000', '11.2%');
-  html += tile(im('tgold'), 'ゴールド券×1', '11.2%');
+  html += tile(im('tgold'), 'ゴールド 3,000', '2.5%');
+  html += tile(im('tgold'), 'ゴールド券×1', '2.5%');
   html += '</div></div><div class="pzPanel" data-panel="3"' + pzPanelDisp('prem', '3') + '><div class="pzGrid">';
-  html += tile(upTile, '給料UP +3,000', '7%');
-  html += pzItem('themeroyal').replace('<div class="pzNm">', '<div class="pzPc">7%</div><div class="pzNm">');
+  html += tile(upTile, '給料UP +3,000', '0.75%');
+  html += pzItem('themeroyal').replace('<div class="pzNm">', '<div class="pzPc">0.75%</div><div class="pzNm">');
   html += '</div><p>※「給料UP +3,000」が当たると、お給料（4時間ごとに受け取れる時給）が +3,000 増えて、その増えた分はずっと続きます。何回も当たれば増え続けますが、上限は合計 +30,000 までです（上限のときに当たると、代わりにゴールド 150,000 がもらえます）。<br>※「テーブルテーマ・王宮」をすでに持っているときは、その分も「給料UP +3,000」になります。</p></div><div class="pzPanel" data-panel="4"' + pzPanelDisp('prem', '4') + '><div class="pzGrid">';
-  html += tile(upTile, '給料UP +10,000', '約1.9%');
-  html += tile(im('tgold'), 'ゴールド券×2', '約1.85%');
-  html += pzItem('crown').replace('<div class="pzNm">', '<div class="pzPc">約1.85%</div><div class="pzNm">');
+  html += tile(upTile, '給料UP +10,000', '約0.17%');
+  html += tile(im('tgold'), 'ゴールド券×2', '約0.165%');
+  html += pzItem('crown').replace('<div class="pzNm">', '<div class="pzPc">約0.165%</div><div class="pzNm">');
   html += '</div><p>※「給料UP +10,000」が当たると、お給料（4時間ごとに受け取れる時給）が +10,000 増えて、その増えた分はずっと続きます。上限は合計 +30,000 までで、上限のときに当たると、代わりにゴールド 150,000 がもらえます。<br>※「王冠フレーム」をすでに持っているときに当たると、代わりにゴールド 5,000 がもらえます。</p></div>';
   openModal('<div class="pzWrap">' + html + '</div>');
 }
@@ -12655,7 +12655,7 @@ function rulePanelsHtml(){
     '<p>プールの残高は、メイン画面のBONUSバーで見られます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="gacha">' +
     '<h3>ガチャは4種類</h3><ul><li>ゴールドガチャ：ゴールド券1枚で1回。ゴールドか「かけら」が出ます</li><li>装飾ガチャ：装飾券1枚、または3,000ゴールドで1回。フレーム・カード・チップ・プレート・称号・テーマ・WIN演出・ATMなどの装飾が出ます</li><li>プレミアムガチャ：プレミアム券1枚で1回。レア以上か「かけら」が出て、給料UP・王冠フレームなど、ここだけの当たりもあります</li><li>トークガチャ：スタンプセットやトークの着せ替えが出ます（準備中・coming soon）</li></ul>' +
-    '<h3>出る割合</h3><p>装飾ガチャは、かけら60%／ノーマル22%／レア11%／スーパーレア5%／ウルトラレア1.5%／レジェンド0.5%。ほかのガチャの「かけら」は30%です。詳しくは各ガチャの「中身」から見られます。</p>' +
+    '<h3>出る割合</h3><p>装飾ガチャは、かけら60%／ノーマル22%／レア11%／スーパーレア5%／ウルトラレア1.5%／レジェンド0.5%。ゴールドガチャの「かけら」は30%、プレミアムガチャの「かけら」は60%です。詳しくは各ガチャの「中身」から見られます。</p>' +
     '<h3>かけら</h3><p>かけらは、ガチャで直接当たると1個もらえます。かぶった装飾はかけらにはならず、期限が3日間延びます。かけらは「福袋・かけら交換」で券に交換できます（3個→ゴールド券、10個→プレミアム券）。ゴールド福袋（500／2,000／10,000ゴールド、中身はゴールドだけの運試し）もここにあります。</p>' +
     '<h3>10連</h3><p>どのガチャも10連ができます（装飾は券10枚、または30,000ゴールド）。装飾ガチャの10連は、1枠だけレア以上が確定します。</p>' +
     '<h3>装飾の期限</h3><p>装飾には3日間の期限があります。期限が来ると手元からなくなります（装備中だった場合は、自動で元に戻ります）。同じ装飾がかぶると、期限が3日間延びます。</p></div>';
