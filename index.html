@@ -4173,6 +4173,9 @@ function mpLoadState(){
   if(S.stats){ if(typeof S.stats.giftOut !== 'number') S.stats.giftOut = 0; if(typeof S.stats.giftIn !== 'number') S.stats.giftIn = 0; }
   /* 初回セットアップ（review123）：この項目が無い既存セーブは設定済みとして扱い、セットアップは出さない */
   if(typeof M.profileSetup !== 'boolean') M.profileSetup = true;
+  /* クリスマスプレゼント（review257）：端末内の受け取り済み印。権威はサーバー側の
+     xmas25／xmas25_uid の2キーで、これは表示を速くするための控え */
+  if(typeof M.xmas25Claimed !== 'boolean') M.xmas25Claimed = false;
   /* アカウント作成時刻（review190）：新規アカウントの全チャット制限（作成から30分）の判定に使う。
      この項目が無い既存セーブは 0（記録なし＝制限期間は過ぎている扱い）にして、今遊んでいる人を制限しない */
   if(typeof M.createdAt !== 'number') M.createdAt = 0;
@@ -4314,6 +4317,7 @@ const MP = {
          救済の使用状況はサーバーとマージする */
       try{ mpCreateOnConnect(); }catch(e){}
       try{ mpReliefOnConnect(); }catch(e){}
+      try{ mpXmasOnConnect(); }catch(e){}
       F.onValue(F.ref(F.db, MP_NS + '/presence'), s => { MP.others = s.val() || {}; renderPlayers(); if(friendModalOpen) refreshFriendModal(); mpChatPump(); });
       F.onValue(F.ref(F.db, MP_NS + '/ranking'), s => { MP.rankings = s.val() || {}; mpRankingsUpdated(); renderPlayers(); if(friendModalOpen) refreshFriendModal(); });
       F.onValue(F.ref(F.db, MP_NS + '/gifts/' + MP.clientId), s => { MP._giftInbox = s.val() || {}; mpGiftPump(); });
@@ -4346,7 +4350,7 @@ const MP = {
     let ws;
     try{ ws = new WebSocket('ws://127.0.0.1:8977'); }catch(e){ MP.mode = 'off'; return; }
     MP._ws = ws;
-    ws.onopen = () => { MP.mode = 'local'; MP.publishPresence(); MP.publishRanking(); if(G) MP.attachRound(G.roundNo); try{ mpGrantOnConnect(); }catch(e){} try{ mpCreateOnConnect(); }catch(e){} try{ mpReliefOnConnect(); }catch(e){} };
+    ws.onopen = () => { MP.mode = 'local'; MP.publishPresence(); MP.publishRanking(); if(G) MP.attachRound(G.roundNo); try{ mpGrantOnConnect(); }catch(e){} try{ mpCreateOnConnect(); }catch(e){} try{ mpReliefOnConnect(); }catch(e){} try{ mpXmasOnConnect(); }catch(e){} };
     ws.onmessage = (ev) => {
       let m; try{ m = JSON.parse(ev.data); }catch(e){ return; }
       if(m.t === 'time'){ if(typeof m.s === 'number'){ MP.offset = m.s - Date.now(); MP.offsetKnown = true; } }
@@ -7022,7 +7026,7 @@ function sysCheckSalary(){
   sysPush('salary_' + S.salaryStart, 'salary',
     'お給料 ' + fmtGold(salaryAmount()) + ' ゴールドが受け取れるようになりました');
 }
-function sysCheck(){ mpBanCheckNow(); mpWarnCheckNow(); sysCheckBank(); sysCheckSalary(); sysCheckBroke(); }
+function sysCheck(){ mpBanCheckNow(); mpWarnCheckNow(); sysCheckBank(); sysCheckSalary(); sysCheckBroke(); try{ mpXmasMaybeShow(); }catch(e){} }
 
 /* ---------- 復活ルーレット（review204・本人指示） ----------
    破産（所持ゴールドが50以下）や大負け（1局の純損失が大きい）のときに、
@@ -8397,6 +8401,7 @@ function mpGrantAlready(){
   MP.granted = true;
   save();
   toast('初回ゴールドは受け取り済みです');
+  try{ mpXmasMaybeShow(); }catch(e){} /* クリスマスプレゼント（review257） */
 }
 function mpGrantCheckFb(){
   const F = MP._fb, cid = MP.clientId, uid = MP._fbUid;
@@ -8440,6 +8445,185 @@ function mpGrantBackfill(){
     const p1 = MP_NS + '/grants/' + MP.clientId;
     if(MP._store[p1] == null) MP._localSend(p1, rec, false);
   }
+}
+
+/* ================= クリスマスプレゼント企画（review257・本人決定） =================
+   期間：日本時間 2026年12月24日 0:00 〜 12月25日 23:59（判定はサーバー時刻基準
+   ＝ecoNow）。期間中に開いたら、可愛いポップアップで 500,000 ゴールドを
+   プレゼントする。
+   - 受け取りは端末ごとに1回だけ。初回付与（review232）と同じ2キー方式：
+     MP_NS + '/xmas25/{clientId}' と MP_NS + '/xmas25_uid/{匿名認証UID}' を
+     トランザクションで確保し、どちらかが存在すれば渡さない（作り直し対策）
+   - 未接続・サーバー時刻未確定で確認が取れないときは受け取りを保留する
+     （確認なしで先に渡さない。初回付与と同じ作法）
+   - プレゼント分はゴールド残高にだけ足す。ベットの純利益（totalProfit／
+     日次・週間の純利益）には数えない
+   - 閉じてしまった場合は、期間中・未受け取りなら次に開いたときも出す
+     （同じセッションでは出し直さない） */
+const XMAS25_AMOUNT = 500000;
+const XMAS25_START = Date.UTC(2026, 11, 23, 15, 0, 0); /* 2026-12-24 00:00 JST */
+const XMAS25_END = Date.UTC(2026, 11, 25, 15, 0, 0);   /* 2026-12-26 00:00 JST（この時刻は含まない） */
+function xmas25InPeriod(){ const n = ecoNow(); return n >= XMAS25_START && n < XMAS25_END; }
+function xmas25Blocked(){
+  const ids = ['setupOverlay', 'grantOverlay', 'warnOverlay', 'createBlockOverlay', 'cropOverlay'];
+  return ids.some(id => { const el = $(id); return el && el.classList.contains('open'); });
+}
+function mpXmasMaybeShow(){
+  if(!M || MP.banned) return;
+  if(M.profileSetup !== true) return; /* セットアップ完了後だけ出す */
+  if(M.xmas25Claimed) return;
+  if(MP._xmasShown || MP._xmasChecking) return;
+  if(!xmas25InPeriod()) return;
+  if(xmas25Blocked()){
+    /* セットアップ・初回付与・警告などが開いている間は後回しにする */
+    MP._xmasRetry = (MP._xmasRetry || 0) + 1;
+    if(MP._xmasRetry <= 40) setTimeout(() => { try{ mpXmasMaybeShow(); }catch(e){} }, 2500);
+    return;
+  }
+  if(MP.mode === 'fb' && MP._fb){
+    /* サーバー側の受け取り済みを先に確認する（作り直した端末に無駄に出さない
+       ため）。読み取りが確定しない場合はポップアップは出し、受け取り時の
+       トランザクションで守る */
+    MP._xmasChecking = true;
+    xmas25ReadClaimed(exists => {
+      MP._xmasChecking = false;
+      if(exists){ M.xmas25Claimed = true; save(); return; }
+      mpShowXmas();
+    });
+  } else if(MP.mode === 'local'){
+    if(xmas25LocalClaimed()){ M.xmas25Claimed = true; save(); return; }
+    mpShowXmas();
+  } else {
+    mpShowXmas(); /* 未接続：ポップアップは出すが、受け取りは接続確認が取れるまで保留 */
+  }
+}
+function mpXmasOnConnect(){
+  if(!M || MP.banned) return;
+  const ov = $('xmasOverlay');
+  if(ov && ov.classList.contains('open')){
+    /* 接続が回復したら、保留中だった受け取りボタンを押せる状態に戻す */
+    if(!M.xmas25Claimed && !MP._xmasGranted && !MP._xmasBusy) xmas25SetClaimable(true);
+    return;
+  }
+  try{ mpXmasMaybeShow(); }catch(e){}
+}
+function xmas25ReadClaimed(cb){
+  /* xmas25/{cid} と xmas25_uid/{uid} のどちらかに記録があれば true。
+     読み取り失敗（undefined）は false 扱いにしてポップアップ側へ進む */
+  const F = MP._fb;
+  const read = (path, done) => {
+    let settled = false;
+    const finish = v => { if(!settled){ settled = true; done(v); } };
+    try{
+      const unsub = F.onValue(F.ref(F.db, path), s => { try{ unsub(); }catch(e){} finish(s.val()); });
+      setTimeout(() => finish(undefined), 6000); /* 読めなかったら判定不能として進む */
+    }catch(e){ finish(undefined); }
+  };
+  read(MP_NS + '/xmas25/' + MP.clientId, v1 => {
+    if(v1){ cb(true); return; }
+    if(!MP._fbUid){ cb(false); return; }
+    read(MP_NS + '/xmas25_uid/' + MP._fbUid, v2 => cb(!!v2));
+  });
+}
+function xmas25LocalClaimed(){
+  /* 検証用ローカル中継：共有ストアで同じ2キーを判定する */
+  if(!MP._store) return false;
+  if(MP._store[MP_NS + '/xmas25/' + MP.clientId] != null) return true;
+  if(MP._fbUid && MP._store[MP_NS + '/xmas25_uid/' + MP._fbUid] != null) return true;
+  return false;
+}
+function mpShowXmas(){
+  const ov = $('xmasOverlay'); if(!ov) return;
+  MP._xmasShown = true;
+  const art = $('xmasArt');
+  if(art && typeof IMG !== 'undefined' && IMG.eyecatch) art.src = IMG.eyecatch;
+  const amt = $('xmasAmtVal'); if(amt) amt.textContent = fmtGold(XMAS25_AMOUNT);
+  const main = $('xmasMain'), done = $('xmasDone');
+  if(main) main.style.display = '';
+  if(done) done.style.display = 'none';
+  xmas25Note('12月24日・25日だけの特別プレゼントです');
+  xmas25SetClaimable(true);
+  ov.classList.add('open');
+}
+function xmas25SetClaimable(on){
+  const btn = $('xmasClaimBtn'); if(!btn) return;
+  btn.disabled = !on;
+  btn.textContent = on ? '受け取る' : '確認中…';
+}
+function xmas25Note(t){ const n = $('xmasNote'); if(n) n.textContent = t; }
+function xmas25Already(){
+  /* サーバー側では受け取り済みだった（作り直し・別タブなど）。端末側の印も付ける */
+  MP._xmasBusy = false;
+  if(M){ M.xmas25Claimed = true; save(); }
+  const t = $('xmasDoneTitle'); if(t) t.textContent = '受け取り済みです';
+  const m = $('xmasDoneMsg'); if(m) m.textContent = 'このプレゼントは、すでに受け取りました。';
+  const main = $('xmasMain'), done = $('xmasDone');
+  if(main) main.style.display = 'none';
+  if(done) done.style.display = '';
+}
+function xmas25Granted(){
+  /* 付与：ゴールド残高にだけ足す（純利益には数えない） */
+  MP._xmasBusy = false;
+  MP._xmasGranted = true;
+  if(M) M.xmas25Claimed = true;
+  S.gold += XMAS25_AMOUNT;
+  if(S.stats && S.stats.maxGold < S.gold) S.stats.maxGold = S.gold;
+  renderGold(); save();
+  const t = $('xmasDoneTitle'); if(t) t.textContent = 'ありがとう！';
+  const m = $('xmasDoneMsg'); if(m) m.textContent = fmtGold(XMAS25_AMOUNT) + 'ゴールドを受け取りました。メリークリスマス！';
+  const main = $('xmasMain'), done = $('xmasDone');
+  if(main) main.style.display = 'none';
+  if(done) done.style.display = '';
+}
+function xmas25Claim(){
+  if(MP._xmasBusy || MP._xmasGranted) return;
+  if(!M) return;
+  if(M.xmas25Claimed){ xmas25Already(); return; }
+  if(MP.mode === 'fb' && MP._fb){
+    if(!MP.offsetKnown){ xmas25Note('接続を確認中です。つながったらもう一度押してください'); return; }
+    MP._xmasBusy = true; xmas25SetClaimable(false);
+    xmas25ClaimFb();
+  } else if(MP.mode === 'local'){
+    MP._xmasBusy = true;
+    if(xmas25LocalClaimed()){ xmas25Already(); return; }
+    const rec = {cid: MP.clientId, ts: MP.serverNow()};
+    MP._localSend(MP_NS + '/xmas25/' + MP.clientId, rec, false);
+    if(MP._fbUid) MP._localSend(MP_NS + '/xmas25_uid/' + MP._fbUid, rec, false);
+    xmas25Granted();
+  } else {
+    /* 未接続：受け取りは保留（接続できたら mpXmasOnConnect がボタンを戻す） */
+    MP._xmasPending = true;
+    xmas25Note('接続を確認中です。つながったら受け取れます');
+  }
+}
+function xmas25ClaimFb(){
+  const F = MP._fb, cid = MP.clientId, uid = MP._fbUid;
+  const rec = {cid: cid, ts: MP.serverNow()};
+  let settled = false;
+  const failSafe = setTimeout(() => { if(!settled){ settled = true; xmas25ClaimFail(); } }, 20000);
+  const finish = fn => { if(settled) return; settled = true; clearTimeout(failSafe); fn(); };
+  try{
+    F.runTransaction(F.ref(F.db, MP_NS + '/xmas25/' + cid), cur => (cur == null ? rec : undefined))
+      .then(r1 => {
+        if(!(r1 && r1.committed)){ finish(xmas25Already); return; } /* clientId 側に記録あり＝受け取り済み */
+        if(!uid){ finish(xmas25Granted); return; } /* UID が取れない環境では clientId の記録で確定 */
+        F.runTransaction(F.ref(F.db, MP_NS + '/xmas25_uid/' + uid), cur => (cur == null ? rec : undefined))
+          .then(r2 => {
+            if(r2 && r2.committed) finish(xmas25Granted);
+            else finish(xmas25Already); /* UID 側に記録あり＝この端末（認証）は受け取り済み。clientId 側の記録はそのまま残す */
+          })
+          .catch(() => finish(xmas25ClaimFail));
+      })
+      .catch(() => finish(xmas25ClaimFail));
+  }catch(e){ finish(xmas25ClaimFail); }
+}
+function xmas25ClaimFail(){
+  MP._xmasBusy = false;
+  xmas25SetClaimable(true);
+  xmas25Note('接続を確認しています。もう一度お試しください');
+}
+function xmas25Close(){
+  const ov = $('xmasOverlay'); if(ov) ov.classList.remove('open');
 }
 
 /* ================= アカウント作成の端末1回固定（review233・本人決定） =================
@@ -8730,6 +8914,7 @@ function mpFinishGrant(){
   renderGold();
   save();
   setTimeout(() => { const ov = $('grantOverlay'); if(ov) ov.classList.remove('open'); }, 700);
+  setTimeout(() => { try{ mpXmasMaybeShow(); }catch(e){} }, 1000); /* クリスマスプレゼント（review257）：付与が終わったら続けて案内 */
 }
 
 /* ================= 初回セットアップ（review123） =================
@@ -8863,6 +9048,9 @@ function mpInit(){
   /* 初回セットアップ（review123）：未設定の新規プレイヤーは付与より先に名前・アイコンを決める */
   if(M && M.profileSetup === false) mpCreateGate(); /* 作成の端末1回固定（review233）：ゲート通過後にセットアップを開く */
   else if(!MP.granted) mpGrantGate();
+  /* クリスマスプレゼント（review257）：接続時の案内が本筋だが、未接続のまま
+     遊び始めた場合も期間中なら遅れて案内する */
+  setTimeout(() => { try{ mpXmasMaybeShow(); }catch(e){} }, 4000);
   renderPlayers();
 }
 /* Firebase SDK の読み込みを見張る。読み込み失敗（__mpFb === null）でも諦めず、
@@ -13558,6 +13746,44 @@ document.addEventListener('DOMContentLoaded', init);
 .grantAmt{font-size:42px;font-weight:900;color:#ffd968;margin:10px 0 6px;font-variant-numeric:tabular-nums}
 .grantUnit{font-size:16px;margin-left:6px;color:#e8cd8a}
 .grantNote{font-size:12px;color:#a68a54;margin-top:8px}
+</style>
+
+<div id="xmasOverlay"><div class="xmasCard">
+  <div class="xmasArtWrap"><img id="xmasArt" alt=""><div class="xmasSnow s1">❄</div><div class="xmasSnow s2">❄</div><div class="xmasSnow s3">✦</div></div>
+  <div class="xmasBody" id="xmasMain">
+    <div class="xmasTitle">🎄 クリスマスプレゼント 🎄</div>
+    <div class="xmasMsg">いつも遊んでくれてありがとう！</div>
+    <div class="xmasAmt"><span id="xmasAmtVal">500,000</span><span class="xmasUnit">ゴールド</span></div>
+    <div class="xmasNote" id="xmasNote">12月24日・25日だけの特別プレゼントです</div>
+    <button type="button" id="xmasClaimBtn" onclick="xmas25Claim()">受け取る</button>
+    <button type="button" id="xmasLaterBtn" onclick="xmas25Close()">あとで</button>
+  </div>
+  <div class="xmasBody" id="xmasDone" style="display:none">
+    <div class="xmasTitle" id="xmasDoneTitle">ありがとう！</div>
+    <div class="xmasMsg" id="xmasDoneMsg">500,000ゴールドを受け取りました。メリークリスマス！</div>
+    <button type="button" id="xmasCloseBtn" onclick="xmas25Close()">閉じる</button>
+  </div>
+</div></div>
+<style>
+#xmasOverlay{position:fixed;inset:0;background:rgba(24,8,4,.78);display:none;z-index:150;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}
+#xmasOverlay.open{display:flex}
+.xmasCard{background:linear-gradient(165deg,#1c5c3a,#0d3520);border:2px solid #d9b45b;border-radius:22px;overflow:hidden;text-align:center;color:#fdf6e0;box-shadow:0 14px 44px rgba(0,0,0,.6),inset 0 0 0 4px rgba(217,180,91,.18);animation:grantIn .45s ease-out;width:100%;max-width:340px;box-sizing:border-box}
+.xmasArtWrap{position:relative;height:158px;overflow:hidden}
+.xmasArtWrap img{width:100%;height:100%;object-fit:cover;object-position:center 22%;display:block}
+.xmasSnow{position:absolute;color:#fff;opacity:.85;text-shadow:0 1px 6px rgba(0,0,0,.35);pointer-events:none;line-height:1}
+.xmasSnow.s1{top:8px;left:12px;font-size:20px}
+.xmasSnow.s2{top:28px;right:16px;font-size:15px;opacity:.65}
+.xmasSnow.s3{bottom:10px;left:22px;font-size:14px;color:#ffd968;opacity:.85}
+.xmasBody{padding:16px 20px 20px}
+.xmasTitle{font-size:23px;font-weight:900;letter-spacing:.04em;color:#fff7e0}
+.xmasMsg{font-size:16px;margin-top:8px;color:#f3e9c8}
+.xmasAmt{font-size:46px;font-weight:900;color:#ffd968;margin:10px 0 4px;font-variant-numeric:tabular-nums;line-height:1.1}
+.xmasUnit{font-size:18px;margin-left:6px;color:#ffe9a8}
+.xmasNote{font-size:16px;color:#dcebd2;margin:6px 0 14px}
+#xmasClaimBtn{font-family:inherit;width:100%;font-size:19px;font-weight:900;padding:14px 18px;border-radius:50px;border:1.5px solid #ffd9a0;background:linear-gradient(180deg,#d63a2c,#a51f14);color:#fff;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+#xmasClaimBtn:disabled{opacity:.55;cursor:default}
+#xmasLaterBtn{font-family:inherit;display:block;margin:10px auto 0;background:none;border:none;color:rgba(253,246,224,.78);font-size:16px;cursor:pointer;padding:6px 10px}
+#xmasCloseBtn{font-family:inherit;width:100%;margin-top:16px;font-size:18px;font-weight:900;padding:13px 18px;border-radius:50px;border:1.5px solid #ffe9a8;background:linear-gradient(180deg,#e8c56a,#b98a1e);color:#2a1a05;cursor:pointer}
 </style>
 
 
