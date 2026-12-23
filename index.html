@@ -960,6 +960,10 @@ select{font-size:var(--fs-base);font-family:inherit;padding:9px;border-radius:8p
 #modalPanel ul{padding-left:20px}
 #modalClose{position:absolute;top:var(--sp-lg);right:14px;font-family:inherit;font-size:var(--fs-base);font-weight:bold;padding:8px 14px;border-radius:10px;
   border:2px solid #E6B34D;background:#8e2432;color:#fff;cursor:pointer;z-index:2}
+/* ミッション画面の閉じるボタン（review247）：モーダルの閉じるボタンと同じ見た目で画面右上に固定し、スクロールしても付いてくる */
+.missionCloseWrap{position:sticky;top:0;height:0;z-index:6}
+#missionClose{position:absolute;top:12px;right:0;font-family:inherit;font-size:var(--fs-base);font-weight:bold;padding:8px 14px;border-radius:10px;
+  border:2px solid #E6B34D;background:#8e2432;color:#fff;cursor:pointer}
 /* ===== 写真の編集（切り取り） review68 ===== */
 #cropOverlay{position:absolute;inset:0;background:rgba(0,0,0,.65);display:none;z-index:56}
 #cropOverlay.open{display:block}
@@ -2578,6 +2582,7 @@ body.mpLive #mpClockVeil{display:none}
 
     <!-- ================= ミッション ================= -->
     <section class="view" id="view-mission">
+      <div class="missionCloseWrap"><button id="missionClose" type="button" onclick="closeMissionView()">閉じる</button></div>
       <div class="mission">
         <h3>ログイン報酬</h3>
         <div id="loginBoard"></div>
@@ -5945,7 +5950,7 @@ function chatSendPayload(payload){
   renderChatMsgs(true);
   return true;
 }
-function chatSendPhoto(url){ chatSendPayload({img: url}); }
+function chatSendPhoto(url){ return chatSendPayload({img: url}); }
 function chatSendStamp(id){ chatSendPayload({stamp: id}); }
 
 /* ---------- チャット画面 ---------- */
@@ -6390,21 +6395,66 @@ function encodeChatPhotoFile(file, cb){
   img.onerror = () => { URL.revokeObjectURL(url); cb(null); };
   img.src = url;
 }
+/* チャットへの写真送信中フラグ（review247）：複数枚を順番に送っている間は
+   新しい写真選択を受け付けない（二重送信・連打で壊れないように） */
+let chatPhotoSending = false;
 function pickChatPhoto(target){
+  const isChat = (target === 'friend' || target === 'global' || target === 'group');
+  if(isChat && chatPhotoSending){ toast('写真を送信中です'); return; }
   photoPickTarget = target;
   const inp = $('chatPhotoFile'); if(!inp) return;
+  /* チャット宛てだけ複数選択可（review247）。要望・運営の添付は従来どおり1枚 */
+  inp.multiple = isChat;
   inp.value = ''; inp.click();
 }
 function onChatPhotoPicked(input){
-  const f = input.files && input.files[0]; if(!f) return;
-  encodeChatPhotoFile(f, url => {
-    if(!url){ toast('写真を読み込めませんでした'); return; }
-    if(photoPickTarget === 'friend') chatSendPhoto(url);
-    else if(photoPickTarget === 'global') gchatSendPhoto(url);
-    else if(photoPickTarget === 'group') grpSendPhoto(url);
-    else if(photoPickTarget === 'req'){ reqPhotoData = url; renderReqForm(); }
-    else if(photoPickTarget === 'admin'){ adminPhotoData = url; renderAdminForm(); }
-  });
+  const files = (input.files && input.files.length) ? Array.prototype.slice.call(input.files) : [];
+  if(!files.length) return;
+  const target = photoPickTarget;
+  /* 要望・運営の添付写真は従来どおり1枚だけ使う */
+  if(target !== 'friend' && target !== 'global' && target !== 'group'){
+    encodeChatPhotoFile(files[0], url => {
+      if(!url){ toast('写真を読み込めませんでした'); return; }
+      if(target === 'req'){ reqPhotoData = url; renderReqForm(); }
+      else if(target === 'admin'){ adminPhotoData = url; renderAdminForm(); }
+    });
+    return;
+  }
+  if(chatPhotoSending) return;
+  /* 1枚だけのときは従来どおり */
+  if(files.length === 1){
+    encodeChatPhotoFile(files[0], url => {
+      if(!url){ toast('写真を読み込めませんでした'); return; }
+      if(target === 'friend') chatSendPhoto(url);
+      else if(target === 'global') gchatSendPhoto(url);
+      else grpSendPhoto(url);
+    });
+    return;
+  }
+  /* 複数枚（review247）：LINEと同じく1枚ずつ個別のメッセージとして順番に送る。
+     各写真は従来どおり圧縮してから送る。1枚失敗しても残りは送り、
+     失敗した枚数だけ最後にまとめて知らせる */
+  chatPhotoSending = true;
+  let idx = 0, failed = 0;
+  const step = () => {
+    if(idx >= files.length){
+      chatPhotoSending = false;
+      if(failed > 0) toast(failed + '枚の写真を送れませんでした');
+      return;
+    }
+    const f = files[idx++];
+    encodeChatPhotoFile(f, url => {
+      let ok = false;
+      if(url){
+        if(target === 'friend') ok = chatSendPhoto(url);
+        else if(target === 'global') ok = gchatSendPhoto(url);
+        else ok = grpSendPhoto(url);
+      }
+      if(!ok) failed++;
+      step();
+    });
+  };
+  step();
 }
 function openPhotoView(src){
   const o = $('photoView'), im = $('photoViewImg');
@@ -6586,7 +6636,7 @@ function gchatSend(){
   const text = (inp.value || '').trim(); if(!text) return;
   if(gchatSendPayload({text: text})) inp.value = '';
 }
-function gchatSendPhoto(url){ gchatSendPayload({img: url}); }
+function gchatSendPhoto(url){ return gchatSendPayload({img: url}); }
 function gchatSendStamp(id){ gchatSendPayload({stamp: id}); }
 function openGchat(){
   gchatOpen = true;
@@ -7612,7 +7662,7 @@ function grpSend(){
   const text = (inp.value || '').trim(); if(!text) return;
   if(grpSendPayload({text: text})) inp.value = '';
 }
-function grpSendPhoto(url){ grpSendPayload({img: url}); }
+function grpSendPhoto(url){ return grpSendPayload({img: url}); }
 function grpSendStamp(id){ grpSendPayload({stamp: id}); }
 
 
@@ -11643,6 +11693,11 @@ function openMissionView(){
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   $('view-mission').classList.add('active');
   renderMissions();
+}
+/* ミッション画面の閉じるボタン（review247）：下タブの「メイン」を押したのと同じ戻り方にする */
+function closeMissionView(){
+  const b = document.querySelector('#tabbar button[data-view="main"]');
+  if(b) b.click();
 }
 /* 下タブの丸印（2026-12-17 レビュー項目19／2026-12-18 本人指示で変更）：
    ミッションの赤い丸は review193 で上部メニューのミッション入口へ移転した
