@@ -1414,6 +1414,10 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
 #gResOverlay .grSingleVis .pzPlate{width:230px}
 #gResOverlay .grSingleVis .pzIconWrap{width:190px;height:190px}
 #gResOverlay .grSingleVis .pzSwatch,#gResOverlay .grSingleVis .pzTile{width:170px;height:170px}
+/* review253：かけらは結果画面の真ん中で大きく見えすぎたため専用に小さくする（絵は無変更） */
+#gResOverlay .gDetailVis img.shardVis{width:118px;height:118px;max-width:118px;max-height:118px}
+/* review253追補：本人の参考画像のサイズ感に合わせ、真ん中はさらに小さく72px（詳細ルールより後に置き確実に効かせる） */
+#gResOverlay .gDetailVis.grSingleVis img.shardVis{width:72px;height:72px;max-width:72px;max-height:72px}
 .grSingleName{font-family:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho","YuMincho",serif;font-size:21px;
   font-weight:800;text-align:center;margin-top:6px;color:#ffeec2;letter-spacing:.05em;line-height:1.45}
 .grSingleName .dnT{font-size:15px;color:rgba(255,238,194,.72);letter-spacing:.16em}
@@ -11654,7 +11658,7 @@ function showGachaSingle(res){
 /* 10連の結果グリッド（セルは絵だけ。名前・レア度などの詳細はタップで出す） */
 let lastGachaResults = null, lastGachaBox = null;
 function gachaCellVisual(res){
-  if(res.shard) return '<img src="' + IMG.shard + '" alt="">';
+  if(res.shard) return '<img class="shardVis" src="' + IMG.shard + '" alt="">';
   if(res.decoId && DECO[res.decoId]) return pzDecoThumb(DECO[res.decoId]);
   if(res.img && IMG[res.img]) return '<img src="' + IMG[res.img] + '" alt="">';
   return '<img src="' + IMG.capsules + '" alt="">';
