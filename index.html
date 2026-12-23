@@ -12962,8 +12962,15 @@ function renderSettings(){
   const grid = $('decoGrid'); grid.innerHTML = '';
   const kt = $('decoKindTabs');
   if(kt){
-    kt.innerHTML = PZ_KINDS.filter(([k]) => k !== 'stamp').map(([k, label]) => {
-      const n = k === 'all' ? Object.keys(DECO).filter(id => S.owned[id]).length : ownedOfType(k).length;
+    /* review266：このページの数は、実際に並ぶ装飾だけを数える。スタンプは S.owned に
+       ミラーされるがこのページには表示しない（review165）ため数に入れない。着せ替えは
+       グリッドに出るのにタブが無く合計が食い違っていたので、設定専用の並びに足す
+       （PZ_KINDS 本体はガチャ一覧と共用なので変更しない） */
+    const SET_DECO_KINDS = [['all','すべて'],['frame','フレーム'],['cardset','カード'],['chip','チップ'],['plate','プレート'],['title','称号'],['theme','テーマ'],['winfx','演出'],['chatbg','着せ替え'],['atm','ATM']];
+    kt.innerHTML = SET_DECO_KINDS.map(([k, label]) => {
+      const n = k === 'all'
+        ? SET_DECO_KINDS.slice(1).reduce((sum, [kk]) => sum + ownedOfType(kk).length, 0)
+        : ownedOfType(k).length;
       return '<button type="button" class="pzKindTab' + (setDecoKind === k ? ' on' : '') + '" onclick="setDecoKindPick(\'' + k + '\')">' + label + (n ? ' ' + n : '') + '</button>';
     }).join('');
   }
