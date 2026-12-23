@@ -5619,7 +5619,7 @@ function friendAct(act, cid, who){
 function friendButtonsHtml(cid, who){
   if(!cid || cid === MP.clientId) return '';
   if(mpIsFriend(cid))
-    return '<div class="frReqBtns"><button class="claimBtn" onclick="openChat(\'' + cid + '\')">チャット</button>' +
+    return '<div class="frReqBtns"><button class="claimBtn" onclick="openChatFromProfile(\'' + cid + '\')">チャット</button>' +
       '<button class="claimBtn frSub" onclick="friendAct(\'remove\',\'' + cid + '\',\'' + who + '\')">フレンドを解除する</button></div>';
   if(mpFriendPendingIn(cid))
     return '<div class="frReqBtns"><button class="claimBtn" onclick="friendAct(\'approve\',\'' + cid + '\',\'' + who + '\')">フレンド申請を承認</button>' +
@@ -6042,6 +6042,22 @@ function closeChat(){
   const o = $('chatOverlay'); if(o) o.classList.remove('open');
   renderTabBadges();
   renderFriendView(true);
+}
+/* プロフィールの「チャット」ボタン専用の遷移（review254 本人指示）：
+   プロフィール（モーダル）はチャット画面より手前に表示されるため、
+   openChat を直接呼ぶとチャットがプロフィールの後ろに開いて見えなかった。
+   プロフィールを閉じてからその相手のチャットを開き、入力欄にフォーカスして
+   そのまま打てる状態にする。どの入口（ランキング・プレイヤー行・全チャット・
+   個人チャット等）から開いたプロフィールでも、ボタンはこの関数を通るので
+   動作は同じになる。フレンドでない相手には従来どおり openChat 側の
+   トーストだけを出す（チャットボタン自体はフレンドのときだけ表示される） */
+function openChatFromProfile(cid){
+  if(!cid || cid === MP.clientId) return;
+  if(!mpIsFriend(cid)){ openChat(cid); return; }
+  closeModal();
+  openChat(cid);
+  const inp = $('chatInput');
+  if(inp){ try{ inp.focus(); }catch(e){} }
 }
 function mpChatHeadRender(){
   if(!chatOpenCid) return;
