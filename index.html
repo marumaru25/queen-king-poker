@@ -12196,6 +12196,17 @@ const RESCUE2_CODE = 'あにゃさまほんとうにたすけてください';
 const RESCUE2_AMOUNT = 50000;
 const RESCUE2_GOLD_LIMIT = 5000;
 const RESCUE2_INTERVAL_MS = 30 * 60 * 1000;
+/* 本人専用コード（review256・本人仕様）：コード「2525」で100,000ゴールド。
+   本人の clientId で入力したときだけ成功し、何回でも使える
+   （回数制限・クールダウン・使用記録はなし）。
+   判定は clientId を主キーにする（名前は変えられるため名前に頼らない。
+   identity の冗長保持で復元された clientId も MP.clientId に同期される）。
+   本人以外が入力した場合は、存在しないコードと同じ「コードが違います」を
+   表示し、専用コードの存在が他人に分からないようにする。
+   ルール画面には書かない（秘密のコード） */
+const OWNER_CODE = '2525';
+const OWNER_CODE_AMOUNT = 100000;
+const OWNER_CLIENT_ID = 'pmxvefc0m9qr6hg';
 function redeemCode(){
   const inp = $('codeInput'), msg = $('codeMsg');
   const show = (text, color) => { msg.textContent = text; msg.style.color = color || ''; };
@@ -12208,6 +12219,18 @@ function redeemCode(){
   if(jp === RESCUE2_CODE){ redeemRescue2Code(show, inp); return; }
   const code = (inp.value || '').trim().toUpperCase();
   if(!/^([A-Z0-9]{4}|[0-9]{8})$/.test(code)){ show('4文字か8桁の数字で入力してください', '#ff9d9d'); return; }
+  /* 本人専用コード（review256）：本人の clientId のときだけ何回でも使える。
+     usedCodes には記録しない。本人以外には通常のコード違いと同じ表示にして
+     専用コードの存在自体を隠す */
+  if(code === OWNER_CODE){
+    if(MP.clientId !== OWNER_CLIENT_ID){ show('コードが違います', '#ff9d9d'); return; }
+    S.gold += OWNER_CODE_AMOUNT;
+    inp.value = '';
+    show(fmt(OWNER_CODE_AMOUNT) + 'ゴールド もらえた！', '#8effa1');
+    toast(fmt(OWNER_CODE_AMOUNT) + 'ゴールド もらえた！');
+    renderGold(); save();
+    return;
+  }
   if(S.usedCodes.includes(code)){ show('使用済みです', '#ff9d9d'); return; }
   if(!(code in SECRET_CODES)){ show('コードが違います', '#ff9d9d'); return; }
   /* 数字8桁コードは表の値が付与額（30,000固定）。英字コードは従来どおりランダム */
