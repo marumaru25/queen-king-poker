@@ -2883,6 +2883,14 @@ body.mpLive #mpClockVeil{display:none}
     </div>
   </div>
 
+  <div id="msgSheet">
+    <div id="msgSheetCard">
+      <button type="button" class="msgSheetBtn" id="msgSheetCopy" onclick="msgSheetDoCopy()">コピーする</button>
+      <button type="button" class="msgSheetBtn danger" id="msgSheetUnsend" onclick="msgSheetDoUnsend()">送信を取り消す</button>
+      <button type="button" class="msgSheetBtn cancel" onclick="closeMsgSheet()">キャンセル</button>
+    </div>
+  </div>
+
   <div id="officialOverlay">
     <div id="officialPanel">
       <div id="officialHead">
@@ -5973,7 +5981,7 @@ function mpChatUnreadCount(cid){
   const msgs = MP._chatMsgs ? MP._chatMsgs[mpChatPairKey(cid)] : null;
   if(msgs){
     let n = 0;
-    Object.keys(msgs).forEach(mid => { const m = msgs[mid]; if(m && m.from === cid && (m.ts || 0) > read) n++; });
+    Object.keys(msgs).forEach(mid => { const m = msgs[mid]; if(m && m.from === cid && !m.del && (m.ts || 0) > read) n++; });
     return n;
   }
   const meta = MP._chatMeta && MP._chatMeta[cid];
@@ -6116,7 +6124,7 @@ function chatItemsFor(cid){
   const msgs = (MP._chatMsgs && MP._chatMsgs[mpChatPairKey(cid)]) || {};
   Object.keys(msgs).forEach(mid => {
     const m = msgs[mid];
-    if(m && m.from && (m.text != null || m.img || m.stamp)) items.push({kind: 'msg', from: m.from, text: m.text != null ? String(m.text) : null, img: m.img || null, stamp: m.stamp || null, ts: m.ts || 0});
+    if(m && m.from && (m.text != null || m.img || m.stamp || m.del)) items.push({kind: 'msg', mid: mid, from: m.from, text: m.text != null ? String(m.text) : null, img: m.img || null, stamp: m.stamp || null, del: !!m.del, ts: m.ts || 0});
   });
   /* 譲渡のシステムメッセージ：自分の譲渡履歴からその相手の分を混ぜる */
   const info = friendPlayerInfo(cid);
@@ -6162,12 +6170,14 @@ function renderChatMsgs(stick){
         h += '<div class="chatSys"><span>' + mpEsc(mpDispName(it.name)) + 'さんに ' + fmt(it.amount) + ' ゴールドを渡しました' + (it.claimed ? '（受取済み）' : '（受取待ち）') + '</span></div>';
       else
         h += '<div class="chatSys"><span>' + mpEsc(mpDispName(it.name)) + 'さんから ' + fmt(it.amount) + ' ゴールドを受け取りました</span></div>';
+    } else if(it.del){
+      h += '<div class="chatUnsend"><span>送信を取り消しました</span></div>';
     } else if(it.from === MP.clientId){
       const peerRead = (MP._peerRead && MP._peerRead[chatOpenCid]) || 0;
       const rd = (it.ts && peerRead >= it.ts) ? '<span class="chatRead">既読</span>' : '';
-      h += '<div class="chatRow me"><div class="chatSide">' + rd + '<div class="chatTime">' + chatTimeLabel(it.ts) + '</div></div><div class="chatBubble me' + ((it.img || it.stamp) ? ' media' : '') + '">' + chatMsgBody(it) + '</div></div>';
+      h += '<div class="chatRow me"><div class="chatSide">' + rd + '<div class="chatTime">' + chatTimeLabel(it.ts) + '</div></div><div class="chatBubble me' + ((it.img || it.stamp) ? ' media' : '') + '" data-mid="' + it.mid + '">' + chatMsgBody(it) + '</div></div>';
     } else {
-      h += '<div class="chatRow them">' + peerAva + '<div class="chatBubble them' + ((it.img || it.stamp) ? ' media' : '') + '">' + chatMsgBody(it) + '</div><div class="chatTime">' + chatTimeLabel(it.ts) + '</div></div>';
+      h += '<div class="chatRow them">' + peerAva + '<div class="chatBubble them' + ((it.img || it.stamp) ? ' media' : '') + '" data-mid="' + it.mid + '">' + chatMsgBody(it) + '</div><div class="chatTime">' + chatTimeLabel(it.ts) + '</div></div>';
     }
   });
   box.innerHTML = h;
@@ -6722,13 +6732,14 @@ function stampPick(kind, id){
 /* ---------- 全チャット ---------- */
 function gchatList(){
   const msgs = MP._gchat || {}; const arr = [];
-  Object.keys(msgs).forEach(mid => { const m = msgs[mid]; if(m && m.from) arr.push(m); });
+  Object.keys(msgs).forEach(mid => { const m = msgs[mid]; if(m && m.from) arr.push(Object.assign({mid: mid}, m)); });
   arr.sort((a, b) => (a.ts || 0) - (b.ts || 0));
   return arr;
 }
 function gchatLineText(m){
   if(!m) return '全チャット：まだメッセージがありません';
   const who = m.name || 'プレイヤー';
+  if(m.del) return who + '：送信を取り消しました';
   if(m.img) return who + '：📷 写真';
   if(m.stamp) return who + '：スタンプ「' + stampPhrase(m.stamp) + '」';
   return who + '：' + String(m.text || '');
@@ -6832,15 +6843,17 @@ function renderGchatMsgs(stick){
     if(dl !== lastDay){ lastDay = dl; h += '<div class="chatDate"><span>' + dl + '</span></div>'; }
     const media = (m.img || m.stamp) ? ' media' : '';
     const body = chatMsgBody({img: m.img || null, stamp: m.stamp || null, text: m.text != null ? String(m.text) : null});
-    if(m.from === MP.clientId){
-      h += '<div class="chatRow me"><div class="chatTime">' + chatTimeLabel(m.ts || 0) + '</div><div class="chatBubble me' + media + '">' + body + '</div></div>';
+    if(m.del){
+      h += '<div class="chatUnsend"><span>送信を取り消しました</span></div>';
+    } else if(m.from === MP.clientId){
+      h += '<div class="chatRow me"><div class="chatTime">' + chatTimeLabel(m.ts || 0) + '</div><div class="chatBubble me' + media + '" data-mid="' + m.mid + '">' + body + '</div></div>';
     } else {
       const info = friendPlayerInfo(m.from);
       const ava = '<div class="gAva tap" onclick="openProfileByCid(\'' + m.from + '\')" style="background:' + (info.photo ? 'transparent' : info.color) + '">' +
         (info.photo ? '<img src="' + info.photo + '" alt="">' : mpEsc((m.name || info.name || 'あ')[0])) + '</div>';
       h += '<div class="chatRow them">' + ava + '<div class="gMain"><div class="gName">' +
         ncSpan(m.ncolor || info.ncolor, mpEsc(m.name || info.name)) + '</div>' +
-        '<div class="chatBubble them' + media + '">' + body + '</div></div>' +
+        '<div class="chatBubble them' + media + '" data-mid="' + m.mid + '">' + body + '</div></div>' +
         '<div class="chatTime">' + chatTimeLabel(m.ts || 0) + '</div></div>';
     }
   });
@@ -7677,7 +7690,7 @@ function mpGroupUnreadCount(gid){
   const read = (MP._gMeta && MP._gMeta[gid]) ? (((MP._gReadAll || {})[gid] || {})[MP.clientId] || 0) : 0;
   const msgs = (MP._gMsgs || {})[gid] || {};
   let n = 0;
-  Object.keys(msgs).forEach(mid => { const m = msgs[mid]; if(m && m.from !== MP.clientId && (m.ts || 0) > read) n++; });
+  Object.keys(msgs).forEach(mid => { const m = msgs[mid]; if(m && m.from !== MP.clientId && !m.del && (m.ts || 0) > read) n++; });
   return n;
 }
 function mpGroupAnyUnread(){
@@ -7786,7 +7799,7 @@ function grpHeadRender(){
 function grpItems(){
   const msgs = (MP._gMsgs || {})[grpOpenGid] || {};
   const arr = [];
-  Object.keys(msgs).forEach(mid => { const m = msgs[mid]; if(m && m.from) arr.push(m); });
+  Object.keys(msgs).forEach(mid => { const m = msgs[mid]; if(m && m.from) arr.push(Object.assign({mid: mid}, m)); });
   arr.sort((a, b) => (a.ts || 0) - (b.ts || 0));
   /* 譲渡のシステムメッセージ（このグループのメンバー宛てに自分が渡した分） */
   (M && Array.isArray(M.giftHistory) ? M.giftHistory : []).forEach(hst => {
@@ -7811,19 +7824,20 @@ function renderGrpMsgs(stick){
     const dl = chatDateLabel(m.ts || 0);
     if(dl !== lastDay){ lastDay = dl; h += '<div class="chatDate"><span>' + dl + '</span></div>'; }
     if(m.kind === 'sys'){ h += '<div class="chatSys"><span>' + mpEsc(m.text) + '</span></div>'; return; }
+    if(m.del){ h += '<div class="chatUnsend"><span>送信を取り消しました</span></div>'; return; }
     const media = (m.img || m.stamp) ? ' media' : '';
     const body = chatMsgBody({img: m.img || null, stamp: m.stamp || null, text: m.text != null ? String(m.text) : null});
     if(m.from === MP.clientId){
       const rc = grpReadCount(grpOpenGid, m.ts || 0);
       const read = (memberN > 1 && rc >= memberN - 1) ? '既読' : (rc > 0 ? '既読 ' + rc : '');
-      h += '<div class="chatRow me"><div class="chatSide">' + (read ? '<span class="chatRead">' + read + '</span>' : '') + '<div class="chatTime">' + chatTimeLabel(m.ts || 0) + '</div></div><div class="chatBubble me' + media + '">' + body + '</div></div>';
+      h += '<div class="chatRow me"><div class="chatSide">' + (read ? '<span class="chatRead">' + read + '</span>' : '') + '<div class="chatTime">' + chatTimeLabel(m.ts || 0) + '</div></div><div class="chatBubble me' + media + '" data-mid="' + m.mid + '">' + body + '</div></div>';
     } else {
       const info = friendPlayerInfo(m.from);
       const ava = '<div class="gAva" style="background:' + (info.photo ? 'transparent' : info.color) + '">' +
         (info.photo ? '<img src="' + info.photo + '" alt="">' : mpEsc((m.name || info.name || 'あ')[0])) + '</div>';
       h += '<div class="chatRow them">' + ava + '<div class="gMain"><div class="gName">' +
         ncSpan(m.ncolor || info.ncolor, mpEsc(m.name || info.name)) + '</div>' +
-        '<div class="chatBubble them' + media + '">' + body + '</div></div>' +
+        '<div class="chatBubble them' + media + '" data-mid="' + m.mid + '">' + body + '</div></div>' +
         '<div class="chatTime">' + chatTimeLabel(m.ts || 0) + '</div></div>';
     }
   });
@@ -7859,6 +7873,159 @@ function grpSend(){
 }
 function grpSendPhoto(url){ return grpSendPayload({img: url}); }
 function grpSendStamp(id){ grpSendPayload({stamp: id}); }
+
+/* ---------- メッセージの送信取り消し・コピー（review261） ----------
+   本人の決定：LINE方式。自分のメッセージは時間制限なしで取り消せて、
+   全員の画面で本文が消え「送信を取り消しました」の痕跡が残る。
+   取り消しは共有データ側のメッセージ自体を痕跡レコード {del:true} に
+   置き換える（本文はデータからも消える）ため、相手の画面・後から開いた
+   画面でも痕跡表示になる。写真・スタンプもテキストと同じく取り消せる。
+   コピーはテキストメッセージのみ（自分・相手どちらも可）。
+   トーク一覧・全チャット帯・通知など「最新の文面」を出す場所は meta や
+   元レコードから組み立てるため、取り消したメッセージが最新のときは
+   meta の文面も痕跡に差し替える。未読カウントは取り消し分を数えない
+   （各カウント関数の !m.del 条件）。
+   導線は吹き出しの長押し（約0.5秒。スクロール等で指が動いたら取り消す）
+   と右クリック。全体の長押し選択禁止はそのまま維持し、コピーは
+   クリップボードへの書き込みで実現する（選択は通さない） */
+const MSG_UNSEND_LABEL = '送信を取り消しました';
+let msgSheetCtx = null; /* {kind:'friend'|'global'|'group', mid} */
+let msgSheetOpenedAt = 0;
+function msgLookup(kind, mid){
+  if(kind === 'friend'){
+    if(!chatOpenCid) return null;
+    return ((MP._chatMsgs || {})[mpChatPairKey(chatOpenCid)] || {})[mid] || null;
+  }
+  if(kind === 'global') return (MP._gchat || {})[mid] || null;
+  if(kind === 'group'){
+    if(!grpOpenGid) return null;
+    return ((MP._gMsgs || {})[grpOpenGid] || {})[mid] || null;
+  }
+  return null;
+}
+function openMsgAction(kind, mid){
+  const m = msgLookup(kind, mid);
+  if(!m || m.del) return;
+  const mine = m.from === MP.clientId;
+  const hasText = m.text != null && String(m.text) !== '';
+  if(!mine && !hasText) return; /* 相手の写真・スタンプには操作を出さない */
+  msgSheetCtx = {kind: kind, mid: mid};
+  const cp = $('msgSheetCopy'), un = $('msgSheetUnsend');
+  if(cp) cp.style.display = hasText ? '' : 'none';
+  if(un) un.style.display = mine ? '' : 'none';
+  msgSheetOpenedAt = Date.now();
+  const sh = $('msgSheet'); if(sh) sh.classList.add('open');
+}
+function closeMsgSheet(){
+  msgSheetCtx = null;
+  const sh = $('msgSheet'); if(sh) sh.classList.remove('open');
+}
+function msgSheetDoCopy(){
+  const ctx = msgSheetCtx; closeMsgSheet();
+  if(!ctx) return;
+  const m = msgLookup(ctx.kind, ctx.mid);
+  if(m && m.text != null) msgCopyText(String(m.text));
+}
+function msgSheetDoUnsend(){
+  const ctx = msgSheetCtx; closeMsgSheet();
+  if(!ctx) return;
+  askConfirm('このメッセージの送信を取り消しますか？\n（全員の画面で「' + MSG_UNSEND_LABEL + '」に変わります）',
+    () => msgDoUnsend(ctx.kind, ctx.mid));
+}
+function msgCopyText(text){
+  const done = () => toast('コピーしました');
+  const fallback = () => {
+    try{
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); ta.remove(); done();
+    }catch(e){ toast('コピーできませんでした'); }
+  };
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+  else fallback();
+}
+function msgDoUnsend(kind, mid){
+  const m = msgLookup(kind, mid);
+  if(!m || m.from !== MP.clientId || m.del) return;
+  const ts = m.ts || 0;
+  if(kind === 'friend'){
+    const cid = chatOpenCid; if(!cid) return;
+    const key = mpChatPairKey(cid);
+    const upd = {from: m.from, ts: ts, del: true};
+    mpChatWrite(MP_NS + '/chats/' + key + '/' + mid, upd);
+    if(MP._chatMsgs && MP._chatMsgs[key]) MP._chatMsgs[key][mid] = upd;
+    /* 最新メッセージなら、トーク一覧の控え（meta）の文面も痕跡に差し替える */
+    const meta = (MP._chatMeta || {})[cid];
+    if(meta && meta.from === MP.clientId && (meta.ts || 0) === ts){
+      const nm = {ts: ts, from: MP.clientId, text: MSG_UNSEND_LABEL};
+      mpChatWrite(MP_NS + '/chatmeta/' + MP.clientId + '/' + cid, nm);
+      mpChatWrite(MP_NS + '/chatmeta/' + cid + '/' + MP.clientId, nm);
+      if(!MP._chatMeta) MP._chatMeta = {};
+      MP._chatMeta[cid] = nm;
+    }
+    renderChatMsgs(false);
+  } else if(kind === 'global'){
+    const upd = {from: m.from, name: m.name, ncolor: m.ncolor || null, ts: ts, del: true};
+    mpChatWrite(MP_NS + '/gchat/' + mid, upd);
+    if(!MP._gchat) MP._gchat = {};
+    MP._gchat[mid] = upd;
+    renderGchatTicker();
+    if(gchatOpen) renderGchatMsgs(false);
+  } else if(kind === 'group'){
+    const gid = grpOpenGid; if(!gid) return;
+    const upd = {from: m.from, name: m.name, ncolor: m.ncolor || null, ts: ts, del: true};
+    mpChatWrite(MP_NS + '/gchats/' + gid + '/' + mid, upd);
+    if(MP._gMsgs && MP._gMsgs[gid]) MP._gMsgs[gid][mid] = upd;
+    const meta = (MP._gMeta || {})[gid];
+    if(meta && meta.from === MP.clientId && (meta.ts || 0) === ts){
+      const nm = {ts: ts, from: MP.clientId, fromName: meta.fromName, text: MSG_UNSEND_LABEL};
+      grpMembers(gid).forEach(cid => mpChatWrite(MP_NS + '/gchatmeta/' + cid + '/' + gid, nm));
+      if(!MP._gMeta) MP._gMeta = {};
+      MP._gMeta[gid] = nm;
+    }
+    renderGrpMsgs(false);
+  }
+  toast(MSG_UNSEND_LABEL);
+}
+/* 長押し（約0.5秒）で操作シートを開く。指が動いたら取り消すので、
+   一覧スクロールの邪魔はしない。長押し成立直後のクリック（写真タップ等）は
+   1回だけ止める。右クリックでも開ける（PC用） */
+let msgPressFiredAt = 0;
+function msgPressSetup(boxId, kind){
+  const box = $(boxId); if(!box || box._msgPress) return; box._msgPress = true;
+  let timer = null, sx = 0, sy = 0;
+  const clear = () => { if(timer){ clearTimeout(timer); timer = null; } };
+  box.addEventListener('pointerdown', e => {
+    clear();
+    const b = (e.target && e.target.closest) ? e.target.closest('.chatBubble') : null;
+    if(!b || !b.getAttribute('data-mid')) return;
+    sx = e.clientX; sy = e.clientY;
+    const mid = b.getAttribute('data-mid');
+    timer = setTimeout(() => { timer = null; msgPressFiredAt = Date.now(); openMsgAction(kind, mid); }, 500);
+  });
+  box.addEventListener('pointermove', e => {
+    if(timer && (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10)) clear();
+  });
+  ['pointerup', 'pointercancel'].forEach(ev => box.addEventListener(ev, clear));
+  box.addEventListener('click', e => {
+    if(Date.now() - msgPressFiredAt < 600){ e.stopPropagation(); e.preventDefault(); }
+  }, true);
+  box.addEventListener('contextmenu', e => {
+    const b = (e.target && e.target.closest) ? e.target.closest('.chatBubble') : null;
+    if(b && b.getAttribute('data-mid')){ e.preventDefault(); openMsgAction(kind, b.getAttribute('data-mid')); }
+  });
+}
+msgPressSetup('chatMsgs', 'friend');
+msgPressSetup('gchatMsgs', 'global');
+msgPressSetup('grpMsgs', 'group');
+/* シートの背景タップで閉じる（開いた直後のクリックは誤閉じ防止に無視） */
+(function(){
+  const sh = $('msgSheet'); if(!sh) return;
+  sh.addEventListener('click', e => {
+    if(e.target === sh && Date.now() - msgSheetOpenedAt > 400) closeMsgSheet();
+  });
+})();
 
 
 /* ---------- チャットの「＋」メニュー（review158） ----------
@@ -13995,6 +14162,21 @@ window.__mpLoadFirebase();
 /* 写真・スタンプの吹き出し内表示 */
 .chatBubble.media{padding:5px}
 .chatImg{display:block;max-width:180px;max-height:220px;border-radius:10px;cursor:pointer}
+/* 送信取り消しの痕跡（review261）：LINEと同じく中央に薄く残す */
+.chatUnsend{text-align:center;margin:10px 0 2px}
+.chatUnsend span{display:inline-block;font-size:13px;color:#e8ddcb;background:rgba(0,0,0,.35);
+  border:1px solid rgba(255,240,210,.25);border-radius:999px;padding:4px 14px}
+/* メッセージ操作シート（review261）：長押しで開く、コピー／送信取り消し用 */
+.chatBubble{-webkit-touch-callout:none}
+#msgSheet{position:absolute;inset:0;background:rgba(0,0,0,.55);display:none;z-index:66;align-items:flex-end;justify-content:center}
+#msgSheet.open{display:flex}
+#msgSheetCard{width:calc(100% - 20px);max-width:410px;margin:0 0 calc(12px + env(safe-area-inset-bottom));
+  background:#2a1a0c;border:1.5px solid rgba(230,179,77,.6);border-radius:16px;padding:8px;box-sizing:border-box;
+  display:flex;flex-direction:column;gap:6px}
+.msgSheetBtn{font-size:16px;font-weight:bold;padding:13px;border-radius:11px;cursor:pointer;
+  border:1px solid rgba(230,179,77,.4);background:rgba(255,240,210,.08);color:#FFF0D2}
+.msgSheetBtn.danger{color:#ff9d9d}
+.msgSheetBtn.cancel{background:rgba(0,0,0,.3)}
 .chatStampImg{display:block;width:92px;height:92px;object-fit:cover;border-radius:12px}
 .chatStampTile{display:inline-flex;align-items:center;justify-content:center;min-width:84px;min-height:84px;
   padding:10px;box-sizing:border-box;border-radius:14px;background:linear-gradient(160deg,#ffe9f2,#ffd3e4);
@@ -14295,6 +14477,7 @@ window.__mpLoadFirebase();
 #friendModalRoot,
 #grpCreateRoot,
 #grpGiftRoot,
+#msgSheet,
 #chatBgRoot{
   font-family:"LINE Seed JP","Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;
 }
@@ -14326,6 +14509,7 @@ window.__mpLoadFirebase();
 #friendModalRoot button,
 #grpCreateRoot button,
 #grpGiftRoot button,
+#msgSheet button,
 #chatBgRoot button,
 #view-friend textarea,
 #chatOverlay textarea,
