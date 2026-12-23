@@ -4198,6 +4198,8 @@ function mpLoadState(){
      ローカルセーブの pool 値は以後使わず、表示は「最後に取得した共有額→無ければ初期値」にする */
   /* フレンド（review134）：フレンド一覧（サーバー辺の写し）・申請中・通知の処理済み印 */
   if(!M.friends || typeof M.friends !== 'object') M.friends = {};
+  /* フレンドの備考名（review262）：自分の端末だけに保存する {cid: 備考名} */
+  if(!M.remarks || typeof M.remarks !== 'object') M.remarks = {};
   if(!M.friendOut || typeof M.friendOut !== 'object') M.friendOut = {};
   if(!M.friendNoticeSeen || typeof M.friendNoticeSeen !== 'object') M.friendNoticeSeen = {};
   /* プレイヤーID（review134）：フレンド検索用の5桁の数字ID。一度決まったら変わらない。
@@ -5272,7 +5274,7 @@ function mpGiftDoSend(){
   MP.publishPresence(); MP.publishRanking(); /* 累計の更新を相手端末へすぐ伝える（review129） */
   giftTarget = null; giftAmount = 0;
   closeModal();
-  toast(t.name + 'さんに ' + fmt(amount) + ' ゴールドを渡しました');
+  toast(mpNickName(t.cid, t.name) + 'さんに ' + fmt(amount) + ' ゴールドを渡しました');
 }
 /* 受け取り待ち・受け取り確認の処理は、購読側のイベントが連続しても
    1回にまとめてから行う（削除→再通知の連鎖で再入しないように） */
@@ -5301,7 +5303,7 @@ function mpGiftProcess(){
       {to: MP.clientId, toName: (S.profile && S.profile.name) || 'あなた', amount: g.amount, ts: MP.serverNow()});
     mpGiftDelete(path);
     /* review215：送り主の表示名が除外対象の場合は「プレイヤー」として記録・表示する（review220で対象を3名に拡張） */
-    const fromDisp = (g.fromName && !mpNameIsMasked(g.fromName)) ? g.fromName : 'プレイヤー';
+    const fromDisp = (g.fromName && !mpNameIsMasked(g.fromName)) ? mpNickName(g.from, g.fromName) : 'プレイヤー'; /* review262 */
     if(g.kind === 'adopt') sysPush('gift_' + gid, 'adopt', '要望が採用されました！報酬 ' + fmtGold(g.amount) + ' ゴールドを受け取りました');
     else sysPush('gift_' + gid, 'gift', fromDisp + 'さんから ' + fmtGold(g.amount) + ' ゴールドを受け取りました');
     if(g.kind === 'adopt') toast('要望が採用されて ' + fmt(g.amount) + ' ゴールドを受け取りました');
@@ -5318,7 +5320,7 @@ function mpGiftProcess(){
     if(h) h.claimed = true;
     save(); renderGiftHistory();
     mpGiftDelete(path);
-    toast((a.toName || 'プレイヤー') + 'さんが ' + fmt(a.amount) + ' ゴールドを受け取りました');
+    toast(mpNickName(h ? h.cid : null, a.toName || 'プレイヤー') + 'さんが ' + fmt(a.amount) + ' ゴールドを受け取りました');
   });
 }
 /* 譲渡モーダル：金額入力（チップ＋自由入力）→ 確認画面 → 送信 */
@@ -5340,7 +5342,7 @@ function giftShowStep(step){
   const t = giftTarget; if(!t) return;
   if(step === 2){
     openModal('<h2>確認</h2>' +
-      '<p><b>' + mpEsc(t.name) + '</b>さんに <b>' + fmt(giftAmount) + '</b> ゴールドを渡しますか？</p>' +
+      '<p><b>' + mpEsc(mpNickName(t.cid, t.name)) + '</b>さんに <b>' + fmt(giftAmount) + '</b> ゴールドを渡しますか？</p>' +
       '<p>あなたの所持ゴールド：' + fmtGold(S.gold) + ' → ' + fmtGold(S.gold - giftAmount) + '</p>' +
       '<div class="giftBtns"><button class="claimBtn sub" onclick="giftShowStep(1)">戻る</button>' +
       '<button class="claimBtn" onclick="mpGiftDoSend()">渡す</button></div>');
@@ -5348,7 +5350,7 @@ function giftShowStep(step){
   }
   const cap = mpGiftCap();
   openModal('<h2>ゴールドを渡す</h2>' +
-    '<p>相手：<b>' + mpEsc(t.name) + '</b>さん</p>' +
+    '<p>相手：<b>' + mpEsc(mpNickName(t.cid, t.name)) + '</b>さん</p>' +
     '<p>あなたの所持ゴールド：<b>' + fmtGold(S.gold) + '</b></p>' +
     '<p>渡せるのは <b>' + fmt(cap) + '</b> まで</p>' +
     '<p class="giftNote">渡せるのは、ベットで勝って増えた分だけです</p>' +
@@ -5380,10 +5382,10 @@ function renderGiftHistory(){
     const d = new Date(h.ts || 0);
     const ds = (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
     if(h.dir === 'out')
-      return '<div class="histItem"><span>' + ds + '<br>' + mpEsc(mpDispName(h.name)) + 'さんへ</span><span class="lose">-' + fmt(h.amount) + '<br>' + (h.claimed ? '受取済み' : '受取待ち') + '</span></div>'; /* review215：相手名の変換 */
+      return '<div class="histItem"><span>' + ds + '<br>' + mpEsc(mpNickDisp(h.cid, h.name)) + 'さんへ</span><span class="lose">-' + fmt(h.amount) + '<br>' + (h.claimed ? '受取済み' : '受取待ち') + '</span></div>'; /* review215：相手名の変換 */
     if(h.kind === 'adopt')
       return '<div class="histItem"><span>' + ds + '<br>要望の採用報酬</span><span class="win">+' + fmt(h.amount) + '</span></div>';
-    return '<div class="histItem"><span>' + ds + '<br>' + mpEsc(mpDispName(h.name)) + 'さんから</span><span class="win">+' + fmt(h.amount) + '</span></div>'; /* review215：相手名の変換 */
+    return '<div class="histItem"><span>' + ds + '<br>' + mpEsc(mpNickDisp(h.cid, h.name)) + 'さんから</span><span class="win">+' + fmt(h.amount) + '</span></div>'; /* review215：相手名の変換 */
   }).join('');
 }
 
@@ -5716,6 +5718,86 @@ function mpCidIsExcluded(cid){
 /* 記録表示用の名前変換：相手名が除外対象なら「プレイヤー」として出す。
    review227：非表示名（運営）も「プレイヤー」として出す */
 function mpDispName(name){ return (!name || mpNameIsExcluded(name) || mpNameIsHidden(name)) ? 'プレイヤー' : name; }
+/* ============ フレンドの備考名（review262 本人決定） ============
+   フレンドごとに、自分だけが見える備考名を付けられる。保存先は自分の
+   端末のセーブ（M.remarks = {cid: 備考名}）だけで、共有データ側の相手の
+   名前は書き換えない（相手や他の人の画面には一切出ない・伝わらない）。
+   表示は「名前が見える場所すべて」で備考名に置き換える。ただし
+   プロフィールだけは「備考名（元の名前）」の形で両方出す。
+   未設定のフレンド・フレンドでない人・自分は元の名前のまま */
+function mpRemarkOf(cid){
+  if(!cid || typeof M === 'undefined' || !M || !M.remarks) return '';
+  const r = M.remarks[cid];
+  return (typeof r === 'string') ? r : '';
+}
+function mpNickName(cid, raw){
+  if(!cid || cid === MP.clientId) return raw;
+  if(typeof mpIsFriend !== 'function' || !mpIsFriend(cid)) return raw;
+  return mpRemarkOf(cid) || raw;
+}
+/* 記録系の表示用：元の名前が除外・非表示対象なら従来どおり「プレイヤー」、
+   そうでなければ備考名（あれば）を出す */
+function mpNickDisp(cid, raw){
+  if(raw && mpNameIsMasked(raw)) return 'プレイヤー';
+  return mpNickName(cid, raw);
+}
+/* プロフィール専用：備考名のあるフレンドは「備考名（元の名前）」で両方出す */
+function mpProfileName(cid, raw){
+  const rk = (cid && cid !== MP.clientId && typeof mpIsFriend === 'function' && mpIsFriend(cid)) ? mpRemarkOf(cid) : '';
+  return rk ? rk + '（' + raw + '）' : raw;
+}
+/* 備考名を変えたら、開いている表示をその場で描き直す */
+function refreshRemarkDisplays(){
+  if(typeof renderFriendUI === 'function') renderFriendUI();
+  if(typeof renderPlayers === 'function') renderPlayers();
+  if(typeof renderGchatTicker === 'function'){ gchatTickerSig = ''; renderGchatTicker(); }
+  if(typeof gchatOpen !== 'undefined' && gchatOpen && typeof renderGchatMsgs === 'function') renderGchatMsgs(false);
+  if(typeof grpOpenGid !== 'undefined' && grpOpenGid && typeof renderGrpMsgs === 'function') renderGrpMsgs(false);
+  if(typeof chatOpenCid !== 'undefined' && chatOpenCid && typeof renderChatMsgs === 'function') renderChatMsgs(false);
+  if(typeof renderGiftHistory === 'function') renderGiftHistory();
+  if(typeof renderPresence === 'function' && $('presenceList')) renderPresence();
+}
+/* 備考名の設定・編集（プロフィールの右上のボタンから開く） */
+let remarkEditCid = null, remarkEditWho = null;
+function openRemarkEditor(cid){
+  if(!cid || !mpIsFriend(cid)) return;
+  remarkEditCid = cid; remarkEditWho = profileOpenWho;
+  const info = friendPlayerInfo(cid);
+  const cur = mpRemarkOf(cid);
+  openModal('<h2>備考名</h2>' +
+    '<p><span class="frNote">' + mpEsc(info.name) + ' さんの備考名です。備考名はあなただけに見える名前で、相手や他の人には伝わりません</span></p>' +
+    '<div class="frSearchRow"><input type="text" id="remarkInput" maxlength="20" placeholder="備考名を入力（空にすると解除）" value="' + mpEsc(cur) + '"></div>' +
+    '<p style="margin-top:12px"><button type="button" class="claimBtn" style="width:100%" onclick="saveRemark()">保存する</button></p>' +
+    (cur ? '<p><button type="button" class="claimBtn sub" style="width:100%" onclick="clearRemark()">備考名を消す</button></p>' : '') +
+    '<p><button type="button" class="claimBtn sub" style="width:100%" onclick="backFromRemarkEditor()">プロフィールに戻る</button></p>');
+  const inp = $('remarkInput');
+  if(inp){ try{ inp.focus(); }catch(e){} }
+}
+function saveRemark(){
+  if(!remarkEditCid) return;
+  const inp = $('remarkInput');
+  const v = inp ? mpNormalizeName(inp.value).slice(0, 20) : '';
+  if(!M.remarks || typeof M.remarks !== 'object') M.remarks = {};
+  if(v) M.remarks[remarkEditCid] = v; else delete M.remarks[remarkEditCid];
+  mpSaveState();
+  refreshRemarkDisplays();
+  backFromRemarkEditor();
+  toast(v ? '備考名を保存しました' : '備考名を解除しました');
+}
+function clearRemark(){
+  if(!remarkEditCid) return;
+  if(M.remarks) delete M.remarks[remarkEditCid];
+  mpSaveState();
+  refreshRemarkDisplays();
+  backFromRemarkEditor();
+  toast('備考名を消しました');
+}
+function backFromRemarkEditor(){
+  const who = remarkEditWho;
+  remarkEditCid = null; remarkEditWho = null;
+  if(who) showPlayerProfile(who); else closeModal();
+}
+
 /* 申請者の表示名（申請時に保存された名前を優先し、無ければ公開データから解決） */
 function mpFreqDispName(cid){
   const s = (MP._freqIn || {})[cid];
@@ -5787,8 +5869,9 @@ function openProfileByCid(cid){
   if(who) showPlayerProfile(who);
 }
 function friendRowHtml(info, btnsHtml, lastLine){
+  const dn = mpNickName(info.cid, info.name || 'プレイヤー'); /* review262：備考名があれば備考名で出す */
   const face = '<div class="face0" style="width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;color:#fff;flex:none;' +
-    (info.photo ? 'background-image:url(' + info.photo + ');background-size:cover;background-position:center' : 'background:' + info.color) + '">' + (info.photo ? '' : mpEsc((info.name || 'あ')[0])) + '</div>';
+    (info.photo ? 'background-image:url(' + info.photo + ');background-size:cover;background-position:center' : 'background:' + info.color) + '">' + (info.photo ? '' : mpEsc((dn || 'あ')[0])) + '</div>';
   const staleDays = (!info.online && info.lastActive) ? Math.floor((MP.serverNow() - info.lastActive) / 86400000) : 0;
   const sub = (info.online ? '<span class="frOn">オンライン</span>' : '<span class="frOff">オフライン</span>') +
     (info.total !== null ? '　累計純利益 ' + fmt(info.total) : '') +
@@ -5796,7 +5879,7 @@ function friendRowHtml(info, btnsHtml, lastLine){
     (staleDays >= 1 ? '　最終ログイン ' + staleDays + '日前' : '');
   const who = friendProfileWho(info);
   return '<div class="frRow"' + (who ? ' onclick="showPlayerProfile(\'' + who + '\')"' : '') + '>' + face +
-    '<div class="frMain"><div class="frName">' + ncSpan(info.ncolor, mpEsc(info.name)) + '</div>' +
+    '<div class="frMain"><div class="frName">' + ncSpan(info.ncolor, mpEsc(dn)) + '</div>' +
     '<div class="frSub">' + sub + '</div>' + (lastLine || '') + '</div>' +
     '<div class="frBtns">' + btnsHtml + '</div></div>';
 }
@@ -6111,12 +6194,13 @@ function openChatFromProfile(cid){
 function mpChatHeadRender(){
   if(!chatOpenCid) return;
   const info = friendPlayerInfo(chatOpenCid);
+  const dn = mpNickName(chatOpenCid, info.name || 'プレイヤー'); /* review262 */
   const ava = $('chatPeerAva');
   if(ava){
     ava.innerHTML = '<div class="face0" style="width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;color:#fff;flex:none;' +
-      (info.photo ? 'background-image:url(' + info.photo + ');background-size:cover;background-position:center' : 'background:' + info.color) + '">' + (info.photo ? '' : mpEsc((info.name || 'あ')[0])) + '</div>';
+      (info.photo ? 'background-image:url(' + info.photo + ');background-size:cover;background-position:center' : 'background:' + info.color) + '">' + (info.photo ? '' : mpEsc((dn || 'あ')[0])) + '</div>';
   }
-  const nm = $('chatPeerName'); if(nm) nm.innerHTML = ncSpan(info.ncolor, mpEsc(info.name));
+  const nm = $('chatPeerName'); if(nm) nm.innerHTML = ncSpan(info.ncolor, mpEsc(dn));
   const sub = $('chatPeerSub'); if(sub) sub.innerHTML = info.online ? '<span class="frOn">オンライン</span>' : '<span class="frOff">オフライン</span>';
 }
 function chatItemsFor(cid){
@@ -6159,7 +6243,7 @@ function renderChatMsgs(stick){
   /* 相手のアイコン（review186）：全チャットと同じ見た目で、タップでプロフィールが開く */
   const pInfo = friendPlayerInfo(chatOpenCid);
   const peerAva = '<div class="gAva tap" onclick="openProfileByCid(\'' + chatOpenCid + '\')" style="background:' + (pInfo.photo ? 'transparent' : pInfo.color) + '">' +
-    (pInfo.photo ? '<img src="' + pInfo.photo + '" alt="">' : mpEsc((pInfo.name || 'あ')[0])) + '</div>';
+    (pInfo.photo ? '<img src="' + pInfo.photo + '" alt="">' : mpEsc((mpNickName(chatOpenCid, pInfo.name) || 'あ')[0])) + '</div>';
   let h = '', lastDay = '';
   if(!items.length) h = '<div class="chatEmpty">まだメッセージがありません。<br>最初のメッセージを送ってみよう</div>';
   items.forEach(it => {
@@ -6167,9 +6251,9 @@ function renderChatMsgs(stick){
     if(dl !== lastDay){ lastDay = dl; h += '<div class="chatDate"><span>' + dl + '</span></div>'; }
     if(it.kind === 'sys'){
       if(it.dir === 'out')
-        h += '<div class="chatSys"><span>' + mpEsc(mpDispName(it.name)) + 'さんに ' + fmt(it.amount) + ' ゴールドを渡しました' + (it.claimed ? '（受取済み）' : '（受取待ち）') + '</span></div>';
+        h += '<div class="chatSys"><span>' + mpEsc(mpNickDisp(chatOpenCid, it.name)) + 'さんに ' + fmt(it.amount) + ' ゴールドを渡しました' + (it.claimed ? '（受取済み）' : '（受取待ち）') + '</span></div>';
       else
-        h += '<div class="chatSys"><span>' + mpEsc(mpDispName(it.name)) + 'さんから ' + fmt(it.amount) + ' ゴールドを受け取りました</span></div>';
+        h += '<div class="chatSys"><span>' + mpEsc(mpNickDisp(chatOpenCid, it.name)) + 'さんから ' + fmt(it.amount) + ' ゴールドを受け取りました</span></div>';
     } else if(it.del){
       h += '<div class="chatUnsend"><span>送信を取り消しました</span></div>';
     } else if(it.from === MP.clientId){
@@ -6738,7 +6822,7 @@ function gchatList(){
 }
 function gchatLineText(m){
   if(!m) return '全チャット：まだメッセージがありません';
-  const who = m.name || 'プレイヤー';
+  const who = mpNickName(m.from, m.name || 'プレイヤー'); /* review262 */
   if(m.del) return who + '：送信を取り消しました';
   if(m.img) return who + '：📷 写真';
   if(m.stamp) return who + '：スタンプ「' + stampPhrase(m.stamp) + '」';
@@ -6850,9 +6934,9 @@ function renderGchatMsgs(stick){
     } else {
       const info = friendPlayerInfo(m.from);
       const ava = '<div class="gAva tap" onclick="openProfileByCid(\'' + m.from + '\')" style="background:' + (info.photo ? 'transparent' : info.color) + '">' +
-        (info.photo ? '<img src="' + info.photo + '" alt="">' : mpEsc((m.name || info.name || 'あ')[0])) + '</div>';
+        (info.photo ? '<img src="' + info.photo + '" alt="">' : mpEsc((mpNickName(m.from, m.name || info.name) || 'あ')[0])) + '</div>';
       h += '<div class="chatRow them">' + ava + '<div class="gMain"><div class="gName">' +
-        ncSpan(m.ncolor || info.ncolor, mpEsc(m.name || info.name)) + '</div>' +
+        ncSpan(m.ncolor || info.ncolor, mpEsc(mpNickName(m.from, m.name || info.name))) + '</div>' +
         '<div class="chatBubble them' + media + '" data-mid="' + m.mid + '">' + body + '</div></div>' +
         '<div class="chatTime">' + chatTimeLabel(m.ts || 0) + '</div></div>';
     }
@@ -7731,7 +7815,7 @@ function renderGroupCreate(){
       const on = !!grpCreateSel[info.cid];
       h += '<div class="frRow" onclick="grpCreateToggle(\'' + info.cid + '\')">' +
         '<div class="grpPick' + (on ? ' on' : '') + '">' + (on ? '✓' : '') + '</div>' +
-        '<div class="frMain"><div class="frName">' + ncSpan(info.ncolor, mpEsc(info.name)) + '</div></div></div>';
+        '<div class="frMain"><div class="frName">' + ncSpan(info.ncolor, mpEsc(mpNickName(info.cid, info.name))) + '</div></div></div>';
     });
   const selN = Object.keys(grpCreateSel).length;
   h += '<p style="margin-top:12px"><button type="button" class="claimBtn" ' + (selN >= 2 ? '' : 'disabled style="opacity:.45"') +
@@ -7804,7 +7888,7 @@ function grpItems(){
   /* 譲渡のシステムメッセージ（このグループのメンバー宛てに自分が渡した分） */
   (M && Array.isArray(M.giftHistory) ? M.giftHistory : []).forEach(hst => {
     if(hst.dir === 'out' && hst.gid === grpOpenGid)
-      arr.push({kind: 'sys', text: mpDispName(hst.name) + 'さんに ' + fmt(hst.amount) + ' ゴールドを渡しました', ts: hst.ts || 0}); /* review215：相手名の変換 */
+      arr.push({kind: 'sys', text: mpNickDisp(hst.cid, hst.name) + 'さんに ' + fmt(hst.amount) + ' ゴールドを渡しました', ts: hst.ts || 0}); /* review215：相手名の変換。review262：備考名も反映 */
   });
   arr.sort((a, b) => (a.ts || 0) - (b.ts || 0));
   return arr.slice(-200);
@@ -7834,9 +7918,9 @@ function renderGrpMsgs(stick){
     } else {
       const info = friendPlayerInfo(m.from);
       const ava = '<div class="gAva" style="background:' + (info.photo ? 'transparent' : info.color) + '">' +
-        (info.photo ? '<img src="' + info.photo + '" alt="">' : mpEsc((m.name || info.name || 'あ')[0])) + '</div>';
+        (info.photo ? '<img src="' + info.photo + '" alt="">' : mpEsc((mpNickName(m.from, m.name || info.name) || 'あ')[0])) + '</div>';
       h += '<div class="chatRow them">' + ava + '<div class="gMain"><div class="gName">' +
-        ncSpan(m.ncolor || info.ncolor, mpEsc(m.name || info.name)) + '</div>' +
+        ncSpan(m.ncolor || info.ncolor, mpEsc(mpNickName(m.from, m.name || info.name))) + '</div>' +
         '<div class="chatBubble them' + media + '" data-mid="' + m.mid + '">' + body + '</div></div>' +
         '<div class="chatTime">' + chatTimeLabel(m.ts || 0) + '</div></div>';
     }
@@ -8067,7 +8151,7 @@ function renderGroupGift(){
   const nfDisp = nonFriends.filter(cid => !mpNameIsMasked((groupInfo(gid).members || {})[cid] || friendPlayerInfo(cid).name));
   const nfNote = nfDisp.length
     ? '<p><span class="frNote">フレンドでない ' + nfDisp.length + ' 人（' +
-      nfDisp.map(cid => mpEsc((groupInfo(gid).members || {})[cid] || friendPlayerInfo(cid).name)).join('、') +
+      nfDisp.map(cid => mpEsc(mpNickName(cid, (groupInfo(gid).members || {})[cid] || friendPlayerInfo(cid).name))).join('、') +
       '）には渡せません（譲渡はフレンドだけです）</span></p>' : '';
   const h = '<div id="grpGiftRoot"><h2>全員に譲渡</h2>' +
     '<p><span class="frNote">フレンドの ' + others.length + ' 人に、同じ額ずつ渡します</span></p>' + nfNote +
@@ -8234,7 +8318,7 @@ function checkNotify(){
     if(snap.dm[cid] > (prev.dm[cid] || 0)){
       const meta = (MP._chatMeta || {})[cid];
       const info = friendPlayerInfo(cid);
-      fire(info.name || 'フレンド', meta ? String(meta.text || '') : '新しいメッセージ');
+      fire(mpNickName(cid, info.name) || 'フレンド', meta ? String(meta.text || '') : '新しいメッセージ');
       return;
     }
   }
@@ -8242,13 +8326,13 @@ function checkNotify(){
     if(snap.grp[gid] > (prev.grp[gid] || 0)){
       const meta = (MP._gMeta || {})[gid];
       const g = groupInfo(gid);
-      fire(g.name || 'グループ', meta ? ((meta.fromName || '') + '：' + String(meta.text || '')) : '新しいメッセージ');
+      fire(g.name || 'グループ', meta ? ((meta.fromName ? mpNickName(meta.from, meta.fromName) : '') + '：' + String(meta.text || '')) : '新しいメッセージ');
       return;
     }
   }
   if(snap.ofc > prev.ofc){ fire('公式チャット', officialLatestText()); return; }
   if(gLast && snap.gchatTs > prev.gchatTs && gLast.from !== MP.clientId){
-    fire('全チャット', (gLast.name || 'プレイヤー') + '：' + (gLast.img ? '📷 写真' : (gLast.stamp ? 'スタンプ「' + stampPhrase(gLast.stamp) + '」' : String(gLast.text || ''))));
+    fire('全チャット', mpNickName(gLast.from, gLast.name || 'プレイヤー') + '：' + (gLast.img ? '📷 写真' : (gLast.stamp ? 'スタンプ「' + stampPhrase(gLast.stamp) + '」' : String(gLast.text || ''))));
   }
 }
 /* ホーム画面アイコンのバッジ（対応環境のみ。単一ファイル構成のため
@@ -8354,9 +8438,9 @@ function renderFriendView(force){
       const meta = (MP._chatMeta && MP._chatMeta[r.cid]) || null;
       const last = meta ? ((meta.from === MP.clientId ? 'あなた：' : '') + String(meta.text || '')) : 'まだメッセージがありません';
       const face = '<div class="talkAva" style="background:' + (info.photo ? 'transparent' : info.color) + '">' +
-        (info.photo ? '<img src="' + info.photo + '" alt="">' : mpEsc((info.name || 'あ')[0])) + '</div>';
+        (info.photo ? '<img src="' + info.photo + '" alt="">' : mpEsc((mpNickName(info.cid, info.name) || 'あ')[0])) + '</div>';
       h += '<div class="talkRow" onclick="openChat(\'' + r.cid + '\')">' + face +
-        '<div class="talkMain"><div class="talkTop"><span class="talkName">' + ncSpan(info.ncolor, mpEsc(info.name)) + '</span>' +
+        '<div class="talkMain"><div class="talkTop"><span class="talkName">' + ncSpan(info.ncolor, mpEsc(mpNickName(info.cid, info.name))) + '</span>' +
         (meta ? '<span class="talkTime">' + talkTimeLabel(meta.ts || 0) + '</span>' : '') + '</div>' +
         '<div class="talkLast">' + mpEsc(last) + '</div></div>' +
         (un ? '<span class="ofcUnread">' + un + '</span>' : '') + '</div>';
@@ -8365,7 +8449,7 @@ function renderFriendView(force){
       const un = mpGroupUnreadCount(r.gid);
       const meta = (MP._gMeta && MP._gMeta[r.gid]) || null;
       /* review215：発言者名が除外対象の場合は名前前置を出さない（自分を指す「あなた：」は従来どおり。review220で対象を3名に拡張） */
-      const last = meta ? ((meta.from === MP.clientId ? 'あなた：' : (meta.fromName && !mpNameIsMasked(meta.fromName) ? meta.fromName + '：' : '')) + String(meta.text || '')) : 'グループができました';
+      const last = meta ? ((meta.from === MP.clientId ? 'あなた：' : (meta.fromName && !mpNameIsMasked(meta.fromName) ? mpNickName(meta.from, meta.fromName) + '：' : '')) + String(meta.text || '')) : 'グループができました';
       h += '<div class="talkRow" onclick="openGroupChat(\'' + r.gid + '\')">' +
         '<div class="talkAva grpAva">👥</div>' +
         '<div class="talkMain"><div class="talkTop"><span class="talkName">' + mpEsc(g.name || 'グループ') + '</span>' +
@@ -10200,8 +10284,8 @@ function renderPlayers(){
       const o = p.o;
       const div = document.createElement('div'); div.className = 'pchip';
       div.innerHTML = '<div class="pava">' +
-        (o.frame ? frameStageHTML(o.frame, frameFaceHTML(o.photo || null, o.color || '#888', (o.name || 'あ')[0]))
-                 : '<div class="face0" style="' + (o.photo ? 'background-image:url(' + o.photo + ');background-size:cover;background-position:center' : 'background:' + (o.color || '#888')) + '">' + (o.photo ? '' : (o.name || 'あ')[0]) + '</div>') +
+        (o.frame ? frameStageHTML(o.frame, frameFaceHTML(o.photo || null, o.color || '#888', (mpNickName(o.cid, o.name) || 'あ')[0]))
+                 : '<div class="face0" style="' + (o.photo ? 'background-image:url(' + o.photo + ');background-size:cover;background-position:center' : 'background:' + (o.color || '#888')) + '">' + (o.photo ? '' : (mpNickName(o.cid, o.name) || 'あ')[0]) + '</div>') +
         '<div class="pgain">' + fmtAmt(p.day || 0) + '</div></div>';
       div.onclick = () => showPlayerProfile('net:' + o.cid);
       row.appendChild(div);
@@ -10250,11 +10334,12 @@ function showPlayerProfile(who){
       pstats = base129;
     }
     if(o.title) titleHtml = '<div class="profMTitle">「' + o.title + '」</div>';
+    const oNameDisp = mpProfileName(targetCid, o.name || 'あなた'); /* review262：プロフィールは備考名（元の名前）で両方出す */
     const oPlId = o.plate ? Object.keys(DECO).find(id => DECO[id].type === 'plate' && DECO[id].val === o.plate) : null;
     if(oPlId && DECO[oPlId].img && IMG[DECO[oPlId].img]){
-      nameHtml = '<div class="profMName"><span class="plateName' + (DECO[oPlId].pd ? ' plateDark' : '') + '" style="background-image:url(' + IMG[DECO[oPlId].img] + ');' + (ncValid(ncolor) ? ncStyleAttr(ncolor) : ('color:' + (DECO[oPlId].pc || '#E9CA91'))) + '">' + (o.name || 'あなた') + '</span></div>';
+      nameHtml = '<div class="profMName"><span class="plateName' + (DECO[oPlId].pd ? ' plateDark' : '') + '" style="background-image:url(' + IMG[DECO[oPlId].img] + ');' + (ncValid(ncolor) ? ncStyleAttr(ncolor) : ('color:' + (DECO[oPlId].pc || '#E9CA91'))) + '">' + oNameDisp + '</span></div>';
     } else {
-      nameHtml = '<div class="profMName">' + ncSpan(ncolor, (o.name || 'あなた')) + '</div>';
+      nameHtml = '<div class="profMName">' + ncSpan(ncolor, oNameDisp) + '</div>';
     }
   } else if(typeof who === 'string' && who.indexOf('rk:') === 0){
     /* オフラインの相手（フレンド一覧・検索から開く）：ランキング公開データで出せる範囲のプロフィール（review134） */
@@ -10288,11 +10373,12 @@ function showPlayerProfile(who){
     if(typeof rkPs.hitRounds !== 'number') rateUnknown = true; /* 的中数がどちらの記録にも無い相手は率は出さない（review242／243） */
     pstats = rkPs;
     if(e.title) titleHtml = '<div class="profMTitle">「' + e.title + '」</div>';
+    const eNameDisp = mpProfileName(targetCid, e.name || 'あなた'); /* review262 */
     const ePlId = e.plate ? Object.keys(DECO).find(id => DECO[id].type === 'plate' && DECO[id].val === e.plate) : null;
     if(ePlId && DECO[ePlId].img && IMG[DECO[ePlId].img]){
-      nameHtml = '<div class="profMName"><span class="plateName' + (DECO[ePlId].pd ? ' plateDark' : '') + '" style="background-image:url(' + IMG[DECO[ePlId].img] + ');' + (ncValid(ncolor) ? ncStyleAttr(ncolor) : ('color:' + (DECO[ePlId].pc || '#E9CA91'))) + '">' + (e.name || 'あなた') + '</span></div>';
+      nameHtml = '<div class="profMName"><span class="plateName' + (DECO[ePlId].pd ? ' plateDark' : '') + '" style="background-image:url(' + IMG[DECO[ePlId].img] + ');' + (ncValid(ncolor) ? ncStyleAttr(ncolor) : ('color:' + (DECO[ePlId].pc || '#E9CA91'))) + '">' + eNameDisp + '</span></div>';
     } else {
-      nameHtml = '<div class="profMName">' + ncSpan(ncolor, (e.name || 'あなた')) + '</div>';
+      nameHtml = '<div class="profMName">' + ncSpan(ncolor, eNameDisp) + '</div>';
     }
   } else {
     return; /* みんな版はボットなし（review111）：プロフィールは自分と実プレイヤーだけ */
@@ -10327,7 +10413,9 @@ function showPlayerProfile(who){
       ? '<div class="profStat"><span class="psLabel">プレイヤーID</span><span class="psVal">' + MP.others[who.slice(4)].pid + '</span></div>' : '');
   /* 譲渡・フレンド操作ボタンは統計より上（名前の直下）に出す（review143 追加指示）。
      譲渡ボタンはフレンドにだけ出す（review186 本人指示：譲渡はフレンドのみ） */
-  const html = '<h2>プロフィール</h2><div class="framePrev"><div class="fpAva">' + ava + '</div>' + titleHtml + nameHtml +
+  const remarkBtnHtml = (targetCid && mpIsFriend(targetCid))
+    ? '<div style="text-align:right;margin:0 0 6px"><button type="button" class="frMiniBtn" onclick="openRemarkEditor(\'' + targetCid + '\')">' + (mpRemarkOf(targetCid) ? '備考名を編集' : '備考名をつける') + '</button></div>' : ''; /* review262：プロフィール右上に備考名の設定場所 */
+  const html = '<h2>プロフィール</h2>' + remarkBtnHtml + '<div class="framePrev"><div class="fpAva">' + ava + '</div>' + titleHtml + nameHtml +
     (targetCid
       ? (mpIsFriend(targetCid) ? '<button class="claimBtn" style="width:100%;margin-top:12px" onclick="openGiftModal(\'' + targetCid + '\')">ゴールドを渡す</button>' : '') + friendButtonsHtml(targetCid, who) : '') +
     '<div class="profStats">' + statsRows + '</div>' +
@@ -13308,7 +13396,7 @@ function renderPresence(){
   const snow = MP.serverNow();
   MP.othersList().forEach(o => {
     if(MP.bettors[o.cid] && snow - MP.bettors[o.cid] < 5 * 60 * 1000)
-      items.push({name: o.name || 'プレイヤー', color: o.color || '#888888', ncolor: o.ncolor || null, photo: o.photo || null, me: false, cid: o.cid});
+      items.push({name: mpNickName(o.cid, o.name || 'プレイヤー'), color: o.color || '#888888', ncolor: o.ncolor || null, photo: o.photo || null, me: false, cid: o.cid}); /* review262 */
   });
   /* みんな版はボットなし（review111）：参加者表示は実プレイヤーだけ */
   if(!items.length) list.innerHTML = '<p>誰もいません</p>';
@@ -13534,7 +13622,7 @@ function normalizeProfilePhoto(){
 /* ランキング行のアイコン（review138）：プレイヤー行と同じ流儀で、フレーム装備中は
    フレーム付き、なければ写真（cover）か色＋頭文字の丸アイコン */
 function rankAvaHTML(r){
-  const letter = (r.name || 'あ')[0];
+  const letter = (mpNickName(r.cid, r.name) || 'あ')[0]; /* review262 */
   if(r.frame){
     const st = frameStageHTML(r.frame, frameFaceHTML(r.photo || null, r.color || '#888', letter));
     if(st) return '<span class="rkAva">' + st + '</span>';
@@ -13583,7 +13671,7 @@ function rankRows(rows, allRows, kind){
        review186 本人指示：譲渡はフレンドのみ。フレンドでない行にはボタンを出さない */
     const giftCell = (r.me || !mpIsFriend(r.cid)) ? '<td></td>' : '<td><button type="button" class="giftRowBtn" onclick="openGiftModal(\'' + r.cid + '\')">渡す</button></td>';
     if(r.outOfRange) html += '<tr class="rkSep"><td colspan="' + (showShare ? 5 : 4) + '">・・・</td></tr>';
-    html += '<tr' + (r.me ? ' style="color:#FFD968;font-weight:bold"' : '') + '><td>' + (r.rank || (i+1)) + '位</td><td><span class="rkNameCell rkTap" onclick="openRankProfile(\'' + r.cid + '\',' + (r.me ? 1 : 0) + ')">' + rankAvaHTML(r) + '<span>' + ncSpan(r.ncolor, mpEsc(r.name)) + '</span></span></td><td class="num">' + fmt(r.profit) + '</td>' + (showShare ? '<td class="num">' + share + '</td>' : '') + giftCell + '</tr>';
+    html += '<tr' + (r.me ? ' style="color:#FFD968;font-weight:bold"' : '') + '><td>' + (r.rank || (i+1)) + '位</td><td><span class="rkNameCell rkTap" onclick="openRankProfile(\'' + r.cid + '\',' + (r.me ? 1 : 0) + ')">' + rankAvaHTML(r) + '<span>' + ncSpan(r.ncolor, mpEsc(mpNickName(r.cid, r.name))) + '</span></span></td><td class="num">' + fmt(r.profit) + '</td>' + (showShare ? '<td class="num">' + share + '</td>' : '') + giftCell + '</tr>';
   });
   return html + '</table>';
 }
