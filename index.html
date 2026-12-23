@@ -6370,7 +6370,7 @@ function adminSha256Hex(str){
 function adminPassOk(v){ try{ return adminSha256Hex(String(v))===ADMIN_PASS_HASH; }catch(e){ return false; } }
 const ADOPT_REWARD = 30000;
 let gchatOpen = false, officialOpen = false, reqOpen = false, adminOpen = false, sysOpen = false;
-let editingReqId = null, reqPhotoData = null, adminPhotoData = null, photoPickTarget = null;
+let editingReqId = null, reqPhotos = [], adminPhotos = [], photoPickTarget = null;
 
 /* ---------- 写真：圧縮・ファイル選択・拡大表示 ---------- */
 function fitChatPhoto(img){
@@ -6395,29 +6395,61 @@ function encodeChatPhotoFile(file, cb){
   img.onerror = () => { URL.revokeObjectURL(url); cb(null); };
   img.src = url;
 }
+/* 写真の複数添付（review248）：要望・公式投稿の写真は imgs（配列）で持つ。
+   旧データ（img に1枚だけ）も読めるように photoListOf に集約し、
+   表示は photosHtml で全部の枚数を出す */
+function photoListOf(o){
+  if(!o) return [];
+  if(Array.isArray(o.imgs)){ const a = o.imgs.filter(u => typeof u === 'string' && u); if(a.length) return a; }
+  return o.img ? [o.img] : [];
+}
+function photosHtml(o, cls){
+  return photoListOf(o).map(u => '<img class="' + cls + '" src="' + u + '" alt="" onclick="openPhotoView(this.src)">').join('');
+}
 /* チャットへの写真送信中フラグ（review247）：複数枚を順番に送っている間は
    新しい写真選択を受け付けない（二重送信・連打で壊れないように） */
 let chatPhotoSending = false;
+/* 添付写真の処理中フラグ（review248）：要望・運営の添付を圧縮して追加している間は
+   新しい写真選択を受け付けない（chatPhotoSending と同じ考え方） */
+let attachPhotoBusy = false;
 function pickChatPhoto(target){
   const isChat = (target === 'friend' || target === 'global' || target === 'group');
   if(isChat && chatPhotoSending){ toast('写真を送信中です'); return; }
+  if(!isChat && attachPhotoBusy){ toast('写真を追加中です'); return; }
   photoPickTarget = target;
   const inp = $('chatPhotoFile'); if(!inp) return;
-  /* チャット宛てだけ複数選択可（review247）。要望・運営の添付は従来どおり1枚 */
-  inp.multiple = isChat;
+  /* 写真を送る・添付する場所はすべて複数選択可（review248） */
+  inp.multiple = true;
   inp.value = ''; inp.click();
 }
 function onChatPhotoPicked(input){
   const files = (input.files && input.files.length) ? Array.prototype.slice.call(input.files) : [];
   if(!files.length) return;
   const target = photoPickTarget;
-  /* 要望・運営の添付写真は従来どおり1枚だけ使う */
+  /* 要望・運営の添付（review248）：選んだ写真を全部、1枚ずつ圧縮して追加する。
+     1枚失敗しても残りは追加し、失敗した枚数だけ最後にまとめて知らせる */
   if(target !== 'friend' && target !== 'global' && target !== 'group'){
-    encodeChatPhotoFile(files[0], url => {
-      if(!url){ toast('写真を読み込めませんでした'); return; }
-      if(target === 'req'){ reqPhotoData = url; renderReqForm(); }
-      else if(target === 'admin'){ adminPhotoData = url; renderAdminForm(); }
-    });
+    if(attachPhotoBusy) return;
+    attachPhotoBusy = true;
+    let aidx = 0, afailed = 0;
+    const stepA = () => {
+      if(aidx >= files.length){
+        attachPhotoBusy = false;
+        if(target === 'req') renderReqForm();
+        else if(target === 'admin') renderAdminForm();
+        if(afailed > 0) toast(afailed + '枚の写真を読み込めませんでした');
+        return;
+      }
+      const f = files[aidx++];
+      encodeChatPhotoFile(f, url => {
+        if(url){
+          if(target === 'req'){ reqPhotos.push(url); renderReqForm(); }
+          else if(target === 'admin'){ adminPhotos.push(url); renderAdminForm(); }
+        } else afailed++;
+        stepA();
+      });
+    };
+    stepA();
     return;
   }
   if(chatPhotoSending) return;
@@ -6689,7 +6721,7 @@ function renderGchatMsgs(stick){
 /* ---------- 公式チャット ---------- */
 function officialList(){
   const o = MP._official || {}; const arr = [];
-  Object.keys(o).forEach(mid => { const m = o[mid]; if(m && (m.text != null || m.img)) arr.push(Object.assign({mid: mid}, m)); });
+  Object.keys(o).forEach(mid => { const m = o[mid]; if(m && (m.text != null || m.img || (Array.isArray(m.imgs) && m.imgs.length))) arr.push(Object.assign({mid: mid}, m)); });
   arr.sort((a, b) => (a.ts || 0) - (b.ts || 0));
   return arr;
 }
@@ -6751,7 +6783,7 @@ function renderOfficialMsgs(){
     if(dl !== lastDay){ lastDay = dl; h += '<div class="chatDate"><span>' + dl + '</span></div>'; }
     h += '<div class="ofcPost"><div class="ofcHead">📣 運営からのお知らせ</div>';
     if(m.text != null && String(m.text) !== '') h += '<div class="ofcText">' + mpEsc(String(m.text)) + '</div>';
-    if(m.img) h += '<img class="chatImg ofcImg" src="' + m.img + '" alt="お知らせの写真" onclick="openPhotoView(this.src)">';
+    h += photosHtml(m, 'chatImg ofcImg');
     h += '<div class="ofcTime">' + chatTimeLabel(m.ts || 0) + '</div></div>';
   });
   box.innerHTML = h;
@@ -7103,7 +7135,7 @@ function myReqList(){
   return arr;
 }
 function openRequests(){
-  reqOpen = true; editingReqId = null; reqPhotoData = null;
+  reqOpen = true; editingReqId = null; reqPhotos = [];
   const ta = $('reqText'); if(ta) ta.value = '';
   renderReqForm(); renderMyReqList();
   const o = $('reqOverlay'); if(o) o.classList.add('open');
@@ -7115,46 +7147,46 @@ function closeRequests(){
 function renderReqForm(){
   const pv = $('reqPhotoPrev');
   if(pv){
-    if(reqPhotoData){ pv.innerHTML = '<img src="' + reqPhotoData + '" alt=""><button type="button" class="miniDel" onclick="reqPhotoClear()">写真を消す</button>'; pv.style.display = ''; }
+    if(reqPhotos.length){ pv.innerHTML = reqPhotos.map((u, i) => '<span class="prevCell"><img src="' + u + '" alt=""><button type="button" class="miniDel" onclick="reqPhotoDel(' + i + ')">写真を消す</button></span>').join(''); pv.style.display = ''; }
     else { pv.innerHTML = ''; pv.style.display = 'none'; }
   }
   const sb = $('reqSendBtn'); if(sb) sb.textContent = editingReqId ? '編集を保存' : '送る';
   const cb = $('reqCancelEdit'); if(cb) cb.style.display = editingReqId ? '' : 'none';
   const hd = $('reqFormTitle'); if(hd) hd.textContent = editingReqId ? '要望を編集' : '要望を書く';
 }
-function reqPhotoClear(){ reqPhotoData = null; renderReqForm(); }
+function reqPhotoDel(i){ reqPhotos.splice(i, 1); renderReqForm(); }
 function reqStartEdit(rid){
   const r = (MP._myReqs || {})[rid]; if(!r) return;
-  editingReqId = rid; reqPhotoData = r.img || null;
+  editingReqId = rid; reqPhotos = photoListOf(r);
   const ta = $('reqText'); if(ta) ta.value = r.text || '';
   renderReqForm();
   const p = $('reqPanel'); if(p) p.scrollTop = 0;
 }
 function reqCancelEditFn(){
-  editingReqId = null; reqPhotoData = null;
+  editingReqId = null; reqPhotos = [];
   const ta = $('reqText'); if(ta) ta.value = '';
   renderReqForm();
 }
 function reqSubmit(){
   const ta = $('reqText');
   const text = ta ? (ta.value || '').trim() : '';
-  if(!text && !reqPhotoData){ toast('文章か写真を入れてください'); return; }
+  if(!text && !reqPhotos.length){ toast('文章か写真を入れてください'); return; }
   if(MP.mode === 'off'){ toast('接続できていないため送れません'); return; }
   const now = MP.serverNow();
   if(editingReqId){
     const old = (MP._myReqs || {})[editingReqId] || {};
-    const obj = Object.assign({}, old, {text: text, img: reqPhotoData || null, upd: now});
+    const obj = Object.assign({}, old, {text: text, img: reqPhotos[0] || null, imgs: reqPhotos.length ? reqPhotos.slice() : null, upd: now});
     mpChatWrite(MP_NS + '/requests/' + MP.clientId + '/' + editingReqId, obj);
     if(MP.mode === 'local'){ if(!MP._myReqs) MP._myReqs = {}; MP._myReqs[editingReqId] = obj; }
     toast('編集しました');
   } else {
     const rid = mpChatNewId();
-    const obj = {text: text, img: reqPhotoData || null, name: (S.profile && S.profile.name) || 'プレイヤー', ts: now, upd: now};
+    const obj = {text: text, img: reqPhotos[0] || null, imgs: reqPhotos.length ? reqPhotos.slice() : null, name: (S.profile && S.profile.name) || 'プレイヤー', ts: now, upd: now};
     mpChatWrite(MP_NS + '/requests/' + MP.clientId + '/' + rid, obj);
     if(MP.mode === 'local'){ if(!MP._myReqs) MP._myReqs = {}; MP._myReqs[rid] = obj; }
     toast('要望を送りました');
   }
-  editingReqId = null; reqPhotoData = null;
+  editingReqId = null; reqPhotos = [];
   if(ta) ta.value = '';
   renderReqForm(); renderMyReqList();
 }
@@ -7182,7 +7214,7 @@ function renderMyReqList(){
     '<div class="reqMeta">' + chatDateLabel(r.ts || 0) + ' ' + chatTimeLabel(r.ts || 0) + ((r.upd && r.upd !== r.ts) ? '（編集済み）' : '') + '</div>' +
     (r.adopted ? '<div style="margin-top:5px"><span class="adoptBadge">🎉 採用されました！報酬 ' + fmt(ADOPT_REWARD) + ' ゴールド</span></div>' : '') +
     (r.text ? '<div class="reqText">' + mpEsc(String(r.text)) + '</div>' : '') +
-    (r.img ? '<img class="chatImg reqImg" src="' + r.img + '" alt="" onclick="openPhotoView(this.src)">' : '') +
+    photosHtml(r, 'chatImg reqImg') +
     '<div class="reqBtns"><button type="button" class="frMiniBtn sub" onclick="reqStartEdit(\'' + r.rid + '\')">編集</button>' +
     '<button type="button" class="frMiniBtn sub" onclick="reqDelete(\'' + r.rid + '\')">削除</button>' +
     '<button type="button" class="frMiniBtn sub" onclick="reqThreadToggleMe(\'' + r.rid + '\')">💬 運営とのやり取り' + (unread > 0 ? '<span class="repNewDot"></span>' : '') + '</button></div>' +
@@ -7320,22 +7352,22 @@ function renderAdmin(){ renderAdminForm(); renderAdminPosts(); renderAdminReqs()
 function renderAdminForm(){
   const pv = $('adminPhotoPrev');
   if(!pv) return;
-  if(adminPhotoData){ pv.innerHTML = '<img src="' + adminPhotoData + '" alt=""><button type="button" class="miniDel" onclick="adminPhotoClear()">写真を消す</button>'; pv.style.display = ''; }
+  if(adminPhotos.length){ pv.innerHTML = adminPhotos.map((u, i) => '<span class="prevCell"><img src="' + u + '" alt=""><button type="button" class="miniDel" onclick="adminPhotoDel(' + i + ')">写真を消す</button></span>').join(''); pv.style.display = ''; }
   else { pv.innerHTML = ''; pv.style.display = 'none'; }
 }
-function adminPhotoClear(){ adminPhotoData = null; renderAdminForm(); }
+function adminPhotoDel(i){ adminPhotos.splice(i, 1); renderAdminForm(); }
 function adminPostSubmit(){
   const ta = $('adminPostText');
   const text = ta ? (ta.value || '').trim() : '';
-  if(!text && !adminPhotoData){ toast('文章か写真を入れてください'); return; }
+  if(!text && !adminPhotos.length){ toast('文章か写真を入れてください'); return; }
   if(MP.mode === 'off'){ toast('接続できていないため送れません'); return; }
   const ts = MP.serverNow();
   const mid = mpChatNewId();
-  const post = {text: text || null, img: adminPhotoData || null, ts: ts};
+  const post = {text: text || null, img: adminPhotos[0] || null, imgs: adminPhotos.length ? adminPhotos.slice() : null, ts: ts};
   mpChatWrite(MP_NS + '/official/' + mid, post);
   if(!MP._official) MP._official = {};
   MP._official[mid] = post;
-  adminPhotoData = null;
+  adminPhotos = [];
   if(ta) ta.value = '';
   renderAdminForm(); renderAdminPosts(); renderTabBadges();
   toast('お知らせを投稿しました');
@@ -7354,7 +7386,7 @@ function renderAdminPosts(){
   box.innerHTML = arr.map(m =>
     '<div class="reqItem"><div class="reqMeta">' + chatDateLabel(m.ts || 0) + ' ' + chatTimeLabel(m.ts || 0) + '</div>' +
     (m.text ? '<div class="reqText">' + mpEsc(String(m.text)) + '</div>' : '') +
-    (m.img ? '<img class="chatImg reqImg" src="' + m.img + '" alt="" onclick="openPhotoView(this.src)">' : '') +
+    photosHtml(m, 'chatImg reqImg') +
     '<div class="reqBtns"><button type="button" class="frMiniBtn sub" onclick="adminDeletePost(\'' + m.mid + '\')">削除</button></div></div>'
   ).join('');
 }
@@ -7385,7 +7417,7 @@ function renderAdminReqs(){
     return '<div class="reqItem' + (r.adopted ? ' adopted' : '') + '">' +
       '<div class="reqMeta">' + mpEsc(r.name || 'プレイヤー') + ' さん ・ ' + chatDateLabel(r.ts || 0) + ' ' + chatTimeLabel(r.ts || 0) + ((r.upd && r.upd !== r.ts) ? '（編集済み）' : '') + '</div>' +
       (r.text ? '<div class="reqText">' + mpEsc(String(r.text)) + '</div>' : '') +
-      (r.img ? '<img class="chatImg reqImg" src="' + r.img + '" alt="" onclick="openPhotoView(this.src)">' : '') +
+      photosHtml(r, 'chatImg reqImg') +
       '<div class="reqBtns">' + btns +
       '<button type="button" class="frMiniBtn sub" onclick="reqThreadToggleAdmin(\'' + r.cid + '\',\'' + r.rid + '\')">💬 やり取り' + (adminReplyUnread(r.cid, r.rid) > 0 ? '<span class="repNewDot"></span>' : '') + '</button></div>' +
       (reqThreadOpen['ad:' + r.cid + '/' + r.rid] ? reqThreadHtml('ad', r.cid, r.rid) : '') + '</div>';
@@ -13647,6 +13679,7 @@ window.__mpLoadFirebase();
   background:rgba(0,0,0,.3);color:#FFF0D2;resize:vertical;outline:none}
 .reqFormBtns{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 #reqPhotoPrev img,#adminPhotoPrev img{max-width:140px;max-height:140px;border-radius:10px;display:block;margin-top:8px}
+.prevCell{display:inline-block;vertical-align:top;margin-right:10px}
 .miniDel{font-family:inherit;font-size:13px;font-weight:bold;color:#ff9d9d;margin-top:6px;padding:6px 12px;
   border-radius:999px;border:1px solid rgba(255,120,120,.55);background:rgba(0,0,0,.35);cursor:pointer}
 .reqItem{padding:10px 2px;border-bottom:1px solid rgba(230,179,77,.35)}
