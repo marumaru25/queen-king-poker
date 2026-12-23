@@ -2920,37 +2920,52 @@ body.mpLive #mpClockVeil{display:none}
   <div id="adminOverlay">
     <div id="adminPanel">
       <div id="adminHead">
-        <button class="chatBackBtn" type="button" onclick="closeAdmin()">‹ 戻る</button>
+        <button class="chatBackBtn" type="button" onclick="adminHeadBack()">‹ 戻る</button>
         <div id="adminTitle">運営メニュー</div>
       </div>
-      <div id="adminBody">
-        <h3 class="frSec">公式お知らせを投稿</h3>
-        <textarea id="adminPostText" maxlength="1000" placeholder="全員へのお知らせを書いてください"></textarea>
-        <div id="adminPhotoPrev" style="display:none"></div>
-        <div class="reqFormBtns">
-          <button type="button" class="claimBtn sub" onclick="pickChatPhoto('admin')">📷 写真を付ける</button>
-          <button type="button" class="claimBtn" onclick="adminPostSubmit()">投稿する</button>
+      <div class="setMenu" id="adminMenu">
+        <div class="setMenuGroup">
+          <button type="button" class="setRow" onclick="adminPageOpen('official')"><span class="setRowIco">📣</span><span class="setRowName">公式お知らせ</span><span class="adminCnt" id="adminCntOfficial"></span><span class="setRowChev">›</span></button>
+          <button type="button" class="setRow" onclick="adminPageOpen('requests')"><span class="setRowIco">📮</span><span class="setRowName">届いた要望</span><span class="setRowDot" id="adminReqDot" style="display:none"></span><span class="adminCnt" id="adminCntReqs"></span><span class="setRowChev">›</span></button>
         </div>
-        <h3 class="frSec">投稿したお知らせ</h3>
-        <div id="adminPosts"></div>
-        <h3 class="frSec">届いた要望</h3>
-        <div id="adminReqs"></div>
-        <h3 class="frSec">禁止アカウント（BAN）</h3>
-        <p class="adminBanNote">clientIdを指定して禁止／解除できます。禁止された端末は次に読み込んだ時点で止まり、データは消去されます。名前が「あなた」「あ」「削除」「た」のアカウントは自動で禁止されます。</p>
-        <input type="text" id="adminBanInput" placeholder="clientId" autocomplete="off">
-        <div class="reqFormBtns">
-          <button type="button" class="claimBtn" onclick="adminBanAdd()">禁止に追加</button>
-          <button type="button" class="claimBtn sub" onclick="adminBanRemoveInput()">禁止を解除</button>
+        <div class="setMenuGroup">
+          <button type="button" class="setRow" onclick="adminPageOpen('ban')"><span class="setRowIco">🚫</span><span class="setRowName">禁止アカウント（BAN）</span><span class="adminCnt" id="adminCntBan"></span><span class="setRowChev">›</span></button>
+          <button type="button" class="setRow" onclick="adminPageOpen('warn')"><span class="setRowIco">⚠️</span><span class="setRowName">警告の管理</span><span class="adminCnt" id="adminCntWarn"></span><span class="setRowChev">›</span></button>
         </div>
-        <div id="adminBanList"></div>
-        <h3 class="frSec">警告の管理</h3>
-        <p class="adminBanNote">複数アカウントの使用が確認されたアカウントに警告を付けます。1回目で警告画面が表示され、2回目で自動的に禁止（BAN）にも追加されます。警告の取り消しをしても禁止は解除されません。</p>
-        <input type="text" id="adminWarnInput" placeholder="clientId" autocomplete="off">
-        <input type="text" id="adminWarnReason" placeholder="理由メモ（任意）" autocomplete="off">
-        <div class="reqFormBtns">
-          <button type="button" class="claimBtn" onclick="adminWarnAdd()">警告を付ける</button>
+      </div>
+      <div class="setPanes" id="adminPanes" style="display:none">
+        <div class="setPane" data-apane="official">
+          <h3 class="frSec">公式お知らせを投稿</h3>
+          <textarea id="adminPostText" maxlength="1000" placeholder="全員へのお知らせを書いてください"></textarea>
+          <div id="adminPhotoPrev" style="display:none"></div>
+          <div class="reqFormBtns">
+            <button type="button" class="claimBtn sub" onclick="pickChatPhoto('admin')">📷 写真を付ける</button>
+            <button type="button" class="claimBtn" onclick="adminPostSubmit()">投稿する</button>
+          </div>
+          <h3 class="frSec">投稿したお知らせ</h3>
+          <div id="adminPosts"></div>
         </div>
-        <div id="adminWarnList"></div>
+        <div class="setPane" data-apane="requests">
+          <div id="adminReqs"></div>
+        </div>
+        <div class="setPane" data-apane="ban">
+          <p class="adminBanNote">clientIdを指定して禁止／解除できます。禁止された端末は次に読み込んだ時点で止まり、データは消去されます。名前が「あなた」「あ」「削除」「た」のアカウントは自動で禁止されます。</p>
+          <input type="text" id="adminBanInput" placeholder="clientId" autocomplete="off">
+          <div class="reqFormBtns">
+            <button type="button" class="claimBtn" onclick="adminBanAdd()">禁止に追加</button>
+            <button type="button" class="claimBtn sub" onclick="adminBanRemoveInput()">禁止を解除</button>
+          </div>
+          <div id="adminBanList"></div>
+        </div>
+        <div class="setPane" data-apane="warn">
+          <p class="adminBanNote">複数アカウントの使用が確認されたアカウントに警告を付けます。1回目で警告画面が表示され、2回目で自動的に禁止（BAN）にも追加されます。警告の取り消しをしても禁止は解除されません。</p>
+          <input type="text" id="adminWarnInput" placeholder="clientId" autocomplete="off">
+          <input type="text" id="adminWarnReason" placeholder="理由メモ（任意）" autocomplete="off">
+          <div class="reqFormBtns">
+            <button type="button" class="claimBtn" onclick="adminWarnAdd()">警告を付ける</button>
+          </div>
+          <div id="adminWarnList"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -4122,6 +4137,8 @@ function mpLoadState(){
   if(typeof M.rankDay !== 'string') M.rankDay = null;
   if(typeof M.rankDayProfit !== 'number') M.rankDayProfit = 0;
   if(typeof M.rankDayRounds !== 'number') M.rankDayRounds = 0; // 今日ベットした局数（review218）
+  if(typeof M.rankWeek !== 'string') M.rankWeek = null; // 週間集計の週キー（review249）
+  if(typeof M.rankWeekProfit !== 'number') M.rankWeekProfit = 0; // その週の純利益（review249）
   if(!M.dailySettled || typeof M.dailySettled !== 'object') M.dailySettled = {};
   /* 受け取り待ち（review224）：日次決算の賞（pendingSettle）と強い役BONUS
      （pendingBonus[局番号]）の未受け取り分。途中で閉じても次回に受け取れる */
@@ -4750,6 +4767,7 @@ function mpBonusSweep(){
 /* ================= ランキングのオンライン化（review117） =================
    成績の公開先：MP_NS + '/ranking/{clientId}'（表示情報＋累計純利益＋当日純利益）
    日次スナップショット：MP_NS + '/rankdaily/{日付}/{clientId}'（24時決算の元データ）
+   週間スナップショット：MP_NS + '/rankweekly/{週キー}/{clientId}'（review249：累計ランキング週間リセットの元データ）
    日付の区切りは全員でそろうよう、サーバー時刻（MP.serverNow）から JST の日付で決める。
    ローカルの日付（S.daily）はミッション等の従来用途のままで、ランキングと日次賞は
    こちらのサーバー日ベースで数える */
@@ -4758,6 +4776,16 @@ function mpDayStr(ms){
   return t.getUTCFullYear() + '-' + String(t.getUTCMonth() + 1).padStart(2, '0') + '-' + String(t.getUTCDate()).padStart(2, '0');
 }
 function mpTodayStr(){ return mpDayStr(); }
+/* 週キー（review249 本人決定「1週間＝月曜0時〜日曜23:59までが1セット」）：
+   その日が属する週の月曜日（JST）の日付をキーにする。累計ランキングは
+   この週単位で集計し、週が変わると 0 から数え直す */
+function mpWeekStr(ms){
+  const t = new Date((ms == null ? MP.serverNow() : ms) + 9 * 3600 * 1000);
+  const back = (t.getUTCDay() + 6) % 7; /* 月曜=0 … 日曜=6 */
+  t.setUTCDate(t.getUTCDate() - back);
+  return t.getUTCFullYear() + '-' + String(t.getUTCMonth() + 1).padStart(2, '0') + '-' + String(t.getUTCDate()).padStart(2, '0');
+}
+function mpThisWeekStr(){ return mpWeekStr(); }
 function mpEsc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c])); }
 /* 名前の色（review143 本人指示）：自分の名前の色を自由に変えられる。
    S.profile.nameColor に #RRGGBB で保存し、公開データにも ncolor として載せる。
@@ -4790,10 +4818,15 @@ function mpRankAddNet(net, bet){
   }
   M.rankDayProfit = (M.rankDayProfit || 0) + net;
   if(bet > 0) M.rankDayRounds = (M.rankDayRounds || 0) + 1;
+  /* 週間集計（review249）：週キーが変わっていたら週間純利益を 0 に戻してから加算する */
+  const wk = mpThisWeekStr();
+  if(M.rankWeek !== wk){ M.rankWeek = wk; M.rankWeekProfit = 0; }
+  M.rankWeekProfit = (M.rankWeekProfit || 0) + net;
 }
 function mpRankPayload(){
   const p = MP.presencePayload();
   const today = mpTodayStr();
+  const wk = mpThisWeekStr();
   return { name: p.name, color: p.color, photo: p.photo, ncolor: p.ncolor || null, frame: p.frame, title: p.title, plate: p.plate,
     pid: (M && M.pid) || null, // フレンド検索用プレイヤーID（review134）
     giftOut: S.stats ? (S.stats.giftOut || 0) : 0,
@@ -4806,6 +4839,8 @@ function mpRankPayload(){
     day: (M && M.rankDay) ? M.rankDay : today,
     dayProfit: (M && M.rankDay === today) ? (M.rankDayProfit || 0) : 0,
     dayRounds: (M && M.rankDay === today) ? (M.rankDayRounds || 0) : 0, // 今日ベットした局数（review218）。本日ランキングの表示条件に使う
+    week: wk, // 週間集計の週キー（review249）
+    weekProfit: (M && M.rankWeek === wk) ? (M.rankWeekProfit || 0) : 0, // その週の純利益（review249）。週がずれていたら 0 として出す
     ts: MP.serverNow() };
 }
 /* review214（本人指示）：初回セットアップが完了していないアカウントは、
@@ -4834,9 +4869,11 @@ MP.publishRanking = function(){
     const F = MP._fb;
     try{ F.set(F.ref(F.db, MP_NS + '/ranking/' + MP.clientId), payload); }catch(e){}
     if(M.rankDay){ try{ F.set(F.ref(F.db, MP_NS + '/rankdaily/' + M.rankDay + '/' + MP.clientId), {p: M.rankDayProfit || 0, name: payload.name}); }catch(e){} }
+    try{ F.set(F.ref(F.db, MP_NS + '/rankweekly/' + payload.week + '/' + MP.clientId), {p: payload.weekProfit || 0, name: payload.name}); }catch(e){}
   } else if(MP.mode === 'local'){
     MP._localSend(MP_NS + '/ranking/' + MP.clientId, payload, false);
     if(M.rankDay) MP._localSend(MP_NS + '/rankdaily/' + M.rankDay + '/' + MP.clientId, {p: M.rankDayProfit || 0, name: payload.name}, false);
+    MP._localSend(MP_NS + '/rankweekly/' + payload.week + '/' + MP.clientId, {p: payload.weekProfit || 0, name: payload.name}, false);
   }
 };
 /* review198（本人決定）：review138/140 で入れていた「累計ベット5回未満の人は
@@ -4861,16 +4898,18 @@ function mpBetTodaySelf(today){
 }
 /* ランキングの行を作る：本日＝サーバー日が今日 かつ 今日ベットした人だけ
    （review218。本日ランキングの表示条件は下記参照。review219 で判定を
-   ハイブリッド化した）、累計＝全員。
+   ハイブリッド化した）、累計＝その週（週キーが今週）の人だけ（review249：週間リセット制）。
    累計の回数による除外はしない（review198 で条件削除）。
    自分の行は公開データが届いていなくても必ず含める（本日は今日ベット
    したときだけ）。
    同点は clientId 順で全端末一致。行には本当の順位（rank）とアイコン用情報を付ける */
 function mpRankRows(kind){
   const today = mpTodayStr();
+  const week = mpThisWeekStr();
   const src = MP.rankings || {};
   const rows = [];
   let seenMe = false;
+  let seenMeRow = false; /* 自分の行が実際に入ったか（review249：週間側の自分行フォールバック判定用） */
   Object.keys(src).forEach(cid => {
     const e = src[cid]; if(!e) return;
     const isMe = cid === MP.clientId;
@@ -4888,17 +4927,26 @@ function mpRankRows(kind){
          （mpBetTodaySelf：局数を優先し、まだ無い場合は純利益で判定） */
       const betToday = isMe ? mpBetTodaySelf(today) : mpBetTodayByData(e.dayRounds, e.dayProfit);
       if(!betToday) return;
+      if(isMe) seenMeRow = true;
       rows.push({cid: cid, name: e.name || 'プレイヤー', profit: e.dayProfit || 0, me: isMe, photo: e.photo || null, color: e.color || '#888', ncolor: e.ncolor || null, frame: e.frame || null});
     } else {
-      rows.push({cid: cid, name: e.name || 'プレイヤー', profit: e.total || 0, me: isMe, photo: e.photo || null, color: e.color || '#888', ncolor: e.ncolor || null, frame: e.frame || null});
+      /* review249（本人決定）：累計ランキングは週間リセット制。その週（月曜0時〜
+         日曜23:59）の純利益で順位を付ける。週キーが今週でない行（先週以前のまま
+         更新されていない行・week を持たない旧版の行）は今週分が無いので出さない */
+      if(e.week !== week) return;
+      if(isMe) seenMeRow = true;
+      rows.push({cid: cid, name: e.name || 'プレイヤー', profit: e.weekProfit || 0, me: isMe, photo: e.photo || null, color: e.color || '#888', ncolor: e.ncolor || null, frame: e.frame || null});
     }
   });
   /* review218/219：本日ランキングでは、公開データに自分の行がまだ無い
      場合の自分の行も、今日ベットしていないときは出さない
      （自分のセーブでハイブリッド判定する） */
   const myBetTodayFb = mpBetTodaySelf(today);
-  if(MP.clientId && !seenMe && (kind !== 'day' || myBetTodayFb)){
-    const mine = kind === 'day' ? ((M && M.rankDay === today) ? (M.rankDayProfit || 0) : 0) : (S.totalProfit || 0);
+  /* review249：累計（週間）では、自分の公開データが先週のまま（week 不一致で
+     行が落ちた）場合でも、自分の行は手元の週間純利益で必ず含める */
+  const needMine = (kind === 'day') ? (!seenMe && myBetTodayFb) : !seenMeRow;
+  if(MP.clientId && needMine){
+    const mine = kind === 'day' ? ((M && M.rankDay === today) ? (M.rankDayProfit || 0) : 0) : ((M && M.rankWeek === week) ? (M.rankWeekProfit || 0) : 0);
     const myFrame = (S.equip && S.equip.frame && DECO[S.equip.frame]) ? DECO[S.equip.frame].img : null;
     rows.push({cid: MP.clientId, name: (S.profile && S.profile.name) || 'あなた', profit: mine, me: true,
       photo: (S.profile && S.profile.photo) || null, color: (S.profile && S.profile.color) || '#888', ncolor: (S.profile && ncValid(S.profile.nameColor)) || null, frame: myFrame});
@@ -5075,6 +5123,13 @@ function mpDailySettleCheck(){
   }
   if(M.rankDay !== today){
     M.rankDay = today; M.rankDayProfit = 0; M.rankDayRounds = 0;
+    mpSaveState();
+    MP.publishRanking();
+  }
+  /* review249：週が変わっていたら週間集計も 0 に戻して公開し直す */
+  const wkNow = mpThisWeekStr();
+  if(M.rankWeek !== wkNow){
+    M.rankWeek = wkNow; M.rankWeekProfit = 0;
     mpSaveState();
     MP.publishRanking();
   }
@@ -6147,6 +6202,7 @@ let adminBanMap = {};
 function renderAdminBan(){
   const box = $('adminBanList'); if(!box) return;
   const done = () => {
+    renderAdminCounts();
     const cids = Object.keys(adminBanMap || {});
     if(!cids.length){ box.innerHTML = '<div class="chatEmpty">禁止中のアカウントはありません</div>'; return; }
     box.innerHTML = cids.map(cid => {
@@ -6233,6 +6289,7 @@ let adminWarnMap = {};
 function renderAdminWarn(){
   const box = $('adminWarnList'); if(!box) return;
   const done = () => {
+    renderAdminCounts();
     const cids = Object.keys(adminWarnMap || {});
     if(!cids.length){ box.innerHTML = '<div class="chatEmpty">警告中のアカウントはありません</div>'; return; }
     box.innerHTML = cids.map(cid => {
@@ -7338,17 +7395,50 @@ function mpAdminSubscribe(){
     try{ F2.onValue(F2.ref(F2.db, MP_NS + '/reqreplies'), s => { MP._allReqReplies = s.val() || {}; if(adminOpen) renderAdmin(); }); }catch(e){}
   }
 }
+/* 運営ビューの一覧→個別ページ方式（review250）：開いたときは項目の行一覧だけを見せ、
+   行タップでその項目専用のページを開く。adminPage が null のとき一覧、キーが入っているときは
+   そのページだけを表示する。設定画面（review168）と同じ作りで、再描画でも状態は保持される。
+   ヘッダーの「‹ 戻る」は一覧では運営ビューを閉じ、個別ページでは一覧へ戻る */
+let adminPage = null;
+const ADMIN_PAGE_TITLES = {official:'公式お知らせ', requests:'届いた要望', ban:'禁止アカウント（BAN）', warn:'警告の管理'};
+function adminPageOpen(key){ adminPage = key; applyAdminPage(); const p = $('adminPanes'); if(p) p.scrollTop = 0; }
+function adminPageBack(){ adminPage = null; applyAdminPage(); }
+function adminHeadBack(){ if(adminPage) adminPageBack(); else closeAdmin(); }
+function applyAdminPage(){
+  const open = !!adminPage;
+  const menu = $('adminMenu'); if(menu) menu.style.display = open ? 'none' : '';
+  const panes = $('adminPanes'); if(panes) panes.style.display = open ? '' : 'none';
+  const t = $('adminTitle'); if(t) t.textContent = open ? (ADMIN_PAGE_TITLES[adminPage] || '運営メニュー') : '運営メニュー';
+  document.querySelectorAll('#adminPanes .setPane').forEach(p => p.classList.toggle('on', p.dataset.apane === adminPage));
+}
 function openAdmin(){
   adminOpen = true;
+  adminPage = null;
   mpAdminSubscribe();
   const o = $('adminOverlay'); if(o) o.classList.add('open');
+  applyAdminPage();
   renderAdmin();
 }
 function closeAdmin(){
   adminOpen = false;
   const o = $('adminOverlay'); if(o) o.classList.remove('open');
 }
-function renderAdmin(){ renderAdminForm(); renderAdminPosts(); renderAdminReqs(); renderAdminBan(); renderAdminWarn(); }
+function renderAdmin(){ renderAdminForm(); renderAdminPosts(); renderAdminReqs(); renderAdminBan(); renderAdminWarn(); renderAdminCounts(); }
+/* 行一覧の件数と新着ドット（要望は未読返信があるときだけ赤い丸を出す）。
+   BAN／警告は非同期読み込みの完了時にも呼ばれる */
+function renderAdminCounts(){
+  const setCnt = (id, n) => { const e = $(id); if(e) e.textContent = n > 0 ? (n + '件') : ''; };
+  setCnt('adminCntOfficial', officialList().length);
+  const all = MP._allReqs || {}; let rc = 0, unread = false;
+  Object.keys(all).forEach(cid => {
+    const sub = all[cid] || {};
+    Object.keys(sub).forEach(rid => { const r = sub[rid]; if(r && !mpNameIsMasked(r.name)){ rc++; if(adminReplyUnread(cid, rid) > 0) unread = true; } });
+  });
+  setCnt('adminCntReqs', rc);
+  const dot = $('adminReqDot'); if(dot) dot.style.display = unread ? '' : 'none';
+  setCnt('adminCntBan', Object.keys(adminBanMap || {}).length);
+  setCnt('adminCntWarn', Object.keys(adminWarnMap || {}).length);
+}
 function renderAdminForm(){
   const pv = $('adminPhotoPrev');
   if(!pv) return;
@@ -12841,8 +12931,8 @@ function rulePanelsHtml(){
     '<h3>要望BOX</h3><p>設定の「要望BOX」から、運営への要望を送れます。写真もつけられます。送ったあとも、編集したり消したりできます。運営から返信が届くこともあり、返事を書いてやり取りできます。</p>' +
     '<h3>採用されると</h3><p>要望が採用されると印がついて、30,000ゴールドが届きます（オフラインのときは、次に開いたときに受け取れます）。</p></div>';
   h += '<div class="rulePanel" data-rpanel="rank">' +
-    '<h3>ランキング</h3><p>上の「本日」「累計」から見られます。その日の純利益（本日）と、今までの純利益（累計）の順位です。</p>' +
-    '<ul><li>本日は上位20人、累計は上位50人まで表示</li><li>自分の順位がその外のときは、一番下に自分の行が出ます</li></ul>' +
+    '<h3>ランキング</h3><p>上の「本日」「累計」から見られます。その日の純利益（本日）と、その週の純利益（累計）の順位です。</p>' +
+    '<ul><li>本日は上位20人、累計は上位50人まで表示</li><li>自分の順位がその外のときは、一番下に自分の行が出ます</li><li>累計は1週間（月曜0時〜日曜23:59）ごとにリセットされます</li></ul>' +
     '<p>名前をタップすると、その人のプロフィールが見られます。本日のTOP3は、毎日24時にBONUSの山分けと券がもらえます（くわしくはBONUSのタブへ）。</p></div>';
   h += '<div class="rulePanel" data-rpanel="code">' +
     '<h3>コード入力</h3><p>設定の「コード入力」からコードを入れると、ゴールドなどがもらえることがあります。</p>' +
@@ -13061,7 +13151,7 @@ function showModal(kind){
   } else if(kind === 'rankDay'){
     openModal('<h2>本日ランキング</h2><p>24時決算：TOP3でプール20%を山分け＋券</p>' + rankDispHtml('day', 20));
   } else if(kind === 'rankAll'){
-    openModal('<h2>累計ランキング</h2>' + rankDispHtml('all', 50));
+    openModal('<h2>累計ランキング</h2><p>その週（月曜〜日曜）の純利益です。毎週月曜0時にリセットされます</p>' + rankDispHtml('all', 50));
   } else if(kind === 'trend'){
     /* 原作レイアウト再現（2026-12-16 本人指示）：木の看板＋左右の矢印プレート＋
        時系列プレート（上が最新で NEW）。公開された役の履歴を勝者の色と同時に表示する */
@@ -13705,7 +13795,9 @@ window.__mpLoadFirebase();
 #adminOverlay.open{display:block}
 #adminPanel{display:flex;flex-direction:column;height:100%;box-sizing:border-box}
 #adminTitle{color:#FFF3C4;font-size:17px;font-weight:bold}
-#adminBody{flex:1;min-height:0;overflow-y:auto;padding:6px 14px 24px}
+#adminMenu{padding:0 14px 24px}
+#adminPanes{padding:6px 14px 24px}
+.adminCnt{flex:none;color:#c8ab72;font-size:14px;font-weight:bold}
 /* 合言葉 */
 #passOverlay{position:absolute;inset:0;background:rgba(0,0,0,.68);display:none;z-index:59;
   align-items:center;justify-content:center}
