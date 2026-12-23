@@ -3024,6 +3024,7 @@ body.mpLive #mpClockVeil{display:none}
   </div>
 
   <div id="setupOverlay">
+    <div id="setupBrowser">ブラウザで開くことを推奨しています</div>
     <div id="setupPanel">
       <h2 class="setupTitle">はじめまして！</h2>
       <p class="setupLead">みんなで遊ぶ前に、アイコンと名前を決めてね</p>
@@ -13849,8 +13850,9 @@ window.__mpLoadFirebase();
 <style>
 /* 初回セットアップ（review123）：カジノの世界観（濃茶＋金）に合わせ、grantCard と同じ様式。
    z-index は cropOverlay(56) より下・gResOverlay(52) より上にして、写真の切り取り編集を前面に出す */
-#setupOverlay{position:absolute;inset:0;background:rgba(20,10,4,.88);display:none;z-index:55;align-items:center;justify-content:center;padding:14px;box-sizing:border-box}
+#setupOverlay{position:absolute;inset:0;background:rgba(20,10,4,.88);display:none;z-index:55;flex-direction:column;gap:12px;align-items:center;justify-content:center;padding:14px;box-sizing:border-box}
 #setupOverlay.open{display:flex}
+#setupBrowser{display:inline-block;padding:8px 16px;border:1px solid rgba(232,205,138,.6);border-radius:999px;background:rgba(22,11,6,.55);font-size:16px;font-weight:700;letter-spacing:.03em;color:#f5e3b0;text-shadow:0 1px 4px rgba(0,0,0,.8);white-space:nowrap}
 #setupPanel{background:linear-gradient(170deg,#3a2413,#241407);border:2px solid #c9a227;border-radius:18px;padding:22px 20px;text-align:center;color:#f5e3b0;box-shadow:0 12px 40px rgba(0,0,0,.55);width:100%;max-width:330px;animation:grantIn .45s ease-out}
 .setupTitle{font-size:21px;font-weight:800;letter-spacing:.05em;color:#FFD968}
 .setupLead{font-size:14px;color:#d8bc7a;margin-top:6px;line-height:1.55}
