@@ -4155,6 +4155,8 @@ function mpLoadState(){
   if(typeof M.rankDayRounds !== 'number') M.rankDayRounds = 0; // 今日ベットした局数（review218）
   if(typeof M.rankWeek !== 'string') M.rankWeek = null; // 週間集計の週キー（review249）
   if(typeof M.rankWeekProfit !== 'number') M.rankWeekProfit = 0; // その週の純利益（review249）
+  if(typeof M.weekSeeded !== 'string') M.weekSeeded = null; // 週間移行済みの週キー（review255）
+  mpWeekSeedMigrate(); // 今週だけの移行措置（review255）：読込時点で未移行なら累計を種にする
   if(!M.dailySettled || typeof M.dailySettled !== 'object') M.dailySettled = {};
   /* 受け取り待ち（review224）：日次決算の賞（pendingSettle）と強い役BONUS
      （pendingBonus[局番号]）の未受け取り分。途中で閉じても次回に受け取れる */
@@ -4824,8 +4826,35 @@ function ncSpan(c, inner){ const st = ncStyleAttr(c); return st ? '<span style="
    あわせて「今日ベットした局数」（M.rankDayRounds）も数える（review218）：
    ベットした局の精算のときだけ bet（その局のベット合計）を受け取り、
    bet > 0 のときだけ +1 する。本日ランキングの表示条件に使う */
+/* 週間ランキングの今週だけの移行措置（review255・本人決定
+   「今週だけ今までの累計全部！」）：週キー 2026-12-21 の間だけ、
+   新版を初めて開いたプレイヤーは生涯の累計純利益（S.totalProfit＝
+   プロフィールの「累計純利益」と同じ値）を週間純利益の初期値として
+   引き継ぐ。移行は端末ごとに1回だけ（M.weekSeeded に週キーを記録）。
+   すでに今週分を積み始めている人も、移行がまだなら累計全部に
+   置き換える（累計には今週分も含まれるため二重計上にはならない）。
+   来週（週キー 2026-12-28〜）は週キーが一致しないため発動せず、
+   通常どおり 0 から数え直す。
+   adj は「S.totalProfit に加算済みの分」の調整用：精算経路では
+   S.totalProfit への加算が mpRankAddNet より先に終わっているため、
+   adj=その局の純利益で種を入れると、この後の加算でちょうど累計と
+   一致する（移行が二重に効くことはない） */
+const MP_WEEK_SEED_KEY = '2026-12-21';
+function mpWeekSeedMigrate(adj){
+  if(!M || typeof S === 'undefined' || !S) return;
+  if(mpThisWeekStr() !== MP_WEEK_SEED_KEY) return;
+  if(M.weekSeeded === MP_WEEK_SEED_KEY) return;
+  M.weekSeeded = MP_WEEK_SEED_KEY;
+  M.rankWeek = MP_WEEK_SEED_KEY;
+  M.rankWeekProfit = (S.totalProfit || 0) - (adj || 0);
+  mpSaveState();
+}
 function mpRankAddNet(net, bet){
   if(!M) return;
+  /* 移行措置（review255）：未移行なら累計で種を入れる（この局の分は
+     S.totalProfit に加算済みなので adj=net。種が入った後は週キーが
+     そろっているため、下の週切替リセットは発動しない） */
+  mpWeekSeedMigrate(net);
   const today = mpTodayStr();
   if(M.rankDay !== today){
     if(M.rankDay && !(M.dailySettled && M.dailySettled[M.rankDay]))
@@ -4840,6 +4869,8 @@ function mpRankAddNet(net, bet){
   M.rankWeekProfit = (M.rankWeekProfit || 0) + net;
 }
 function mpRankPayload(){
+  /* 移行措置（review255）：公開前に未移行なら累計で種を入れる */
+  mpWeekSeedMigrate();
   const p = MP.presencePayload();
   const today = mpTodayStr();
   const wk = mpThisWeekStr();
@@ -5149,6 +5180,9 @@ function mpDailySettleCheck(){
     mpSaveState();
     MP.publishRanking();
   }
+  /* 移行措置（review255）：種週の間は、週切替で 0 に戻された直後でも
+     未移行なら累計で種を入れ直す（来週は週キーが一致せず発動しない） */
+  mpWeekSeedMigrate();
   /* review224：受け取り待ち（日次決算・強い役BONUS）が残っていたら受け取り直す */
   if(M.pendingSettle && !(M.dailySettled && M.dailySettled[M.pendingSettle.date])) mpSettleDeliver();
   mpBonusSweep();
