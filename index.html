@@ -11758,6 +11758,7 @@ function updateGachaControls(){
   if(gachaAnim && gachaAnim.phase === 'idle')
     $('gMsg').textContent = soon ? 'トークガチャは coming soon（準備中）です' : (can1 ? 'ダイヤルを回すか、ボタンで引いてね' : (selGachaBox === 'deco' ? 'ゴールドも装飾券も足りません' : (selGachaBox === 'talk' ? 'ゴールドが足りません' : GACHA_BOX_SUB[selGachaBox].tname + 'がありません')));
   renderGachaPulls(busy);
+  gachaViewFit();
 }
 /* 「1回」「10連」ボタン（review97）。ボタンはグリッド固定幅で、数字が変わっても幅は動かない。
    装飾ガチャだけ支払いが2通り（ゴールド／装飾券）あり、混ぜずにボタンで明示する */
@@ -12006,6 +12007,7 @@ function gfxStage(){
   $('gResScroll').scrollTop = 0;
   ov.classList.remove('cutIn');
   ov.classList.add('staging'); ov.classList.toggle('ten', ten);
+  grFit();   /* 景品の位置を測る前に、大きさを決めておく */
   const src = gfxCenter($('gChute').firstChild), art = GACHA_BOX_INFO[an.box].caps;
   $('gChute').style.display = 'none';
   gfxPlay($('gFxBg'), [{opacity: 0}, {opacity: 1}], {duration: 380});
@@ -12310,12 +12312,12 @@ function openGRes(html){
   if(gResPrebuild) return;
   gfxClear();
   $('gResOverlay').classList.add('open');
-  $('gResScroll').scrollTop = 0;
+  grFit();
 }
 /* 先行構築した結果オーバーレイを表示へ切り替える */
 function gResShow(){
   $('gResOverlay').classList.add('open');
-  $('gResScroll').scrollTop = 0;
+  grFit();
 }
 function closeGRes(keepStage){ $('gResOverlay').classList.remove('open', 'cutIn'); gfxClear();
   /* 結果画面を閉じたらステージは通常の姿に戻す（review251・本人指示：
@@ -13041,6 +13043,28 @@ function chipArtWidth(val){
   const w = CHIP_ART_W[val] || 336, h = w === 336 ? 144 : 140;
   return Math.round(336 / w * Math.min(1, 33.6 / 70.8 * w / h) * 1000) / 10;
 }
+/* ガチャ画面と結果画面は、スクロールさせずに必ず1画面に収める（review291・本人指示）。
+   結果画面：長いときだけ段階的に詰める（fit1＝上の飾りを消す、fit2＝すき間と絵を小さく）。
+   それでも入らないとき（文字が大きめに出る端末など）は、全体を少しだけ縮める */
+function grFit(){
+  const sc = $('gResScroll'), b = $('gResBody'); if(!sc || !b) return;
+  b.classList.remove('fit1', 'fit2'); b.style.transform = '';
+  if(!sc.clientHeight) return;   /* まだ画面に出ていない */
+  const cs = getComputedStyle(sc), room = sc.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  const over = () => b.offsetHeight > room;
+  if(over()) b.classList.add('fit1');
+  if(over()) b.classList.add('fit2');
+  if(over()) b.style.transform = 'scale(' + Math.floor(room / b.offsetHeight * 1000) / 1000 + ')';
+  sc.scrollTop = 0;
+}
+function gachaViewFit(){
+  const v = $('view-gacha'), g = $('gStage1'); if(!v || !g || !v.clientHeight) return;
+  g.style.transform = '';
+  const cs = getComputedStyle(g), room = v.clientHeight - parseFloat(cs.marginTop);
+  g.style.transform = g.offsetHeight > room ? 'scale(' + Math.floor(room / g.offsetHeight * 1000) / 1000 + ')' : '';
+  v.scrollTop = 0;
+}
+if(document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { grFit(); gachaViewFit(); });
 /* 設定の所持装飾一覧の種類タブ（review136）：選択は保持され、再描画でも維持される */
 let setDecoKind = 'all';
 /* 設定の一覧→個別ページ方式（review168）：トップはメニュー一覧、行タップで個別ページ、戻るで一覧へ。
@@ -15482,6 +15506,22 @@ window.__mpLoadFirebase();
 .gTab.on{color:#241407;border-color:#fff3cf}
 .gTab.on.t-gold{background:#FFD968}.gTab.on.t-deco{background:#ffb7d5}.gTab.on.t-prem{background:#d3b8ff}.gTab.on.t-talk{background:#9fe3c4}
 .gTab:disabled{cursor:default}
+/* スクロールさせない（review291） */
+#view-gacha.active{overflow:hidden;touch-action:none;overscroll-behavior:none}
+#view-gacha .gStage1{transform-origin:50% 0}
+#gResScroll{overflow:hidden;touch-action:none;overscroll-behavior:none}
+#gResBody{transform-origin:50% 0}
+#gResBody.fit1{padding-top:16px;padding-bottom:16px}
+#gResBody.fit1>.grCrest,#gResBody.fit1>.grDiaRow{display:none}
+#gResBody.fit1>.grTitle{justify-content:center;margin:0;padding-top:6px}
+#gResBody.fit1>.grTitle .grLn{display:none}
+#gResBody.fit1 .grTitleTxt{font-size:16px;letter-spacing:.03em}
+#gResBody.fit2 .grSingleVis{min-height:200px;margin:10px 0 6px}
+#gResBody.fit2 .grSingleVis img{max-width:196px;max-height:196px}
+#gResBody.fit2 .gDetailStat{margin-top:6px}
+#gResBody.fit2 .gDetailInfo{margin-top:5px}
+#gResBody.fit2 .grEquipWrap{margin-top:8px}
+#gResBody.fit2 .grBtns{margin-top:12px}
 #view-gacha .gPulls{gap:10px 8px}
 #view-gacha .gPullBtn{position:relative;height:54px;padding:0 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2}
 #view-gacha .gPullBtn b{font-size:19px}
