@@ -4772,14 +4772,14 @@ function mpRankRows(kind){
 }
 /* ランキングモーダルを開いている間は、共有データの更新に合わせて表示も追いかける */
 let rankModalKind = null, rankModalRefreshAt = 0, rankModalTimer = null;
-/* now=true は自分の精算直後（すぐ反映）。それ以外は3秒に1回までにまとめるが、
-   間引いた分は捨てずに、3秒たったところで必ず反映する（review281。
+/* now=true は自分の精算直後（すぐ反映）。それ以外は0.5秒ごとにまとめて反映する（review283・本人指示
+   「リアルタイムで」。以前は3秒）。まとめた分は捨てずに必ず反映する（review281。
    以前は捨てていたため、開いたままの表が1局前の数字で止まることがあった） */
 function mpRankingsUpdated(now){
   if(!rankModalKind) return;
   const ov = $('modalOverlay');
   if(!ov || !ov.classList.contains('open')) return;
-  const wait = now === true ? 0 : 3000 - (Date.now() - rankModalRefreshAt);
+  const wait = now === true ? 0 : 500 - (Date.now() - rankModalRefreshAt);
   if(wait > 0){
     if(!rankModalTimer) rankModalTimer = setTimeout(() => { rankModalTimer = null; mpRankingsUpdated(); }, wait + 20);
     return;
