@@ -5053,7 +5053,8 @@ function mpGiftRefund(gid){
 }
 /* 譲渡できる額（review284・本人指示「すべての受け取り分のみ禁止」）：
    人からもらったゴールドだけ渡せない。それ以外（ベット・お給料・報酬・ガチャなど）は全部渡せる。
-   渡せる額 = 所持 − まだ手元に残っている「もらった分」（S.stats.giftLock）。
+   渡せる額 = 自分の分（所持＋ATM − まだ残っている「もらった分」S.stats.giftLock）。所持を上限にする。
+   もらった分がATMに入っていれば、手元で増やした分はそのまま渡せる（review286）。
    - もらうと giftLock が増える。使うときは自分の分から先に減る。
    - 財産（所持＋ATM＋結果待ちのベット）が giftLock より少なくなったら、そこまで下げる。
      昔もらって使い切った分が、いつまでも引かれ続けることはない
@@ -5066,6 +5067,7 @@ function giftWealth(){
   Object.keys(pend).forEach(n => { bet += betTotalOf(pend[n] || {}); });
   return S.gold + bankTotal() + bet;
 }
+function giftBetLive(){ return !!(typeof G !== 'undefined' && G && !G.settled && G.bets && G.bets.player && betTotalOf(G.bets.player) > 0); }
 function giftLockSync(){
   const st = S.stats; if(!st || !M) return 0;
   const w = giftWealth();
@@ -5076,12 +5078,24 @@ function giftLockSync(){
     st.giftLock = Math.max(0, (st.giftIn || 0) - adopt - lost);
   }
   if(st.giftLock > w) st.giftLock = Math.max(0, w);
-  /* 破産（財産が50以下）したら、もらった分の記録はリセット（review285・本人指示）。
-     そのあと増やしたゴールドは全部渡せる。ATMや結果待ちのベットに残っているうちは破産に数えない */
-  if(w <= 50) st.giftLock = 0;
+  /* 前の版の始め方では、更新より前の破産が数えられていなかった（review286）。1回だけ見直す：
+     復活ルーレットの記録（所持50以下のときにだけ残る）から最後の破産を探し、
+     そのあとに人からもらった合計まで下げる。増やすことはしない */
+  if(st.giftLockV !== 2){
+    st.giftLockV = 2;
+    const rl = M.roul || {};
+    const last = Math.max(rl.brokeAt || 0, rl.bigAt || 0, ...(M.sysMsgs || []).filter(m => m && m.kind === 'roulette').map(m => m.ts || 0));
+    if(last > 0){
+      const after = (M.giftHistory || []).reduce((a, h) => a + (h && h.dir === 'in' && h.kind !== 'adopt' && (h.ts || 0) > last ? h.amount : 0), 0);
+      if(after < st.giftLock) st.giftLock = after;
+    }
+  }
+  /* 破産したら、もらった分の記録はリセット（review285・本人指示）。そのあと増やしたゴールドは全部渡せる。
+     破産は復活ルーレットと同じ決め方（所持50以下・ATM10,000以下）。結果待ちのベットがあるうちは数えない */
+  if(S.gold <= ROULETTE_GOLD_LIMIT && bankTotal() <= ROULETTE_BANK_LIMIT && w === S.gold + bankTotal() && !giftBetLive()) st.giftLock = 0;
   return st.giftLock;
 }
-function mpGiftable(){ return Math.max(0, S.gold - giftLockSync()); }
+function mpGiftable(){ const lock = giftLockSync(); return Math.max(0, Math.min(S.gold, S.gold + bankTotal() - lock)); }
 function mpGiftCap(){ return Math.min(S.gold, mpGiftable()); }
 /* 送る（確認画面の「渡す」から呼ばれる）。残高はここでも再検証する */
 function mpGiftDoSend(){
@@ -13714,7 +13728,7 @@ function rulePanelsHtml(){
     '<h3>公式チャット</h3><p>運営からのお知らせ専用です。トーク一覧の一番上にあって、読むだけです（送れるのは運営だけ）。新しいお知らせがあると、バッジで分かります。</p></div>';
   h += '<div class="rulePanel" data-rpanel="gift">' +
     '<h3>ゴールドを渡す</h3><p>渡せるのはフレンドだけです。相手のプロフィール、ランキングの「渡す」、チャットの中から渡せます。相手がオフラインでも大丈夫で、次に開いたときに受け取れます。渡したあとの取り消しはできません。</p>' +
-    '<h3>人からもらった分は渡せません</h3><p>ベットで勝った分・お給料・報酬・ガチャなど、自分で手に入れたゴールドは渡せます。人からもらったゴールドだけは、ほかの人に渡せません（又渡しはできません）。ゴールドを使うと、自分の分から先に減ります。</p><p>破産すると、もらった分の記録はリセットされます。そのあと増やしたゴールドは渡せます（ATMにお金が残っているときは、リセットされません）。</p>' +
+    '<h3>人からもらった分は渡せません</h3><p>ベットで勝った分・お給料・報酬・ガチャなど、自分で手に入れたゴールドは渡せます。人からもらったゴールドだけは、ほかの人に渡せません（又渡しはできません）。ゴールドを使うと、自分の分から先に減ります。</p><p>破産すると、もらった分の記録はリセットされます。そのあと増やしたゴールドは渡せます（破産は、所持が50以下で、ATMが10,000以下のときです）。</p>' +
     '<h3>グループで渡す</h3><p>グループチャットでは、フレンドのメンバーに同じ額をまとめて渡せます（人数分のゴールドが必要です）。フレンドでないメンバーには渡せません。</p>' +
     '<p>渡した・もらった記録は、設定の「譲渡の履歴」と、その相手とのチャットに残ります。</p></div>';
   h += '<div class="rulePanel" data-rpanel="request">' +
