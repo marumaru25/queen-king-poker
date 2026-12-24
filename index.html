@@ -3410,7 +3410,6 @@ function tabStart(){
 function save(){
   if(!tabOwns()) return; // 別のタブで遊んでいる（review267）
   if(MP.banned) return; // 禁止（review210）：消去したセーブを書き戻さない
-  if(SOLO_ECO && M) giftLockSync(); /* もらった分の残り（review284） */
   /* 最高所持ゴールドの記録（review66）：ゴールドが増える経路（精算・給料・ガチャ・
      ログイン報酬・隠しコード・BONUS・日次賞）はすべて save() で終わるため、保存直前に
      現在値と比較する単一フックで取りこぼさない。減る方向では何もしない */
@@ -5051,51 +5050,10 @@ function mpGiftRefund(gid){
   save(); renderGold(); renderGiftHistory();
   toast('送れなかったので ' + fmt(o.payload.amount) + ' ゴールドを戻しました');
 }
-/* 譲渡できる額（review284・本人指示「すべての受け取り分のみ禁止」）：
-   人からもらったゴールドだけ渡せない。それ以外（ベット・お給料・報酬・ガチャなど）は全部渡せる。
-   渡せる額 = 自分の分（所持＋ATM − まだ残っている「もらった分」S.stats.giftLock）。所持を上限にする。
-   もらった分がATMに入っていれば、手元で増やした分はそのまま渡せる（review286）。
-   - もらうと giftLock が増える。使うときは自分の分から先に減る。
-   - 財産（所持＋ATM＋結果待ちのベット）が giftLock より少なくなったら、そこまで下げる。
-     昔もらって使い切った分が、いつまでも引かれ続けることはない
-   - 賭けている間やATMに入れている間も財産に数えるので、賭けて戻す・入れて出すだけでは
-     もらった分が渡せる分に変わらない
-   - 要望採用の報酬（kind='adopt'）は運営の報酬なので、もらった分に数えない */
-function giftWealth(){
-  let bet = 0;
-  const pend = (M && M.pendingBets) || {};
-  Object.keys(pend).forEach(n => { bet += betTotalOf(pend[n] || {}); });
-  return S.gold + bankTotal() + bet;
-}
-function giftBetLive(){ return !!(typeof G !== 'undefined' && G && !G.settled && G.bets && G.bets.player && betTotalOf(G.bets.player) > 0); }
-function giftLockSync(){
-  const st = S.stats; if(!st || !M) return 0;
-  const w = giftWealth();
-  if(typeof st.giftLock !== 'number'){
-    /* 初めてのとき：これまでもらった合計（採用報酬を除く）から、ベットの通算の負けを引いて始める */
-    const adopt = (M.giftHistory || []).reduce((a, h) => a + (h && h.dir === 'in' && h.kind === 'adopt' ? h.amount : 0), 0);
-    const lost = Math.max(0, (st.totalBet || 0) - (st.winGold || 0));
-    st.giftLock = Math.max(0, (st.giftIn || 0) - adopt - lost);
-  }
-  if(st.giftLock > w) st.giftLock = Math.max(0, w);
-  /* 前の版の始め方では、更新より前の破産が数えられていなかった（review286）。1回だけ見直す：
-     復活ルーレットの記録（所持50以下のときにだけ残る）から最後の破産を探し、
-     そのあとに人からもらった合計まで下げる。増やすことはしない */
-  if(st.giftLockV !== 2){
-    st.giftLockV = 2;
-    const rl = M.roul || {};
-    const last = Math.max(rl.brokeAt || 0, rl.bigAt || 0, ...(M.sysMsgs || []).filter(m => m && m.kind === 'roulette').map(m => m.ts || 0));
-    if(last > 0){
-      const after = (M.giftHistory || []).reduce((a, h) => a + (h && h.dir === 'in' && h.kind !== 'adopt' && (h.ts || 0) > last ? h.amount : 0), 0);
-      if(after < st.giftLock) st.giftLock = after;
-    }
-  }
-  /* 破産したら、もらった分の記録はリセット（review285・本人指示）。そのあと増やしたゴールドは全部渡せる。
-     破産は復活ルーレットと同じ決め方（所持50以下・ATM10,000以下）。結果待ちのベットがあるうちは数えない */
-  if(S.gold <= ROULETTE_GOLD_LIMIT && bankTotal() <= ROULETTE_BANK_LIMIT && w === S.gold + bankTotal() && !giftBetLive()) st.giftLock = 0;
-  return st.giftLock;
-}
-function mpGiftable(){ const lock = giftLockSync(); return Math.max(0, Math.min(S.gold, S.gold + bankTotal() - lock)); }
+/* 譲渡できる額（review287・本人指示「1番最初のやり方に戻す」）：持っているゴールドは全部渡せる。
+   「勝って増えた分だけ」（review150）と「もらった分は禁止」（review284〜286）はやめた。
+   渡せる相手がフレンドだけなのは、そのまま（review186） */
+function mpGiftable(){ return Math.max(0, S.gold); }
 function mpGiftCap(){ return Math.min(S.gold, mpGiftable()); }
 /* 送る（確認画面の「渡す」から呼ばれる）。残高はここでも再検証する */
 function mpGiftDoSend(){
@@ -5140,9 +5098,7 @@ function mpGiftProcess(){
     /* 先に受け取り済み印と加算をセーブしてから置き場所を消す。
        途中で落ちても、印があるので二重受け取りにはならない */
     M.giftClaimed[gid] = g.ts || MP.serverNow();
-    giftLockSync();
     S.gold += g.amount;
-    if(S.stats && g.kind !== 'adopt') S.stats.giftLock = (S.stats.giftLock || 0) + g.amount; /* もらった分は渡せない（review284） */
     if(S.stats) S.stats.giftIn = (S.stats.giftIn || 0) + g.amount; /* 総受取ゴールド（review129） */
     mpGiftHistoryPush({id: gid, dir: 'in', cid: g.from, name: g.fromName || 'プレイヤー', amount: g.amount, ts: g.ts || MP.serverNow(), claimed: true, kind: g.kind || null});
     save(); renderGold(); renderGiftHistory();
@@ -5215,7 +5171,6 @@ function giftShowStep(step){
     '<p>相手：<b>' + mpEsc(mpNickName(t.cid, t.name)) + '</b>さん</p>' +
     '<p>あなたの所持ゴールド：<b>' + fmtGold(S.gold) + '</b></p>' +
     '<p>渡せるのは <b>' + fmtGold(cap) + '</b> まで</p>' +
-    '<p class="giftNote">人からもらったゴールドは渡せません' + (giftLockSync() > 0 ? '（もらった分：' + fmtGold(giftLockSync()) + '）' : '') + '</p>' +
     (cap < 1 ? '<p class="giftZero">今は渡せるゴールドがありません</p>' : '') +
     '<div class="giftChips">' + [100, 500, 1000, 5000, 10000].map(v =>
       '<button type="button" class="giftChip" onclick="giftSetAmount(' + v + ')"' + (cap < 1 ? ' disabled' : '') + '>' + fmt(v) + '</button>').join('') + '</div>' +
@@ -8119,7 +8074,7 @@ function toggleChatMenu(kind, force){
   el.style.display = '';
 }
 /* ---------- グループ一括譲渡（review158） ----------
-   自分以外の全員に同じ額ずつ。合計が渡せる額（人からもらった分を除く）の範囲内。
+   自分以外の全員に同じ額ずつ。合計が所持ゴールドの範囲内。
    review186 本人指示：譲渡はフレンドのみ。宛先はフレンドのメンバーだけにし、
    フレンドでないメンバーには送らず、そのことが分かる表示を出す */
 let grpGiftAmount = 0;
@@ -8148,7 +8103,7 @@ function renderGroupGift(){
     '<div class="giftChips" id="grpChips">' + chips + '</div>' +
     '<div class="frSearchRow"><input type="text" id="grpGiftInput" inputmode="numeric" autocomplete="off" placeholder="金額を入力" value="' + amtComma(grpGiftAmount) + '" oninput="amtInput(this);grpGiftSet(this.value)"></div>' +
     '<p id="grpSum" style="margin-top:10px">1人あたり <b>' + fmtGold(grpGiftAmount) + '</b> × ' + others.length + '人 ＝ 合計 <b>' + fmtGold(total) + '</b> ゴールド<br>' +
-    '<span class="frNote">渡せるのは ' + fmtGold(cap) + ' まで（人からもらった分は渡せません）</span></p>' +
+    '<span class="frNote">渡せるのは ' + fmtGold(cap) + ' まで</span></p>' +
     '<p id="grpGo" style="margin-top:12px"><button type="button" class="claimBtn" ' + ((others.length > 0 && grpGiftAmount >= 1 && total <= cap && total <= S.gold) ? '' : 'disabled style="opacity:.45"') +
     ' onclick="groupGiftConfirm()">確認する</button></p></div>';
   /* 入力中は入力欄を作り直さず、金額の表示だけ更新する（作り直すとキーボードが閉じてしまう・review269） */
@@ -13728,7 +13683,7 @@ function rulePanelsHtml(){
     '<h3>公式チャット</h3><p>運営からのお知らせ専用です。トーク一覧の一番上にあって、読むだけです（送れるのは運営だけ）。新しいお知らせがあると、バッジで分かります。</p></div>';
   h += '<div class="rulePanel" data-rpanel="gift">' +
     '<h3>ゴールドを渡す</h3><p>渡せるのはフレンドだけです。相手のプロフィール、ランキングの「渡す」、チャットの中から渡せます。相手がオフラインでも大丈夫で、次に開いたときに受け取れます。渡したあとの取り消しはできません。</p>' +
-    '<h3>人からもらった分は渡せません</h3><p>ベットで勝った分・お給料・報酬・ガチャなど、自分で手に入れたゴールドは渡せます。人からもらったゴールドだけは、ほかの人に渡せません（又渡しはできません）。ゴールドを使うと、自分の分から先に減ります。</p><p>破産すると、もらった分の記録はリセットされます。そのあと増やしたゴールドは渡せます（破産は、所持が50以下で、ATMが10,000以下のときです）。</p>' +
+    '<h3>渡せる額</h3><p>持っているゴールドは、全部渡せます。ATMに入っている分は、おろしてから渡してください。</p>' +
     '<h3>グループで渡す</h3><p>グループチャットでは、フレンドのメンバーに同じ額をまとめて渡せます（人数分のゴールドが必要です）。フレンドでないメンバーには渡せません。</p>' +
     '<p>渡した・もらった記録は、設定の「譲渡の履歴」と、その相手とのチャットに残ります。</p></div>';
   h += '<div class="rulePanel" data-rpanel="request">' +
