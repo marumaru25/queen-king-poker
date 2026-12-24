@@ -47,7 +47,7 @@ body input,body textarea{-webkit-user-select:text;user-select:text;-webkit-touch
        Georgia系太字「HOLDEM CASINO」の実測em幅 約9.7＋安全率）。実際のサイズは
        min(--titleFs, --titleFsF) で決まり、広い画面ではステージ上限が効く */
   --titleSide:calc(25% - 24px + var(--holeW));
-  --titleFsF:calc((50vw + 42px - 2*var(--holeW))/10);
+  --titleFsF:calc((195px + 42px - 2*var(--holeW))/10);
   --dotS:12px; --dotGap:1.5px;    /* 結果履歴ドットの径と間隔 */
   --handNameH:18px;     /* 役名行の高さ */
   --winFont:22px;       /* 勝敗ゾーンの WIN の大きさ */
@@ -72,14 +72,14 @@ html,body,button{touch-action:manipulation}
 #goldDisp,#poolDisp,.zone .zamt,.pgain,table.rank,#timerText{
   font-variant-numeric:tabular-nums lining-nums;font-feature-settings:"tnum" 1}
 button{transition:transform var(--dur-micro) var(--ease-out),box-shadow var(--dur-fast) var(--ease-soft),background var(--dur-fast) var(--ease-soft)}
-#app{width:100%;max-width:430px;margin:0 auto;height:100dvh;height:100svh;display:flex;flex-direction:column;
+#app{width:390px;height:720px;position:absolute;left:0;top:0;transform-origin:0 0;display:flex;flex-direction:column;
   /* ステージ判定を #app のコンテンツ高さ（セーフエリアを引いた実予算）で行うための
      サイズコンテナ（2026-12-18）。高さステージの @container 複製ブロックが末尾にある */
   container-type:size;
   /* 下部切れ対策（2026-12-18 本人実機で発生）：svhでブラウザUI表示中でも収まる高さにし、
      セーフエリア分は内側に確保してタブバーがホームインジケータ等に隠れないようにする */
   padding-bottom:env(safe-area-inset-bottom,0px);
-  background:linear-gradient(180deg,#503323 0%,#3d2716 60%,#2e1c0e 100%);position:relative;overflow:hidden}
+  background:linear-gradient(180deg,#503323 0%,#3d2716 60%,#2e1c0e 100%);overflow:visible}
 body.theme-night #app{background:linear-gradient(180deg,#123527 0%,#0b2418 60%,#06170e 100%)}
 body.theme-royal #app{background:linear-gradient(180deg,#4d1520 0%,#330d16 60%,#20060c 100%)}
 /* テーブルテーマ追加10種（2026-12-17）。プレビュー見本（.themeSw.tv-*）と盤面で同じ背景を使う */
@@ -818,7 +818,7 @@ body.chip-img .chip.sel{filter:drop-shadow(0 3px 5px rgba(0,0,0,.55))}
 .decoPanelNote{font-size:12px;color:#FFD968;font-weight:bold;margin-top:2px}
 .atmPrevNote{font-size:14px;color:#FFD968;margin:8px 0 2px;line-height:1.55}
 .atmPrevStage{text-align:center;margin:10px auto 4px}
-.atmPrevImg{width:170px;max-width:56vw;height:auto;filter:drop-shadow(0 8px 12px rgba(0,0,0,.45))}
+.atmPrevImg{width:170px;max-width:218.4px;height:auto;filter:drop-shadow(0 8px 12px rgba(0,0,0,.45))}
 /* 貯金箱の分かりやすさ改善（review197）：状態の内訳ボックス・セクション見出し・1件ごとの明細カード */
 .bankLead{font-size:16px;line-height:1.55;margin-top:2px}
 /* 貯金箱の変動レート表示（review201：今日のレートを大きく見せる） */
@@ -863,7 +863,7 @@ select{font-size:var(--fs-base);font-family:inherit;padding:9px;border-radius:8p
 .decoItem{background:rgba(255,240,210,.1);border:2px solid #a97e3f;border-radius:10px;padding:8px;text-align:center;font-size:var(--fs-base)}
 .decoItem img{width:64px;height:64px;object-fit:contain}
 .decoItem img.cbThumb{width:52px;height:auto;aspect-ratio:23/27;object-fit:contain;border-radius:5px}
-.cbPrev img{width:150px;max-width:60vw;border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+.cbPrev img{width:150px;max-width:234px;border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.45)}
 /* チッププレビュー（セット5枚を横並びで見せる） */
 .chipPrev{display:flex;gap:var(--sp-xs);justify-content:center;align-items:center;margin:12px auto 6px;width:100%;max-width:346px;box-sizing:border-box}
 .chipPrev img{flex:1 1 0;min-width:0;height:auto;aspect-ratio:7/3;object-fit:contain;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
@@ -975,7 +975,7 @@ select{font-size:var(--fs-base);font-family:inherit;padding:9px;border-radius:8p
   background:linear-gradient(180deg,#5a3d22,#3d2716);border-top:2px solid var(--gold);border-radius:var(--r-l) var(--r-l) 0 0;padding:var(--sp-lg) 14px 22px;
   box-shadow:0 -8px 30px rgba(0,0,0,.45)}
 #cropPanel h2{font-size:19px;color:#FFD968;margin-bottom:8px}
-#cropStage{position:relative;width:min(78vw,300px);aspect-ratio:1/1;margin:8px auto 0;background:#111;
+#cropStage{position:relative;width:min(304.2px,300px);aspect-ratio:1/1;margin:8px auto 0;background:#111;
   border-radius:12px;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #cropImg{position:absolute;left:0;top:0;z-index:1;max-width:none;-webkit-user-drag:none;user-select:none;pointer-events:none}
 #cropGuide{position:absolute;inset:0;z-index:3;border-radius:50%;border:2px solid rgba(255,217,104,.95);
@@ -1519,7 +1519,6 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
 /* --- ステージ1: 〜880px --- */
 /* ノーショー表示は全サイズで行間を詰め、ドット表示との高さ差（状態による予算の揺れ）を小さくする */
 .zone .noshow{line-height:calc(var(--dotS) + 1px)}
-@media (max-height:880px){
   #fxDemo{--charImgHQ:min(100px,max(0px,(50cqw - 142px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 142px) * 1.045))}
   :root{--charH:100px;--charImgH:100px;--charImgHQ:min(100px,max(0px,(50cqw - 129px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 129px) * 1.045));--charImgDY:0px;--boardTop:41px;--boardW:48px;--boardH:57px;--holeW:44px;--holeH:52px;--titleFs:17px}
   #bonusBar{margin-top:0;padding:0 10px}
@@ -1529,9 +1528,7 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
   #playersRow{margin-top:9px}
   #winZones{padding:1px}
   #winZones .zone{padding:1px 3px 2px}
-}
 /* --- ステージ2: 〜820px --- */
-@media (max-height:820px){
   #fxDemo{--charImgHQ:min(100px,max(0px,(50cqw - 137px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 137px) * 1.045))}
   :root{--charH:84px;--charImgH:100px;--charImgHQ:min(100px,max(0px,(50cqw - 124px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 124px) * 1.045));--charImgDY:-7px;--boardTop:34px;--boardW:46px;--boardH:50px;--holeW:42px;--holeH:49px;--dotS:10px;--handNameH:16px;--titleFs:17px;--titleBtm:19px;--zlLH:.92}
   #tabbar button{padding:9px 0 8px}
@@ -1539,11 +1536,9 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
   #goldPay{font-size:var(--fs-md)}
   #timerText{font-size:var(--fs-base)}
   .zcol.hand .hgrid{gap:1px}
-}
 /* --- ステージ2b: 〜785px（2026-12-18 追加：ステージ2下端（761級）は
    実ベット＋結果表示の重い状態で手役パネルの min-content が入り切らず
    最下段が切れるため、対戦エリア等を少し詰める中間段階） --- */
-@media (max-height:785px){
   #fxDemo{--charImgHQ:min(100px,max(0px,(50cqw - 137px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 137px) * 1.045))}
   :root{--charH:76px;--charImgH:100px;--charImgHQ:min(100px,max(0px,(50cqw - 124px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 124px) * 1.045));--charImgDY:-11px;--boardTop:30px;--boardH:47px;--holeH:47px;--winFont:21px}
   #tabbar button{padding:8px 0 7px}
@@ -1562,13 +1557,11 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
   #salaryBtn{padding:6px 11px;line-height:1.1}
   #winZones .zone{padding:0 3px 1px}
   #winZones .zone .zmult{line-height:.9}
-}
 /* --- review180（2026-12-21）: 全チャット1行帯（review158）追加で増えた分の
    縦予算を、ステージ3以下の余白・ゾーン名行間・対戦エリア（ステージ管理分のみ）で
    取り戻し、手役パネル最下段（フォーカード等）の見切れを解消。review126の幅比
    レイアウトとキャラ配置・ゾーン内レイアウトは変更していない --- */
 /* --- ステージ3: 〜760px（ブラウザUI表示時の標準iPhone相当） --- */
-@media (max-height:760px){
   #fxDemo{--charImgHQ:min(100px,max(0px,(50cqw - 132px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 132px) * 1.045))}
   :root{--charH:74px;--charImgH:100px;--charImgHQ:min(100px,max(0px,(50cqw - 119px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 119px) * 1.045));--charImgDY:-15px;--boardTop:26px;--boardW:44px;--boardH:48px;--holeW:40px;--holeH:47px;--winFont:20px;--dotS:10px;--handNameH:16px;--titleFs:18px;--titleBtm:20px}
   /* 共通カードの数字・スートがカード内に収まるよう、この段階から表面の文字を少しだけ小さくする */
@@ -1603,11 +1596,9 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
   #gchatTicker{margin-top:2px;padding:2px 10px}
   #histBar{margin-top:1px;padding-top:1px;padding-bottom:1px}
   #winZones .zone .zmult{line-height:.9}
-}
 /* --- ステージ3a: 〜745px（2026-12-18 追加：ステージ3下端は結果表示時の伸び
    （ノーショー切替・役名表示）まで含めると予算が不足し、手役パネルの最下段が
    切れるため、対戦エリアとステータスバーを少しだけ詰める中間段階） --- */
-@media (max-height:745px){
   #fxDemo{--charImgHQ:min(100px,max(0px,(50cqw - 132px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 132px) * 1.045))}
   :root{--charH:70px;--charImgH:100px;--charImgHQ:min(100px,max(0px,(50cqw - 119px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 119px) * 1.045));--charImgDY:-17px;--boardTop:24px;--boardH:46px;--holeH:45px}
   #salaryBtn{padding:6px 11px;line-height:1.1}
@@ -1616,9 +1607,7 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
   #chipBar{margin-top:2px}
   .pava{width:42px;height:42px}
   .pava .face0{width:42px;height:42px}
-}
 /* --- ステージ3b: 〜730px（ステージ3下端の予算不足を補う中間段階） --- */
-@media (max-height:730px){
   #fxDemo{--charImgHQ:min(100px,max(0px,(50cqw - 132px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 132px) * 1.045))}
   :root{--charH:64px;--charImgH:100px;--charImgHQ:min(100px,max(0px,(50cqw - 119px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 119px) * 1.045));--charImgDY:-21px;--boardTop:20px;--boardH:44px;--zlLH:.84;--titleFs:18px;--titleBtm:18px}
   #vsText{font-size:16px}
@@ -1631,239 +1620,38 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
   #chipBar{margin-top:2px}
   .pava{width:44px;height:44px}
   .pava .face0{width:44px;height:44px}
-}
 /* --- ステージ3c: 〜715px（2026-12-18 追加：ステージ3b下端（701級）は
    結果表示時の伸び（ノーショー切替・結果行）まで含めると予算が不足し
    手役パネルの最下段が切れるため、対戦エリア等を少し詰める中間段階） --- */
-@media (max-height:715px){
-  #fxDemo{--charImgHQ:min(96px,max(0px,(50cqw - 132px) * 1.145));--charImgHK:min(96px,max(0px,(50cqw - 132px) * 1.045))}
-  :root{--charH:57px;--charImgH:100px;--charImgHQ:min(96px,max(0px,(50cqw - 119px) * 1.145));--charImgHK:min(96px,max(0px,(50cqw - 119px) * 1.045));--charImgDY:-24px;--boardTop:17px;--boardH:42px;--holeH:43px;--winFont:19px}
-  #playersRow{padding-bottom:5px}
-  .pava{width:42px;height:42px}
-  .pava .face0{width:42px;height:42px}
 
-  :root{--zlLH:.79}
-  .chip{padding:4px 0}
-  #tabbar button{padding:6px 0 5px}
-  #histBar .hbDot{width:10px;height:10px}
-  #winZones .zone .zmult{line-height:.85}
-
-  #winZones .zone{padding:0 3px}
-}
 /* --- ステージ4: 〜700px（375×667級） --- */
-@media (max-height:700px){
-  :root{--charH:46px;--charImgHQ:var(--charH);--charImgHK:var(--charH);--charImgDY:0px;--boardTop:12px;--boardW:39px;--boardH:34px;--holeW:34px;--holeH:38px;--dotS:8px;--dotGap:1px;--handNameH:16px;--winFont:19px;--zlLH:.86;--titleFs:21px;--titleBtm:6px;
-    /* この段階からホールカードは外寄せ（女王=左端／王=右端、2026-12-18に余白0まで寄せた）
-       になるため、タイトルの空き幅は「内側カード端＝2*holeW+4」が基準になる
-       （--titleSide 自体は従来どおりで、カードとの間隔が 3px→5px に広がる） */
-    --titleSide:calc(2*var(--holeW) + 9px);--titleFsF:calc((100vw - 30px - 4*var(--holeW))/10)}
-  /* 低い画面ではゾーン内の王冠マークを少し小さくする */
-  .zone .zoneCrown{width:23px}
-  /* VSは消さず、盤面上部中央にピル型バッジとしてカードより上のレイヤーで常時表示する
-     （2026-12-18 本人指示：VSが完全に表示されること。この段階以下は盤面が詰まっており
-     通常配置では共通カード列と重なるため、絶対配置＋濃い背景で必ず読める形にする） */
-  #vsText{font-size:16px;position:absolute;top:1px;left:50%;transform:translateX(-50%);z-index:8;
-    background:rgba(26,15,5,.85);border:1px solid rgba(230,179,77,.55);border-radius:999px;
-    padding:0 12px;line-height:1.3;white-space:nowrap}
-  #vsBox{width:104px}
-  #phaseMsg{letter-spacing:-.06em;padding:0 2px;min-height:18px}
-  #resultLine{padding:0 2px;min-height:0;margin-top:2px}
-  #resultLine:empty{display:none}
-  .side .holes .face.front{font-size:15px}
-  .side .holes .face.front .suit{font-size:var(--fs-base);line-height:1}
-  #boardRow{gap:2px}
-  #boardRow .face.front{font-size:var(--fs-base)}
-  #boardRow .face.front .suit{font-size:17px;line-height:1}
-  #timerBarOuter{height:2px}
-  .zone{line-height:1.08}
-  .zone .mine,.zone .tot{line-height:1.0}
-  .hgrid .zone .zmult{line-height:.9}
-  /* プレイヤー行はアバター+金額を横組みグリッドにして縦を圧縮 */
-  #playersRow{margin-top:6px;padding-bottom:5px}
-  .pava{width:42px;height:42px}
-  .pava .face0{width:42px;height:42px;font-size:var(--fs-md)}
-  #bonusBar{margin-top:0;padding:0 8px}
-  #statusbar .row1{line-height:1.05}
-  /* ホールカードはキャラ枠の下部に重ねて対戦エリアの縦を圧縮（顔には被らない高さ）。
-     左右の外側へ寄せ、中央のボードカード列とは横位置が重ならないようにする */
-  .side .holes{position:absolute;left:0;right:0;top:calc(var(--charH) - var(--holeH));margin-top:0;z-index:3}
-  /* transform の解除は通常ステージの .side.queen/.king .holes（特異度 0-3-0）より
-     強い指定で書くこと（.side .holes だけでは負けてカードが画面端からはみ出す） */
-  .side.queen .holes{justify-content:flex-start;padding-left:0;transform:none}
-  .side.king .holes{justify-content:flex-end;padding-right:0;transform:none}
-  .pchip{min-width:0}
-  .zone .dots{padding-top:1px}
-  #tabbar button{padding:7px 0 6px}
-  .noshow{line-height:calc(var(--dotS) + 1px)}
-  #winZones{padding:1px}
-  .zcol h3{line-height:1.0}
-  .hgrid .zone .zmult{line-height:.9}
-  .zone .dots{padding-top:0}
 
-  #salaryBtn{padding:4px 11px}
-}
-@media (max-height:672px){
-  :root{--charH:40px;--boardTop:10px;--boardH:30px;--zlLH:.80}
-  #tabbar button{padding:6px 0 5px}
-}
+
 
 /* --- ステージ5: 〜640px --- */
-@media (max-height:640px){
-  :root{--charH:36px;--boardTop:9px;--boardW:36px;--boardH:27px;--holeW:32px;--holeH:37px;--winFont:18px;--zlLH:.76;--dotS:8px;--handNameH:16px;--titleFs:19px;--titleBtm:5px}
-  #boardRow .face.front{font-size:15px;line-height:1}
-  #boardRow .face.front .suit{font-size:16px;line-height:1}
-  #topmenu{padding:1px 5px;gap:3px}
-  #topmenu button{padding:4px 1px;line-height:1.05}
-  #tabbar button{padding:6px 0 5px}
-  #phaseMsg{min-height:16px}
-  #resultLine{line-height:1.05;margin-top:0}
-  #salaryBtn{padding:5px 10px}
-  .zcol.hand .hgrid{gap:1px}
-  .hgrid .zone{padding:1px}
-  #chipBar{margin-top:2px;padding:0 3px}
-  .noshow{line-height:calc(var(--dotS) + 1px)}
-  #winZones{padding:1px}
-  .zcol h3{line-height:1.0}
-  #bonusBar{margin-top:0;padding:0 8px}
-  #tabbar button{padding:6px 0 5px}
-  #chipBar{margin-top:0}
-  #winZones{margin-top:0}
-  #playersRow{margin-top:8px}
 
-  #winZones .zone{padding:0 3px}
-}
 /* --- ステージ5b: 〜620px（ステージ5下端の予算不足を補う中間段階） --- */
-@media (max-height:620px){
-  :root{--charH:32px;--boardTop:7px;--boardH:25px;--holeH:35px;--dotS:8px;--zlLH:.70;--titleFs:18px;--titleBtm:4px}
-  #boardRow .face.front{font-size:15px}
-  #boardRow .face.front .suit{font-size:15px}
-  #salaryBtn{padding:5px 10px;line-height:1.2}
-  #goldDisp{font-size:17px}
-  .chip{padding:4px 0}
-  #tabbar button{padding:6px 0 5px}
-  .pava{width:40px;height:40px}
-  .pava .face0{width:40px;height:40px;font-size:17px}
-  #winZones .zone{padding:1px 3px 1px}
-  .hgrid .zone{padding:1px 1px 1px}
-  #topmenu button{padding:3px 1px}
-  #phaseMsg{min-height:16px}
-  #resultLine{margin-top:0;font-size:16px}
-  #winZones .zone{padding:0 3px}
-}
-@media (max-height:600px){
-  :root{--charH:26px;--boardTop:6px;--boardH:20px;--zlLH:.62}
-  .pava{width:38px;height:38px}
-  .pava .face0{width:38px;height:38px}
-  #tabbar button{padding:5px 0 4px}
-}
+
+
 
 /* --- ステージ6: 〜580px（高さ560級の最小画面） --- */
-@media (max-height:580px){
-  :root{--charH:20px;--boardTop:0px;--boardW:32px;--boardH:32px;--holeW:28px;--holeH:30px;--dotS:8px;--winFont:17px;--zlLH:.66;--titleFs:16px;--titleBtm:3px}
-  #boardRow .face.front{font-size:13px}
-  #boardRow .face.front .suit{font-size:14px}
-  .side .holes .face.front{font-size:13px;line-height:1}
-  .side .holes .face.front .suit{font-size:13px;line-height:1}
-  #goldDisp{font-size:17px}
-  #goldPay{font-size:17px}
-  .hgrid .zone .zl{letter-spacing:-.06em}
-  .zcol h3{margin-bottom:0;line-height:1.0}
-  #boardRow{gap:2px}
-  #winZones .zone{padding:1px 3px 1px}
-  .hgrid .zone{padding:1px 1px 1px}
-  .hgrid .zone .zmult{line-height:.85}
-  .zone .zamt{line-height:.95}
-  .zone .dots{padding-top:0}
-  .chip{padding:4px 0}
-  #tabbar button{padding:6px 0 5px;line-height:1.25}
-  .pava{width:40px;height:40px}
-  .pava .face0{width:40px;height:40px;font-size:17px}
-  #salaryBtn{padding:4px 10px}
-  #bonusBar{margin-top:0;padding:0 8px}
-  #playersRow{margin-top:5px;padding-bottom:5px}
-  #lowerZones{margin-top:0}
-  .zcol.hand{padding:1px 3px 1px}
-  .zcol.hand .hgrid{gap:1px}
-  #topmenu button{padding:4px 1px}
-  #chipBar{padding:0 3px}
-  .pgain{line-height:1.3}
-  .hgrid .zone .zmult{line-height:.85}
-  .zone .zamt{line-height:.9}
-  #winZones{margin-top:0;padding:1px}
-  #phaseMsg{min-height:16px}
-  #resultLine{margin-top:0}
-  #winZones .zone .zmult{line-height:.85}
-}
-@media (max-height:578px){
-  :root{--charH:18px;--zlLH:.60}
-  #tabbar button{padding:5px 0 4px}
-  .chip{padding:3px 0}
-  .pava{width:38px;height:38px}
-  .pava .face0{width:38px;height:38px}
-}
+
+
 
 /* --- ステージ7: 〜560px（2026-12-18 追加：セーフエリアで実予算が560を切る
    小型機・ブラウザUI表示時の最終段階。手役パネルの min-content が入り切らず
    最下段が切れるため、固定要素を全体に少しずつ詰める） --- */
-@media (max-height:560px){
-  :root{--charH:18px;--boardH:30px;--winFont:16px;--zlLH:.66}
-  #topmenu button{padding:3px 1px}
-  #timerWrap{margin-top:0}
-  #salaryBtn{padding:3px 10px}
-  #tabbar button{padding:5px 0 4px}
-  .chip{padding:3px 0}
-  #playersRow{margin-top:3px;padding-bottom:3px}
-  .pava{width:36px;height:36px}
-  .pava .face0{width:36px;height:36px;font-size:16px}
-  .zcol.hand .hgrid{gap:0}
-  #winZones .zone{padding:0 3px}
-}
+
 /* --- 幅のステージ: 〜350px（小型Android / iPhone SE系の幅） --- */
-@media (max-width:350px){
-  :root{--dotS:10px;--dotGap:1px;--boardW:33px;--holeW:30px}
-  #lowerZones{grid-template-columns:.7fr 1.3fr}
-  #view-main{padding:0 4px}
-  #vsBox{width:96px}
-  .hgrid .zone .zl{letter-spacing:-.13em}
-  .zcol.hole h3{letter-spacing:-.06em}
-  .zone .zamt{gap:2px}
-  .zone .mine,.zone .tot{letter-spacing:-.05em}
-  #playersRow{gap:0}
-  .pchip{min-width:0;width:60px}
-  .pava{width:42px;height:42px}
-  .pava .face0{width:42px;height:42px;font-size:var(--fs-md)}
-  /* 上メニューは文字の長いボタンへ幅を寄せ、全ボタンの文字が収まる配分にする */
-  #topmenu{gap:2px;padding:2px 4px}
-  #topmenu button{flex-grow:.9;letter-spacing:-.06em;padding-left:0;padding-right:0}
-  #topmenu button[data-modal="trend"]{flex-grow:1.5;letter-spacing:-.1em}
-  #topmenu button[data-modal="rules"]{flex-grow:1.2}
-  #topmenu #topMissionBtn{flex-grow:1.6;letter-spacing:-.04em}
-}
-@media (max-width:350px) and (max-height:580px){
-  :root{--dotS:9px}
-}
+
+
 /* 幅350以下×高さ701以上：vsBoxが96px・盤面の左右余白が4pxずつになるため、
    タイトルの空き幅計算もこの組み合わせ専用に差し替える（ホールカードは中央寄せのまま） */
-@media (max-width:350px) and (min-height:701px){
-  :root{--titleSide:calc(25% - 21px + var(--holeW));--titleFsF:calc((50vw + 38px - 2*var(--holeW))/10)}
-}
+
 /* 幅350以下×高さ620以下（小型機の最難関コーナー）：幅ステージ側の増分を相殺する */
-@media (max-width:350px) and (min-height:581px) and (max-height:620px){
-  :root{--charH:37px;--boardTop:7px;--boardH:30px}
-  #boardRow .face.front{font-size:13px}
-  #boardRow .face.front .suit{font-size:13px}
-  #topmenu{padding:1px 4px}
-  .pava{width:40px;height:40px}
-  .pava .face0{width:40px;height:40px;font-size:17px}
-  #winZones .zone{padding:0 3px}
-}
+
 /* 幅350以下×高さ580以下：幅ステージ側の増分（上メニュー余白・アバター42px）を相殺する */
-@media (max-width:350px) and (max-height:580px){
-  #topmenu{padding:1px 4px}
-  .pava{width:40px;height:40px}
-  .pava .face0{width:40px;height:40px;font-size:17px}
-  #winZones .zone{padding:0 3px}
-}
+
 /* ===== ステージ判定の @container 複製（2026-12-18 手役パネル切れ修正） =====
    上の @media 版はビューポート高さで判定するため、iOS のセーフエリア分だけ
    #app の実予算が減る端末ではステージが大きすぎて、手役パネルの最下段
@@ -1874,7 +1662,6 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
    ※このブロック群は上の @media 版を機械変換した複製。ステージを直すときは
      @media 版を直してから複製し直すこと */
 
-@container (max-height:880px){
   #fxDemo{--charImgHQ:min(100px,max(0px,(50cqw - 142px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 142px) * 1.045))}
   #app>*{--charH:100px;--charImgH:100px;--charImgHQ:min(100px,max(0px,(50cqw - 129px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 129px) * 1.045));--charImgDY:0px;--boardTop:41px;--boardW:48px;--boardH:57px;--holeW:44px;--holeH:52px;--titleFs:17px}
   #bonusBar{margin-top:0;padding:0 10px}
@@ -1884,8 +1671,6 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
   #playersRow{margin-top:9px}
   #winZones{padding:1px}
   #winZones .zone{padding:1px 3px 2px}
-}
-@container (max-height:820px){
   #fxDemo{--charImgHQ:min(100px,max(0px,(50cqw - 137px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 137px) * 1.045))}
   #app>*{--charH:84px;--charImgH:100px;--charImgHQ:min(100px,max(0px,(50cqw - 124px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 124px) * 1.045));--charImgDY:-7px;--boardTop:34px;--boardW:46px;--boardH:50px;--holeW:42px;--holeH:49px;--dotS:10px;--handNameH:16px;--titleFs:17px;--titleBtm:19px;--zlLH:.92}
   #tabbar button{padding:9px 0 8px}
@@ -1893,8 +1678,6 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
   #goldPay{font-size:var(--fs-md)}
   #timerText{font-size:var(--fs-base)}
   .zcol.hand .hgrid{gap:1px}
-}
-@container (max-height:785px){
   #fxDemo{--charImgHQ:min(100px,max(0px,(50cqw - 137px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 137px) * 1.045))}
   #app>*{--charH:76px;--charImgH:100px;--charImgHQ:min(100px,max(0px,(50cqw - 124px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 124px) * 1.045));--charImgDY:-11px;--boardTop:30px;--boardH:47px;--holeH:47px;--winFont:21px}
   #tabbar button{padding:8px 0 7px}
@@ -1913,8 +1696,6 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
   #salaryBtn{padding:6px 11px;line-height:1.1}
   #winZones .zone{padding:0 3px 1px}
   #winZones .zone .zmult{line-height:.9}
-}
-@container (max-height:760px){
   #fxDemo{--charImgHQ:min(100px,max(0px,(50cqw - 132px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 132px) * 1.045))}
   #app>*{--charH:74px;--charImgH:100px;--charImgHQ:min(100px,max(0px,(50cqw - 119px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 119px) * 1.045));--charImgDY:-15px;--boardTop:26px;--boardW:44px;--boardH:48px;--holeW:40px;--holeH:47px;--winFont:20px;--dotS:10px;--handNameH:16px;--titleFs:18px;--titleBtm:20px}
   /* 共通カードの数字・スートがカード内に収まるよう、この段階から表面の文字を少しだけ小さくする */
@@ -1949,8 +1730,6 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
   #gchatTicker{margin-top:2px;padding:2px 10px}
   #histBar{margin-top:1px;padding-top:1px;padding-bottom:1px}
   #winZones .zone .zmult{line-height:.9}
-}
-@container (max-height:745px){
   #fxDemo{--charImgHQ:min(100px,max(0px,(50cqw - 132px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 132px) * 1.045))}
   #app>*{--charH:70px;--charImgH:100px;--charImgHQ:min(100px,max(0px,(50cqw - 119px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 119px) * 1.045));--charImgDY:-17px;--boardTop:24px;--boardH:46px;--holeH:45px}
   #salaryBtn{padding:6px 11px;line-height:1.1}
@@ -1959,8 +1738,6 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
   #chipBar{margin-top:2px}
   .pava{width:42px;height:42px}
   .pava .face0{width:42px;height:42px}
-}
-@container (max-height:730px){
   #fxDemo{--charImgHQ:min(100px,max(0px,(50cqw - 132px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 132px) * 1.045))}
   #app>*{--charH:64px;--charImgH:100px;--charImgHQ:min(100px,max(0px,(50cqw - 119px) * 1.145));--charImgHK:min(100px,max(0px,(50cqw - 119px) * 1.045));--charImgDY:-21px;--boardTop:20px;--boardH:44px;--zlLH:.84;--titleFs:18px;--titleBtm:18px}
   #vsText{font-size:16px}
@@ -1973,224 +1750,23 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
   #chipBar{margin-top:2px}
   .pava{width:44px;height:44px}
   .pava .face0{width:44px;height:44px}
-}
-@container (max-height:715px){
-  #fxDemo{--charImgHQ:min(96px,max(0px,(50cqw - 132px) * 1.145));--charImgHK:min(96px,max(0px,(50cqw - 132px) * 1.045))}
-  #app>*{--charH:57px;--charImgH:100px;--charImgHQ:min(96px,max(0px,(50cqw - 119px) * 1.145));--charImgHK:min(96px,max(0px,(50cqw - 119px) * 1.045));--charImgDY:-24px;--boardTop:17px;--boardH:42px;--holeH:43px;--winFont:19px}
-  #playersRow{padding-bottom:5px}
-  .pava{width:42px;height:42px}
-  .pava .face0{width:42px;height:42px}
 
-  #app>*{--zlLH:.79}
-  .chip{padding:4px 0}
-  #tabbar button{padding:6px 0 5px}
-  #histBar .hbDot{width:10px;height:10px}
-  #winZones .zone .zmult{line-height:.85}
 
-  #winZones .zone{padding:0 3px}
-}
-@container (max-height:700px){
-  #app>*{--charH:46px;--charImgHQ:var(--charH);--charImgHK:var(--charH);--charImgDY:0px;--boardTop:12px;--boardW:39px;--boardH:34px;--holeW:34px;--holeH:38px;--dotS:8px;--dotGap:1px;--handNameH:16px;--winFont:19px;--zlLH:.86;--titleFs:21px;--titleBtm:6px;
-    /* この段階からホールカードは外寄せ（女王=左端／王=右端、2026-12-18に余白0まで寄せた）
-       になるため、タイトルの空き幅は「内側カード端＝2*holeW+4」が基準になる
-       （--titleSide 自体は従来どおりで、カードとの間隔が 3px→5px に広がる） */
-    --titleSide:calc(2*var(--holeW) + 9px);--titleFsF:calc((100vw - 30px - 4*var(--holeW))/10)}
-  /* 低い画面ではゾーン内の王冠マークを少し小さくする */
-  .zone .zoneCrown{width:23px}
-  /* VSは消さず、盤面上部中央にピル型バッジとしてカードより上のレイヤーで常時表示する
-     （2026-12-18 本人指示：VSが完全に表示されること。この段階以下は盤面が詰まっており
-     通常配置では共通カード列と重なるため、絶対配置＋濃い背景で必ず読める形にする） */
-  #vsText{font-size:16px;position:absolute;top:1px;left:50%;transform:translateX(-50%);z-index:8;
-    background:rgba(26,15,5,.85);border:1px solid rgba(230,179,77,.55);border-radius:999px;
-    padding:0 12px;line-height:1.3;white-space:nowrap}
-  #vsBox{width:104px}
-  #phaseMsg{letter-spacing:-.06em;padding:0 2px;min-height:18px}
-  #resultLine{padding:0 2px;min-height:0;margin-top:2px}
-  #resultLine:empty{display:none}
-  .side .holes .face.front{font-size:15px}
-  .side .holes .face.front .suit{font-size:var(--fs-base);line-height:1}
-  #boardRow{gap:2px}
-  #boardRow .face.front{font-size:var(--fs-base)}
-  #boardRow .face.front .suit{font-size:17px;line-height:1}
-  #timerBarOuter{height:2px}
-  .zone{line-height:1.08}
-  .zone .mine,.zone .tot{line-height:1.0}
-  .hgrid .zone .zmult{line-height:.9}
-  /* プレイヤー行はアバター+金額を横組みグリッドにして縦を圧縮 */
-  #playersRow{margin-top:6px;padding-bottom:5px}
-  .pava{width:42px;height:42px}
-  .pava .face0{width:42px;height:42px;font-size:var(--fs-md)}
-  #bonusBar{margin-top:0;padding:0 8px}
-  #statusbar .row1{line-height:1.05}
-  /* ホールカードはキャラ枠の下部に重ねて対戦エリアの縦を圧縮（顔には被らない高さ）。
-     左右の外側へ寄せ、中央のボードカード列とは横位置が重ならないようにする */
-  .side .holes{position:absolute;left:0;right:0;top:calc(var(--charH) - var(--holeH));margin-top:0;z-index:3}
-  /* transform の解除は通常ステージの .side.queen/.king .holes（特異度 0-3-0）より
-     強い指定で書くこと（.side .holes だけでは負けてカードが画面端からはみ出す） */
-  .side.queen .holes{justify-content:flex-start;padding-left:0;transform:none}
-  .side.king .holes{justify-content:flex-end;padding-right:0;transform:none}
-  .pchip{min-width:0}
-  .zone .dots{padding-top:1px}
-  #tabbar button{padding:7px 0 6px}
-  .noshow{line-height:calc(var(--dotS) + 1px)}
-  #winZones{padding:1px}
-  .zcol h3{line-height:1.0}
-  .hgrid .zone .zmult{line-height:.9}
-  .zone .dots{padding-top:0}
 
-  #salaryBtn{padding:4px 11px}
-}
-@container (max-height:672px){
-  #app>*{--charH:40px;--boardTop:10px;--boardH:30px;--zlLH:.80}
-  #tabbar button{padding:6px 0 5px}
-}
 
-@container (max-height:640px){
-  #app>*{--charH:36px;--boardTop:9px;--boardW:36px;--boardH:27px;--holeW:32px;--holeH:37px;--winFont:18px;--zlLH:.76;--dotS:8px;--handNameH:16px;--titleFs:19px;--titleBtm:5px}
-  #boardRow .face.front{font-size:15px;line-height:1}
-  #boardRow .face.front .suit{font-size:16px;line-height:1}
-  #topmenu{padding:1px 5px;gap:3px}
-  #topmenu button{padding:4px 1px;line-height:1.05}
-  #tabbar button{padding:6px 0 5px}
-  #phaseMsg{min-height:16px}
-  #resultLine{line-height:1.05;margin-top:0}
-  #salaryBtn{padding:5px 10px}
-  .zcol.hand .hgrid{gap:1px}
-  .hgrid .zone{padding:1px}
-  #chipBar{margin-top:2px;padding:0 3px}
-  .noshow{line-height:calc(var(--dotS) + 1px)}
-  #winZones{padding:1px}
-  .zcol h3{line-height:1.0}
-  #bonusBar{margin-top:0;padding:0 8px}
-  #tabbar button{padding:6px 0 5px}
-  #chipBar{margin-top:0}
-  #winZones{margin-top:0}
-  #playersRow{margin-top:8px}
 
-  #winZones .zone{padding:0 3px}
-}
-@container (max-height:620px){
-  #app>*{--charH:32px;--boardTop:7px;--boardH:25px;--holeH:35px;--dotS:8px;--zlLH:.70;--titleFs:18px;--titleBtm:4px}
-  #boardRow .face.front{font-size:15px}
-  #boardRow .face.front .suit{font-size:15px}
-  #salaryBtn{padding:5px 10px;line-height:1.2}
-  #goldDisp{font-size:17px}
-  .chip{padding:4px 0}
-  #tabbar button{padding:6px 0 5px}
-  .pava{width:40px;height:40px}
-  .pava .face0{width:40px;height:40px;font-size:17px}
-  #winZones .zone{padding:1px 3px 1px}
-  .hgrid .zone{padding:1px 1px 1px}
-  #topmenu button{padding:3px 1px}
-  #phaseMsg{min-height:16px}
-  #resultLine{margin-top:0;font-size:16px}
-  #winZones .zone{padding:0 3px}
-}
-@container (max-height:600px){
-  #app>*{--charH:26px;--boardTop:6px;--boardH:20px;--zlLH:.62}
-  .pava{width:38px;height:38px}
-  .pava .face0{width:38px;height:38px}
-  #tabbar button{padding:5px 0 4px}
-}
 
-@container (max-height:580px){
-  #app>*{--charH:20px;--boardTop:0px;--boardW:32px;--boardH:32px;--holeW:28px;--holeH:30px;--dotS:8px;--winFont:17px;--zlLH:.66;--titleFs:16px;--titleBtm:3px}
-  #boardRow .face.front{font-size:13px}
-  #boardRow .face.front .suit{font-size:14px}
-  .side .holes .face.front{font-size:13px;line-height:1}
-  .side .holes .face.front .suit{font-size:13px;line-height:1}
-  #goldDisp{font-size:17px}
-  #goldPay{font-size:17px}
-  .hgrid .zone .zl{letter-spacing:-.06em}
-  .zcol h3{margin-bottom:0;line-height:1.0}
-  #boardRow{gap:2px}
-  #winZones .zone{padding:1px 3px 1px}
-  .hgrid .zone{padding:1px 1px 1px}
-  .hgrid .zone .zmult{line-height:.85}
-  .zone .zamt{line-height:.95}
-  .zone .dots{padding-top:0}
-  .chip{padding:4px 0}
-  #tabbar button{padding:6px 0 5px;line-height:1.25}
-  .pava{width:40px;height:40px}
-  .pava .face0{width:40px;height:40px;font-size:17px}
-  #salaryBtn{padding:4px 10px}
-  #bonusBar{margin-top:0;padding:0 8px}
-  #playersRow{margin-top:5px;padding-bottom:5px}
-  #lowerZones{margin-top:0}
-  .zcol.hand{padding:1px 3px 1px}
-  .zcol.hand .hgrid{gap:1px}
-  #topmenu button{padding:4px 1px}
-  #chipBar{padding:0 3px}
-  .pgain{line-height:1.3}
-  .hgrid .zone .zmult{line-height:.85}
-  .zone .zamt{line-height:.9}
-  #winZones{margin-top:0;padding:1px}
-  #phaseMsg{min-height:16px}
-  #resultLine{margin-top:0}
-  #winZones .zone .zmult{line-height:.85}
-}
-@container (max-height:578px){
-  #app>*{--charH:18px;--zlLH:.60}
-  #tabbar button{padding:5px 0 4px}
-  .chip{padding:3px 0}
-  .pava{width:38px;height:38px}
-  .pava .face0{width:38px;height:38px}
-}
 
-@container (max-height:560px){
-  #app>*{--charH:18px;--boardH:30px;--winFont:16px;--zlLH:.66}
-  #topmenu button{padding:3px 1px}
-  #timerWrap{margin-top:0}
-  #salaryBtn{padding:3px 10px}
-  #tabbar button{padding:5px 0 4px}
-  .chip{padding:3px 0}
-  #playersRow{margin-top:3px;padding-bottom:3px}
-  .pava{width:36px;height:36px}
-  .pava .face0{width:36px;height:36px;font-size:16px}
-  .zcol.hand .hgrid{gap:0}
-  #winZones .zone{padding:0 3px}
-}
-@container (max-width:350px){
-  #app>*{--dotS:10px;--dotGap:1px;--boardW:33px;--holeW:30px}
-  #lowerZones{grid-template-columns:.7fr 1.3fr}
-  #view-main{padding:0 4px}
-  #vsBox{width:96px}
-  .hgrid .zone .zl{letter-spacing:-.13em}
-  .zcol.hole h3{letter-spacing:-.06em}
-  .zone .zamt{gap:2px}
-  .zone .mine,.zone .tot{letter-spacing:-.05em}
-  #playersRow{gap:0}
-  .pchip{min-width:0;width:60px}
-  .pava{width:42px;height:42px}
-  .pava .face0{width:42px;height:42px;font-size:var(--fs-md)}
-  /* 上メニューは文字の長いボタンへ幅を寄せ、全ボタンの文字が収まる配分にする */
-  #topmenu{gap:2px;padding:2px 4px}
-  #topmenu button{flex-grow:.9;letter-spacing:-.06em;padding-left:0;padding-right:0}
-  #topmenu button[data-modal="trend"]{flex-grow:1.5;letter-spacing:-.1em}
-  #topmenu button[data-modal="rules"]{flex-grow:1.2}
-  #topmenu #topMissionBtn{flex-grow:1.6;letter-spacing:-.04em}
-}
-@container (max-width:350px) and (max-height:580px){
-  #app>*{--dotS:9px}
-}
-@container (max-width:350px) and (min-height:701px){
-  #app>*{--titleSide:calc(25% - 21px + var(--holeW));--titleFsF:calc((50vw + 38px - 2*var(--holeW))/10)}
-}
-@container (max-width:350px) and (min-height:581px) and (max-height:620px){
-  #app>*{--charH:37px;--boardTop:7px;--boardH:30px}
-  #boardRow .face.front{font-size:13px}
-  #boardRow .face.front .suit{font-size:13px}
-  #topmenu{padding:1px 4px}
-  .pava{width:40px;height:40px}
-  .pava .face0{width:40px;height:40px;font-size:17px}
-  #winZones .zone{padding:0 3px}
-}
-@container (max-width:350px) and (max-height:580px){
-  #topmenu{padding:1px 4px}
-  .pava{width:40px;height:40px}
-  .pava .face0{width:40px;height:40px;font-size:17px}
-  #winZones .zone{padding:0 3px}
-}
+
+
+
+
+
+
+
+
+
+
 /* 動きを減らす設定では演出を止める（画面酔い配慮） */
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
@@ -2250,56 +1826,52 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
    高さの変化に連続的に追従させる。アンカー点では従来値と一致する。
    幅350px以下と高さ700px以下は従来のステージ仕様のまま（変更しない）。
    @media 側は :root（cqh は svh にフォールバック）、@container 側は #app>* が本命 */
-@media (min-width:351px) and (min-height:701px){
   :root{
-    --charH:calc(57px + clamp(0px, 100cqh - 715px, 15px) * 0.46667 + clamp(0px, 100cqh - 730px, 15px) * 0.40000 + clamp(0px, 100cqh - 745px, 15px) * 0.26667 + clamp(0px, 100cqh - 760px, 25px) * 0.08000 + clamp(0px, 100cqh - 785px, 35px) * 0.22857 + clamp(0px, 100cqh - 820px, 60px) * 0.26667 + clamp(0px, 100cqh - 880px, 52px) * 0.15385);
-    --charImgH:calc(100px + clamp(0px, 100cqh - 880px, 52px) * 0.15385);
-    --charImgDY:calc(-24px + clamp(0px, 100cqh - 715px, 15px) * 0.20000 + clamp(0px, 100cqh - 730px, 15px) * 0.26667 + clamp(0px, 100cqh - 745px, 15px) * 0.13333 + clamp(0px, 100cqh - 760px, 25px) * 0.16000 + clamp(0px, 100cqh - 785px, 35px) * 0.11429 + clamp(0px, 100cqh - 820px, 60px) * 0.11667);
-    --boardTop:calc(17px + clamp(0px, 100cqh - 715px, 15px) * 0.20000 + clamp(0px, 100cqh - 730px, 15px) * 0.26667 + clamp(0px, 100cqh - 745px, 15px) * 0.13333 + clamp(0px, 100cqh - 760px, 25px) * 0.16000 + clamp(0px, 100cqh - 785px, 35px) * 0.11429 + clamp(0px, 100cqh - 820px, 60px) * 0.11667 + clamp(0px, 100cqh - 880px, 52px) * 0.01923);
-    --boardW:calc(44px + clamp(0px, 100cqh - 760px, 25px) * 0.08000 + clamp(0px, 100cqh - 820px, 60px) * 0.03333 + clamp(0px, 100cqh - 880px, 52px) * 0.03846);
-    --boardH:calc(42px + clamp(0px, 100cqh - 715px, 15px) * 0.13333 + clamp(0px, 100cqh - 730px, 15px) * 0.13333 + clamp(0px, 100cqh - 745px, 15px) * 0.13333 + clamp(0px, 100cqh - 760px, 25px) * -0.04000 + clamp(0px, 100cqh - 785px, 35px) * 0.08571 + clamp(0px, 100cqh - 820px, 60px) * 0.11667 + clamp(0px, 100cqh - 880px, 52px) * 0.03846);
-    --holeW:calc(40px + clamp(0px, 100cqh - 760px, 25px) * 0.08000 + clamp(0px, 100cqh - 820px, 60px) * 0.03333 + clamp(0px, 100cqh - 880px, 52px) * 0.03846);
-    --holeH:calc(43px + clamp(0px, 100cqh - 715px, 15px) * 0.13333 + clamp(0px, 100cqh - 745px, 15px) * 0.13333 + clamp(0px, 100cqh - 785px, 35px) * 0.05714 + clamp(0px, 100cqh - 820px, 60px) * 0.05000 + clamp(0px, 100cqh - 880px, 52px) * 0.03846);
-    --titleFs:calc(18px + clamp(0px, 100cqh - 760px, 25px) * -0.04000);
-    --titleBtm:calc(18px + clamp(0px, 100cqh - 730px, 15px) * 0.13333 + clamp(0px, 100cqh - 760px, 25px) * -0.04000 + clamp(0px, 100cqh - 820px, 60px) * 0.06667);
-    --winFont:calc(19px + clamp(0px, 100cqh - 715px, 15px) * 0.06667 + clamp(0px, 100cqh - 760px, 25px) * 0.04000 + clamp(0px, 100cqh - 785px, 35px) * 0.02857);
-    --handNameH:calc(16px + clamp(0px, 100cqh - 820px, 60px) * 0.03333);
-    --dotS:calc(9px + clamp(0px, 100cqh - 785px, 35px) * 0.02857 + clamp(0px, 100cqh - 820px, 60px) * 0.03333);
-    --pavaS:calc(42px + clamp(0px, 100cqh - 715px, 15px) * 0.13333 + clamp(0px, 100cqh - 760px, 25px) * 0.16000 + clamp(0px, 100cqh - 785px, 35px) * 0.17143);
-    --charSub:calc(119px + clamp(0px, 100cqh - 760px, 25px) * 0.20000 + clamp(0px, 100cqh - 820px, 60px) * 0.08333 + clamp(0px, 100cqh - 880px, 52px) * 0.09615);
-    --charCap:calc(96px + clamp(0px, 100cqh - 715px, 15px) * 0.26667 + clamp(0px, 100cqh - 880px, 52px) * 0.15385);
+    --charH:calc(57px + clamp(0px, 720px - 715px, 15px) * 0.46667 + clamp(0px, 720px - 730px, 15px) * 0.40000 + clamp(0px, 720px - 745px, 15px) * 0.26667 + clamp(0px, 720px - 760px, 25px) * 0.08000 + clamp(0px, 720px - 785px, 35px) * 0.22857 + clamp(0px, 720px - 820px, 60px) * 0.26667 + clamp(0px, 720px - 880px, 52px) * 0.15385);
+    --charImgH:calc(100px + clamp(0px, 720px - 880px, 52px) * 0.15385);
+    --charImgDY:calc(-24px + clamp(0px, 720px - 715px, 15px) * 0.20000 + clamp(0px, 720px - 730px, 15px) * 0.26667 + clamp(0px, 720px - 745px, 15px) * 0.13333 + clamp(0px, 720px - 760px, 25px) * 0.16000 + clamp(0px, 720px - 785px, 35px) * 0.11429 + clamp(0px, 720px - 820px, 60px) * 0.11667);
+    --boardTop:calc(17px + clamp(0px, 720px - 715px, 15px) * 0.20000 + clamp(0px, 720px - 730px, 15px) * 0.26667 + clamp(0px, 720px - 745px, 15px) * 0.13333 + clamp(0px, 720px - 760px, 25px) * 0.16000 + clamp(0px, 720px - 785px, 35px) * 0.11429 + clamp(0px, 720px - 820px, 60px) * 0.11667 + clamp(0px, 720px - 880px, 52px) * 0.01923);
+    --boardW:calc(44px + clamp(0px, 720px - 760px, 25px) * 0.08000 + clamp(0px, 720px - 820px, 60px) * 0.03333 + clamp(0px, 720px - 880px, 52px) * 0.03846);
+    --boardH:calc(42px + clamp(0px, 720px - 715px, 15px) * 0.13333 + clamp(0px, 720px - 730px, 15px) * 0.13333 + clamp(0px, 720px - 745px, 15px) * 0.13333 + clamp(0px, 720px - 760px, 25px) * -0.04000 + clamp(0px, 720px - 785px, 35px) * 0.08571 + clamp(0px, 720px - 820px, 60px) * 0.11667 + clamp(0px, 720px - 880px, 52px) * 0.03846);
+    --holeW:calc(40px + clamp(0px, 720px - 760px, 25px) * 0.08000 + clamp(0px, 720px - 820px, 60px) * 0.03333 + clamp(0px, 720px - 880px, 52px) * 0.03846);
+    --holeH:calc(43px + clamp(0px, 720px - 715px, 15px) * 0.13333 + clamp(0px, 720px - 745px, 15px) * 0.13333 + clamp(0px, 720px - 785px, 35px) * 0.05714 + clamp(0px, 720px - 820px, 60px) * 0.05000 + clamp(0px, 720px - 880px, 52px) * 0.03846);
+    --titleFs:calc(18px + clamp(0px, 720px - 760px, 25px) * -0.04000);
+    --titleBtm:calc(18px + clamp(0px, 720px - 730px, 15px) * 0.13333 + clamp(0px, 720px - 760px, 25px) * -0.04000 + clamp(0px, 720px - 820px, 60px) * 0.06667);
+    --winFont:calc(19px + clamp(0px, 720px - 715px, 15px) * 0.06667 + clamp(0px, 720px - 760px, 25px) * 0.04000 + clamp(0px, 720px - 785px, 35px) * 0.02857);
+    --handNameH:calc(16px + clamp(0px, 720px - 820px, 60px) * 0.03333);
+    --dotS:calc(9px + clamp(0px, 720px - 785px, 35px) * 0.02857 + clamp(0px, 720px - 820px, 60px) * 0.03333);
+    --pavaS:calc(42px + clamp(0px, 720px - 715px, 15px) * 0.13333 + clamp(0px, 720px - 760px, 25px) * 0.16000 + clamp(0px, 720px - 785px, 35px) * 0.17143);
+    --charSub:calc(119px + clamp(0px, 720px - 760px, 25px) * 0.20000 + clamp(0px, 720px - 820px, 60px) * 0.08333 + clamp(0px, 720px - 880px, 52px) * 0.09615);
+    --charCap:calc(96px + clamp(0px, 720px - 715px, 15px) * 0.26667 + clamp(0px, 720px - 880px, 52px) * 0.15385);
     --charImgHQ:min(var(--charCap), (50cqw - var(--charSub)) * 1.145);
     --charImgHK:min(var(--charCap), (50cqw - var(--charSub)) * 1.045);
   }
   #fxDemo{--charImgHQ:min(var(--charCap), (50cqw - var(--charSub) - 8px) * 1.145);--charImgHK:min(var(--charCap), (50cqw - var(--charSub) - 8px) * 1.045)}
   #app .pava{width:var(--pavaS);height:var(--pavaS)}
   #app .pava .face0{width:var(--pavaS);height:var(--pavaS)}
-}
-@container (min-width:351px) and (min-height:701px){
   #app>*{
-    --charH:calc(57px + clamp(0px, 100cqh - 715px, 15px) * 0.46667 + clamp(0px, 100cqh - 730px, 15px) * 0.40000 + clamp(0px, 100cqh - 745px, 15px) * 0.26667 + clamp(0px, 100cqh - 760px, 25px) * 0.08000 + clamp(0px, 100cqh - 785px, 35px) * 0.22857 + clamp(0px, 100cqh - 820px, 60px) * 0.26667 + clamp(0px, 100cqh - 880px, 52px) * 0.15385);
-    --charImgH:calc(100px + clamp(0px, 100cqh - 880px, 52px) * 0.15385);
-    --charImgDY:calc(-24px + clamp(0px, 100cqh - 715px, 15px) * 0.20000 + clamp(0px, 100cqh - 730px, 15px) * 0.26667 + clamp(0px, 100cqh - 745px, 15px) * 0.13333 + clamp(0px, 100cqh - 760px, 25px) * 0.16000 + clamp(0px, 100cqh - 785px, 35px) * 0.11429 + clamp(0px, 100cqh - 820px, 60px) * 0.11667);
-    --boardTop:calc(17px + clamp(0px, 100cqh - 715px, 15px) * 0.20000 + clamp(0px, 100cqh - 730px, 15px) * 0.26667 + clamp(0px, 100cqh - 745px, 15px) * 0.13333 + clamp(0px, 100cqh - 760px, 25px) * 0.16000 + clamp(0px, 100cqh - 785px, 35px) * 0.11429 + clamp(0px, 100cqh - 820px, 60px) * 0.11667 + clamp(0px, 100cqh - 880px, 52px) * 0.01923);
-    --boardW:calc(44px + clamp(0px, 100cqh - 760px, 25px) * 0.08000 + clamp(0px, 100cqh - 820px, 60px) * 0.03333 + clamp(0px, 100cqh - 880px, 52px) * 0.03846);
-    --boardH:calc(42px + clamp(0px, 100cqh - 715px, 15px) * 0.13333 + clamp(0px, 100cqh - 730px, 15px) * 0.13333 + clamp(0px, 100cqh - 745px, 15px) * 0.13333 + clamp(0px, 100cqh - 760px, 25px) * -0.04000 + clamp(0px, 100cqh - 785px, 35px) * 0.08571 + clamp(0px, 100cqh - 820px, 60px) * 0.11667 + clamp(0px, 100cqh - 880px, 52px) * 0.03846);
-    --holeW:calc(40px + clamp(0px, 100cqh - 760px, 25px) * 0.08000 + clamp(0px, 100cqh - 820px, 60px) * 0.03333 + clamp(0px, 100cqh - 880px, 52px) * 0.03846);
-    --holeH:calc(43px + clamp(0px, 100cqh - 715px, 15px) * 0.13333 + clamp(0px, 100cqh - 745px, 15px) * 0.13333 + clamp(0px, 100cqh - 785px, 35px) * 0.05714 + clamp(0px, 100cqh - 820px, 60px) * 0.05000 + clamp(0px, 100cqh - 880px, 52px) * 0.03846);
-    --titleFs:calc(18px + clamp(0px, 100cqh - 760px, 25px) * -0.04000);
-    --titleBtm:calc(18px + clamp(0px, 100cqh - 730px, 15px) * 0.13333 + clamp(0px, 100cqh - 760px, 25px) * -0.04000 + clamp(0px, 100cqh - 820px, 60px) * 0.06667);
-    --winFont:calc(19px + clamp(0px, 100cqh - 715px, 15px) * 0.06667 + clamp(0px, 100cqh - 760px, 25px) * 0.04000 + clamp(0px, 100cqh - 785px, 35px) * 0.02857);
-    --handNameH:calc(16px + clamp(0px, 100cqh - 820px, 60px) * 0.03333);
-    --dotS:calc(9px + clamp(0px, 100cqh - 785px, 35px) * 0.02857 + clamp(0px, 100cqh - 820px, 60px) * 0.03333);
-    --pavaS:calc(42px + clamp(0px, 100cqh - 715px, 15px) * 0.13333 + clamp(0px, 100cqh - 760px, 25px) * 0.16000 + clamp(0px, 100cqh - 785px, 35px) * 0.17143);
-    --charSub:calc(119px + clamp(0px, 100cqh - 760px, 25px) * 0.20000 + clamp(0px, 100cqh - 820px, 60px) * 0.08333 + clamp(0px, 100cqh - 880px, 52px) * 0.09615);
-    --charCap:calc(96px + clamp(0px, 100cqh - 715px, 15px) * 0.26667 + clamp(0px, 100cqh - 880px, 52px) * 0.15385);
+    --charH:calc(57px + clamp(0px, 720px - 715px, 15px) * 0.46667 + clamp(0px, 720px - 730px, 15px) * 0.40000 + clamp(0px, 720px - 745px, 15px) * 0.26667 + clamp(0px, 720px - 760px, 25px) * 0.08000 + clamp(0px, 720px - 785px, 35px) * 0.22857 + clamp(0px, 720px - 820px, 60px) * 0.26667 + clamp(0px, 720px - 880px, 52px) * 0.15385);
+    --charImgH:calc(100px + clamp(0px, 720px - 880px, 52px) * 0.15385);
+    --charImgDY:calc(-24px + clamp(0px, 720px - 715px, 15px) * 0.20000 + clamp(0px, 720px - 730px, 15px) * 0.26667 + clamp(0px, 720px - 745px, 15px) * 0.13333 + clamp(0px, 720px - 760px, 25px) * 0.16000 + clamp(0px, 720px - 785px, 35px) * 0.11429 + clamp(0px, 720px - 820px, 60px) * 0.11667);
+    --boardTop:calc(17px + clamp(0px, 720px - 715px, 15px) * 0.20000 + clamp(0px, 720px - 730px, 15px) * 0.26667 + clamp(0px, 720px - 745px, 15px) * 0.13333 + clamp(0px, 720px - 760px, 25px) * 0.16000 + clamp(0px, 720px - 785px, 35px) * 0.11429 + clamp(0px, 720px - 820px, 60px) * 0.11667 + clamp(0px, 720px - 880px, 52px) * 0.01923);
+    --boardW:calc(44px + clamp(0px, 720px - 760px, 25px) * 0.08000 + clamp(0px, 720px - 820px, 60px) * 0.03333 + clamp(0px, 720px - 880px, 52px) * 0.03846);
+    --boardH:calc(42px + clamp(0px, 720px - 715px, 15px) * 0.13333 + clamp(0px, 720px - 730px, 15px) * 0.13333 + clamp(0px, 720px - 745px, 15px) * 0.13333 + clamp(0px, 720px - 760px, 25px) * -0.04000 + clamp(0px, 720px - 785px, 35px) * 0.08571 + clamp(0px, 720px - 820px, 60px) * 0.11667 + clamp(0px, 720px - 880px, 52px) * 0.03846);
+    --holeW:calc(40px + clamp(0px, 720px - 760px, 25px) * 0.08000 + clamp(0px, 720px - 820px, 60px) * 0.03333 + clamp(0px, 720px - 880px, 52px) * 0.03846);
+    --holeH:calc(43px + clamp(0px, 720px - 715px, 15px) * 0.13333 + clamp(0px, 720px - 745px, 15px) * 0.13333 + clamp(0px, 720px - 785px, 35px) * 0.05714 + clamp(0px, 720px - 820px, 60px) * 0.05000 + clamp(0px, 720px - 880px, 52px) * 0.03846);
+    --titleFs:calc(18px + clamp(0px, 720px - 760px, 25px) * -0.04000);
+    --titleBtm:calc(18px + clamp(0px, 720px - 730px, 15px) * 0.13333 + clamp(0px, 720px - 760px, 25px) * -0.04000 + clamp(0px, 720px - 820px, 60px) * 0.06667);
+    --winFont:calc(19px + clamp(0px, 720px - 715px, 15px) * 0.06667 + clamp(0px, 720px - 760px, 25px) * 0.04000 + clamp(0px, 720px - 785px, 35px) * 0.02857);
+    --handNameH:calc(16px + clamp(0px, 720px - 820px, 60px) * 0.03333);
+    --dotS:calc(9px + clamp(0px, 720px - 785px, 35px) * 0.02857 + clamp(0px, 720px - 820px, 60px) * 0.03333);
+    --pavaS:calc(42px + clamp(0px, 720px - 715px, 15px) * 0.13333 + clamp(0px, 720px - 760px, 25px) * 0.16000 + clamp(0px, 720px - 785px, 35px) * 0.17143);
+    --charSub:calc(119px + clamp(0px, 720px - 760px, 25px) * 0.20000 + clamp(0px, 720px - 820px, 60px) * 0.08333 + clamp(0px, 720px - 880px, 52px) * 0.09615);
+    --charCap:calc(96px + clamp(0px, 720px - 715px, 15px) * 0.26667 + clamp(0px, 720px - 880px, 52px) * 0.15385);
     --charImgHQ:min(var(--charCap), (50cqw - var(--charSub)) * 1.145);
     --charImgHK:min(var(--charCap), (50cqw - var(--charSub)) * 1.045);
   }
   #fxDemo{--charImgHQ:min(var(--charCap), (50cqw - var(--charSub) - 8px) * 1.145);--charImgHK:min(var(--charCap), (50cqw - var(--charSub) - 8px) * 1.045)}
   #app .pava{width:var(--pavaS);height:var(--pavaS)}
   #app .pava .face0{width:var(--pavaS);height:var(--pavaS)}
-}
 
 /* ===== review126: 上部エリアの配置を全端末で本人のスクショの形に固定（2026-12-20） =====
    従来は対戦エリア上部の寸法（キャラ・共通カード列・ホールカード・VS・タイトル）も
@@ -2313,7 +1885,6 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
    --winFont／--dotS／--pavaS は上部エリアではないので review109 の高さ補間のまま。
    高さ700px以下は本人が確定した従来ステージ仕様のまま（ホールカードとキャラの重なり・
    タイトルが共通カードの後ろに隠れる件は本人が「今のままでいい」とした例外） */
-@media (min-width:320px) and (min-height:701px){
   :root{
     --charH:14.1791cqw; --charImgH:24.8756cqw; --charImgDY:-5.9701cqw;
     --boardTop:4.2289cqw; --boardW:10.9453cqw; --boardH:10.4478cqw;
@@ -2338,8 +1909,6 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
   .side.king .holes{transform:translateX(1.9900cqw)}
   .side.queen img.char{transform:translate(-1.2438cqw,var(--charImgDY,0px))}
   .side.king img.char{transform:translate(1.2438cqw,var(--charImgDY,0px))}
-}
-@container (min-width:320px) and (min-height:701px){
   #app>*{
     --charH:14.1791cqw; --charImgH:24.8756cqw; --charImgDY:-5.9701cqw;
     --boardTop:4.2289cqw; --boardW:10.9453cqw; --boardH:10.4478cqw;
@@ -2364,7 +1933,6 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
   .side.king .holes{transform:translateX(1.9900cqw)}
   .side.queen img.char{transform:translate(-1.2438cqw,var(--charImgDY,0px))}
   .side.king img.char{transform:translate(1.2438cqw,var(--charImgDY,0px))}
-}
 </style>
 </head>
 <body>
@@ -2407,7 +1975,7 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
 .mpVeilShade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(22,11,6,.16) 0%,rgba(22,11,6,0) 32%,rgba(22,11,6,.28) 56%,rgba(22,11,6,.78) 80%,rgba(22,11,6,.93) 100%)}
 .mpVeilInner{position:absolute;left:0;right:0;bottom:0;padding:0 20px calc(30px + env(safe-area-inset-bottom));text-align:center;color:#f5e3b0}
 .mpVeilEn{font-family:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho","YuMincho",serif;font-size:15px;font-weight:700;letter-spacing:.55em;text-indent:.55em;color:#e8cd8a;text-shadow:0 1px 6px rgba(0,0,0,.7);white-space:nowrap}
-.mpVeilTitle{font-family:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho","YuMincho",serif;font-size:min(46px,11vw);font-weight:800;letter-spacing:.06em;line-height:1.25;margin-top:6px;white-space:nowrap;background:linear-gradient(180deg,#fff3c4 5%,#ffd968 38%,#c9962e 72%,#f7dc8d 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:#ffd968;filter:drop-shadow(0 2px 3px rgba(0,0,0,.55)) drop-shadow(0 0 14px rgba(0,0,0,.35))}
+.mpVeilTitle{font-family:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho","YuMincho",serif;font-size:min(46px,42.9px);font-weight:800;letter-spacing:.06em;line-height:1.25;margin-top:6px;white-space:nowrap;background:linear-gradient(180deg,#fff3c4 5%,#ffd968 38%,#c9962e 72%,#f7dc8d 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:#ffd968;filter:drop-shadow(0 2px 3px rgba(0,0,0,.55)) drop-shadow(0 0 14px rgba(0,0,0,.35))}
 .mpVeilRule{width:120px;height:2px;margin:14px auto 12px;background:linear-gradient(90deg,transparent,#c9a227,transparent)}
 #mpVeilText{font-size:16px;font-weight:800;letter-spacing:.05em;color:#f5e3b0;text-shadow:0 1px 5px rgba(0,0,0,.85)}
 #mpVeilText:empty,#mpVeilSub:empty{display:none}
@@ -2446,11 +2014,35 @@ body.mpLive #mpClockVeil{display:none}
     <button type="button" class="claimBtn" onclick="location.reload()">このタブで遊ぶ</button>
   </div>
 </div>
+<div id="fitProbe" aria-hidden="true" style="position:fixed;left:0;top:0;width:100%;height:100vh;height:100svh;visibility:hidden;pointer-events:none"></div>
 <div id="app">
+<script>
+/* ===== 全端末で同じレイアウト（review269） =====
+   画面はいつも 390×720 の1つの配置で組み、端末の大きさに合わせて全体をそのまま
+   拡大・縮小して中央に置く。余った部分は背景だけを広げる。
+   端末の高さ・幅ごとに配置を変える指定は使わない（見た目を直すときは1か所だけ直す） */
+let appScale = 1;
+function fitApp(){
+  const p = document.getElementById('fitProbe').getBoundingClientRect(), a = document.getElementById('app');
+  const e = document.activeElement;
+  /* 文字入力中はキーボードで高さが変わる端末があるので、大きさを変えない */
+  if(fitApp.w === p.width && e && /^(INPUT|TEXTAREA)$/.test(e.tagName) && p.height < fitApp.h) return;
+  if(!p.width || !p.height) return;
+  fitApp.w = p.width; fitApp.h = p.height;
+  appScale = Math.min(p.width / 390, p.height / 720);
+  a.style.transform = 'translate(' + (p.width - 390 * appScale) / 2 + 'px,' + (p.height - 720 * appScale) / 2 + 'px) scale(' + appScale + ')';
+  document.documentElement.style.setProperty('--appScale', appScale);
+}
+fitApp();
+window.addEventListener('resize', fitApp);
+window.addEventListener('orientationchange', () => setTimeout(fitApp, 300));
+window.addEventListener('pageshow', fitApp);
+document.addEventListener('focusout', () => setTimeout(fitApp, 300));
+</script>
   <nav id="topmenu">
     <button data-modal="history">履歴</button>
     <button data-modal="rankDay">本日</button>
-    <button data-modal="rankAll">累計</button>
+    <button data-modal="rankAll">週間</button>
     <button data-modal="trend">トレンド</button>
     <button data-modal="rules">ルール</button>
     <button id="topMissionBtn">ミッション<span id="topMissionDot"></span></button>
@@ -2470,7 +2062,7 @@ body.mpLive #mpClockVeil{display:none}
         </div>
       </div>
 
-      <div id="gchatTicker" onclick="openGchat()"><span class="gcTickIco">💬</span><span id="gchatTickerText">全チャット：まだメッセージがありません</span><span class="gcTickGo">›</span><button id="longBetSw" type="button" role="switch" aria-checked="false" aria-label="長押しベットのオンオフ"><span class="lbTrack"><span class="lbKnob"></span></span></button></div>
+      <div id="gchatTicker" onclick="openGchat()"><span class="gcTickIco">💬</span><span id="gchatTickerText">全チャット：まだメッセージがありません</span><span class="gcTickGo">›</span><button id="longBetSw" type="button" role="switch" aria-checked="false" aria-label="長押しベットのオンオフ"><span class="lbTxt">長押し</span><span class="lbTrack"><span class="lbKnob"></span></span></button></div>
       <div id="histBar">
         <div id="histDots"></div>
         <button id="histGo" type="button" aria-label="トレンドを開く">›</button>
@@ -2662,7 +2254,7 @@ body.mpLive #mpClockVeil{display:none}
       <div class="setMenu" id="setMenu">
         <div class="setMenuGroup">
           <button type="button" class="setRow" onclick="setPageOpen('profile')"><span class="setRowIco">👤</span><span class="setRowName">プロフィール</span><span class="setRowChev">›</span></button>
-          <button type="button" class="setRow" onclick="setPageOpen('friend')"><span class="setRowIco">👥</span><span class="setRowName">フレンド</span><span class="setRowDot" id="friendRowDot" style="display:none"></span><span class="setRowChev">›</span></button>
+          <button type="button" class="setRow" onclick="openFriendModal()"><span class="setRowIco">👥</span><span class="setRowName">フレンド</span><span class="setRowDot" id="friendRowDot" style="display:none"></span><span class="setRowChev">›</span></button>
           <button type="button" class="setRow" onclick="setPageOpen('deco')"><span class="setRowIco">👑</span><span class="setRowName">装飾</span><span class="setRowChev">›</span></button>
         </div>
         <div class="setMenuGroup">
@@ -2672,8 +2264,8 @@ body.mpLive #mpClockVeil{display:none}
         </div>
         <div class="setMenuGroup">
           <button type="button" class="setRow" onclick="setPageOpen('notify')"><span class="setRowIco">🔔</span><span class="setRowName">通知</span><span class="setRowChev">›</span></button>
-          <button type="button" class="setRow" onclick="setPageOpen('request')"><span class="setRowIco">📮</span><span class="setRowName">要望BOX</span><span class="setRowDot" id="reqRowDot" style="display:none"></span><span class="setRowChev">›</span></button>
-          <button type="button" class="setRow" onclick="setPageOpen('admin')"><span class="setRowIco">⚙</span><span class="setRowName">運営メニュー</span><span class="setRowChev">›</span></button>
+          <button type="button" class="setRow" onclick="openRequests()"><span class="setRowIco">📮</span><span class="setRowName">要望BOX</span><span class="setRowDot" id="reqRowDot" style="display:none"></span><span class="setRowChev">›</span></button>
+          <button type="button" class="setRow" id="adminRow" style="display:none" onclick="openPassGate()"><span class="setRowIco">⚙</span><span class="setRowName">運営メニュー</span><span class="setRowChev">›</span></button>
         </div>
       </div>
       <div class="setPageHead" id="setPageHead">
@@ -3016,7 +2608,18 @@ body.mpLive #mpClockVeil{display:none}
     </div>
   </div>
 
-  <div id="photoView" onclick="closePhotoView()"><img id="photoViewImg" alt="写真"></div>
+  <div id="photoView" onclick="closePhotoView()"><img id="photoViewImg" alt="写真"><span id="photoViewNote"></span></div>
+
+  <div id="photoEdit">
+    <div id="peTop"><button type="button" id="peCloseBtn" onclick="peCancel()">✕ 閉じる</button><span id="peCount"></span><button type="button" id="peUndo" onclick="peUndo()">↩ 1つ戻す</button></div>
+    <div id="peStage"><canvas id="peCanvas"></canvas><div id="peSel"></div><div id="peCrop"></div>
+      <div id="peText"><textarea id="peTextIn" maxlength="200" placeholder="文字を入力"></textarea><div><button type="button" class="peNo" onclick="peTextEnd(false)">やめる</button><button type="button" class="peOk" onclick="peTextEnd(true)">決定</button></div></div>
+    </div>
+    <div id="peHint"></div>
+    <div id="pePal"><div id="peColors"></div><div id="peSizes"></div></div>
+    <div id="peThumbs"></div>
+    <div id="peTools"></div>
+  </div>
 
   <input type="file" id="chatPhotoFile" accept="image/*" style="display:none" onchange="onChatPhotoPicked(this)">
 
@@ -4493,6 +4096,7 @@ const MP = {
       try{ mpXmasOnConnect(); }catch(e){}
       mpDealSubscribe(F);
       mpGiftOutboxFlush();
+      hqSweep();
       F.onValue(F.ref(F.db, MP_NS + '/presence'), s => { MP.others = s.val() || {}; renderPlayers(); if(friendModalOpen) refreshFriendModal(); mpChatPump(); });
       F.onValue(F.ref(F.db, MP_NS + '/ranking'), s => { MP.rankings = s.val() || {}; mpRankingsUpdated(); renderPlayers(); if(friendModalOpen) refreshFriendModal(); });
       F.onValue(F.ref(F.db, MP_NS + '/gifts/' + MP.clientId), s => { MP._giftInbox = s.val() || {}; mpGiftPump(); });
@@ -5534,16 +5138,28 @@ function openGiftModal(cid){
   rankModalKind = null; // ランキングモーダルの自動更新に上書きされないように
   giftShowStep(1);
 }
+/* 金額の入力欄（review269）：打っている間も3桁ごとにカンマを入れる。カーソルの位置は保つ */
+function amtNum(v){ return Number(String(v).normalize('NFKC').replace(/[^0-9]/g, '').slice(0, 15)) || 0; }
+function amtComma(v){ const n = amtNum(v); return n ? n.toLocaleString('ja-JP') : ''; }
+function amtInput(el){
+  const right = el.value.slice(el.selectionEnd).normalize('NFKC').replace(/[^0-9]/g, '').length;
+  const t = amtComma(el.value);
+  if(el.value === t) return;
+  el.value = t;
+  let pos = t.length, c = 0;
+  while(pos > 0 && c < right){ pos--; if(t[pos] !== ',') c++; }
+  try{ el.setSelectionRange(pos, pos); }catch(e){}
+}
 function giftSetAmount(v){
   giftAmount = v;
-  const inp = $('giftAmountInput'); if(inp) inp.value = v;
+  const inp = $('giftAmountInput'); if(inp) inp.value = amtComma(v);
   const err = $('giftErr'); if(err) err.textContent = '';
 }
 function giftShowStep(step){
   const t = giftTarget; if(!t) return;
   if(step === 2){
     openModal('<h2>確認</h2>' +
-      '<p><b>' + mpEsc(mpNickName(t.cid, t.name)) + '</b>さんに <b>' + fmt(giftAmount) + '</b> ゴールドを渡しますか？</p>' +
+      '<p><b>' + mpEsc(mpNickName(t.cid, t.name)) + '</b>さんに <b>' + fmtGold(giftAmount) + '</b> ゴールドを渡しますか？</p>' +
       '<p>あなたの所持ゴールド：' + fmtGold(S.gold) + ' → ' + fmtGold(S.gold - giftAmount) + '</p>' +
       '<div class="giftBtns"><button class="claimBtn sub" onclick="giftShowStep(1)">戻る</button>' +
       '<button class="claimBtn" onclick="mpGiftDoSend()">渡す</button></div>');
@@ -5553,23 +5169,23 @@ function giftShowStep(step){
   openModal('<h2>ゴールドを渡す</h2>' +
     '<p>相手：<b>' + mpEsc(mpNickName(t.cid, t.name)) + '</b>さん</p>' +
     '<p>あなたの所持ゴールド：<b>' + fmtGold(S.gold) + '</b></p>' +
-    '<p>渡せるのは <b>' + fmt(cap) + '</b> まで</p>' +
+    '<p>渡せるのは <b>' + fmtGold(cap) + '</b> まで</p>' +
     '<p class="giftNote">渡せるのは、ベットで勝って増えた分だけです</p>' +
     (cap < 1 ? '<p class="giftZero">今は渡せるゴールドがありません</p>' : '') +
     '<div class="giftChips">' + [100, 500, 1000, 5000, 10000].map(v =>
       '<button type="button" class="giftChip" onclick="giftSetAmount(' + v + ')"' + (cap < 1 ? ' disabled' : '') + '>' + fmt(v) + '</button>').join('') + '</div>' +
-    '<input type="number" id="giftAmountInput" inputmode="numeric" min="1" placeholder="金額を入力">' +
+    '<input type="text" id="giftAmountInput" inputmode="numeric" autocomplete="off" placeholder="金額を入力" oninput="amtInput(this)">' +
     '<p id="giftErr"></p>' +
     '<button class="claimBtn" id="giftConfirmBtn" style="width:100%" onclick="giftToConfirm()"' + (cap < 1 ? ' disabled' : '') + '>確認する</button>');
-  const inp = $('giftAmountInput'); if(inp && giftAmount) inp.value = giftAmount;
+  const inp = $('giftAmountInput'); if(inp && giftAmount) inp.value = amtComma(giftAmount);
 }
 function giftToConfirm(){
   const inp = $('giftAmountInput');
   const err = $('giftErr');
-  const v = inp ? Math.floor(Number(inp.value)) : 0;
+  const v = inp ? amtNum(inp.value) : 0;
   if(!v || v < 1){ if(err) err.textContent = '金額を入力してください'; return; }
   if(v > S.gold){ if(err) err.textContent = '所持ゴールドが足りません'; return; }
-  if(v > mpGiftable()){ if(err) err.textContent = '渡せるのは ' + fmt(mpGiftCap()) + ' までです'; return; }
+  if(v > mpGiftable()){ if(err) err.textContent = '渡せるのは ' + fmtGold(mpGiftCap()) + ' までです'; return; }
   if(MP.mode === 'off'){ if(err) err.textContent = '接続できていないため送れません'; return; }
   giftAmount = v;
   giftShowStep(2);
@@ -6389,6 +6005,19 @@ function chatSendPhoto(url){ return chatSendPayload({img: url}); }
 function chatSendStamp(id){ chatSendPayload({stamp: id}); }
 
 /* ---------- チャット画面 ---------- */
+/* ===== トークは最新のメッセージを見せる（review270） =====
+   開いた直後と、いちばん下を見ている間は下端に固定する。写真の読み込みや
+   入力欄・スタンプ欄の開閉で高さが変わっても、最新が隠れないようにする。
+   上にさかのぼって読んでいる間は動かさない */
+function talkToEnd(box){ if(!box) return; box._pin = true; box.scrollTop = box.scrollHeight; }
+function talkPinSetup(id){
+  const box = $(id); if(!box) return;
+  box._pin = true;
+  box.addEventListener('scroll', () => { if(box.clientHeight) box._pin = box.scrollHeight - box.scrollTop - box.clientHeight < 140; }, {passive: true});
+  box.addEventListener('load', () => { if(box._pin) box.scrollTop = box.scrollHeight; }, true);
+  if(window.ResizeObserver) new ResizeObserver(() => { if(box.clientHeight && box._pin) box.scrollTop = box.scrollHeight; }).observe(box);
+}
+['chatMsgs', 'gchatMsgs', 'grpMsgs', 'officialMsgs'].forEach(talkPinSetup);
 function openChat(cid){
   if(!cid || cid === MP.clientId) return;
   if(!mpIsFriend(cid)){ toast('フレンド同士でチャットできます'); return; }
@@ -6396,8 +6025,9 @@ function openChat(cid){
   applyChatBg();
   mpChatEnsurePair(cid);
   mpChatHeadRender();
-  renderChatMsgs(true);
+  /* 先に表示してから下端へ動かす（非表示のままではスクロール位置が効かない） */
   const o = $('chatOverlay'); if(o) o.classList.add('open');
+  renderChatMsgs(true);
   mpChatMarkRead(cid);
 }
 function closeChat(){
@@ -6497,7 +6127,7 @@ function renderChatMsgs(stick){
     }
   });
   box.innerHTML = h;
-  if(stick || nearBottom) box.scrollTop = box.scrollHeight;
+  if(stick || nearBottom) talkToEnd(box);
   /* 開いている間に相手から届いた分は、その場で既読にする */
   const meta = MP._chatMeta && MP._chatMeta[chatOpenCid];
   if(meta && meta.from === chatOpenCid && (meta.ts || 0) > ((MP._chatRead && MP._chatRead[chatOpenCid]) || 0)) mpChatMarkRead(chatOpenCid);
@@ -6829,27 +6459,78 @@ let gchatOpen = false, officialOpen = false, reqOpen = false, adminOpen = false,
 let editingReqId = null, reqPhotos = [], adminPhotos = [], photoPickTarget = null;
 
 /* ---------- 写真：圧縮・ファイル選択・拡大表示 ---------- */
-function fitChatPhoto(img){
-  const LIMIT = 100000; /* アイコン写真（115,000文字）より少し小さめに収める */
-  const maxDim = 720;
+/* 写真の圧縮（review272で画質を改善）：上限の文字数に収まるまで、少しずつ画質と大きさを下げる。
+   画質を下げすぎるとザラザラになるので、ある程度で止めて大きさのほうを縮める */
+function fitPhoto(img, maxDim, limit, qualities){
   const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
-  const scale = Math.min(1, maxDim / Math.max(w, h));
-  let cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
-  const qualities = [0.82, 0.72, 0.62, 0.52, 0.42, 0.32];
+  let k = Math.min(1, maxDim / Math.max(w, h));
+  /* 一気に縮めるとギザギザになるので、半分ずつ縮めてから仕上げる */
+  let src = img, sw = w, sh = h;
+  const half = (tw, th) => {
+    while(sw / 2 >= tw && sh / 2 >= th){
+      const c = document.createElement('canvas'); c.width = Math.round(sw / 2); c.height = Math.round(sh / 2);
+      const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, c.width, c.height);
+      src = c; sw = c.width; sh = c.height;
+    }
+  };
   for(;;){
+    const cw = Math.max(1, Math.round(w * k)), ch = Math.max(1, Math.round(h * k));
+    half(cw, ch);
     const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
-    cv.getContext('2d').drawImage(img, 0, 0, cw, ch);
-    for(const q of qualities){ const url = cv.toDataURL('image/jpeg', q); if(url.length <= LIMIT) return url; }
+    const x = cv.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, cw, ch);
+    for(const q of qualities){ const url = cv.toDataURL('image/jpeg', q); if(url.length <= limit) return url; }
     if(Math.max(cw, ch) <= 200) return cv.toDataURL('image/jpeg', 0.3);
-    cw = Math.max(1, Math.round(cw * 0.78)); ch = Math.max(1, Math.round(ch * 0.78));
+    k *= 0.86;
   }
 }
-function encodeChatPhotoFile(file, cb){
-  const url = URL.createObjectURL(file);
-  const img = new Image();
-  img.onload = () => { URL.revokeObjectURL(url); try{ cb(fitChatPhoto(img)); }catch(e){ cb(null); } };
-  img.onerror = () => { URL.revokeObjectURL(url); cb(null); };
-  img.src = url;
+/* トークの一覧に出す軽い写真。アイコン写真（115,000文字）より少し小さめに収める */
+function fitChatPhoto(img){ return fitPhoto(img, 720, 100000, [0.85, 0.78, 0.7, 0.62, 0.55]); }
+/* ===== 高画質の写真（review272） =====
+   メッセージには今までどおり軽い写真を入れ、大きく見る用の高画質版は別の場所
+   MP_NS + '/photos/{ID}' に置く。写真をタップしたときだけ読み込むので、
+   トークを開くときの通信量は増えない。IDは軽い写真の中身から計算するので、
+   メッセージの形は今までと同じ（高画質版が無い写真は、軽いほうがそのまま出る）。
+   場所を使いすぎないよう、送った本人の端末が30日で消す */
+const HQ_MAX = 1600, HQ_LIMIT = 480000, HQ_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
+const hqCache = new Map();
+function hqPath(url){ return MP_NS + '/photos/' + adminSha256Hex(url).slice(0, 40); }
+function hqSave(url, canvas){
+  if(!M || MP.mode === 'off') return;
+  try{
+    const big = fitPhoto(canvas, HQ_MAX, HQ_LIMIT, [0.9, 0.84, 0.78, 0.7]);
+    if(big.length < url.length * 1.25) return; /* もともと小さい写真は、軽いほうで十分 */
+    const path = hqPath(url);
+    hqKeep(url, big);
+    if(MP.mode === 'fb' && MP._fb) MP._fb.set(MP._fb.ref(MP._fb.db, path), {from: MP.clientId, ts: MP.serverNow(), img: big}).then(null, () => {});
+    else MP._localSend(path, {from: MP.clientId, ts: MP.serverNow(), img: big}, false);
+    if(!Array.isArray(M.hqSent)) M.hqSent = [];
+    M.hqSent.push({p: path, ts: MP.serverNow()}); save();
+  }catch(e){}
+}
+function hqKeep(url, big){ hqCache.set(url, big); while(hqCache.size > 6) hqCache.delete(hqCache.keys().next().value); }
+/* 写真を1回だけ読む。無い・読めないときは null */
+function hqLoad(url, cb){
+  if(hqCache.has(url)){ cb(hqCache.get(url)); return; }
+  let done = false, off = null;
+  const fin = v => {
+    if(done) return; done = true; if(off) try{ off(); }catch(e){}
+    const big = v && typeof v.img === 'string' && /^data:image\/jpeg;base64,/.test(v.img) ? v.img : null;
+    if(big) hqKeep(url, big);
+    cb(big);
+  };
+  if(MP.mode === 'fb' && MP._fb){
+    const F = MP._fb;
+    try{ off = F.onValue(F.ref(F.db, hqPath(url)), s => { fin(s.val()); if(off) try{ off(); }catch(e){} }, () => fin(null)); }catch(e){ fin(null); }
+    setTimeout(() => fin(null), 15000);
+  } else fin(MP.mode === 'local' ? MP._store[hqPath(url)] : null);
+}
+function hqDrop(m){ if(m) photoListOf(m).forEach(u => { hqCache.delete(u); mpGiftDelete(hqPath(u)); }); }
+function hqSweep(){
+  if(!M || !Array.isArray(M.hqSent)) return;
+  const old = MP.serverNow() - HQ_KEEP_MS, keep = M.hqSent.filter(x => x && x.ts > old);
+  if(keep.length === M.hqSent.length) return;
+  M.hqSent.forEach(x => { if(x && x.ts <= old) mpGiftDelete(x.p); });
+  M.hqSent = keep; save();
 }
 /* 写真の複数添付（review248）：要望・公式投稿の写真は imgs（配列）で持つ。
    旧データ（img に1枚だけ）も読めるように photoListOf に集約し、
@@ -6882,73 +6563,24 @@ function onChatPhotoPicked(input){
   const files = (input.files && input.files.length) ? Array.prototype.slice.call(input.files) : [];
   if(!files.length) return;
   const target = photoPickTarget;
-  /* 要望・運営の添付（review248）：選んだ写真を全部、1枚ずつ圧縮して追加する。
-     1枚失敗しても残りは追加し、失敗した枚数だけ最後にまとめて知らせる */
-  if(target !== 'friend' && target !== 'global' && target !== 'group'){
-    if(attachPhotoBusy) return;
-    attachPhotoBusy = true;
-    let aidx = 0, afailed = 0;
-    const stepA = () => {
-      if(aidx >= files.length){
-        attachPhotoBusy = false;
-        if(target === 'req') renderReqForm();
-        else if(target === 'admin') renderAdminForm();
-        if(afailed > 0) toast(afailed + '枚の写真を読み込めませんでした');
-        return;
-      }
-      const f = files[aidx++];
-      encodeChatPhotoFile(f, url => {
-        if(url){
-          if(target === 'req'){ reqPhotos.push(url); renderReqForm(); }
-          else if(target === 'admin'){ adminPhotos.push(url); renderAdminForm(); }
-        } else afailed++;
-        stepA();
-      });
-    };
-    stepA();
-    return;
-  }
-  if(chatPhotoSending) return;
-  /* 1枚だけのときは従来どおり */
-  if(files.length === 1){
-    encodeChatPhotoFile(files[0], url => {
-      if(!url){ toast('写真を読み込めませんでした'); return; }
-      if(target === 'friend') chatSendPhoto(url);
-      else if(target === 'global') gchatSendPhoto(url);
-      else grpSendPhoto(url);
-    });
-    return;
-  }
-  /* 複数枚（review247）：LINEと同じく1枚ずつ個別のメッセージとして順番に送る。
-     各写真は従来どおり圧縮してから送る。1枚失敗しても残りは送り、
-     失敗した枚数だけ最後にまとめて知らせる */
-  chatPhotoSending = true;
-  let idx = 0, failed = 0;
-  const step = () => {
-    if(idx >= files.length){
-      chatPhotoSending = false;
-      if(failed > 0) toast(failed + '枚の写真を送れませんでした');
-      return;
-    }
-    const f = files[idx++];
-    encodeChatPhotoFile(f, url => {
-      let ok = false;
-      if(url){
-        if(target === 'friend') ok = chatSendPhoto(url);
-        else if(target === 'global') ok = gchatSendPhoto(url);
-        else ok = grpSendPhoto(url);
-      }
-      if(!ok) failed++;
-      step();
-    });
-  };
-  step();
+  /* 選んだらまず編集画面を開き、送信・追加はそこから行う（review271） */
+  photoEditOpen(files, target);
 }
 function openPhotoView(src){
   const o = $('photoView'), im = $('photoViewImg');
-  if(o && im){ im.src = src; o.classList.add('open'); }
+  if(!o || !im) return;
+  im.src = src; o.classList.add('open');
+  /* まず軽い写真をすぐ出し、高画質版が読めたら差し替える（review272） */
+  const note = $('photoViewNote'), id = openPhotoView.id = {};
+  note.textContent = '高画質を読み込み中…';
+  hqLoad(src, big => {
+    if(openPhotoView.id !== id) return;
+    note.textContent = '';
+    if(!big) return;
+    const t = new Image(); t.onload = () => { if(openPhotoView.id === id) im.src = big; }; t.src = big;
+  });
 }
-function closePhotoView(){ const o = $('photoView'); if(o) o.classList.remove('open'); }
+function closePhotoView(){ openPhotoView.id = null; const o = $('photoView'); if(o) o.classList.remove('open'); }
 
 /* ---------- スタンプ（review163：LINEと同じく「セット単位」） ---------- */
 const STAMP_IDS = ['st_yatta','st_congrats','st_amazing','st_donmai','st_atosukoshi','st_thanks','st_ohayo','st_oyasumi','st_cheer','st_warai','st_nice','st_otsukare'];
@@ -7174,7 +6806,7 @@ function renderGchatMsgs(stick){
     }
   });
   box.innerHTML = h;
-  if(stick || nearBottom) box.scrollTop = box.scrollHeight;
+  if(stick || nearBottom) talkToEnd(box);
 }
 
 /* ---------- 公式チャット ---------- */
@@ -7200,7 +6832,7 @@ function openOfficial(){
   officialOpen = true;
   applyChatBg();
   const o = $('officialOverlay'); if(o) o.classList.add('open');
-  renderOfficialMsgs();
+  talkToEnd($('officialMsgs')); renderOfficialMsgs();
   if(typeof M !== 'undefined' && M){ M.officialRead = MP.serverNow(); mpSaveState(); }
   renderTabBadges();
   const fv = $('view-friend');
@@ -7245,8 +6877,9 @@ function renderOfficialMsgs(){
     h += photosHtml(m, 'chatImg ofcImg');
     h += '<div class="ofcTime">' + chatTimeLabel(m.ts || 0) + '</div></div>';
   });
+  const pin = box._pin !== false;
   box.innerHTML = h;
-  box.scrollTop = box.scrollHeight;
+  if(pin) talkToEnd(box);
 }
 
 /* ---------- システムメッセージ（review200・本人指示） ----------
@@ -8158,7 +7791,7 @@ function renderGrpMsgs(stick){
     }
   });
   box.innerHTML = h;
-  if(stick || nearBottom) box.scrollTop = box.scrollHeight;
+  if(stick || nearBottom) talkToEnd(box);
   /* 開いている間に届いた分はその場で既読にする */
   const meta = MP._gMeta && MP._gMeta[grpOpenGid];
   if(meta && meta.from !== MP.clientId && (meta.ts || 0) > (((MP._gReadAll || {})[grpOpenGid] || {})[MP.clientId] || 0)) grpMarkRead(grpOpenGid);
@@ -8268,6 +7901,7 @@ function msgDoUnsend(kind, mid){
   if(kind === 'friend'){
     const cid = chatOpenCid; if(!cid) return;
     const key = mpChatPairKey(cid);
+    hqDrop(m);
     const upd = {from: m.from, ts: ts, del: true};
     mpChatWrite(MP_NS + '/chats/' + key + '/' + mid, upd);
     if(MP._chatMsgs && MP._chatMsgs[key]) MP._chatMsgs[key][mid] = upd;
@@ -8282,6 +7916,7 @@ function msgDoUnsend(kind, mid){
     }
     renderChatMsgs(false);
   } else if(kind === 'global'){
+    hqDrop(m);
     const upd = {from: m.from, name: m.name, ncolor: m.ncolor || null, ts: ts, del: true};
     mpChatWrite(MP_NS + '/gchat/' + mid, upd);
     if(!MP._gchat) MP._gchat = {};
@@ -8290,6 +7925,7 @@ function msgDoUnsend(kind, mid){
     if(gchatOpen) renderGchatMsgs(false);
   } else if(kind === 'group'){
     const gid = grpOpenGid; if(!gid) return;
+    hqDrop(m);
     const upd = {from: m.from, name: m.name, ncolor: m.ncolor || null, ts: ts, del: true};
     mpChatWrite(MP_NS + '/gchats/' + gid + '/' + mid, upd);
     if(MP._gMsgs && MP._gMsgs[gid]) MP._gMsgs[gid][mid] = upd;
@@ -8388,19 +8024,25 @@ function renderGroupGift(){
   const h = '<div id="grpGiftRoot"><h2>全員に譲渡</h2>' +
     '<p><span class="frNote">フレンドの ' + others.length + ' 人に、同じ額ずつ渡します</span></p>' + nfNote +
     (others.length ? '' : '<p>渡せるフレンドがいません</p>') +
-    '<div class="giftChips">' + chips + '</div>' +
-    '<div class="frSearchRow"><input type="number" id="grpGiftInput" inputmode="numeric" placeholder="金額を入力" value="' + (grpGiftAmount || '') + '" oninput="grpGiftSet(this.value)"></div>' +
-    '<p style="margin-top:10px">1人あたり <b>' + fmt(grpGiftAmount) + '</b> × ' + others.length + '人 ＝ 合計 <b>' + fmt(total) + '</b> ゴールド<br>' +
-    '<span class="frNote">渡せるのは ' + fmt(cap) + ' まで（ベットで勝って増えた分だけ）</span></p>' +
-    '<p style="margin-top:12px"><button type="button" class="claimBtn" ' + ((others.length > 0 && grpGiftAmount >= 1 && total <= cap && total <= S.gold) ? '' : 'disabled style="opacity:.45"') +
+    '<div class="giftChips" id="grpChips">' + chips + '</div>' +
+    '<div class="frSearchRow"><input type="text" id="grpGiftInput" inputmode="numeric" autocomplete="off" placeholder="金額を入力" value="' + amtComma(grpGiftAmount) + '" oninput="amtInput(this);grpGiftSet(this.value)"></div>' +
+    '<p id="grpSum" style="margin-top:10px">1人あたり <b>' + fmtGold(grpGiftAmount) + '</b> × ' + others.length + '人 ＝ 合計 <b>' + fmtGold(total) + '</b> ゴールド<br>' +
+    '<span class="frNote">渡せるのは ' + fmtGold(cap) + ' まで（ベットで勝って増えた分だけ）</span></p>' +
+    '<p id="grpGo" style="margin-top:12px"><button type="button" class="claimBtn" ' + ((others.length > 0 && grpGiftAmount >= 1 && total <= cap && total <= S.gold) ? '' : 'disabled style="opacity:.45"') +
     ' onclick="groupGiftConfirm()">確認する</button></p></div>';
+  /* 入力中は入力欄を作り直さず、金額の表示だけ更新する（作り直すとキーボードが閉じてしまう・review269） */
+  if($('grpGiftRoot') && $('modalOverlay').classList.contains('open') && document.activeElement === $('grpGiftInput')){
+    const tmp = document.createElement('div'); tmp.innerHTML = h;
+    ['grpChips', 'grpSum', 'grpGo'].forEach(id => { $(id).innerHTML = tmp.querySelector('#' + id).innerHTML; });
+    return;
+  }
   openModal(h);
 }
 function grpGiftSet(v){
-  grpGiftAmount = Math.max(0, Math.floor(Number(v) || 0));
+  grpGiftAmount = amtNum(v);
   renderGroupGift();
   const inp = $('grpGiftInput');
-  if(inp && document.activeElement !== inp) inp.value = grpGiftAmount || '';
+  if(inp && document.activeElement !== inp) inp.value = amtComma(grpGiftAmount);
 }
 function groupGiftConfirm(){
   const gid = grpOpenGid; if(!gid) return;
@@ -8408,8 +8050,8 @@ function groupGiftConfirm(){
   if(!others.length){ toast('渡せるフレンドがいません'); return; }
   const total = grpGiftAmount * others.length;
   if(grpGiftAmount < 1){ toast('金額を入力してください'); return; }
-  if(total > mpGiftCap() || total > S.gold){ toast('渡せるのは ' + fmt(mpGiftCap()) + ' までです'); return; }
-  askConfirm(others.length + '人に ' + fmt(grpGiftAmount) + ' ゴールドずつ、合計 ' + fmt(total) + ' ゴールドを渡しますか？', () => groupGiftSend());
+  if(total > mpGiftCap() || total > S.gold){ toast('渡せるのは ' + fmtGold(mpGiftCap()) + ' までです'); return; }
+  askConfirm(others.length + '人に ' + fmtGold(grpGiftAmount) + ' ゴールドずつ、合計 ' + fmtGold(total) + ' ゴールドを渡しますか？', () => groupGiftSend());
 }
 function groupGiftSend(){
   const gid = grpOpenGid; if(!gid) return;
@@ -9748,7 +9390,7 @@ function tickTimer(){
     /* 表示はカットイン終了からの15秒で数える（review235）：カットイン中は
        残り15秒・バー満タンのまま止め、終わった瞬間から減らし始める */
     const showRemain = Math.min(remain, G.betDurMs || remain);
-    $('timerText').textContent = 'ベット受付中（あと' + Math.ceil(showRemain/1000) + '秒）';
+    $('timerText').textContent = 'ベット あと' + Math.ceil(showRemain/1000) + '秒'; /* 給料の残り時間が入るよう短くした（review268） */
     $('timerBar').style.width = (showRemain / (G.betDurMs || T.bet) * 100) + '%';
     /* 残り5秒を切ったら数字とバーの色を一度だけ変える（点滅はしない、項目11） */
     const low = showRemain <= 5000;
@@ -9762,6 +9404,7 @@ function setPhaseMsg(t){ $('phaseMsg').textContent = t; }
 let betStartFxTimer = null;
 function showBetStartFx(){
   const el = $('betStartFx'); if(!el) return;
+  if(!$('view-main').classList.contains('active')) return; /* ほかの画面の操作を隠さない（review268） */
   const q = $('vcImgQ'), k = $('vcImgK');
   if(q && k && !q.getAttribute('src')){ q.src = IMG.queen; k.src = IMG.king; }
   el.classList.add('on');
@@ -10785,6 +10428,7 @@ let toastDeferred = null; // ガチャ演出中はトーストをためておき
    配列に積んで順番に1つずつ表示する */
 let toastQueue = [];
 let toastShowing = false;
+let toastNow = null;      // いま表示中の文（review268）
 /* ガチャ結果画面（#gResOverlay）が開いているか */
 function gResIsOpen(){ const o = $('gResOverlay'); return !!(o && o.classList.contains('open')); }
 /* kind='dup' はガチャの「かぶり」トースト専用（review103。文言は review189 で「期限＋3日間」に変更）。
@@ -10795,6 +10439,8 @@ function toast(msg, kind){
      閉じた後に遅れて出すこともしない */
   if(kind === 'dup' && gResIsOpen()) return;
   if(toastDeferred){ toastDeferred.push({m: msg, k: kind}); return; }
+  /* 同じ文は重ねてためない（review268）。金額入りは別々の受け取りなので、まとめずに全部出す */
+  if((kind === 'quick' || !/[0-9]/.test(msg)) && (toastNow === msg || toastQueue.some(q => q.m === msg))) return;
   toastQueue.push({m: msg, k: kind});
   pumpToast();
 }
@@ -10804,7 +10450,7 @@ function pumpToast(){
   if(item === undefined) return;
   /* キュー待ちの間に結果画面が開いた場合も、かぶりトーストは表示せず次へ進む */
   if(item.k === 'dup' && gResIsOpen()){ pumpToast(); return; }
-  toastShowing = true;
+  toastShowing = true; toastNow = item.m;
   const t = $('toast'); t.textContent = item.m;
   t.classList.toggle('gDupToast', item.k === 'dup');
   t.classList.add('open');
@@ -10822,9 +10468,9 @@ function pumpToast(){
     t.classList.remove('open');
     t.style.bottom = '';
     t.style.visibility = '';
-    toastShowing = false;
+    toastShowing = false; toastNow = null;
     if(toastQueue.length) setTimeout(pumpToast, 200);
-  }, 3200);
+  }, item.k === 'quick' ? 1400 : toastQueue.length ? 2200 : 3200); /* 操作への返事は短く、次が待っているときは少し早める（review268） */
 }
 /* かぶりトーストがボタン類（結果画面内のものを除く）と重なる場合、
    重なりが解消するまで表示位置を上へずらす。
@@ -10884,6 +10530,28 @@ function renderLongBetSw(){
   sw.classList.toggle('on', on);
   sw.setAttribute('aria-checked', on ? 'true' : 'false');
 }
+/* 給料ボタンの文字（review268）：所持ゴールド・残り秒数と並べても1行に収まる
+   いちばん長い候補を選ぶ。残り秒数はいちばん長い表示のときの幅で考える */
+let salaryFitCtx = null, salaryGoldPre = 40;
+function salaryTextW(el, text){
+  if(!salaryFitCtx) salaryFitCtx = document.createElement('canvas').getContext('2d');
+  const cs = getComputedStyle(el);
+  salaryFitCtx.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+  return salaryFitCtx.measureText(text).width + (parseFloat(cs.letterSpacing) || 0) * text.length;
+}
+function salaryBtnFit(b, list){
+  const row = b.parentElement, gd = $('goldDisp'), gn = $('goldNorm');
+  let pick = list[list.length - 1];
+  if(!row.clientWidth) pick = list[0]; /* メインが開いていない間。開いたときに測り直す */
+  else {
+    if(gn.offsetWidth) salaryGoldPre = Math.max(0, (gn.getBoundingClientRect().width - gd.getBoundingClientRect().width) / appScale);
+    const cs = getComputedStyle(b);
+    const pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 2;
+    const free = row.clientWidth - 12 - 6 - salaryGoldPre - salaryTextW(gd, fmtGold(S.gold)) - salaryTextW($('timerText'), 'ベット あと15秒') - pad - 4;
+    pick = list.find(t => salaryTextW(b, t) <= free) || pick;
+  }
+  if(b.textContent !== pick) b.textContent = pick;
+}
 function renderSalary(){
   renderLongBetSw();
   const ready = salaryReady();
@@ -10892,9 +10560,9 @@ function renderSalary(){
   const b = $('salaryBtn');
   if(b){
     b.disabled = !ready;
-    b.textContent = ready ? '給料 ' + fmt(salaryAmount())
-      : (timeReady && betRemain > 0) ? '給料 あと' + betRemain + '局'
-      : '給料';
+    const mLeft = Math.max(1, Math.ceil((SALARY_MS - (ecoNow() - S.salaryStart)) / 60000));
+    const wait = 'あと' + (timeReady ? betRemain + '局' : mLeft >= 60 ? Math.round(mLeft / 60) + '時間' : mLeft + '分');
+    salaryBtnFit(b, ready ? ['給料 ' + fmt(salaryAmount()), '給料'] : ['給料 ' + wait, wait, '給料']);
     b.classList.toggle('ready', ready);
   }
   const info = $('salaryInfo');
@@ -12933,6 +12601,7 @@ function redeemCode(){
   const jp = (inp.value || '').normalize('NFKC').replace(/[\s　]+/g, '');
   if(jp === RESCUE_CODE){ redeemRescueCode(show, inp); return; }
   if(jp === RESCUE2_CODE){ redeemRescue2Code(show, inp); return; }
+  if(inp.value && adminPassOk(inp.value.trim())){ inp.value = ''; show(''); openAdmin(); return; } /* review268 */
   const code = (inp.value || '').trim().toUpperCase();
   if(!/^([A-Z0-9]{4}|[0-9]{8})$/.test(code)){ show('4文字か8桁の数字で入力してください', '#ff9d9d'); return; }
   /* 本人専用コード（review256）：本人の clientId のときだけ何回でも使える。
@@ -13103,7 +12772,11 @@ function applySetPage(){
   document.querySelectorAll('#view-settings .setPane').forEach(p => p.classList.toggle('on', p.dataset.pane === setPage));
 }
 function setDecoKindPick(kind){ setDecoKind = kind; renderSettings(); }
+/* 運営メニューの行は本人のアカウントにだけ出す（review268）。合言葉は今までどおり必要。
+   端末が変わって行が出ないときは、コード入力に合言葉を入れても開ける */
+function renderAdminRow(){ const a = $('adminRow'); if(a) a.style.display = MP.clientId === OWNER_CLIENT_ID ? '' : 'none'; }
 function renderSettings(){
+  renderAdminRow();
   sweepDecoExp();   /* 装飾の期限（review187）：画面表示時に期限切れを整理する */
   // 再構築で一覧のスクロール位置が巻き戻らないよう、描き直し前後で保持する（2026-12-18 本人指示）
   const vsEl = $('setPanes');
@@ -13760,8 +13433,8 @@ function rulePanelsHtml(){
     '<h3>要望BOX</h3><p>設定の「要望BOX」から、運営への要望を送れます。写真もつけられます。送ったあとも、編集したり消したりできます。運営から返信が届くこともあり、返事を書いてやり取りできます。</p>' +
     '<h3>採用されると</h3><p>要望が採用されると印がついて、30,000ゴールドが届きます（オフラインのときは、次に開いたときに受け取れます）。</p></div>';
   h += '<div class="rulePanel" data-rpanel="rank">' +
-    '<h3>ランキング</h3><p>上の「本日」「累計」から見られます。その日の純利益（本日）と、その週の純利益（累計）の順位です。</p>' +
-    '<ul><li>本日は上位20人、累計は上位50人まで表示</li><li>自分の順位がその外のときは、一番下に自分の行が出ます</li><li>累計は1週間（月曜0時〜日曜23:59）ごとにリセットされます</li></ul>' +
+    '<h3>ランキング</h3><p>上の「本日」「週間」から見られます。その日の純利益（本日）と、その週の純利益（週間）の順位です。</p>' +
+    '<ul><li>本日は上位20人、週間は上位50人まで表示</li><li>自分の順位がその外のときは、一番下に自分の行が出ます</li><li>週間は1週間（月曜0時〜日曜23:59）ごとにリセットされます</li></ul>' +
     '<p>名前をタップすると、その人のプロフィールが見られます。本日のTOP3は、毎日24時にBONUSの山分けと券がもらえます（くわしくはBONUSのタブへ）。</p></div>';
   h += '<div class="rulePanel" data-rpanel="code">' +
     '<h3>コード入力</h3><p>設定の「コード入力」からコードを入れると、ゴールドなどがもらえることがあります。</p>' +
@@ -13980,7 +13653,7 @@ function showModal(kind){
   } else if(kind === 'rankDay'){
     openModal('<h2>本日ランキング</h2><p>24時決算：TOP3でプール20%を山分け＋券</p>' + rankDispHtml('day', 20));
   } else if(kind === 'rankAll'){
-    openModal('<h2>累計ランキング</h2><p>その週（月曜〜日曜）の純利益です。毎週月曜0時にリセットされます</p>' + rankDispHtml('all', 50));
+    openModal('<h2>週間ランキング</h2><p>その週（月曜〜日曜）の純利益です。毎週月曜0時にリセットされます</p>' + rankDispHtml('all', 50));
   } else if(kind === 'trend'){
     /* 原作レイアウト再現（2026-12-16 本人指示）：木の看板＋左右の矢印プレート＋
        時系列プレート（上が最新で NEW）。公開された役の履歴を勝者の色と同時に表示する */
@@ -14078,10 +13751,12 @@ function init(){
   $('modalOverlay').addEventListener('click', e => { if(e.target === $('modalOverlay')) closeModal(); });
   document.querySelectorAll('#tabbar button').forEach(b => b.onclick = () => {
     if(b.dataset.view !== 'gacha') flushDeferredToasts();
+    if(b.dataset.view !== 'main') $('betStartFx').classList.remove('on');
     document.querySelectorAll('#tabbar button').forEach(x => x.classList.remove('on'));
     b.classList.add('on');
     document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
     $('view-' + b.dataset.view).classList.add('active');
+    if(b.dataset.view === 'main') renderSalary();
     if(b.dataset.view === 'settings') renderSettings();
     if(b.dataset.view === 'mission') renderMissions();
     if(b.dataset.view === 'bank') renderBank();
@@ -14095,9 +13770,9 @@ function init(){
   });
   document.querySelectorAll('.zone').forEach(z => z.onclick = () => {
     if(Date.now() < lbSuppressUntil){ lbSuppressUntil = 0; return; } /* 長押しベット直後のクリックは数えない */
-    if(!G || G.phase !== 'bet' || Date.now() >= G.deadline){ toast('ベット終了'); return; }
+    if(!G || G.phase !== 'bet' || Date.now() >= G.deadline){ toast('ベット終了', 'quick'); return; }
     if(Date.now() < (G.betOpenAt || 0)) return; /* カットイン中はまだ受け付けない（review235） */
-    if(!placeBet('player', z.dataset.zone, selectedChip)) toast('ゴールド不足');
+    if(!placeBet('player', z.dataset.zone, selectedChip)) toast(S.gold < selectedChip ? 'ゴールド不足' : 'ベット終了', 'quick');
   });
   /* 長押しベット（review238／review239）：トグルがオンの時だけ長押しを拾う。
      終了判定は追跡中のポインタに限定し、移動で外れたら止める */
@@ -14177,14 +13852,14 @@ function init(){
     const prev = cPtrs.get(e.pointerId);
     cPtrs.set(e.pointerId, {x: e.clientX, y: e.clientY});
     if(cPtrs.size === 1){
-      cropState.x += e.clientX - prev.x; cropState.y += e.clientY - prev.y;
+      cropState.x += (e.clientX - prev.x) / appScale; cropState.y += (e.clientY - prev.y) / appScale;
       layoutCropImg();
     } else if(cPtrs.size === 2){
       const v = [...cPtrs.values()];
       const d = Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y);
       if(cPinchD > 0 && d > 0){
         const r = cStage.getBoundingClientRect();
-        cropZoomTo(cropState.z * d / cPinchD, (v[0].x + v[1].x) / 2 - r.left, (v[0].y + v[1].y) / 2 - r.top);
+        cropZoomTo(cropState.z * d / cPinchD, ((v[0].x + v[1].x) / 2 - r.left) / appScale, ((v[0].y + v[1].y) / 2 - r.top) / appScale);
       }
       cPinchD = d;
     }
@@ -14226,6 +13901,7 @@ function init(){
   normalizeProfilePhoto();
   fitStaticTexts();
   setInterval(() => { renderSalary(); sysCheck(); }, 30000);
+  window.addEventListener('resize', () => renderSalary());
   /* 対局中の再読み込み対策（項目1）：保存済みの対局があれば復元して精算まで進め、
      なければ通常どおり新しい局を始める */
   mpInit();
@@ -14276,7 +13952,7 @@ document.addEventListener('DOMContentLoaded', init);
 <style>
 #grantOverlay{position:fixed;inset:0;background:rgba(20,10,4,.82);display:none;z-index:200;align-items:center;justify-content:center}
 #grantOverlay.open{display:flex}
-.grantCard{background:linear-gradient(170deg,#3a2413,#241407);border:2px solid #c9a227;border-radius:18px;padding:30px 34px;text-align:center;color:#f5e3b0;box-shadow:0 12px 40px rgba(0,0,0,.55);animation:grantIn .45s ease-out;max-width:86vw}
+.grantCard{background:linear-gradient(170deg,#3a2413,#241407);border:2px solid #c9a227;border-radius:18px;padding:30px 34px;text-align:center;color:#f5e3b0;box-shadow:0 12px 40px rgba(0,0,0,.55);animation:grantIn .45s ease-out;max-width:335.4px}
 @keyframes grantIn{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:scale(1)}}
 .grantTitle{font-size:21px;font-weight:800;letter-spacing:.06em;margin-bottom:8px}
 .grantMsg{font-size:14px;color:#d8bc7a;letter-spacing:.2em}
@@ -14341,6 +14017,391 @@ document.addEventListener('DOMContentLoaded', init);
 .giftRowBtn{font-family:inherit;font-size:14px;font-weight:bold;padding:5px 12px;border-radius:50px;border:1px solid rgba(255,255,255,.4);background:linear-gradient(180deg,#4c9473,#2f6b4c);color:#fff;cursor:pointer;white-space:nowrap}
 </style>
 
+<!-- ===== 写真の編集画面（review271） ===== -->
+<style>
+#photoEdit{position:absolute;inset:0;z-index:59;display:none;flex-direction:column;background:#0d0a08;color:#fff;
+  font-family:"LINE Seed JP","Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;box-shadow:0 0 0 1200px #0d0a08}
+#photoEdit.open{display:flex}
+#photoEdit button,#photoEdit textarea{font-family:inherit;font-size:16px}
+#photoEdit button{color:#fff;background:none;border:none;cursor:pointer;padding:0;white-space:nowrap}
+#photoEdit button:disabled{opacity:.35}
+#peTop{flex:none;height:54px;display:flex;align-items:center;justify-content:space-between;padding:0 8px}
+#peTop button{min-width:92px;height:44px;border-radius:22px;background:rgba(255,255,255,.13)}
+#peCount{font-weight:bold}
+#peStage{flex:1;min-height:0;position:relative;overflow:hidden;touch-action:none}
+#peCanvas{position:absolute;touch-action:none;background:#fff}
+#peSel{position:absolute;display:none;border:2px dashed #FFD968;border-radius:6px;pointer-events:none}
+#peCrop{position:absolute;display:none;border:2px solid #fff;box-shadow:0 0 0 1200px rgba(0,0,0,.6);touch-action:none;box-sizing:border-box}
+#peCrop i{position:absolute;width:24px;height:24px;border:5px solid #FFD968;pointer-events:none;box-sizing:border-box}
+#peCrop i:nth-child(1){left:-4px;top:-4px;border-right:0;border-bottom:0}
+#peCrop i:nth-child(2){right:-4px;top:-4px;border-left:0;border-bottom:0}
+#peCrop i:nth-child(3){left:-4px;bottom:-4px;border-right:0;border-top:0}
+#peCrop i:nth-child(4){right:-4px;bottom:-4px;border-left:0;border-top:0}
+#peHint{flex:none;text-align:center;font-size:16px;line-height:28px;height:28px;color:#e8dcc3}
+#pePal{flex:none;display:none;padding:4px 8px 2px}
+#peColors{display:flex;justify-content:space-between}
+#photoEdit #peColors button{width:40px;height:40px;border-radius:50%;border:3px solid rgba(255,255,255,.35);background-clip:padding-box;box-sizing:border-box}
+#photoEdit #peColors button.on{border-color:#FFD968;box-shadow:0 0 0 2px #FFD968}
+#peSizes{display:flex;gap:6px;margin-top:6px}
+#photoEdit #peSizes button{flex:1;height:40px;border-radius:20px;background:rgba(255,255,255,.13)}
+#photoEdit #peSizes button.on{background:#FFD968;color:#241407;font-weight:bold}
+#peThumbs{flex:none;display:none;gap:6px;overflow-x:auto;padding:6px 8px 2px}
+#photoEdit #peThumbs button{flex:none;width:48px;height:48px;border-radius:8px;border:2px solid transparent;overflow:hidden;background:#333}
+#photoEdit #peThumbs button.on{border-color:#FFD968}
+#peThumbs img{width:100%;height:100%;object-fit:cover;display:block}
+#peTools{flex:none;height:68px;display:flex;align-items:center;gap:4px;padding:0 8px}
+#photoEdit #peTools .tool{flex:1;height:56px;border-radius:12px;line-height:1.25}
+#photoEdit #peTools .tool b{display:block;font-size:20px;line-height:26px;font-weight:normal}
+#photoEdit #peTools .tool.on{background:rgba(255,217,104,.22);color:#FFD968}
+#photoEdit .peGo{flex:none;min-width:92px;height:48px;border-radius:24px;background:#06a94d;font-weight:bold}
+#photoEdit .peNo{flex:1;height:48px;border-radius:24px;background:rgba(255,255,255,.16)}
+#photoEdit .peOk{flex:1;height:48px;border-radius:24px;background:#06a94d;font-weight:bold}
+#peText{position:absolute;inset:0;display:none;flex-direction:column;gap:12px;background:rgba(0,0,0,.82);padding:14px;z-index:3}
+#peText.open{display:flex}
+#peText div{display:flex;gap:10px}
+#peTextIn{height:110px;resize:none;border-radius:12px;border:2px solid #FFD968;padding:10px 12px;background:#fff;color:#221406;font-size:20px !important;line-height:1.4}
+</style>
+<script>
+/* 写真を選ぶと開く。1枚ごとに「もとの写真＋やった操作の一覧（ops）」を持ち、毎回順に描き直す。
+   「1つ戻す」は最後の操作を消すだけなので、カットや回転も元に戻せる。
+   座標は写真の実ピクセルで持つので、画面の拡大率（appScale）に左右されない */
+const PE_MAX = 1600, PE_COLORS = ['#ffffff','#111111','#e8384f','#ff9f1c','#ffe14d','#2fbf71','#2f8fff','#ff6fb5'];
+const PE_SIZE = {pen: [.006, .012, .026], text: [.05, .08, .125]};
+const PE_FONT = '"LINE Seed JP","Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif';
+let pe = null;
+function peCur(){ return pe && pe.items[pe.i]; }
+function photoEditOpen(files, target){
+  if(pe || !files.length) return;
+  pe = {target: target, i: -1, mode: '', color: '#e8384f', size: 1, sel: null, busy: false, ptrs: new Map(),
+    items: files.map(f => ({file: f, url: URL.createObjectURL(f), src: null, ops: []}))};
+  $('photoEdit').classList.add('open');
+  if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  peShow(0);
+}
+function peClose(){
+  if(!pe) return;
+  pe.items.forEach(it => URL.revokeObjectURL(it.url));
+  pe = null;
+  $('photoEdit').classList.remove('open'); $('peText').classList.remove('open');
+  const c = $('peCanvas'); c.width = c.height = 1;
+}
+/* 文字を入力している途中でほかのボタンを押したら、その文字を写真に入れてから進む */
+function peTextFlush(){ if($('peText').classList.contains('open')) peTextEnd(true); }
+function peCancel(){
+  if(!pe || pe.busy) return;
+  peTextFlush();
+  if(pe.items.some(it => it.ops.length)) askConfirm('編集をやめて、写真を送らずに戻りますか？', peClose);
+  else peClose();
+}
+/* 写真を読み込む。大きい写真は作業用に縮める（高画質版の上限と同じ大きさ） */
+function peLoad(it, cb){
+  if(it.src){ cb(true); return; }
+  const img = new Image();
+  img.onload = () => {
+    try{
+      const k = Math.min(1, PE_MAX / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height);
+      it.src = c; cb(true);
+    }catch(e){ cb(false); }
+  };
+  img.onerror = () => cb(false);
+  img.src = it.url;
+}
+function peShow(i){
+  if(!pe || pe.busy) return;
+  peTextFlush();
+  const old = peCur();
+  if(old && old.src && old.ops.length) old.thumb = peThumb(old);
+  pe.i = i; pe.sel = null; pe.mode = ''; pe.stroke = null; pe.ptrs.clear();
+  const it = peCur(), me = pe;
+  peUi();
+  peLoad(it, ok => {
+    if(pe !== me || peCur() !== it) return;
+    if(!ok){
+      toast('写真を読み込めませんでした');
+      URL.revokeObjectURL(it.url); pe.items.splice(pe.items.indexOf(it), 1);
+      if(!pe.items.length) peClose(); else { pe.i = -1; peShow(Math.min(i, pe.items.length - 1)); }
+      return;
+    }
+    peDraw();
+  });
+}
+function peThumb(it){
+  const f = peRender(it), s = 96 / Math.min(f.width, f.height), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(f.width * s)); c.height = Math.max(1, Math.round(f.height * s));
+  c.getContext('2d').drawImage(f, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', .7);
+}
+/* ---- 描画 ---- */
+function peLine(x, op){
+  const p = op.p; if(!p.length) return;
+  x.strokeStyle = x.fillStyle = op.c; x.lineWidth = op.w; x.lineCap = x.lineJoin = 'round';
+  if(p.length === 1){ x.beginPath(); x.arc(p[0][0], p[0][1], op.w / 2, 0, 7); x.fill(); return; }
+  x.beginPath(); x.moveTo(p[0][0], p[0][1]);
+  for(let i = 1; i < p.length - 1; i++) x.quadraticCurveTo(p[i][0], p[i][1], (p[i][0] + p[i+1][0]) / 2, (p[i][1] + p[i+1][1]) / 2);
+  x.lineTo(p[p.length-1][0], p[p.length-1][1]); x.stroke();
+}
+/* 文字の折り返しと大きさ。幅に入らない行は途中で折る */
+function peTextBox(x, op, W){
+  x.font = 'bold ' + op.s + 'px ' + PE_FONT;
+  const lines = [], max = W * .94;
+  op.v.split('\n').forEach(t => {
+    let cur = '';
+    for(const ch of t){ if(cur && x.measureText(cur + ch).width > max){ lines.push(cur); cur = ch; } else cur += ch; }
+    lines.push(cur);
+  });
+  return {lines: lines, w: Math.max.apply(null, lines.map(t => x.measureText(t).width)), h: lines.length * op.s * 1.25};
+}
+function peText(x, op, W){
+  const b = peTextBox(x, op, W); op.bw = b.w; op.bh = b.h;
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+  const n = parseInt(op.c.slice(1), 16), light = ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 150;
+  b.lines.forEach((t, i) => {
+    const y = op.y - b.h / 2 + (i + .5) * op.s * 1.25;
+    x.strokeStyle = light ? '#1a1a1a' : '#fff'; x.lineWidth = op.s * .16; x.strokeText(t, op.x, y);
+    x.fillStyle = op.c; x.fillText(t, op.x, y);
+  });
+}
+function peRender(it, skip){
+  let c = document.createElement('canvas'); c.width = it.src.width; c.height = it.src.height;
+  let x = c.getContext('2d'); x.drawImage(it.src, 0, 0);
+  it.ops.forEach(op => {
+    if(op === skip) return;
+    if(op.t === 'pen') peLine(x, op);
+    else if(op.t === 'text') peText(x, op, c.width);
+    else {
+      const n = document.createElement('canvas');
+      if(op.t === 'crop'){ n.width = op.w; n.height = op.h; x = n.getContext('2d'); x.drawImage(c, -op.x, -op.y); }
+      else { n.width = c.height; n.height = c.width; x = n.getContext('2d'); x.translate(n.width, 0); x.rotate(Math.PI / 2); x.drawImage(c, 0, 0); }
+      c = n;
+    }
+  });
+  return c;
+}
+function peDraw(){
+  const it = peCur(); if(!it || !it.src) return;
+  const f = peRender(it), c = $('peCanvas');
+  c.width = f.width; c.height = f.height; c.getContext('2d').drawImage(f, 0, 0);
+  peUi();
+}
+/* 写真を画面いっぱい（はみ出さない大きさ）に置く */
+function peFit(){
+  const c = $('peCanvas'), st = $('peStage'), pad = pe.mode === 'crop' ? 18 : 4;
+  const k = Math.min((st.clientWidth - pad * 2) / c.width, (st.clientHeight - pad * 2) / c.height);
+  pe.k = k; pe.ox = (st.clientWidth - c.width * k) / 2; pe.oy = (st.clientHeight - c.height * k) / 2;
+  c.style.width = c.width * k + 'px'; c.style.height = c.height * k + 'px'; c.style.left = pe.ox + 'px'; c.style.top = pe.oy + 'px';
+}
+function peSelBox(){
+  const e = $('peSel'), t = pe.sel;
+  if(!t || pe.mode){ e.style.display = 'none'; return; }
+  const w = (t.bw || 0) * pe.k + 16, h = (t.bh || 0) * pe.k + 8;
+  e.style.cssText = 'display:block;width:' + w + 'px;height:' + h + 'px;left:' + (pe.ox + t.x * pe.k - w / 2) + 'px;top:' + (pe.oy + t.y * pe.k - h / 2) + 'px';
+}
+/* ---- 画面の状態 ---- */
+function peUi(){
+  if(!pe) return;
+  const it = peCur(), n = pe.items.length, crop = pe.mode === 'crop', pen = pe.mode === 'pen', ready = !!(it && it.src);
+  const chat = pe.target === 'friend' || pe.target === 'global' || pe.target === 'group';
+  $('peCount').textContent = n > 1 ? (pe.i + 1) + ' / ' + n : '写真の編集';
+  $('peUndo').disabled = !ready || !it.ops.length || crop || pe.busy;
+  $('peCloseBtn').disabled = pe.busy;
+  $('peHint').textContent = !ready ? '読み込み中…' : pe.busy ? '送っています…' : crop ? '枠を動かして、残すところを決めてね' : pen ? '指でなぞって書けるよ'
+    : pe.sel ? '指で動かす・2本指で大きさを変える' : it.ops.slice(it.ops.reduce((a, o, i) => o.t === 'crop' || o.t === 'rot' ? i + 1 : a, 0)).some(o => o.t === 'text') ? '文字をタップすると、動かしたり直したりできるよ' : '';
+  const pal = pen || (pe.sel && !pe.mode);
+  $('pePal').style.display = pal ? 'block' : 'none';
+  if(pal){
+    const col = pe.sel && !pen ? pe.sel.c : pe.color, sz = pe.sel && !pen ? pe.sel.z : pe.size;
+    $('peColors').innerHTML = PE_COLORS.map(c => '<button type="button" aria-label="色" class="' + (c === col ? 'on' : '') + '" style="background-color:' + c + '" onclick="peColor(\'' + c + '\')"></button>').join('');
+    $('peSizes').innerHTML = (pen ? ['細い', 'ふつう', '太い'] : ['小', '中', '大']).map((t, i) => '<button type="button" class="' + (i === sz ? 'on' : '') + '" onclick="peSize(' + i + ')">' + t + '</button>').join('') +
+      (pen ? '' : '<button type="button" onclick="peTextOpen(true)">直す</button><button type="button" onclick="peTextDel()">消す</button>');
+  }
+  $('peThumbs').style.display = n > 1 && !crop ? 'flex' : 'none';
+  if(n > 1) $('peThumbs').innerHTML = pe.items.map((x, i) => '<button type="button" aria-label="' + (i + 1) + '枚目" class="' + (i === pe.i ? 'on' : '') + '" onclick="peShow(' + i + ')"><img alt="" src="' + (x.thumb || x.url) + '"></button>').join('');
+  const off = (!ready || pe.busy) ? ' disabled' : '';
+  $('peTools').innerHTML = crop
+    ? '<button type="button" class="peNo" onclick="peCropEnd(false)">やめる</button><button type="button" class="peOk" onclick="peCropEnd(true)">カットする</button>'
+    : [['crop', '✂️', 'カット'], ['rot', '↻', '回転'], ['pen', '✏️', '手書き'], ['text', 'あ', '文字']].map(t =>
+        '<button type="button" class="tool' + (pe.mode === t[0] ? ' on' : '') + '"' + off + ' onclick="peTool(\'' + t[0] + '\')"><b>' + t[1] + '</b>' + t[2] + '</button>').join('') +
+      '<button type="button" class="peGo"' + off + ' onclick="peSend()">' + (chat ? '送信' : '追加') + (n > 1 ? '（' + n + '）' : '') + '</button>';
+  $('peCanvas').style.visibility = ready ? '' : 'hidden';
+  $('peCrop').style.display = crop ? 'block' : 'none';
+  if(ready){ peFit(); peSelBox(); if(crop) peCropBox(); }
+}
+function peTool(t){
+  if(!pe || pe.busy) return;
+  peTextFlush();
+  const it = peCur(), c = $('peCanvas');
+  if(t === 'text'){ pe.mode = ''; peTextOpen(false); return; }
+  pe.sel = null;
+  if(t === 'rot'){ pe.mode = ''; it.ops.push({t: 'rot'}); peDraw(); return; }
+  if(t === 'crop') pe.rect = {x: 0, y: 0, w: c.width, h: c.height};
+  pe.mode = (t === 'pen' && pe.mode === 'pen') ? '' : t;
+  peUi();
+}
+function peUndo(){
+  const it = peCur(); if(!it || !it.ops.length || pe.busy) return;
+  it.ops.pop(); pe.sel = null; peDraw();
+}
+function peColor(c){ pe.color = c; if(pe.sel && pe.mode !== 'pen'){ pe.sel.c = c; peDraw(); } else peUi(); }
+function peSize(i){
+  if(pe.sel && pe.mode !== 'pen'){ pe.sel.z = i; pe.sel.s = Math.max($('peCanvas').width, $('peCanvas').height) * PE_SIZE.text[i]; peClamp(pe.sel); peDraw(); }
+  else { pe.size = i; peUi(); }
+}
+/* ---- 文字 ---- */
+function peTextOpen(edit){
+  pe.edit = edit ? pe.sel : null; if(!edit) pe.sel = null;
+  peUi();
+  const t = $('peTextIn'); t.value = pe.edit ? pe.edit.v : '';
+  $('peText').classList.add('open'); t.focus();
+}
+function peTextEnd(ok){
+  const t = $('peTextIn'), v = t.value.replace(/\s+$/, '');
+  t.blur(); $('peText').classList.remove('open');
+  if(!pe || !ok) return;
+  const c = $('peCanvas'), it = peCur();
+  if(pe.edit){ if(v) pe.edit.v = v; else it.ops.splice(it.ops.indexOf(pe.edit), 1); pe.sel = v ? pe.edit : null; }
+  else if(v){
+    const op = {t: 'text', v: v, x: c.width / 2, y: c.height / 2, z: 1, s: Math.max(c.width, c.height) * PE_SIZE.text[1], c: pe.color};
+    it.ops.push(op); pe.sel = op;
+  }
+  pe.edit = null; peDraw();
+}
+function peTextDel(){ const it = peCur(), i = it.ops.indexOf(pe.sel); if(i >= 0) it.ops.splice(i, 1); pe.sel = null; peDraw(); }
+function peClamp(t){ const c = $('peCanvas'); t.x = Math.min(c.width, Math.max(0, t.x)); t.y = Math.min(c.height, Math.max(0, t.y)); }
+/* 触れた文字を探す。カット・回転より前に入れた文字は、写真の一部になっている */
+function peHit(p){
+  const o = peCur().ops, m = 14 / pe.k;
+  for(let i = o.length - 1; i >= 0; i--){
+    if(o[i].t === 'crop' || o[i].t === 'rot') return null;
+    if(o[i].t === 'text' && Math.abs(p[0] - o[i].x) < o[i].bw / 2 + m && Math.abs(p[1] - o[i].y) < o[i].bh / 2 + m) return o[i];
+  }
+  return null;
+}
+/* ---- カット ---- */
+function peCropBox(){
+  const r = pe.rect;
+  Object.assign($('peCrop').style, {left: pe.ox + r.x * pe.k + 'px', top: pe.oy + r.y * pe.k + 'px', width: r.w * pe.k + 'px', height: r.h * pe.k + 'px'});
+  if(!$('peCrop').children.length) $('peCrop').innerHTML = '<i></i><i></i><i></i><i></i>';
+}
+function peCropEnd(ok){
+  const r = pe.rect, c = $('peCanvas'); pe.mode = '';
+  if(ok){
+    const x = Math.round(r.x), y = Math.round(r.y), w = Math.max(1, Math.round(r.w)), h = Math.max(1, Math.round(r.h));
+    if(w < c.width || h < c.height) peCur().ops.push({t: 'crop', x: x, y: y, w: Math.min(w, c.width - x), h: Math.min(h, c.height - y)});
+  }
+  peDraw();
+}
+/* ---- 指の操作 ---- */
+function pePt(e){ const c = $('peCanvas'), r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; }
+(function(){
+  const st = $('peStage');
+  let last = null, cropHit = null, pinch = 0;
+  /* 文字を動かしている間は、文字以外を1回だけ描いて使い回す */
+  let back = null;
+  const drawSel = () => { const c = $('peCanvas'), x = c.getContext('2d'); x.drawImage(back, 0, 0); peText(x, pe.sel, c.width); peSelBox(); };
+  const two = () => { const v = [...pe.ptrs.values()]; return Math.hypot(v[0][0] - v[1][0], v[0][1] - v[1][1]); };
+  st.addEventListener('pointerdown', e => {
+    if(!pe || pe.busy || !peCur() || !peCur().src || e.target.closest('#peText')) return;
+    e.preventDefault();
+    try{ st.setPointerCapture(e.pointerId); }catch(_){}
+    const p = pePt(e); pe.ptrs.set(e.pointerId, p); last = p;
+    if(pe.mode === 'crop'){
+      if(pe.ptrs.size > 1) return;
+      const r = pe.rect, m = 30 / pe.k, near = (a, b) => Math.abs(a - b) < m;
+      const inX = p[0] > r.x - m && p[0] < r.x + r.w + m, inY = p[1] > r.y - m && p[1] < r.y + r.h + m;
+      cropHit = {l: inY && near(p[0], r.x), t: inX && near(p[1], r.y)};
+      cropHit.r = inY && !cropHit.l && near(p[0], r.x + r.w); cropHit.b = inX && !cropHit.t && near(p[1], r.y + r.h);
+      cropHit.move = !(cropHit.l || cropHit.r || cropHit.t || cropHit.b) && inX && inY;
+      return;
+    }
+    if(pe.mode === 'pen'){
+      if(pe.stroke) return;
+      const c = $('peCanvas');
+      pe.stroke = {t: 'pen', c: pe.color, w: Math.max(c.width, c.height) * PE_SIZE.pen[pe.size], p: [p], id: e.pointerId};
+      peLine(c.getContext('2d'), pe.stroke); return;
+    }
+    if(pe.ptrs.size === 2 && pe.sel){ pinch = two(); return; }
+    const h = peHit(p);
+    if(h !== pe.sel){ pe.sel = h; peUi(); pe.ptrs.set(e.pointerId, pePt(e)); last = pePt(e); }
+    pe.drag = h ? e.pointerId : null;
+    back = h ? peRender(peCur(), h) : null;
+  });
+  st.addEventListener('pointermove', e => {
+    if(!pe || !pe.ptrs.has(e.pointerId)) return;
+    const p = pePt(e), q = pe.ptrs.get(e.pointerId), c = $('peCanvas'); pe.ptrs.set(e.pointerId, p);
+    const dx = p[0] - q[0], dy = p[1] - q[1];
+    if(pe.mode === 'crop'){
+      if(!cropHit) return;
+      const r = pe.rect, min = Math.min(60 / pe.k, c.width, c.height);
+      let x1 = r.x, y1 = r.y, x2 = r.x + r.w, y2 = r.y + r.h;
+      if(cropHit.move){ const mx = Math.min(c.width - x2, Math.max(-x1, dx)), my = Math.min(c.height - y2, Math.max(-y1, dy)); x1 += mx; x2 += mx; y1 += my; y2 += my; }
+      if(cropHit.l) x1 = Math.min(x2 - min, Math.max(0, p[0])); if(cropHit.r) x2 = Math.max(x1 + min, Math.min(c.width, p[0]));
+      if(cropHit.t) y1 = Math.min(y2 - min, Math.max(0, p[1])); if(cropHit.b) y2 = Math.max(y1 + min, Math.min(c.height, p[1]));
+      pe.rect = {x: x1, y: y1, w: x2 - x1, h: y2 - y1}; peCropBox(); return;
+    }
+    if(pe.stroke){
+      if(pe.stroke.id !== e.pointerId) return;
+      const s = pe.stroke, n = s.p.length;
+      s.p.push(p);
+      /* 書いている間は新しい部分だけを足す */
+      const x = c.getContext('2d'); x.strokeStyle = s.c; x.lineWidth = s.w; x.lineCap = 'round';
+      x.beginPath(); x.moveTo(s.p[n-1][0], s.p[n-1][1]); x.lineTo(p[0], p[1]); x.stroke(); return;
+    }
+    if(!pe.sel || !back) return;
+    if(pe.ptrs.size === 2){
+      const d = two(); if(pinch > 0 && d > 0){ const L = Math.max(c.width, c.height); pe.sel.s = Math.min(L * .4, Math.max(L * .025, pe.sel.s * d / pinch)); pe.sel.z = -1; }
+      pinch = d; drawSel(); return;
+    }
+    if(pe.drag === e.pointerId){ pe.sel.x += dx; pe.sel.y += dy; peClamp(pe.sel); drawSel(); }
+  });
+  const up = e => {
+    if(!pe || !pe.ptrs.has(e.pointerId)) return;
+    pe.ptrs.delete(e.pointerId); pinch = 0;
+    if(pe.mode === 'crop'){ cropHit = null; return; }
+    if(pe.stroke && pe.stroke.id === e.pointerId){ peCur().ops.push(pe.stroke); pe.stroke = null; peDraw(); return; }
+    if(back && !pe.ptrs.size){ back = null; pe.drag = null; peDraw(); }
+  };
+  st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
+})();
+/* ---- 送る ----
+   1枚ずつ順番に送る。送れなかった写真は編集したまま画面に残し、もう一度送れるようにする */
+function peSend(){
+  if(!pe || pe.busy) return;
+  peTextFlush();
+  const me = pe, tg = pe.target, chat = tg === 'friend' || tg === 'global' || tg === 'group';
+  pe.busy = true; pe.sel = null; pe.mode = ''; chatPhotoSending = chat; attachPhotoBusy = !chat; peUi();
+  const list = pe.items.slice(), left = []; let bad = 0, k = 0;
+  const step = () => {
+    if(k >= list.length){
+      chatPhotoSending = false; attachPhotoBusy = false;
+      if(pe !== me) return;
+      pe.busy = false;
+      if(tg === 'req') renderReqForm(); else if(tg === 'admin') renderAdminForm();
+      if(bad) toast(bad + '枚の写真を読み込めませんでした');
+      if(!left.length){ peClose(); return; }
+      if(list.length > 1) toast(left.length + '枚の写真を送れませんでした');
+      list.forEach(it => { if(left.indexOf(it) < 0) URL.revokeObjectURL(it.url); });
+      pe.items = left; pe.i = -1; peShow(0); return;
+    }
+    const it = list[k++];
+    peLoad(it, ok => {
+      let url = null;
+      let cv = null;
+      if(ok){ try{ cv = it.ops.length ? peRender(it) : it.src; url = fitChatPhoto(cv); }catch(e){} }
+      if(!url) bad++;
+      else if(tg === 'req'){ reqPhotos.push(url); hqSave(url, cv); }
+      else if(tg === 'admin'){ adminPhotos.push(url); hqSave(url, cv); }
+      else if(!(tg === 'friend' ? chatSendPhoto(url) : tg === 'global' ? gchatSendPhoto(url) : grpSendPhoto(url))) left.push(it);
+      else hqSave(url, cv);
+      if(it !== peCur()) it.src = it.ops.length ? it.src : null; /* 使い終わった写真のメモリを空ける */
+      setTimeout(step, 0);
+    });
+  };
+  setTimeout(step, 30);
+}
+</script>
 <script type="module">
 /* みんな版の Firebase 接続（本人の他ゲームと同じプロジェクト・同じ読み込み方式）。
    apiKey は他ゲームの config と同じ値を入れる場所。未設定の間は接続せず、
@@ -14381,20 +14442,10 @@ window.__mpLoadFirebase();
 <style>
 /* review267：上のメニューは文字の長さに合わせて幅を分け、右端が切れないようにする */
 #app #topmenu button{flex:1 1 auto;min-width:0;white-space:nowrap}
-@media (max-width:389px){
-  #app #topmenu{gap:3px;padding-left:4px;padding-right:4px}
-  #app #topmenu button,#app #topmenu button[data-modal="trend"],#app #topmenu #topMissionBtn{letter-spacing:-.08em;padding-left:0;padding-right:0}
-}
-@media (max-width:350px){
-  #app #topmenu button,#app #topmenu button[data-modal="trend"],#app #topmenu #topMissionBtn{letter-spacing:-.12em}
-}
+
+
 /* review267：背の低い画面では、場のカードに重なる「VS」を消し、勝敗の帯は履歴ドットの位置に出す */
-@media (max-height:580px){
-  #app #vsText{display:none}
-  #app #vsBox{position:static}
-  #app #battleSides{position:static}
-  #app #phaseMsg{position:absolute;top:-25px;left:50%;transform:translateX(-50%);margin:0;z-index:9;background:#1d0f07}
-}
+
 #app #topMissionBtn #topMissionDot{top:-3px;right:-2px}
 </style>
 </body>
@@ -14934,7 +14985,8 @@ window.__mpLoadFirebase();
 #photoView{position:absolute;inset:0;background:rgba(0,0,0,.92);display:none;z-index:68;
   align-items:center;justify-content:center}
 #photoView.open{display:flex}
-#photoViewImg{max-width:94%;max-height:92%;border-radius:8px}
+#photoViewImg{width:94%;height:92%;object-fit:contain}
+#photoViewNote{position:absolute;left:0;right:0;bottom:12px;text-align:center;color:#e8dcc3;font-size:16px}
 </style>
 <style>
 /* ===== review181（2026-12-21）: メイン画面上部エリアの見え方を全端末で統一 =====
@@ -14963,7 +15015,6 @@ window.__mpLoadFirebase();
    ※このブロックはファイル末尾に置き、ステージ群（@media／@container 複製）より
      後に来ることで同特異度の競合に勝つ。@media 版と @container 版は同内容で、
      @container 対応ブラウザでは #app の実高さで判定される（従来方式と同じ） */
-@media (min-width:320px) and (min-height:641px){
   :root{
     --charH:14.1791cqw; --charImgH:24.8756cqw; --charImgDY:-5.9701cqw;
     --boardTop:4.2289cqw; --boardW:10.9453cqw; --boardH:10.4478cqw;
@@ -15008,8 +15059,6 @@ window.__mpLoadFirebase();
   #bonusBar{margin-top:0;padding:0 2.2388cqw}
   #bonusBar .bname{font-size:3.9801cqw}
   #poolDisp{font-size:3.9801cqw}
-}
-@container (min-width:320px) and (min-height:641px){
   #app>*{
     --charH:14.1791cqw; --charImgH:24.8756cqw; --charImgDY:-5.9701cqw;
     --boardTop:4.2289cqw; --boardW:10.9453cqw; --boardH:10.4478cqw;
@@ -15053,83 +15102,18 @@ window.__mpLoadFirebase();
   #bonusBar{margin-top:0;padding:0 2.2388cqw}
   #bonusBar .bname{font-size:3.9801cqw}
   #poolDisp{font-size:3.9801cqw}
-}
 /* --- 641〜700px: 従来ステージ4（〜700px）の構造上書きを打ち消し、
    対戦エリアを通常フロー配置（701px以上の形）に戻す --- */
-@media (min-width:320px) and (min-height:641px) and (max-height:700px){
-  .side .holes{position:static;left:auto;right:auto;top:auto;z-index:auto}
-  .side.queen .holes{justify-content:center;padding-left:0}
-  .side.king .holes{justify-content:center;padding-right:0}
-  #vsText{position:static;transform:none;background:none;border:none;border-radius:0;padding:0;line-height:1.15}
-  #phaseMsg{min-height:22px;letter-spacing:-.04em;padding:1px 2px}
-  #resultLine{margin-top:4px;padding:1px 2px;min-height:22px;line-height:1.2}
-  #resultLine:empty{display:block;visibility:hidden}
-  .side .holes .face.front{font-size:var(--fs-md);line-height:1.1}
-  .side .holes .face.front .suit{font-size:19px;line-height:1.1}
-}
-@container (min-width:320px) and (min-height:641px) and (max-height:700px){
-  .side .holes{position:static;left:auto;right:auto;top:auto;z-index:auto}
-  .side.queen .holes{justify-content:center;padding-left:0}
-  .side.king .holes{justify-content:center;padding-right:0}
-  #vsText{position:static;transform:none;background:none;border:none;border-radius:0;padding:0;line-height:1.15}
-  #phaseMsg{min-height:22px;letter-spacing:-.04em;padding:1px 2px}
-  #resultLine{margin-top:4px;padding:1px 2px;min-height:22px;line-height:1.2}
-  #resultLine:empty{display:block;visibility:hidden}
-  .side .holes .face.front{font-size:var(--fs-md);line-height:1.1}
-  .side .holes .face.front .suit{font-size:19px;line-height:1.1}
-}
+
+
 /* --- 673〜700px: 上部が大きくなる分の吸収（下部の行間・余白のみ。
    役名の行間は読みやすさを優先し、余白・アバター等の圧縮を厚くして
    --zlLH の下げ幅を最小にした） --- */
-@media (min-width:320px) and (min-height:673px) and (max-height:700px){
-  :root{--zlLH:.82;--dotS:7.5px;--winFont:17px}
-  #topmenu{padding:1px 6px}
-  #topmenu button{padding:2px 1px}
-  #tabbar button{padding:3px 0 2px}
-  .chip{padding:1px 0}
-  #chipBar{margin-top:2px}
-  #playersRow{margin-top:5px;padding-bottom:2px}
-  .pava{width:34px;height:34px}
-  .pava .face0{width:34px;height:34px;font-size:15px}
-  .zcol.hand{padding:1px 3px 1px}
-}
-@container (min-width:320px) and (min-height:673px) and (max-height:700px){
-  #app>*{--zlLH:.82;--dotS:7.5px;--winFont:17px}
-  #topmenu{padding:1px 6px}
-  #topmenu button{padding:2px 1px}
-  #tabbar button{padding:3px 0 2px}
-  .chip{padding:1px 0}
-  #chipBar{margin-top:2px}
-  #playersRow{margin-top:5px;padding-bottom:2px}
-  .pava{width:34px;height:34px}
-  .pava .face0{width:34px;height:34px;font-size:15px}
-  .zcol.hand{padding:1px 3px 1px}
-}
+
+
 /* --- 641〜672px: 同上（より強い吸収。--zlLH は既存下限の 0.60 台に収めた） --- */
-@media (min-width:320px) and (min-height:641px) and (max-height:672px){
-  :root{--zlLH:.65;--dotS:7.5px;--winFont:17px}
-  #topmenu{padding:1px 6px}
-  #topmenu button{padding:2px 1px}
-  #tabbar button{padding:3px 0 2px}
-  .chip{padding:1px 0}
-  #chipBar{margin-top:2px}
-  #playersRow{margin-top:5px;padding-bottom:2px}
-  .pava{width:34px;height:34px}
-  .pava .face0{width:34px;height:34px;font-size:15px}
-  .zcol.hand{padding:1px 3px 1px}
-}
-@container (min-width:320px) and (min-height:641px) and (max-height:672px){
-  #app>*{--zlLH:.65;--dotS:7.5px;--winFont:17px}
-  #topmenu{padding:1px 6px}
-  #topmenu button{padding:2px 1px}
-  #tabbar button{padding:3px 0 2px}
-  .chip{padding:1px 0}
-  #chipBar{margin-top:2px}
-  #playersRow{margin-top:5px;padding-bottom:2px}
-  .pava{width:34px;height:34px}
-  .pava .face0{width:34px;height:34px;font-size:15px}
-  .zcol.hand{padding:1px 3px 1px}
-}
+
+
 /* ===== review231：時給ボタンの形崩れ修正 → review235：元の大きさへ =====
    受取可能になると金額が付いて折り返し、縦長の楕円に崩れていたのを直す。
    review231 では固定幅（27.5cqw）にしたが、review235 で本人の指示により
@@ -15143,4 +15127,38 @@ window.__mpLoadFirebase();
 #goldDisp.gl7{font-size:3.3cqw}
 #goldDisp.gl8{font-size:3cqw}
 #goldDisp.gl9{font-size:2.7cqw}
+</style>
+<style>
+/* ===== review268：使い勝手の修正 ===== */
+/* 長押しスイッチの名前。帯の高さは変えない */
+#longBetSw{gap:4px}
+#longBetSw .lbTxt{font-family:inherit;font-size:12px;line-height:1;font-weight:bold;color:#E9CA91;white-space:nowrap}
+#longBetSw.on .lbTxt{color:#8effa1}
+/* 残り時間を読めるように、受け取り前のボタンを少し濃くする */
+#salaryBtn:disabled{opacity:.72;color:#f3e6c8}
+/* 所持金が2行に折れて、盤面が下へずれるのを防ぐ */
+#statusbar .row1>*{white-space:nowrap}
+/* 右上の「閉じる」の場所をあけ、見出しや1行目と重ならないようにする */
+#modalPanel:not(.atmLcdOpen) #modalBody > h2:first-child,
+#modalPanel:not(.atmLcdOpen) #modalBody > div:first-child:not(.trendSign) > h2:first-child{
+  box-sizing:border-box;min-height:44px;padding-right:96px;display:flex;align-items:center}
+#modalBody > .trendSign:first-child{margin-right:96px}
+/* 説明文は背景から読み取れる明るさにする */
+.setCard .frCardNote,#modalPanel .frCardNote,#modalPanel .frNote{color:#dcc59a}
+</style>
+<style>
+/* ===== review269：余った部分の見え方 ===== */
+#app::before{content:"";position:absolute;inset:-1200px;background:inherit;z-index:-1;pointer-events:none}
+#app{isolation:isolate}
+#topmenu{box-shadow:-390px 0 0 rgba(0,0,0,.28),390px 0 0 rgba(0,0,0,.28)}
+#tabbar{box-shadow:-390px 0 0 rgba(24,14,6,.92),390px 0 0 rgba(24,14,6,.92)}
+#modalOverlay,#cropOverlay,#excOverlay,#reqOverlay{box-shadow:0 0 0 1200px rgba(0,0,0,.65)}
+#passOverlay,#confirmOverlay{box-shadow:0 0 0 1200px rgba(0,0,0,.68)}
+#setupOverlay{box-shadow:0 0 0 1200px rgba(20,10,4,.88)}
+#msgSheet{box-shadow:0 0 0 1200px rgba(0,0,0,.55)}
+#rouletteOverlay{box-shadow:0 0 0 1200px rgba(10,5,2,.9)}
+#photoView{box-shadow:0 0 0 1200px rgba(0,0,0,.92)}
+#chatOverlay,#gchatOverlay,#officialOverlay,#sysOverlay,#adminOverlay,#grpOverlay{box-shadow:0 0 0 1200px #140a05}
+/* 外側に出る案内のカードも、同じ比率で大きさをそろえる */
+.grantCard,.xmasCard,#banPanel,#warnPanel,#createBlockPanel,#tabLostOverlay>div{zoom:var(--appScale,1)}
 </style>
