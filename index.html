@@ -2439,6 +2439,13 @@ body.mpLive #mpClockVeil{display:none}
 .adminBanNote{font-size:13px;line-height:1.6;color:#cbb98a;text-align:left}
 
 </style>
+<div id="tabLostOverlay" style="position:fixed;inset:0;z-index:500;display:none;align-items:center;justify-content:center;padding:24px;background:#160b06;text-align:center">
+  <div style="max-width:320px">
+    <p style="font-size:20px;font-weight:800;color:#f5e3b0;line-height:1.5">別のタブで遊んでいます</p>
+    <p style="font-size:16px;color:#e8dcc3;line-height:1.7;margin:12px 0 20px">ゴールドの記録がずれないように、<br>遊べるのは1つのタブだけです。</p>
+    <button type="button" class="claimBtn" onclick="location.reload()">このタブで遊ぶ</button>
+  </div>
+</div>
 <div id="app">
   <nav id="topmenu">
     <button data-modal="history">履歴</button>
@@ -3788,7 +3795,40 @@ function defaultState(){
   };
 }
 let S = defaultState();
+/* ================= 遊べるタブは1つだけ（review267） =================
+   2つのタブで開くと、古い残高を持ったタブの保存で、使ったゴールドが元に戻っていた。
+   後から開いたタブを有効にし、前のタブは保存を止めて案内画面に切り替える */
+const TAB_KEY = 'queenKingPokerActiveTab', TAB_LOST_KEY = 'queenKingPokerTabLost';
+const TAB_ID = Date.now().toString(36) + Math.random().toString(36).slice(2);
+let tabClaimed = false, tabLost = false;
+function tabOwns(){
+  if(tabLost) return false;
+  if(!tabClaimed) return true;
+  let v = TAB_ID;
+  try{ v = localStorage.getItem(TAB_KEY); }catch(e){}
+  if(v && v !== TAB_ID){ tabGiveUp(); return false; }
+  return true;
+}
+function tabGiveUp(){
+  if(tabLost) return;
+  tabLost = true;
+  try{ sessionStorage.setItem(TAB_LOST_KEY, '1'); }catch(e){}
+  location.reload();
+}
+/* 戻り値 false：このタブでは始めない（案内だけ出す） */
+function tabStart(){
+  let lost = false;
+  try{ lost = sessionStorage.getItem(TAB_LOST_KEY) === '1'; sessionStorage.removeItem(TAB_LOST_KEY); }catch(e){}
+  if(lost){ tabLost = true; const o = $('tabLostOverlay'); if(o) o.style.display = 'flex'; return false; }
+  try{ localStorage.setItem(TAB_KEY, TAB_ID); tabClaimed = true; }catch(e){}
+  window.addEventListener('storage', e => { if(e.key === TAB_KEY && e.newValue && e.newValue !== TAB_ID) tabGiveUp(); });
+  /* 戻る操作などで凍結から戻ったタブも、有効なままか確かめ直す */
+  window.addEventListener('pageshow', () => { tabOwns(); });
+  document.addEventListener('visibilitychange', () => { if(!document.hidden) tabOwns(); });
+  return true;
+}
 function save(){
+  if(!tabOwns()) return; // 別のタブで遊んでいる（review267）
   if(MP.banned) return; // 禁止（review210）：消去したセーブを書き戻さない
   /* 最高所持ゴールドの記録（review66）：ゴールドが増える経路（精算・給料・ガチャ・
      ログイン報酬・隠しコード・BONUS・日次賞）はすべて save() で終わるため、保存直前に
@@ -4002,12 +4042,124 @@ function parseCard(code){
 function mpHash(str){ let h = 1779033703; for(let i=0;i<str.length;i++){ h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); } return h >>> 0; }
 function mpRng(seedNum){ let a = seedNum >>> 0; return function(){ a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 /* 局番号から全員が同じデッキを再現する（ソロ版 newDeck と同じ並び：Q手札2枚→K手札2枚→ボード5枚） */
+/* 配札の作り直し（review267）：以前は局番号だけで全カードが決まり、コードを読めば
+   次の局の結果を先に計算できた。いまは、ベット締切のあとに決まる乱数（配札キー）を
+   混ぜてから配る。最初から表向きの場の1枚目だけは、従来どおり局番号から決める。
+   配札キーがまだ無い局（この版より前の局・誰もいなかった局）は従来の配り方になる */
 function mpDeckFor(roundNo){
   const rnd = mpRng(mpHash(MP_SEED + ':deck:' + roundNo));
   const d = [];
   for(let s=0;s<4;s++) for(let r=2;r<=14;r++) d.push({r:r, s:s});
   for(let i=d.length-1;i>0;i--){ const j = Math.floor(rnd()*(i+1)); const t=d[i]; d[i]=d[j]; d[j]=t; }
-  return d;
+  const key = mpDeals[roundNo];
+  if(typeof key !== 'number') return d;
+  const first = d[4];
+  const rest = d.filter((c, i) => i !== 4).sort((a, b) => (a.s - b.s) || (a.r - b.r));
+  const rnd2 = mpRng(mpHash(MP_SEED + ':deal:' + roundNo + ':' + key));
+  for(let i=rest.length-1;i>0;i--){ const j = Math.floor(rnd2()*(i+1)); const t=rest[i]; rest[i]=rest[j]; rest[j]=t; }
+  rest.splice(4, 0, first);
+  return rest;
+}
+/* ================= 配札キーの共有（review267） =================
+   締切を過ぎたら、最初に着いた端末がトランザクションで乱数を1回だけ書き、全員が
+   その値で配る。置き場所は MP_NS + '/claims/deal/{局番号}'（既存の claims と同じ形）。
+   - 書き込みがサーバーのルールで拒否される環境では、従来の配り方に戻して続ける
+   - 通信待ちの間はカードをめくらない。局が終わっても届かなければ、ベットは
+     M.pendingBets に残り、届いた時点で精算する
+   - 未接続のまま遊んでいるときは、端末内の乱数で配る */
+let mpDeals = {};
+let mpDealDenied = false;
+const mpDealTry = {};
+const mpBootAt = Date.now();
+const MP_DEAL_PATH = '/claims/deal/';
+function mpDealReady(n){ return typeof mpDeals[n] === 'number' || mpDealDenied; }
+function mpBetEndAt(n){ return MP_EPOCH + ((n - 1) * MP_ROUND_MS + MP_PH.betEnd) / MP_SPEED; }
+/* 締切より明らかに早く書かれたキーは使わない（先に仕込まれるのを防ぐ） */
+function mpDealValid(n, v){
+  return !!(v && typeof v.amt === 'number' && isFinite(v.amt) && typeof v.ts === 'number' && v.ts >= mpBetEndAt(n) - 3000);
+}
+function mpDealSet(n, key){
+  if(typeof mpDeals[n] === 'number') return;
+  mpDeals[n] = key;
+  if(M){
+    if(!M.deals || typeof M.deals !== 'object') M.deals = {};
+    M.deals[n] = key;
+    const ks = Object.keys(M.deals).map(Number).sort((a, b) => a - b);
+    while(ks.length > 200) delete M.deals[ks.shift()];
+  }
+  mpDealChanged(n);
+}
+let mpDealPumpTimer = null;
+function mpDealChanged(n){
+  mpOutcomeCache.delete(n);
+  dotsSyncedKey = '';
+  mpDealApply();
+  /* まとめて届くので、ドットの作り直しと待っていた局の精算は1回にまとめる */
+  if(mpDealPumpTimer) return;
+  mpDealPumpTimer = setTimeout(() => { mpDealPumpTimer = null; if(!mpStarted) return; syncDots(); renderDots(); renderNoShow(); mpCatchUp(); }, 30);
+}
+/* 今の局のカードを、決まった配札に差し替える */
+function mpDealApply(){
+  if(!G || G.dealt !== false || !mpDealReady(G.roundNo)) return;
+  const deck = mpDeckFor(G.roundNo);
+  G.qHole = [deck[0], deck[1]]; G.kHole = [deck[2], deck[3]];
+  G.board = [deck[4], deck[5], deck[6], deck[7], deck[8]];
+  G.dealt = true;
+  G.dealLag = Math.max(0, mpRoundOffset() - MP_PH.holesFlip);
+  renderBattle(false);
+}
+function mpDealDeny(){
+  if(mpDealDenied) return;
+  mpDealDenied = true;
+  console.warn('配札キーを書き込めないため、従来の配り方で続けます（サーバーのルールを確認してください）');
+  mpDealChanged(0);
+}
+function mpDealRequest(n){
+  if(!(n >= 1) || mpDealReady(n) || !MP.clientId || MP.banned) return;
+  if(Date.now() - (mpDealTry[n] || 0) < 4000) return;
+  const fresh = {cid: MP.clientId, ts: MP.serverNow(), done: true, amt: crypto.getRandomValues(new Uint32Array(1))[0]};
+  if(MP.mode === 'fb' && MP._fb){
+    mpDealTry[n] = Date.now();
+    const F = MP._fb;
+    try{
+      F.runTransaction(F.ref(F.db, MP_NS + MP_DEAL_PATH + n), cur => mpDealValid(n, cur) ? undefined : fresh, {applyLocally: false})
+        .then(res => { const v = res && res.snapshot && res.snapshot.val(); if(mpDealValid(n, v)) mpDealSet(n, v.amt); })
+        .catch(e => { if(/permission/i.test(String((e && (e.code || e.message)) || e))) mpDealDeny(); });
+    }catch(e){}
+  } else if(MP.mode === 'local'){
+    const p = MP_NS + MP_DEAL_PATH + n, cur = MP._store[p];
+    if(mpDealValid(n, cur)){ mpDealSet(n, cur.amt); return; }
+    mpDealTry[n] = Date.now();
+    MP._localSend(p, fresh, false);
+    mpDealSet(n, fresh.amt);
+  } else if(Date.now() - mpBootAt > 12000){
+    /* 開いた直後の接続待ちでは決めない。つながらないまま遊ぶときだけ端末内で決める */
+    mpDealSet(n, fresh.amt); save();
+  }
+}
+/* 直近の配札キーを購読する（ドット・トレンドを全員同じにするため） */
+function mpDealSubscribe(F){
+  try{
+    const base = F.ref(F.db, MP_NS + '/claims/deal');
+    const q = (F.query && F.orderByKey && F.limitToLast) ? F.query(base, F.orderByKey(), F.limitToLast(300)) : null;
+    if(q) F.onValue(q, s => { const v = s.val() || {}; Object.keys(v).forEach(k => { const n = Number(k); if(mpDealValid(n, v[k])) mpDealSet(n, v[k].amt); }); }, () => {});
+  }catch(e){}
+}
+/* 精算済みの判定（review267）：配札待ちで精算の順番が前後することがあるので、
+   「最後に精算した局番号」ではなく局ごとの印で見る。settledBase 以下は全部精算済み */
+function mpIsSettled(n){
+  if(!M) return false;
+  return n <= (M.settledBase || 0) || !!(M.settledRounds && M.settledRounds[n]);
+}
+function mpMarkSettled(n){
+  if(!M) return;
+  if(!M.settledRounds || typeof M.settledRounds !== 'object') M.settledRounds = {};
+  M.settledRounds[n] = 1;
+  M.lastSettledRound = Math.max(M.lastSettledRound || 0, n);
+  const waiting = Object.keys(M.pendingBets || {}).map(Number).filter(p => !mpIsSettled(p));
+  const oldest = waiting.length ? Math.min.apply(null, waiting) : Infinity;
+  const ks = Object.keys(M.settledRounds).map(Number).sort((a, b) => a - b);
+  while(ks.length > 200 && ks[0] < oldest){ const k = ks.shift(); delete M.settledRounds[k]; M.settledBase = Math.max(M.settledBase || 0, k); }
 }
 function mpNewClientId(){ return 'p' + Date.now().toString(36) + Math.floor(Math.random()*1e9).toString(36); }
 function mpNewPid(){ return String(Math.floor(Math.random() * 100000)).padStart(5, '0'); } // フレンド検索用プレイヤーID（review134）：5桁の数字
@@ -4169,6 +4321,13 @@ function mpLoadState(){
   if(typeof M.rankWeekProfit !== 'number') M.rankWeekProfit = 0; // その週の純利益（review249）
   if(typeof M.weekSeeded !== 'string') M.weekSeeded = null; // 週間移行済みの週キー（review255）
   mpWeekSeedMigrate(); // 今週だけの移行措置（review255）：読込時点で未移行なら累計を種にする
+  /* 配札キーの控えと、精算済みの印（review267）。旧セーブは lastSettledRound までを精算済みとする */
+  if(!M.deals || typeof M.deals !== 'object') M.deals = {};
+  Object.keys(M.deals).forEach(k => { if(typeof M.deals[k] === 'number') mpDeals[k] = M.deals[k]; });
+  if(typeof M.settledBase !== 'number') M.settledBase = M.lastSettledRound || 0;
+  if(!M.settledRounds || typeof M.settledRounds !== 'object') M.settledRounds = {};
+  /* 送信がまだ確認できていない譲渡（review267） */
+  if(!M.giftOutbox || typeof M.giftOutbox !== 'object') M.giftOutbox = {};
   if(!M.dailySettled || typeof M.dailySettled !== 'object') M.dailySettled = {};
   /* 受け取り待ち（review224）：日次決算の賞（pendingSettle）と強い役BONUS
      （pendingBonus[局番号]）の未受け取り分。途中で閉じても次回に受け取れる */
@@ -4218,7 +4377,7 @@ function mpLoadState(){
   S.live = null;
 }
 function mpSaveState(){
-  if(!M || MP.banned) return;
+  if(!M || MP.banned || !tabOwns()) return;
   M.eco = mpEcoSnapshot();
   try{ localStorage.setItem(MULTI_KEY, JSON.stringify(M)); }
   catch(e){ MP.storageOk = false; mpShowStorageNotice(); }
@@ -4332,6 +4491,8 @@ const MP = {
       try{ mpCreateOnConnect(); }catch(e){}
       try{ mpReliefOnConnect(); }catch(e){}
       try{ mpXmasOnConnect(); }catch(e){}
+      mpDealSubscribe(F);
+      mpGiftOutboxFlush();
       F.onValue(F.ref(F.db, MP_NS + '/presence'), s => { MP.others = s.val() || {}; renderPlayers(); if(friendModalOpen) refreshFriendModal(); mpChatPump(); });
       F.onValue(F.ref(F.db, MP_NS + '/ranking'), s => { MP.rankings = s.val() || {}; mpRankingsUpdated(); renderPlayers(); if(friendModalOpen) refreshFriendModal(); });
       F.onValue(F.ref(F.db, MP_NS + '/gifts/' + MP.clientId), s => { MP._giftInbox = s.val() || {}; mpGiftPump(); });
@@ -4399,6 +4560,8 @@ const MP = {
       const n = G.roundNo, bets = {}, pre2 = MP_NS + '/bets/' + n + '/';
       Object.keys(MP._store).forEach(p => { if(p.indexOf(pre2) === 0) bets[p.slice(pre2.length)] = MP._store[p]; });
       mpOnRoundBets(n, bets);
+      const dv = MP._store[MP_NS + MP_DEAL_PATH + n];
+      if(mpDealValid(n, dv)) mpDealSet(n, dv.amt);
     }
     /* 譲渡（review120）：自分宛ての受け取り待ちと受け取り確認をストアから拾う */
     if(MP.clientId){
@@ -4617,7 +4780,10 @@ function mpPoolTakeCore(compute, cb){
   }
 }
 /* 割合で受け取る（強い役賞：ロイヤル20%／ストフラ10%／フォーカード5%） */
-function mpPoolTakePct(pct, cb){ mpPoolTakeCore(base => base * pct / 100, cb); }
+/* 強い役賞の計算に使うプール額の上限（review267）：プールが約370万を超えると、
+   10,000ベットの期待値がプラスになり続けていたため、300万までで計算する */
+const MP_HANDPRIZE_BASE_MAX = 3000000;
+function mpPoolTakePct(pct, cb){ mpPoolTakeCore(base => Math.min(base, MP_HANDPRIZE_BASE_MAX) * pct / 100, cb); }
 /* 固定額を受け取る（日次TOP3賞の自分の取り分） */
 function mpPoolTakeAmount(amount, cb){ mpPoolTakeCore(() => amount, cb); }
 /* 共有プールの現在値を1回だけ読み直す（TOP3決算の母数用。読めなければ最後に取得した額） */
@@ -5243,6 +5409,38 @@ function mpGiftHistoryPush(entry){
   M.giftHistory.unshift(entry);
   M.giftHistory = M.giftHistory.slice(0, 50);
 }
+/* 譲渡の送信（review267）：届いたと確認できるまで M.giftOutbox に控える。
+   - 途中で閉じた・通信が切れた → 次につながったときに同じIDで送り直す
+     （相手側は受け取り済みの印を見るので、二重には入らない）
+   - サーバーに断られた → ゴールドと「渡した合計」を元に戻す */
+function mpGiftSend(cid, gid, payload){
+  if(!M.giftOutbox) M.giftOutbox = {};
+  M.giftOutbox[gid] = {cid: cid, payload: payload};
+}
+function mpGiftOutboxFlush(){
+  if(!M || !M.giftOutbox) return;
+  Object.keys(M.giftOutbox).forEach(gid => {
+    const o = M.giftOutbox[gid];
+    const path = MP_NS + '/gifts/' + o.cid + '/' + gid;
+    if(MP.mode === 'fb' && MP._fb){
+      const F = MP._fb;
+      const ok = () => { if(M.giftOutbox[gid]){ delete M.giftOutbox[gid]; save(); } };
+      try{ F.set(F.ref(F.db, path), o.payload).then(ok, () => mpGiftRefund(gid)); }catch(e){ mpGiftRefund(gid); }
+    } else if(MP.mode === 'local'){
+      delete M.giftOutbox[gid];
+      MP._localSend(path, o.payload, false);
+    }
+  });
+}
+function mpGiftRefund(gid){
+  const o = M.giftOutbox && M.giftOutbox[gid]; if(!o) return;
+  delete M.giftOutbox[gid];
+  S.gold += o.payload.amount;
+  if(S.stats) S.stats.giftOut = Math.max(0, (S.stats.giftOut || 0) - o.payload.amount);
+  M.giftHistory = (M.giftHistory || []).filter(h => !(h.id === gid && h.dir === 'out'));
+  save(); renderGold(); renderGiftHistory();
+  toast('送れなかったので ' + fmt(o.payload.amount) + ' ゴールドを戻しました');
+}
 /* 譲渡できるのは「ベットで勝って増えた分」だけ（review150）。
    譲渡可能額 = max(0, (総勝ち winGold − 総負け loseGold) − 総譲渡 giftOut)。
    スタート付与・お給料・報酬・隠しコード・福袋の当たり・受け取った譲渡は
@@ -5268,10 +5466,11 @@ function mpGiftDoSend(){
   const ts = MP.serverNow();
   S.gold -= amount;
   if(S.stats) S.stats.giftOut = (S.stats.giftOut || 0) + amount; /* 総譲渡ゴールド（review129） */
-  mpGiftWrite(MP_NS + '/gifts/' + t.cid + '/' + gid,
+  mpGiftSend(t.cid, gid,
     {from: MP.clientId, fromName: (S.profile && S.profile.name) || 'あなた', amount: amount, ts: ts});
   mpGiftHistoryPush({id: gid, dir: 'out', cid: t.cid, name: t.name, amount: amount, ts: ts, claimed: false});
   save(); renderGold(); renderGiftHistory();
+  mpGiftOutboxFlush();
   MP.publishPresence(); MP.publishRanking(); /* 累計の更新を相手端末へすぐ伝える（review129） */
   giftTarget = null; giftAmount = 0;
   closeModal();
@@ -5285,7 +5484,7 @@ function mpGiftPump(){
   giftPumpTimer = setTimeout(() => { giftPumpTimer = null; mpGiftProcess(); }, 60);
 }
 function mpGiftProcess(){
-  if(!M || !MP.clientId) return;
+  if(!M || !MP.clientId || !tabOwns()) return;
   const inbox = MP._giftInbox || {};
   Object.keys(inbox).forEach(gid => {
     const g = inbox[gid];
@@ -5319,6 +5518,7 @@ function mpGiftProcess(){
     M.giftAcked[gid] = a.ts || MP.serverNow();
     const h = (M.giftHistory || []).find(x => x.id === gid && x.dir === 'out');
     if(h) h.claimed = true;
+    if(M.giftOutbox) delete M.giftOutbox[gid];
     save(); renderGiftHistory();
     mpGiftDelete(path);
     toast(mpNickName(h ? h.cid : null, a.toName || 'プレイヤー') + 'さんが ' + fmt(a.amount) + ' ゴールドを受け取りました');
@@ -5540,6 +5740,16 @@ function mpChangeName(raw){
       nameChangeBusy = false;
       if(r === 'taken'){
         toast('その名前はもう使われています');
+        revert(); renderSettings();
+        return;
+      }
+      if(r !== 'ok'){
+        toast('接続できないため、名前を変更できませんでした');
+        revert(); renderSettings();
+        return;
+      }
+      if(fee > 0 && S.gold < fee){
+        toast('ゴールドが足りません（名前変更には ' + fmt(fee) + ' ゴールド必要です）');
         revert(); renderSettings();
         return;
       }
@@ -8216,11 +8426,12 @@ function groupGiftSend(){
   if(S.stats) S.stats.giftOut = (S.stats.giftOut || 0) + total;
   others.forEach(cid => {
     const gId = mpGiftNewId();
-    mpGiftWrite(MP_NS + '/gifts/' + cid + '/' + gId,
+    mpGiftSend(cid, gId,
       {from: MP.clientId, fromName: (S.profile && S.profile.name) || 'あなた', amount: amount, ts: ts});
     mpGiftHistoryPush({id: gId, dir: 'out', cid: cid, name: (g.members && g.members[cid]) || friendPlayerInfo(cid).name, amount: amount, ts: ts, claimed: false, gid: gid});
   });
   save(); renderGold(); renderGiftHistory();
+  mpGiftOutboxFlush();
   MP.publishPresence(); MP.publishRanking();
   grpGiftAmount = 0;
   closeModal();
@@ -8575,7 +8786,7 @@ function mpSettlePastRound(n, myBets){
      残っていた場合にここで再精算すると、払戻・統計・ミッション進捗が二重に入る。
      showdown 側のガード（review194）とそろえ、M.lastSettledRound 以下の局は
      精算済みとして何もしない（呼び出し側は pendingBets の該当局を削除するので滞留しない） */
-  if(M && n <= (M.lastSettledRound || 0)) return;
+  if(mpIsSettled(n)) return;
   roulAidObserve();
   const deck = mpDeckFor(n);
   const qHole = [deck[0], deck[1]], kHole = [deck[2], deck[3]], board = [deck[4], deck[5], deck[6], deck[7], deck[8]];
@@ -8626,13 +8837,22 @@ function mpSettlePastRound(n, myBets){
   G = {bets: {player: myBets}, qHole: qHole, kHole: kHole};
   try{ updateMissions(winner, winScore, myBet, myPay); }catch(e){}
   G = prevG;
-  if(M) M.lastSettledRound = Math.max(M.lastSettledRound || 0, n);
+  mpMarkSettled(n);
 }
 function mpCatchUp(){
   if(!M || !M.pendingBets) return;
   const cur = mpCurrentRound();
   const list = Object.keys(M.pendingBets).map(Number).filter(n => n < cur).sort((a,b)=>a-b).slice(-50);
-  list.forEach(n => { mpSettlePastRound(n, M.pendingBets[n]); delete M.pendingBets[n]; });
+  /* 配札がまだ届いていない局は残しておき、届いてから精算する（review267） */
+  let settledAny = false;
+  list.forEach(n => {
+    if(!mpIsSettled(n) && !mpDealReady(n)) mpDealRequest(n);
+    if(!mpIsSettled(n) && !mpDealReady(n)) return;
+    if(!M.pendingBets[n]) return;
+    mpSettlePastRound(n, M.pendingBets[n]); delete M.pendingBets[n]; settledAny = true;
+  });
+  if(!settledAny) return;
+  renderGold();
   if(list.length){ save(); MP.publishRanking(); }
   /* 復活ルーレット（review204）：不在中の精算で破産していたら通知する */
   if(list.length) sysCheckBroke();
@@ -9271,7 +9491,7 @@ function mpFinishSetup(){
    バックグラウンドに回ると連鎖が止まり、前面に戻っても公開タイミングが
    遅れたままになっていた。mpTick 側でも同じステップを絶対時刻で進める */
 function mpRevealHoleHits(){
-  if(!G || G.holeRevealed) return;
+  if(!G || G.holeRevealed || G.dealt === false) return;
   const hits = holeHits(G.qHole, G.kHole);
   Object.keys(hits).forEach(z => { if(hits[z]) markHit(z); });
   G.holeRevealed = true;
@@ -9288,26 +9508,26 @@ function mpEnsureBoardFlipped(){
 let mpStarted = false;
 /* 共有時計エンジン：100ms ごとに「今の局・フェーズ」を時計から決め、画面を合わせる */
 function mpTick(){
-  if(!M || !mpStarted) return;
+  if(!M || !mpStarted || tabLost) return;
   const n = mpCurrentRound();
   const off = mpRoundOffset();
   if(!G || G.roundNo !== n){
-    if(G && !G.settled && betTotalOf(G.bets.player) > 0 && M.pendingBets && M.pendingBets[G.roundNo]){
-      mpSettlePastRound(G.roundNo, M.pendingBets[G.roundNo]);
-      delete M.pendingBets[G.roundNo];
-      save();
-    }
+    mpCatchUp();
     mpSetupRound(n);
     return;
   }
   if(off < MP_PH.betEnd) G.deadline = Date.now() + (MP_PH.betEnd - off) / MP_SPEED;
   if(G.phase === 'bet' && off >= MP_PH.betEnd) endBetting();
-  if(G.phase !== 'bet' && !G.settled){
-    if(off >= MP_PH.holesFlip) mpEnsureHolesFlipped();
-    if(off >= MP_PH.holeHits) mpRevealHoleHits();
-    if(off >= MP_PH.boardFlip) mpEnsureBoardFlipped();
+  /* 配札（review267）：締切後に決まる。届くまではめくらず、遅れた分だけ公開を後ろへずらす */
+  if(!G.dealt && off >= MP_PH.betEnd) mpDealRequest(n);
+  if(Date.now() - (MP._catchAt || 0) > 5000){ MP._catchAt = Date.now(); mpCatchUp(); }
+  const lag = G.dealLag || 0;
+  if(G.dealt && G.phase !== 'bet' && !G.settled){
+    if(off >= MP_PH.holesFlip + lag) mpEnsureHolesFlipped();
+    if(off >= MP_PH.holeHits + lag) mpRevealHoleHits();
+    if(off >= MP_PH.boardFlip + lag) mpEnsureBoardFlipped();
   }
-  if(!G.settled && off >= MP_PH.showdown && G.phase !== 'bet' && (MP.syncedRound === n || MP.mode === 'off')){
+  if(G.dealt && !G.settled && off >= MP_PH.showdown + lag && G.phase !== 'bet' && (MP.syncedRound === n || MP.mode === 'off')){
     mpRevealHoleHits();
     showdown();
   }
@@ -9421,7 +9641,8 @@ function mpSetupRound(n){
     tickInt: null,
     settled: false,
     holeRevealed: false,
-    pendingSettle: false
+    pendingSettle: false,
+    dealt: mpDealReady(n), dealLag: 0   /* 配札（review267） */
   };
   clearHits();
   hideCrowns();
@@ -9440,21 +9661,21 @@ function mpSetupRound(n){
     $('timerBar').style.width = '0%';
     $('timerBar').style.background = '';
   }
-  if(off >= MP_PH.holesFlip){
+  if(G.dealt && off >= MP_PH.holesFlip){
     document.querySelectorAll('#holesQ .card, #holesK .card').forEach(el => el.classList.add('flipped'));
   }
-  if(off >= MP_PH.holeHits){
+  if(G.dealt && off >= MP_PH.holeHits){
     const hits = holeHits(G.qHole, G.kHole);
     Object.keys(hits).forEach(z => { if(hits[z]) markHit(z); });
     G.holeRevealed = true;
     pushHoleDots(hits);
     renderDots();
   }
-  if(off >= MP_PH.boardFlip){
+  if(G.dealt && off >= MP_PH.boardFlip){
     document.querySelectorAll('#boardRow .card').forEach(el => el.classList.add('flipped'));
   }
   MP.attachRound(n);
-  if(off >= MP_PH.showdown && !G.settled){
+  if(G.dealt && off >= MP_PH.showdown && !G.settled){
     if(MP.syncedRound === n || MP.mode === 'off') showdown();
     else G.pendingSettle = true;
   }
@@ -9560,6 +9781,7 @@ function placeBet(who, zone, amount){
   if(Date.now() >= G.deadline) return false;
   /* 開始判定（review235）：VSカットインが終わるまでは受け付けない（締切判定と対にする） */
   if(Date.now() < (G.betOpenAt || 0)) return false;
+  if(!mpDealDenied && mpDealReady(G.roundNo)) return false; /* 配札が決まった後は受け付けない（review267） */
   if(who === 'player'){
     /* 追加ルール（review205）：ベットする直前の所持ゴールドで回復を観測する
        （受け取り直後の水準を超えていたら、復活ゴールドの記録を消す） */
@@ -9650,7 +9872,9 @@ function endBetting(){
   $('timerBar').style.background = '';
   showBanner('選択完了 スタート');
   setPhaseMsg('');
+  const dealOk = () => G && G.dealt !== false && !G.dealLag; /* 配札が遅れた局は mpTick が順にめくる（review267） */
   later(()=>{
+    if(!dealOk()) return;
     flipHoles();
     /* 王冠と結果履歴ドットは、ホールカードのめくり（0.55秒＋1枚ごとの時間差）が
        終わってから出す。めくる前に結果が見えてしまうのを防ぐ（2026-12-17 レビュー項目13）。
@@ -9658,6 +9882,7 @@ function endBetting(){
     later(()=>{ mpRevealHoleHits(); }, (FAST ? 60 : 620) / MP_SPEED);
     setPhaseMsg('');
     later(()=>{
+      if(!dealOk()) return;
       flipBoardRest();
       later(showdown, showdownDelay());
     }, T.hole / MP_SPEED);
@@ -9710,8 +9935,10 @@ function handHitFor(o, z){
 let dotsSyncedKey = '';
 function syncDots(){
   const n = mpCurrentRound(), off = mpRoundOffset();
-  const holeUpTo = off >= MP_PH.holeHits ? n : n - 1;
-  const winUpTo = off >= MP_PH.showdown ? n : n - 1;
+  /* 配札が遅れている間は、今の局をまだ数えない（review267） */
+  const live = (G && G.roundNo === n) ? G : null;
+  const holeUpTo = (off >= MP_PH.holeHits && live && live.holeRevealed) ? n : n - 1;
+  const winUpTo = (off >= MP_PH.showdown && live && live.settled) ? n : n - 1;
   const key = holeUpTo + '/' + winUpTo;
   if(key === dotsSyncedKey) return;
   dotsSyncedKey = key;
@@ -9769,7 +9996,7 @@ function mpRoundStartStr(n){
 }
 function buildTrendList(){
   const n = mpCurrentRound(), off = mpRoundOffset();
-  const winUpTo = off >= MP_PH.showdown ? n : n - 1;   /* syncDots と同じ「完了した局」の判定 */
+  const winUpTo = (off >= MP_PH.showdown && G && G.roundNo === n && G.settled) ? n : n - 1;   /* syncDots と同じ「完了した局」の判定 */
   const byRound = {}, legacy = [];
   (S.history || []).forEach(h => {
     if(!h || !(h.bet > 0)) return;
@@ -9883,7 +10110,7 @@ function topZoneText(st){
 }
 
 function showdown(){
-  if(!G || G.settled) return;
+  if(!G || G.settled || G.dealt === false) return;
   roulAidObserve();
   G.settled = true;
   G.phase = 'result';
@@ -9892,7 +10119,7 @@ function showdown(){
      統計・履歴・ミッション・プール積立・自動貯金は一切やり直さない。従来はメモリ上の
      G.settled しか見ておらず、精算直後の再読み込みで DB から復元されたベットに対して
      showdown が再実行され、払戻・統計・自動貯金が二重に入っていた */
-  const alreadySettled = !!(M && G.roundNo <= (M.lastSettledRound || 0));
+  const alreadySettled = mpIsSettled(G.roundNo);
   const qScore = eval7(G.qHole.concat(G.board));
   const kScore = eval7(G.kHole.concat(G.board));
   const cmp = cmpScore(qScore, kScore);
@@ -9996,7 +10223,7 @@ function showdown(){
   renderGold(); renderPlayers(); renderNoShow(); renderDots();
   S.live = null;
   if(M && M.pendingBets) delete M.pendingBets[G.roundNo];
-  if(M) M.lastSettledRound = G.roundNo;
+  mpMarkSettled(G.roundNo);
   save();
   MP.publishPresence();
   MP.publishRanking();
@@ -11403,8 +11630,9 @@ function rollBox(box){
 }
 function salaryUpItem(amt){
   if(S.salaryBonus >= 30000){ S.gold += 150000; return '給料UP上限 ゴールド 150,000'; }
-  S.salaryBonus = Math.min(30000, S.salaryBonus + amt);
-  return '給料UP +' + amt.toLocaleString('ja-JP');
+  const add = Math.min(amt, 30000 - S.salaryBonus); /* 上限までの残り分だけ増える（review267：表示も実際の額に合わせる） */
+  S.salaryBonus += add;
+  return '給料UP +' + add.toLocaleString('ja-JP') + (add < amt ? '（上限）' : '');
 }
 /* ===== ガチャの排出一覧（2026-12-18 本人指示・補足：ガチャごとに専用の窓にする。
    小窓はガチャ画面に各ガチャ1つずつあり、タップするとそのガチャから出るものだけを
@@ -11882,9 +12110,10 @@ function gachaPull(count, pay, confirmed){
   const upIdx = ((box === 'deco' || box === 'talk') && count === 10) ? Math.floor(Math.random() * 10) : -1;
   for(let i = 0; i < count; i++) results.push(rollResult(box, i === upIdx));
   gachaAnim = {box: box, phase: 'turning', result: results[0], results: results, count: count, pay: pay};
+  /* 結果が決まった時点で保存する（review267）：演出中に再読み込みすると券が戻り、
+     引き直せていた。重い renderSettings() は従来どおり結果表示の後に行う */
+  save();
   renderTickets(); renderGold();
-  /* save() と renderSettings() は結果表示の後にずらす（review144・review142案3）：
-     演出冒頭の同期処理が turning の引っかかりに加担していた */
   $('gMsg').textContent = 'ガチャガチャ…';
   updateGachaControls();
   const h = $('gHandleImg');
@@ -12677,7 +12906,7 @@ const RESCUE_DAILY_LIMIT = 10;
    50,000ゴールドもらえる。30分に1回だけ使える
    （最終使用時刻を S.rescue2.last に記録し、30分経つまで再使用不可）。
    review245：受け取り条件として「所持ゴールド5,000以下のときだけ」を追加
-   （物差しは第1弾と同じ S.gold で、ATMの残高は含めない。5,000ちょうどは可）。
+   （review267 で、ATMの残高も合わせて見るように変更。5,000ちょうどは可）。
    既存の特別コード（所持50未満・3,000・1日10回）とは別枠の仕組み */
 const RESCUE2_CODE = 'あにゃさまほんとうにたすけてください';
 const RESCUE2_AMOUNT = 50000;
@@ -12767,12 +12996,13 @@ function redeemRescueCode(show, inp){
 }
 /* 特別コード第2弾の受け取り（review184）：50,000ゴールド・30分に1回まで。
    review245：所持ゴールド5,000以下のときだけ受け取れる条件を追加
-   （物差しは第1弾と同じ S.gold で、ATMの残高は含めない。5,000ちょうどは可）。
+   （review267 で、ATMの残高も合わせて見るように変更。5,000ちょうどは可）。
    30分以内の再使用では残り時間を案内してゴールドは増やさない。
    review233：最終使用時刻は端末単位でサーバー（relief）にも記録し、使用時に
    トランザクションで確認・記録する。作り直しても30分の間隔はリセットされない */
 function redeemRescue2Code(show, inp){
-  if(S.gold > RESCUE2_GOLD_LIMIT){ show('ゴールドが5,000以下のときだけ使えます', '#ff9d9d'); return; }
+  /* ATMに移してから使う抜け道をふさぐ（review267）：ATMの残高も合わせて見る */
+  if(S.gold + bankTotal() > RESCUE2_GOLD_LIMIT){ show('所持とATMを合わせて5,000以下のときだけ使えます', '#ff9d9d'); return; }
   const now = ecoNow();
   const last = (S.rescue2 && typeof S.rescue2.last === 'number') ? S.rescue2.last : 0;
   const remain = RESCUE2_INTERVAL_MS - (now - last);
@@ -13487,7 +13717,7 @@ function rulePanelsHtml(){
     '<h3>タイのとき</h3><p>「タイ x20」が的中します。さらに、タイになった役のゾーンも的中になります（例：両方ツーペアでタイなら、ツーペアのゾーンも配当あり）。</p></div>';
   h += '<div class="rulePanel" data-rpanel="bonus">' +
     '<h3>BONUSプール</h3><p>プールは全プレイヤー共通です。みんながベットしたゴールドの1%が、少しずつ貯まっていきます。</p>' +
-    '<h3>強い役賞（その場で決算）</h3><p>勝者に10,000以上ベットしていて、勝者の役が…</p><ul><li>ロイヤルフラッシュ：プールの20%</li><li>ストレートフラッシュ：プールの10%</li><li>フォーカード：プールの5%</li></ul><p>条件を満たすと、その割合のゴールドがその場でもらえます。役のゾーンへのベットは数えません。</p>' +
+    '<h3>強い役賞（その場で決算）</h3><p>勝者に10,000以上ベットしていて、勝者の役が…</p><ul><li>ロイヤルフラッシュ：プールの20%</li><li>ストレートフラッシュ：プールの10%</li><li>フォーカード：プールの5%</li></ul><p>条件を満たすと、その割合のゴールドがその場でもらえます（プールが300万を超えているときは、300万として計算します）。役のゾーンへのベットは数えません。</p>' +
     '<h3>純利益TOP3賞（毎日24時決算）</h3><p>その日の純利益TOP3が、プールの20%を純利益の割合に応じて分け合います。券ももらえます（1位：プレミアム券、2位：装飾券、3位：ゴールド券×2）。</p>' +
     '<p>プールの残高は、メイン画面のBONUSバーで見られます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="gacha">' +
@@ -13794,13 +14024,14 @@ function showModal(kind){
       '</div>' + rulePanelsHtml());
   } else if(kind === 'bonus'){
     openModal('<h2>BONUS</h2><p>プール <b>' + fmtPool(S.pool) + '</b></p><p>あなたのベットの1%が貯まります。</p>' +
-      '<h3>強い役賞（その場で決算）</h3><p>勝者に10,000以上賭けていて、勝者の役が…</p><ul><li>ロイヤルフラッシュ：プールの20%</li><li>ストレートフラッシュ：プールの10%</li><li>フォーカード：プールの5%</li></ul><p>条件を満たすと、プールのその割合がもらえます。</p>' +
+      '<h3>強い役賞（その場で決算）</h3><p>勝者に10,000以上賭けていて、勝者の役が…</p><ul><li>ロイヤルフラッシュ：プールの20%</li><li>ストレートフラッシュ：プールの10%</li><li>フォーカード：プールの5%</li></ul><p>条件を満たすと、プールのその割合がもらえます（300万を超えているときは、300万として計算）。</p>' +
       '<h3>純利益TOP3賞（毎日24時決算）</h3><p>その日の純利益TOP3がプールの20%を、純利益の割合に応じて分けます。入賞すると券ももらえます（1位プレミアム券、2位装飾券、3位ゴールド券×2）。</p>');
   }
 }
 
 /* ================= 初期化 ================= */
 function init(){
+  if(!tabStart()) return;
   load();
   mpLoadState();
   /* 装飾の期限（review187）：起動時に期限切れを整理する。review189 の初回読み込みでは、
@@ -14138,7 +14369,7 @@ window.__mpLoadFirebase = async () => {
     const auth = authM.initializeAuth(app, { persistence: [authM.indexedDBLocalPersistence, authM.browserLocalPersistence, authM.inMemoryPersistence] });
     const cred = await authM.signInAnonymously(auth);
     const db = dbM.getDatabase(app);
-    window.__mpFb = { db: db, uid: cred.user.uid, ref: dbM.ref, set: dbM.set, onValue: dbM.onValue, onDisconnect: dbM.onDisconnect, serverTimestamp: dbM.serverTimestamp, runTransaction: dbM.runTransaction, increment: dbM.increment };
+    window.__mpFb = { db: db, uid: cred.user.uid, ref: dbM.ref, set: dbM.set, onValue: dbM.onValue, onDisconnect: dbM.onDisconnect, serverTimestamp: dbM.serverTimestamp, runTransaction: dbM.runTransaction, query: dbM.query, orderByKey: dbM.orderByKey, limitToLast: dbM.limitToLast, increment: dbM.increment };
   } catch(e) {
     console.warn('MP Firebase init failed', e);
     window.__mpFb = null;
@@ -14147,6 +14378,25 @@ window.__mpLoadFirebase = async () => {
 };
 window.__mpLoadFirebase();
 </script>
+<style>
+/* review267：上のメニューは文字の長さに合わせて幅を分け、右端が切れないようにする */
+#app #topmenu button{flex:1 1 auto;min-width:0;white-space:nowrap}
+@media (max-width:389px){
+  #app #topmenu{gap:3px;padding-left:4px;padding-right:4px}
+  #app #topmenu button,#app #topmenu button[data-modal="trend"],#app #topmenu #topMissionBtn{letter-spacing:-.08em;padding-left:0;padding-right:0}
+}
+@media (max-width:350px){
+  #app #topmenu button,#app #topmenu button[data-modal="trend"],#app #topmenu #topMissionBtn{letter-spacing:-.12em}
+}
+/* review267：背の低い画面では、場のカードに重なる「VS」を消し、勝敗の帯は履歴ドットの位置に出す */
+@media (max-height:580px){
+  #app #vsText{display:none}
+  #app #vsBox{position:static}
+  #app #battleSides{position:static}
+  #app #phaseMsg{position:absolute;top:-25px;left:50%;transform:translateX(-50%);margin:0;z-index:9;background:#1d0f07}
+}
+#app #topMissionBtn #topMissionDot{top:-3px;right:-2px}
+</style>
 </body>
 </html>
 
