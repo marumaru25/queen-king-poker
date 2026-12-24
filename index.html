@@ -670,23 +670,22 @@ body.chip-img .chip.sel{filter:drop-shadow(0 3px 5px rgba(0,0,0,.55))}
 .progInner{height:100%;background:#E6B34D}
 /* ===== ログイン報酬ボード（2026-12-18 本人指示：何日目に何がもらえるか・今日はどれか・
    受け取り済みかを一目で分かるように） ===== */
-.lbGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px 8px;margin-top:10px}
-.lbCell{position:relative;border:2px solid #E3D3AC;border-radius:10px;background:#FFFDF7;padding:8px 2px 7px;text-align:center}
-.lbCell .lbDay{font-size:14px;font-weight:bold;color:#8A5A12}
-.lbCell img{width:42px;height:28px;object-fit:contain;display:block;margin:3px auto 1px}
-.lbCell .lbName{font-size:13.5px;font-weight:bold;color:#3A2410;line-height:1.3}
-.lbCell .lbNone{font-size:13.5px;color:#A08B62;padding:12px 0 9px}
-.lbCell.done{opacity:.55;filter:saturate(.3)}
-.lbCell .lbCheck{position:absolute;top:-8px;right:-5px;background:#2f6b4c;color:#fff;font-size:11.5px;font-weight:bold;border-radius:999px;padding:1px 7px;box-shadow:var(--sh-soft)}
-.lbCell .lbMiss{position:absolute;top:-8px;right:-5px;background:#8d8578;color:#fff;font-size:11.5px;font-weight:bold;border-radius:999px;padding:1px 7px;box-shadow:var(--sh-soft)}
-.lbCell .lbGlyph{display:flex;align-items:center;justify-content:center;width:42px;height:28px;margin:3px auto 1px;font-size:19px;color:#d06ba8}
-.lbCell.ready{cursor:pointer}
-.lbClaimBtn{font-family:inherit;font-size:13.5px;font-weight:bold;margin-top:4px;padding:5px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.4);
-  background:linear-gradient(180deg,#4c9473,#2f6b4c);color:#fff;cursor:pointer;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),var(--sh-soft)}
-.lbClaimBtn:active{transform:scale(.95)}
-.lbCell.today{border-color:var(--gold);background:#FFF3C4;box-shadow:0 0 0 2px rgba(230,179,77,.5),0 0 12px rgba(230,179,77,.6)}
-.lbCell .lbTodayTag{position:absolute;top:-8px;left:-5px;background:#c22f3d;color:#fff;font-size:11.5px;font-weight:bold;border-radius:999px;padding:1px 7px;box-shadow:var(--sh-soft)}
+.mission.lbCard{padding:8px 8px 9px}
+.lbHead{display:flex;align-items:center;gap:10px;min-height:32px;padding:0 86px 0 5px;font-size:14px}.lbHead h3{margin:0}
+.lbGrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:6px}
+.lbCell{position:relative;border:1px solid #E3D3AC;border-radius:9px;background:#FFFDF7;padding:3px 0 4px;text-align:center;min-width:0}
+.lbCell .lbDay{font-size:13px;font-weight:bold;line-height:17px;color:#8A5A12}
+.lbCell img{width:32px;height:23px;object-fit:contain;display:block;margin:2px auto 1px}
+.lbCell .lbName{font-size:13px;font-weight:bold;color:#3A2410;line-height:16px}
+.lbCell.done{background:#efe6d2;color:#8d8578}.lbCell.done img,.lbCell.done .lbName{opacity:.5}
+.lbCell .lbCheck,.lbCell .lbMiss{position:absolute;right:-2px;top:-4px;width:17px;height:17px;border-radius:50%;background:#2f6b4c;color:#fff;font-size:12px;font-weight:bold;line-height:17px;text-align:center}
+.lbCell .lbMiss{background:#8d8578}
+.lbCell .lbGlyph{display:flex;align-items:center;justify-content:center;height:26px;font-size:18px;color:#d06ba8}
+.lbCell.today{border-color:var(--gold);background:#FFF3C4;box-shadow:0 0 0 2px rgba(230,179,77,.6),0 0 10px rgba(230,179,77,.6);cursor:pointer}
+.lbCell.today .lbDay{margin:0 3px;border-radius:6px;background:linear-gradient(180deg,#4a9a72,#2f6b4c);color:#fff}
+.lbCell.today:active{transform:scale(.95)}
+#claimAllCard{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px;padding:6px 8px 6px 13px}
+#claimAllCard p{margin:0;font-weight:bold}#claimAllCard .claimBtn{width:auto;flex:none;margin:0;padding:8px 18px}
 /* ガチャのかけら進捗バー（2026-12-17 レビュー項目20）：あと何個で装飾券と交換かが分かる */
 .shardBar{display:inline-block;width:64px;height:6px;background:#1c1108;border:1px solid rgba(230,179,77,.5);
   border-radius:3px;overflow:hidden;vertical-align:middle;margin:0 2px}
@@ -1032,7 +1031,7 @@ select{font-size:var(--fs-base);font-family:inherit;padding:9px;border-radius:8p
   border:2px solid #E6B34D;background:#8e2432;color:#fff;cursor:pointer;z-index:2}
 /* ミッション画面の閉じるボタン（review247）：モーダルの閉じるボタンと同じ見た目で画面右上に固定し、スクロールしても付いてくる */
 .missionCloseWrap{position:sticky;top:0;height:0;z-index:6}
-#missionClose{position:absolute;top:12px;right:0;font-family:inherit;font-size:var(--fs-base);font-weight:bold;padding:8px 14px;border-radius:10px;
+#missionClose{position:absolute;top:8px;right:8px;font-family:inherit;font-size:var(--fs-base);font-weight:bold;padding:5px 13px;border-radius:10px;
   border:2px solid #E6B34D;background:#8e2432;color:#fff;cursor:pointer}
 /* ===== 写真の編集（切り取り） review68 ===== */
 #cropOverlay{position:absolute;inset:0;background:rgba(0,0,0,.65);display:none;z-index:56}
@@ -1308,6 +1307,7 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
   display:flex;align-items:center;justify-content:center;font-family:inherit;
   background:linear-gradient(180deg,#2e1c0d,#1c1006);border:1px solid rgba(169,126,63,.9);
   box-shadow:inset 0 0 0 2px #150b03,inset 0 0 0 3px rgba(230,179,77,.35),inset 0 3px 9px rgba(0,0,0,.6),0 2px 7px rgba(0,0,0,.4)}
+.gCell .gAmt{position:absolute;left:0;right:0;bottom:1px;z-index:2;text-align:center;font-size:14px;line-height:17px;font-weight:bold;color:#fff3cf;text-shadow:0 0 3px #1a0c02,0 1px 2px #1a0c02,1px 0 2px #1a0c02,-1px 0 2px #1a0c02}
 .gCell:active{transform:scale(.96)}
 .gCell>*{position:relative;z-index:1}
 .gCell .pzIconWrap{overflow:hidden;border-radius:8px}
@@ -2251,15 +2251,13 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
     <!-- ================= ミッション ================= -->
     <section class="view" id="view-mission">
       <div class="missionCloseWrap"><button id="missionClose" type="button" onclick="closeMissionView()">閉じる</button></div>
-      <div class="mission">
-        <h3>ログイン報酬</h3>
+      <div class="mission lbCard">
+        <div class="lbHead"><h3>ログイン報酬</h3><span><span id="streakDisp">1日目</span>（<span id="lbWeek">1</span>週目）</span></div>
         <div id="loginBoard"></div>
-        <p style="margin-top:9px">ログイン <span id="streakDisp">1日目</span>（<span id="lbWeek">1</span>週目・7日ごとに繰り返し）</p>
       </div>
       <div class="mission" id="claimAllCard" style="display:none">
-        <h3>まとめて受け取り</h3>
         <p id="claimAllText"></p>
-        <button class="claimBtn ready" id="claimAllBtn" type="button" style="margin-top:8px">すべて受け取る</button>
+        <button class="claimBtn ready" id="claimAllBtn" type="button">すべて受け取る</button>
       </div>
       <div class="mtabs">
         <button class="mtab on" id="mtabDaily" type="button">デイリー</button>
@@ -11539,7 +11537,10 @@ function giveDeco(id){
    プレミアム：かけら35（3個）／レア40／スーパーレア18／ウルトラレア5.5／レジェンド1.5（review292・本人決定）
    確率はこの表だけに持ち、抽選と排出窓が共用する */
 const DECO_TABLE = [['shard', 60], [0, 22], [1, 11], [2, 5], [3, 1.5], [4, 0.5]];
-const GOLD_TABLE = [['shard', 30], [1000, 21], [3000, 21], [5000, 14], [10000, 8.4], [30000, 4.2], [50000, 1.4]];
+/* ゴールドガチャ（review302・本人指示で金額を8段階、かけらを×3・×5・×10に）。
+   かけら3個＝ゴールド券1枚なので、1回あたりのかけらは必ず3個より十分少なくすること（今は平均約1.07個。多いと無限に引ける） */
+const GOLD_SHARDS = {shard3: 3, shard5: 5, shard10: 10};
+const GOLD_TABLE = [['shard3', 24], ['shard5', 5], ['shard10', 1], [3000, 36], [5000, 18], [10000, 10], [20000, 4], [50000, 1.4], [100000, .45], [200000, .1], [500000, .05]];
 const PREM_TABLE = [['shard', 35], [1, 40], [2, 18], [3, 5.5], [4, 1.5]];
 /* プレミアムの10連の確定枠（スーパーレア以上）：18/5.5/1.5 を100%にそろえたもの */
 const PREM_RAREUP_TABLE = [[2, 72], [3, 22], [4, 6]];
@@ -11623,8 +11624,8 @@ function rollResult(box, rareUp){
     return {name: DECO[id].name, rar: rar, img: decoImg(DECO[id]), decoId: id, isNew: isNew};
   }
   if(box === 'gold'){
-    const roll = rollRarity(GOLD_TABLE);
-    if(roll === 'shard'){ S.shards++; return {name: 'かけら×1', rar: null, img: 'shard', shard: true}; }
+    const roll = rollRarity(GOLD_TABLE), sn = GOLD_SHARDS[roll];
+    if(sn){ S.shards += sn; return {name: 'かけら×' + sn, rar: null, img: 'shard', shard: true, n: sn}; }
     S.gold += roll;
     return {name: 'ゴールド ' + fmt(roll), rar: null, img: 'goldcoin', goldAmt: roll};
   }
@@ -11786,12 +11787,12 @@ function pzKindPick(kind){
 }
 function showPrizeGold(){
   prizeBackFn = null;
-  const goldTotal = GOLD_TABLE.filter(e => e[0] !== 'shard').reduce((s, e) => s + e[1], 0);
-  let html = '<h2>ゴールドガチャ</h2><p>ゴールド券で引けるよ。</p>';
-  html += pzTabsHtml('gold', [['gold', 'ゴールド', goldTotal, ''], ['shard', 'かけら', GOLD_TABLE[0][1], '']]);
-  html += '<div class="pzPanel" data-panel="shard"' + pzPanelDisp('gold', 'shard') + '><div class="pzGrid"><div class="pzItem"><img src="' + IMG.shard + '" alt=""><div class="pzNm">かけら ×1</div><div class="pzPc">' + GOLD_TABLE[0][1] + '%</div></div></div><p>かけら ×1 が出ます。ゴールド券は3個、プレミアム券は10個で交換できます。</p></div>';
+  const gs = GOLD_TABLE.filter(e => GOLD_SHARDS[e[0]]), gg = GOLD_TABLE.filter(e => !GOLD_SHARDS[e[0]]), sum = a => +a.reduce((s, e) => s + e[1], 0).toFixed(2);
+  let html = '<h2>ゴールドガチャ</h2><p>ゴールド券で引けるよ。最高50万ゴールド！</p>';
+  html += pzTabsHtml('gold', [['gold', 'ゴールド', sum(gg), ''], ['shard', 'かけら', sum(gs), '']]);
+  html += '<div class="pzPanel" data-panel="shard"' + pzPanelDisp('gold', 'shard') + '><div class="pzGrid">' + gs.map(e => '<div class="pzItem"><img src="' + IMG.shard + '" alt=""><div class="pzNm">かけら ×' + GOLD_SHARDS[e[0]] + '</div><div class="pzPc">' + e[1] + '%</div></div>').join('') + '</div><p>ゴールド券は3個、プレミアム券は10個で交換できます。</p></div>';
   html += '<div class="pzPanel" data-panel="gold"' + pzPanelDisp('gold', 'gold') + '><div class="pzGrid">';
-  GOLD_TABLE.filter(e => e[0] !== 'shard').forEach(([amt, p]) => {
+  gg.forEach(([amt, p]) => {
     html += '<div class="pzItem"><img src="' + IMG.goldcoin + '" alt=""><div class="pzNm">ゴールド ' + fmt(amt) + '</div><div class="pzPc">' + p + '%</div></div>';
   });
   html += '</div></div>';
@@ -11918,7 +11919,7 @@ const GACHA_BOX_INFO = {
 /* ガチャのボックス情報（絵・テーマ色はボックスごとに切り替える） */
 let selGachaBox = 'gold';
 const GACHA_BOX_SUB = {
-  gold: {desc: 'ゴールドやかけらが当たる', tname: 'ゴールド券', timg: 'tgold'},
+  gold: {desc: '最高50万ゴールドか、かけらが当たる', tname: 'ゴールド券', timg: 'tgold'},
   deco: {desc: '装飾やかけらが当たる', tname: '装飾券', timg: 'tdeco'},
   prem: {desc: '最高100万ゴールドと、限定の装飾が当たる', tname: 'プレミアム券', timg: 'tprem'},
   talk: {desc: 'スタンプやトーク着せ替えが当たる（3,000G）', tname: 'トーク券', timg: 'tdeco'}
@@ -12224,7 +12225,8 @@ function gfxChute(box){
 /* 開けるまでの盛り上がり（0＝ふつう〜4＝レジェンド）。大きなゴールドも少し特別にする */
 function gfxTier(res){
   if(typeof res.rar === 'number') return res.rar;
-  return res.goldAmt >= 50000 ? 3 : (res.goldAmt >= 10000 ? 2 : (res.shard ? 0 : 1));
+  if(res.shard) return res.n >= 10 ? 2 : (res.n >= 5 ? 1 : 0);   /* かけらも多いほど派手に */
+  return res.goldAmt >= 200000 ? 4 : (res.goldAmt >= 50000 ? 3 : (res.goldAmt >= 10000 ? 2 : 1));
 }
 const GFX_RAINBOW = ['255,120,160', '255,190,90', '255,240,130', '130,240,170', '120,190,255', '200,140,255'];
 /* 段が上がるごとの光の色。ゴールドとかけらは金色のまま強くなる */
@@ -12673,6 +12675,9 @@ function showGachaResults(){
     } else if(r.decoId && r.isNew === true){
       nb = '<span class="gCellNew">NEW</span>';
     }
+    /* ゴールドとかけらは、いくつ当たったかをマスの下に出す */
+    if(r.goldAmt) nb += '<span class="gAmt">' + (r.goldAmt >= 10000 ? r.goldAmt / 10000 + '万' : fmt(r.goldAmt)) + '</span>';
+    else if(r.shard) nb += '<span class="gAmt">×' + (r.n || 1) + '</span>';
     html += '<button type="button" class="gCell' + hi + fr + (isTitle ? ' hasTitle' : '') + '" onclick="gachaCellTap(' + i + ')">' + inner + nb + '</button>';
   });
   html += '</div></div>';
@@ -12996,7 +13001,7 @@ function renderClaimAll(){
   const c = collectClaimable();
   const n = c.items.length + (c.login ? 1 : 0);
   card.style.display = n ? '' : 'none';
-  if(n) $('claimAllText').textContent = '受け取れる報酬が ' + n + '件あります（ミッション' + (c.login ? '＋今日のログイン報酬' : '') + '）';
+  if(n) $('claimAllText').textContent = '受け取れる報酬 ' + n + '件';
 }
 function claimAllRewards(){
   const c = collectClaimable();
@@ -13028,11 +13033,11 @@ function claimAllRewards(){
    受け取り記録は S.loginClaimDates（日付文字列の配列）で持つ */
 const LOGIN_REWARDS = {
   1: {img: 'tgold', name: 'ゴールド券×1', ticket: 'gold', n: 1},
-  2: {img: 'fx_ic_golddust', name: 'ゴールド 2,000', gold: 2000},
+  2: {img: 'goldcoin', name: 'ゴールド 2,000', gold: 2000},
   3: {img: 'tdeco', name: '装飾券×1', ticket: 'deco', n: 1},
-  4: {img: 'fx_ic_golddust', name: 'ゴールド 3,000', gold: 3000},
+  4: {img: 'goldcoin', name: 'ゴールド 3,000', gold: 3000},
   5: {img: 'shard', name: 'かけら×1', shards: 1},
-  6: {img: 'fx_ic_golddust', name: 'ゴールド 5,000', gold: 5000},
+  6: {img: 'goldcoin', name: 'ゴールド 5,000', gold: 5000},
   7: {img: 'tprem', name: 'プレミアム券×1', ticket: 'prem', n: 1}
 };
 function loginCycleDay(){ return S.streak > 0 ? ((S.streak - 1) % 7) + 1 : 0; }
@@ -13072,18 +13077,18 @@ function renderLoginBoard(){
     let st, badge = '';
     if(d < cyc){
       st = 'done';
-      badge = loginClaimedOn(loginDateForDay(d)) ? '<span class="lbCheck">✓済</span>' : '<span class="lbMiss">終了</span>';
+      badge = loginClaimedOn(loginDateForDay(d)) ? '<span class="lbCheck">✓</span>' : '<span class="lbMiss">－</span>';
     } else if(d === cyc){
-      if(loginTodayClaimed()){ st = 'done'; badge = '<span class="lbCheck">✓済</span>'; }
-      else { st = 'today ready'; badge = '<span class="lbTodayTag">今日</span>'; }
+      if(loginTodayClaimed()){ st = 'done'; badge = '<span class="lbCheck">✓</span>'; }
+      else { st = 'today ready'; }
     } else st = 'todo';
     const icon = rw.img ? '<img src="' + IMG[rw.img] + '" alt="' + rw.name + '">'
                         : '<span class="lbGlyph">' + rw.glyph + '</span>';
-    html += '<div class="lbCell ' + st + '"' + (st.indexOf('ready') >= 0 ? ' id="lbTodayCell"' : '') + '>' + badge +
-      '<div class="lbDay">' + d + '日目</div>' + icon +
-      '<div class="lbName">' + rw.name + '</div>' +
-      (st.indexOf('ready') >= 0 ? '<button class="lbClaimBtn" type="button">受け取る</button>' : '') +
-      '</div>';
+    /* 7日分を1列に（review301・本人指示「ログイン報酬もコンパクトに」）。今日のマスは、マス全体が受け取るボタン */
+    const isReady = st.indexOf('ready') >= 0;
+    html += '<div class="lbCell ' + st + '"' + (isReady ? ' id="lbTodayCell" role="button" aria-label="今日のログイン報酬 ' + rw.name + 'を受け取る"' : ' title="' + rw.name + '"') + '>' +
+      '<div class="lbDay">' + (isReady ? '受取' : d + '日') + '</div>' + icon +
+      '<div class="lbName">' + (rw.gold ? fmt(rw.gold) : '×' + (rw.n || rw.shards)) + '</div>' + badge + '</div>';
   }
   el.innerHTML = html + '</div>';
   const cell = $('lbTodayCell');
