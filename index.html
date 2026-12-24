@@ -601,8 +601,9 @@ body.chip-img .chip.sel{filter:drop-shadow(0 3px 5px rgba(0,0,0,.55))}
 .gHead p{font-size:var(--fs-base);margin:4px 0;color:var(--cream)}
 /* ガチャ種別でマシン位置がずれないよう、説明文の高さは2行分に固定（review149） */
 #selBoxDesc{min-height:calc(1.45em * 2)}
-.gHead .haveRow{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:nowrap}
-.gHead img.timgS{width:54px;border-radius:6px;filter:drop-shadow(0 2px 5px rgba(0,0,0,.35))}
+.gHead .haveRow{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:nowrap;white-space:nowrap}
+.gHead .haveRow #selShardWrap{margin-left:-8px}
+.gHead img.timgS{width:54px;height:36px;object-fit:contain;flex:none}
 .gHead .ticketCnt{font-size:var(--fs-md)}
 /* ボックスごとのテーマ色（装飾＝ピンク、プレミアム＝紫）：review141 で枠と背景は撤去し、見出しの色だけ残す */
 .gStage1.boxDeco .gHead h3{color:#ffb7d5}
@@ -851,7 +852,7 @@ body.chip-img .chip.sel{filter:drop-shadow(0 3px 5px rgba(0,0,0,.55))}
 #profTickets{display:flex;flex-direction:column;gap:var(--sp-sm);margin-top:var(--sp-md)}
 .ptItem{display:flex;align-items:center;gap:var(--sp-sm);background:rgba(0,0,0,.25);
   border:1px solid var(--panel-line);border-radius:var(--r-m);padding:6px 8px}
-.ptItem img{width:44px;height:30px;object-fit:contain;border-radius:6px;flex:none}
+.ptItem img{width:44px;height:30px;object-fit:contain;flex:none}
 .ptItem b{color:#FFD968;margin-left:auto;white-space:nowrap}
 #profAva{position:relative;width:74px;height:74px;flex:none}
 #profAva .face0{width:74px;height:74px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:bold;color:#fff;border:2px solid #E6B34D}
@@ -1079,6 +1080,8 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
 .shopBuyBtn:disabled{opacity:.45;box-shadow:none;cursor:default}
 .shopItem .shopBulkBtn{display:block;margin:8px auto 0;background:linear-gradient(180deg,#c99b3f,#96690f);border-color:rgba(255,240,200,.65);color:#FFF6DE}
 .shopConfirm{text-align:center}
+/* 券の絵は大きさを決めておく（review280）：指定がなく、元の大きさ（幅420）のまま右がはみ出していた */
+.shopConfirm img:not(.shardIco){width:190px;max-width:100%;height:auto;object-fit:contain;display:block;margin:0 auto}
 .shopConfirm .scPrice{font-size:var(--fs-lg);font-weight:bold;color:#FFD968;margin-top:8px}
 .shopConfirm .scAfter{margin-top:6px}
 .shopConfirm .scBtns{display:flex;gap:10px;justify-content:center;margin-top:14px}
@@ -1250,8 +1253,8 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
   box-shadow:inset 0 0 0 2px #170c04,inset 0 0 0 3px rgba(230,179,77,.55),0 8px 24px rgba(0,0,0,.5);
   padding:18px 14px 16px;margin:34px 0 4px;text-align:center}
 .gDetailVis{display:flex;align-items:center;justify-content:center;margin:14px 0 10px;min-height:170px;border-radius:12px}
-.gDetailVis.hi3{background:radial-gradient(circle at 50% 50%,rgba(255,205,92,.32) 0%,rgba(255,179,92,.1) 52%,rgba(255,179,92,0) 74%)}
-.gDetailVis.hi4{background:radial-gradient(circle at 50% 50%,rgba(255,150,190,.32) 0%,rgba(190,170,255,.12) 52%,rgba(140,255,205,0) 74%)}
+.gDetailVis.hi3{background:radial-gradient(closest-side circle at 50% 50%,rgba(255,205,92,.32) 0%,rgba(255,179,92,.1) 52%,rgba(255,179,92,0) 74%)}
+.gDetailVis.hi4{background:radial-gradient(closest-side circle at 50% 50%,rgba(255,150,190,.32) 0%,rgba(190,170,255,.12) 52%,rgba(140,255,205,0) 74%)}
 .gDetailVis img{max-width:210px;max-height:210px;object-fit:contain}
 .gDetailVis img.cbThumb{width:118px;height:auto;max-height:none}
 .gDetailVis .pzPlate{width:210px;max-width:100%;height:auto}
@@ -1364,7 +1367,7 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
 .grCloseBtn:active{transform:scale(.96)}
 #gResOverlay .gDetailVis{position:relative;min-height:190px;margin-top:14px}
 #gResOverlay .gDetailVis::before{content:"";position:absolute;inset:0;border-radius:16px;pointer-events:none;
-  background:radial-gradient(circle at 50% 52%, var(--halo, rgba(0,0,0,0)) 0%, rgba(0,0,0,0) 62%)}
+  background:radial-gradient(closest-side circle at 50% 50%, var(--halo, rgba(0,0,0,0)) 0%, rgba(0,0,0,0) 100%)}
 #gResOverlay .gDetailVis>*{position:relative;z-index:1}
 #gResOverlay .gDetailName{font-family:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho","YuMincho",serif;font-weight:800;letter-spacing:.04em}
 /* 1回の結果：アイテムがステージ中央に鎮座する構図 */
@@ -1399,7 +1402,7 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
 /* 項目16：スーパーレア（hi2）にも穏やかな紫の光を付けて格を出す（点滅・揺れなし） */
 #gResOverlay .gCell.hi2{border-color:#d99aff;box-shadow:inset 0 2px 8px rgba(0,0,0,.6),inset 0 0 0 2px rgba(8,4,0,.85),0 0 13px rgba(190,110,255,.45)}
 #gResOverlay .gCell.hi2::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(circle at 50% 46%,rgba(217,154,255,.45) 0%,rgba(170,100,255,.16) 46%,rgba(170,100,255,0) 72%)}
-.gDetailVis.hi2{background:radial-gradient(circle at 50% 50%,rgba(217,154,255,.30) 0%,rgba(160,90,255,.10) 52%,rgba(160,90,255,0) 74%)}
+.gDetailVis.hi2{background:radial-gradient(closest-side circle at 50% 50%,rgba(217,154,255,.30) 0%,rgba(160,90,255,.10) 52%,rgba(160,90,255,0) 74%)}
 /* 項目3：新規入手の印（文字情報ではなく小さなバッジとして付ける） */
 #gResOverlay .gCellNew{position:absolute;top:3px;left:3px;z-index:2;background:#ff5277;color:#fff;font-size:11px;font-weight:bold;line-height:1;padding:3px 6px;border-radius:999px;box-shadow:0 2px 6px rgba(0,0,0,.5);letter-spacing:.03em}
 /* 項目4：称号はプレート風にし、長い称号も枠内に収まるよう折り返す */
@@ -13118,7 +13121,7 @@ function renderExchange(){
       const maxN = Math.floor(S.shards / cost);
       if(maxN >= 2){
         const ab = document.createElement('button');
-        ab.type = 'button'; ab.className = 'shopBuyBtn shopBulkBtn'; ab.textContent = '全部交換（' + maxN + '枚分）';
+        ab.type = 'button'; ab.className = 'shopBuyBtn shopBulkBtn'; ab.innerHTML = '全部交換<br>（' + maxN + '枚分）';
         ab.onclick = () => excAskTicketAll(kind);
         div.appendChild(ab);
       }
