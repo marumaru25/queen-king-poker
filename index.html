@@ -1162,33 +1162,8 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
 .shopConfirm .scPrice{font-size:var(--fs-lg);font-weight:bold;color:#FFD968;margin-top:8px}
 .shopConfirm .scAfter{margin-top:6px}
 .shopConfirm .scBtns{display:flex;gap:10px;justify-content:center;margin-top:14px}
-/* ===== ゴールド福袋（review96・運試し） ===== */
 .shopSecTitle{font-size:17px;color:#FFD968;margin:18px 0 8px;padding-bottom:6px;border-bottom:2px solid rgba(230,179,77,.55)}
 .shopSecTitle:first-child{margin-top:0}
-.fukuNote{color:#E9CA91;line-height:1.5}
-.fukuGoldLine{margin-top:6px;font-weight:bold;color:#FFD968}
-.fukuCards{display:flex;flex-direction:column;gap:10px;margin-top:10px}
-.fukuCard{display:flex;align-items:center;gap:10px;background:linear-gradient(180deg,#FFFDF7,#FFF6DF);border:1px solid var(--gold);border-radius:var(--r-m);padding:12px 14px;color:#3A2410;box-shadow:var(--sh-soft)}
-.fukuCard .fukuInfo{flex:1;min-width:0}
-.fukuCard .fukuName{font-weight:bold;font-size:var(--fs-md)}
-.fukuCard .fukuPrice{font-weight:bold;color:#8A5A12;margin-top:2px}
-.fukuCard .fukuPoor{font-weight:bold;color:#c0392b;margin-top:2px}
-.fukuCard .shopBuyBtn{flex:none;margin-top:0;min-width:96px}
-.fukuModal{text-align:center}
-.fukuMedal{width:110px;height:110px;margin:14px auto 6px;border-radius:50%;display:flex;align-items:center;justify-content:center;
-  font-size:52px;font-weight:bold;color:#7a2d12;
-  background:radial-gradient(circle at 35% 30%,#FFE9A8,#F5C542 55%,#C8890F);
-  border:3px solid #E6B34D;box-shadow:0 4px 14px rgba(0,0,0,.4),inset 0 2px 6px rgba(255,255,255,.7)}
-.fukuMedal.opening{animation:fukuSway 1.25s ease-in-out both}
-@keyframes fukuSway{0%{transform:scale(.85) rotate(0deg);opacity:.4}35%{transform:scale(1.04) rotate(-3deg);opacity:1}65%{transform:scale(.99) rotate(2.5deg)}100%{transform:scale(1) rotate(0deg);opacity:1}}
-.fukuMedal.pop{animation:fukuPop .45s ease-out both}
-@keyframes fukuPop{0%{transform:scale(.7)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
-.fukuMult{font-size:30px;font-weight:bold;color:#FFD968;margin-top:8px}
-.fukuAmt{font-size:var(--fs-lg);font-weight:bold;color:#FFD968;margin-top:6px}
-.fukuNet{margin-top:6px;font-weight:bold}
-.fukuBtns{display:flex;gap:10px;justify-content:center;margin-top:14px}
-.fukuBtns .claimBtn{flex:1;max-width:170px}
-.fukuBtns .claimBtn:disabled{opacity:.45;cursor:default;box-shadow:none}
 /* ===== フレームプレビュー（未所持もタップで見られる、2026-12-16 本人指示） ===== */
 .framePrev{text-align:center}
 .fpAva{position:relative;width:130px;height:130px;margin:12px auto 6px}
@@ -2223,7 +2198,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
              ラベルだけに slim 化（旧・小窓のサムネイル列は常時表示から外した）。
              小窓はガチャごとに専用のまま、表示されるのは選択中のガチャの分だけ -->
         <div class="gLinkRow">
-          <button class="excOpenBtn" id="excOpenBtn" type="button" onclick="openExchange()">福袋・かけら交換</button>
+          <button class="excOpenBtn" id="excOpenBtn" type="button" onclick="openExchange()">かけら交換</button>
           <div class="prizeMini" id="prizeMini-gold">
             <span class="pmLabel">中身を全部見る</span>
             <span class="pmGo">›</span>
@@ -2462,18 +2437,11 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
       <button id="excClose" type="button">閉じる</button>
       <div class="shopHead">
         <div class="mission">
-          <h3>福袋・かけら交換</h3>
+          <h3>かけら交換</h3>
           <p class="shopGoldLine">所持かけら <img class="shardIco" id="excShardIco" alt=""> <span id="excShards">0</span> 個</p>
         </div>
-        <div class="shopTabs" id="shopTabs"></div>
       </div>
       <div class="shopList" id="shopList">
-        <div id="fukuSec">
-          <h3 class="shopSecTitle">ゴールド福袋（運試し）</h3>
-          <p class="fukuNote">ゴールドで買える運試し。中身はゴールドだけです。増えることも減ることもあります。</p>
-          <p class="fukuGoldLine">所持ゴールド <span id="fukuGold">0</span></p>
-          <div class="fukuCards" id="fukuCards"></div>
-        </div>
         <div class="decoGrid" id="shopGrid"></div>
       </div>
     </div>
@@ -3419,6 +3387,46 @@ const PERM_COUNT_SRC = {
   p_royal1:'royalWin',
   p_wingold100k:'stats.winGold', p_wingold500k:'stats.winGold'
 };
+/* 常設のシリーズ（review303・本人指示「達成したら目標の量を増やして、くり返しもらえる」）。
+   ids＝もとからある段（小さい順。受け取り済みの記録はそのまま生きる）。全部終わったら next で目標を増やし続け、rw を順番にくり返す。
+   増えた段の数は S.perm.lv[k]。進み具合は累計なので、数え直しはない */
+const next125 = t => { const d = Number(String(t)[0]); return d === 2 ? t * 2.5 : t * 2; };   /* 1→2→5→10… */
+const R1 = {deco: {deco: 1}, prem: {prem: 1}, gold3: {gold: 3}, deco2: {deco: 2}};
+const PERM_SERIES = [
+  {k: 'rounds', nm: n => '総対局数 ' + fmtCnt(n) + '局', ids: ['p_rounds50', 'p_rounds100', 'p_rounds300', 'p_rounds500', 'p_rounds1000'], next: t => t + 500, rw: [R1.deco2, R1.prem]},
+  {k: 'win', nm: n => '勝敗的中 ' + fmtCnt(n) + '回', ids: ['p_winZone30'], next: t => t < 100 ? 100 : t + 100, rw: [R1.gold3, R1.deco]},
+  {k: 'tie', nm: n => 'タイ的中 ' + fmtCnt(n) + '回', ids: ['p_tie1', 'p_tieHit', 'p_tie5', 'p_tie15'], next: t => t < 20 ? 20 : t + 10, rw: [R1.deco, R1.prem]},
+  {k: 'aa', nm: n => 'AA的中 ' + fmtCnt(n) + '回', ids: ['p_aa1', 'p_aaHit', 'p_aa3'], next: t => t < 5 ? 5 : t + 5, rw: [R1.prem]},
+  {k: 'st', nm: n => 'ストレート以上の勝者 ' + fmtCnt(n) + '回', ids: ['p_straightWin'], next: t => t < 50 ? t + 20 : t + 50, rw: [R1.gold3, R1.deco]},
+  {k: 'fh', nm: n => 'フルハウス以上の勝者 ' + fmtCnt(n) + '回', ids: ['p_fhWin', 'p_fh10', 'p_fh20', 'p_fh50'], next: t => t + 25, rw: [R1.deco, R1.prem]},
+  {k: 'royal', nm: n => n === 1 ? 'ロイヤルフラッシュの勝者を当てる' : 'ロイヤルフラッシュの勝者 ' + n + '回', ids: ['p_royal1'], next: t => t + 1, rw: [R1.prem]},
+  {k: 'streak', nm: n => n + '連勝', ids: ['p_streak5', 'p_streak6', 'p_streak8', 'p_streak12'], next: t => t + 2, rw: [R1.prem]},
+  {k: 'bet', nm: n => '総ベット額 ' + permMan(n), ids: ['p_bet10k', 'p_bet50k', 'p_bet100k', 'p_bet500k', 'p_bet1m'], next: next125, rw: [R1.deco, R1.prem]},
+  {k: 'gain', nm: n => '累計で増えた分 ' + permMan(n), ids: ['p_gain50000'], next: next125, rw: [R1.deco, R1.prem]},
+  {k: 'wing', nm: n => '総勝ちゴールド ' + permMan(n), ids: ['p_wingold100k', 'p_wingold500k'], next: next125, rw: [R1.deco, R1.prem]}
+];
+function permMan(n){ return n >= 1e8 ? (n / 1e8).toLocaleString('ja-JP') + '億' : n >= 1e4 ? (n / 1e4).toLocaleString('ja-JP') + '万' : fmtCnt(n); }
+function permFix(){
+  if(!S.perm) S.perm = {counts: {}, claimed: {}};
+  if(!S.perm.claimed) S.perm.claimed = {};
+  if(!S.perm.lv || typeof S.perm.lv !== 'object') S.perm.lv = {};
+}
+/* 今の段。ahead を渡すと、その分だけ先の段（まとめて受け取り用）。戻り値の no は通算で何段目か */
+function permAt(q, ahead){
+  permFix();
+  const rest = q.ids.filter(id => !S.perm.claimed[id]), p = permProgress(q.ids[0]), a = ahead || 0;
+  if(a < rest.length){
+    const d = PERM_MISSION_DEFS.find(x => x.id === rest[a]);
+    return {def: {id: d.id, name: q.nm(d.target), target: d.target, reward: d.reward, rname: d.rname, no: q.ids.length - rest.length + a + 1}, p: p, state: p >= d.target ? 'ready' : 'progress', claim: () => { S.perm.claimed[d.id] = true; }};
+  }
+  const lv = (S.perm.lv[q.k] || 0) + a - rest.length;
+  let t = Math.max(...q.ids.map(id => PERM_MISSION_DEFS.find(x => x.id === id).target));
+  for(let i = 0; i <= lv; i++) t = q.next(t);
+  const rw = q.rw[lv % q.rw.length], k = Object.keys(rw)[0];
+  return {def: {id: 'px_' + q.k, name: q.nm(t), target: t, reward: rw, rname: TICKET_INFO[k].name + '×' + rw[k], no: q.ids.length + lv + 1}, p: p, state: p >= t ? 'ready' : 'progress', claim: () => { S.perm.lv[q.k] = (S.perm.lv[q.k] || 0) + 1; }};
+}
+/* 受け取れる段を全部（まとめて受け取り用） */
+function permReady(q){ const out = []; for(let i = 0; i < 400; i++){ const x = permAt(q, i); if(x.state !== 'ready') break; out.push(x); } return out; }
 function permProgress(id){
   const P = (S.perm && S.perm.counts) || {};
   const src90 = PERM_COUNT_SRC[id];
@@ -3580,7 +3588,7 @@ function load(){
     // 旧版セーブの初期化（この版への移行時のみ。V2 のセーブには触れない）
     OLD_SAVE_KEYS.forEach(k => { try{ localStorage.removeItem(k); }catch(e){} });
     const raw = localStorage.getItem(SAVE_KEY);
-    if(raw){ const p = JSON.parse(raw); const d = defaultState(); S = Object.assign(d, p); S.daily = Object.assign(d.daily, p.daily||{}); S.equip = Object.assign(d.equip, p.equip||{}); S.profile = Object.assign(d.profile, p.profile||{}); S.tickets = Object.assign(d.tickets, p.tickets||{}); S.perm = {counts: Object.assign({}, (p.perm||{}).counts || {}), claimed: Object.assign({}, (p.perm||{}).claimed || {})}; if(S.profile.photo === undefined) S.profile.photo = null; S.handDots = Object.assign(d.handDots, p.handDots||{}); S.handNoShow = Object.assign(d.handNoShow, p.handNoShow||{}); S.holeDots = Object.assign(d.holeDots, p.holeDots||{}); S.holeNoShow = Object.assign(d.holeNoShow, p.holeNoShow||{}); S.winDots = Object.assign(d.winDots, p.winDots||{}); S.winNoShow = Object.assign(d.winNoShow, p.winNoShow||{});
+    if(raw){ const p = JSON.parse(raw); const d = defaultState(); S = Object.assign(d, p); S.daily = Object.assign(d.daily, p.daily||{}); S.equip = Object.assign(d.equip, p.equip||{}); S.profile = Object.assign(d.profile, p.profile||{}); S.tickets = Object.assign(d.tickets, p.tickets||{}); S.perm = Object.assign({}, p.perm, {counts: Object.assign({}, (p.perm||{}).counts || {}), claimed: Object.assign({}, (p.perm||{}).claimed || {}), lv: Object.assign({}, (p.perm||{}).lv || {})}); if(S.profile.photo === undefined) S.profile.photo = null; S.handDots = Object.assign(d.handDots, p.handDots||{}); S.handNoShow = Object.assign(d.handNoShow, p.handNoShow||{}); S.holeDots = Object.assign(d.holeDots, p.holeDots||{}); S.holeNoShow = Object.assign(d.holeNoShow, p.holeNoShow||{}); S.winDots = Object.assign(d.winDots, p.winDots||{}); S.winNoShow = Object.assign(d.winNoShow, p.winNoShow||{});
     if(!p.handNoShow){ ['hw','tp','tsf','fh'].forEach(z => { const a = S.handDots[z] || []; let c = 0; for(let i = a.length - 1; i >= 0 && !a[i]; i--) c++; S.handNoShow[z] = c; }); } }
     // ボットを現在の形にそろえる（2026-12-16：4人化＋gainTotal追加。旧セーブは5人・gainTotalなし）
     const savedBots = Array.isArray(S.bots) ? S.bots : [];
@@ -6066,8 +6074,7 @@ function renderFriendUI(){
    出す（別人に同名がいる場合は混ざる可能性がある） */
 
 /* ---------- 交換ポップアップ ---------- */
-function openExchange(tab){
-  if(tab) excTab = tab;
+function openExchange(){
   renderExchange();
   const o = $('excOverlay'); if(o) o.classList.add('open');
 }
@@ -12004,8 +12011,8 @@ function renderGachaPulls(busy){
   /* 1回も引けないとき（review275）：押せないボタンを並べず、もらい方と行き先を出す */
   if(!busy && !gachaAnyPay(box, 1) && !(box === 'talk' && TALK_GACHA_SOON)){
     wrap.innerHTML = '<button type="button" class="gPullBtn" onclick="openMissionView()"><b>ミッションへ</b><small>報酬で券がもらえる</small></button>' +
-      (byGold ? '<button type="button" class="gPullBtn" onclick="openExchange(\'fuku\')"><b>福袋へ</b><small>500Gから運試し</small></button>'
-        : '<button type="button" class="gPullBtn" onclick="openExchange(\'shard\')"><b>かけら交換へ</b><small>' + SHARD_TICKET_COSTS[box] + '個で1枚（所持 ' + S.shards + '個）</small></button>');
+      (byGold ? '<button type="button" class="gPullBtn" onclick="document.querySelector(\'.gTab.t-gold\').click()"><b>ゴールドガチャへ</b><small>最高50万ゴールド</small></button>'
+        : '<button type="button" class="gPullBtn" onclick="openExchange()"><b>かけら交換へ</b><small>' + SHARD_TICKET_COSTS[box] + '個で1枚（所持 ' + S.shards + '個）</small></button>');
     if(note) note.textContent = byGold ? fmt(gachaPrice(box)) + 'ゴールドか、' + tn + '1枚で引けるよ' : '券は、ミッションやログイン報酬でもらえるよ';
     return;
   }
@@ -12483,7 +12490,7 @@ function buildGachaRevealDOM(){
     if(res.decoId && res.isNew === false) html += '<div>所持済み</div>';
     /* 装飾の期限（review187・期間は review189）：新規は「期限3日間」、かぶりは「期限＋3日間」を出す */
     if(res.decoId && decoExpTarget(res.decoId)) html += '<div>' + (res.isNew === false ? '期限＋3日間（' + decoExpRemainText(res.decoId) + '）' : '期限3日間（' + decoExpRemainText(res.decoId) + '）') + '</div>';
-    if(res.shard) html += '<div>かけらはガチャタブの「福袋・かけら交換」で券と交換できるよ</div>';
+    if(res.shard) html += '<div>かけらはガチャタブの「かけら交換」で券と交換できるよ</div>';
     if(toastDeferred && toastDeferred.length) html += '<div>' + toastDeferred.map(o => o.m).join('／') + '</div>';
     toastDeferred = null;
     $('gResult').innerHTML = html;
@@ -12859,7 +12866,7 @@ function renderTabBadges(){
   if(md){
     let ready = S.streak > 0 && !loginTodayClaimed();
     if(!ready) ready = Object.values(S.daily.missions || {}).some(m => m.done && !m.claimed);
-    if(!ready && S.perm) ready = PERM_MISSION_DEFS.some(def => !S.perm.claimed[def.id] && permProgress(def.id) >= def.target);
+    if(!ready && S.perm) ready = PERM_SERIES.some(q => permAt(q).state === 'ready');
     md.style.display = ready ? 'block' : 'none';
   }
   const gd = document.querySelector('#tabbar button[data-view="gacha"] .tabDot');
@@ -12915,13 +12922,15 @@ function rewardHtml(reward, rname){
 }
 /* ミッション1件＝細い1行（review296・本人指示「縦小さく、コンパクトに、細く」）：
    左に名前と進み具合、右にごほうび。受け取れるときは、ごほうびがそのまま受け取るボタンになる */
+/* 進み具合の数字：100万以上は「123万」「1.2億」と短く */
+function fmtMs(n){ return n >= 1e8 ? (Math.floor(n / 1e7) / 10) + '億' : n >= 1e6 ? fmtCnt(n / 1e4) + '万' : fmtCnt(n); }
 const REWARD_ICON = {coin: 'goldcoin', shards: 'shard', gold: 'tgold', deco: 'tdeco', prem: 'tprem'};
 function missionCard(name, p, target, reward, rname, state, onClaim){
   const div = document.createElement('div'); div.className = 'msRow ' + state;
   const pv = state === 'progress' ? Math.min(p, target) : target, k = Object.keys(reward)[0];
   const rw = '<img src="' + IMG[REWARD_ICON[k]] + '" alt=""><b>' + (k === 'coin' ? fmt(reward[k]) : '×' + reward[k]) + '</b>';
   div.innerHTML = '<div class="msMain"><div class="msName">' + name + '</div>' +
-    '<div class="msProg"><i><u style="width:' + (pv / target * 100) + '%"></u></i><span>' + fmt(pv) + ' / ' + fmt(target) + '</span></div></div>' +
+    '<div class="msProg"><i><u style="width:' + (pv / target * 100) + '%"></u></i><span>' + fmtMs(pv) + ' / ' + fmtMs(target) + '</span></div></div>' +
     (state === 'ready' ? '<button type="button" class="msRw claimBtn ready' + (k === 'coin' ? ' cn' : '') + '" aria-label="' + rname + 'を受け取る">' + rw + '<em>受け取る</em></button>'
       : '<div class="msRw' + (k === 'coin' ? ' cn' : '') + '" title="' + rname + '">' + (state === 'claimed' ? '<em>✓ 済み</em>' : '') + rw + '</div>');
   if(state === 'ready') div.querySelector('button').onclick = onClaim;
@@ -12938,7 +12947,7 @@ function missionFill(box, rows, head){
     box.appendChild(el);
   });
   const sh = rows.filter(x => x.def.shard), ot = rows.filter(x => !x.def.shard);
-  if(!sh.length){ put(ot); return; }   /* 常設は券とゴールドだけ（review298） */
+  if(!sh.length){ const n = document.createElement('div'); n.className = 'msHead plain'; n.innerHTML = '<div><b>くり返しミッション</b><small>達成するたびに目標が上がって、ずっと続くよ</small></div>'; box.appendChild(n); put(ot); return; }   /* 常設は券とゴールドだけ（review298） */
   const h = document.createElement('div'); h.className = 'msHead'; h.innerHTML = '<img src="' + IMG.shard + '" alt=""><div><b>かけらミッション</b><small>' + head + '</small></div>'; box.appendChild(h);
   put(sh);
   const h2 = document.createElement('div'); h2.className = 'msHead plain'; h2.innerHTML = '<div><b>券とゴールドのミッション</b></div>'; box.appendChild(h2);
@@ -12959,8 +12968,7 @@ function renderMissions(){
   if(plist){
     if(!S.perm) S.perm = {counts: {}, claimed: {}};
     if(!S.perm.claimed) S.perm.claimed = {};
-    const all = PERM_MISSION_DEFS.map(def => { const p = permProgress(def.id);
-      return {def: def, p: p, state: S.perm.claimed[def.id] ? 'claimed' : (p >= def.target ? 'ready' : 'progress'), claim: () => { S.perm.claimed[def.id] = true; }}; });
+    const all = PERM_SERIES.map(q => permAt(q));
     missionFill(plist, all);
   }
   // タブ表示
@@ -12988,11 +12996,7 @@ function collectClaimable(){
       if(m && m.done && !m.claimed) items.push({kind: 'daily', def: def, m: m});
     });
   }
-  if(!S.perm) S.perm = {counts: {}, claimed: {}};
-  if(!S.perm.claimed) S.perm.claimed = {};
-  PERM_MISSION_DEFS.forEach(def => {
-    if(!S.perm.claimed[def.id] && permProgress(def.id) >= def.target) items.push({kind: 'perm', def: def});
-  });
+  PERM_SERIES.forEach(q => permReady(q).forEach(x => items.push({kind: 'perm', def: x.def, claim: x.claim})));
   const login = (S.streak > 0 && !loginTodayClaimed()) ? (LOGIN_REWARDS[loginCycleDay()] || null) : null;
   return {items: items, login: login};
 }
@@ -13010,7 +13014,7 @@ function claimAllRewards(){
   const addR = r => { Object.keys(r || {}).forEach(k => { if(k === 'coin') totals.coin += r[k]; else if(totals[k] !== undefined) totals[k] += r[k]; }); };
   c.items.forEach(it => {
     grantReward(it.def.reward); addR(it.def.reward);
-    if(it.kind === 'daily') it.m.claimed = true; else S.perm.claimed[it.def.id] = true;
+    if(it.kind === 'daily') it.m.claimed = true; else it.claim();
   });
   let loginGot = false;
   if(c.login){
@@ -13528,24 +13532,17 @@ function renderSettings(){
 /* ================= かけら交換（review97で作り替え） =================
    かけら（S.shards）の使い道は券交換のみ：3個→ゴールドガチャ券1枚／10個→プレミアムガチャ券1枚。
    装飾そのものとの交換（旧・レア度別価格）と、かけら→装飾券の交換は review97 で廃止した
-   （装飾はガチャだけから出る）。残るのはゴールド福袋と、この券交換のみ。
+   （装飾はガチャだけから出る）。残るのは、この券交換のみ（福袋は review303 で廃止）。
    review156で置き場所はガチャタブの小ボタンから開くポップアップ（#excOverlay）へ移転。
    内部の id・CSSクラス（shop*）は互換のため旧名を流用している。
    review199で「全部交換（交換できる最大枚数まで一括）」を追加。レートは無変更、
    1回ずつの交換も従来どおり残してある。 */
 const SHARD_TICKET_COSTS = {gold: 3, prem: 10};
-let excTab = 'shard'; /* 開いているタブ（review275） */
-function excTabPick(k){ excTab = k; renderExchange(); $('shopList').scrollTop = 0; }
 function renderExchange(){
-  renderFukubukuro();
   $('excShards').textContent = S.shards;
   const ico = $('excShardIco'); if(ico) ico.src = IMG.shard;
   const es2 = $('excShards2'); if(es2) es2.textContent = S.shards;
   const ico2 = $('excShardIco2'); if(ico2) ico2.src = IMG.shard;
-  const tabs = $('shopTabs');
-  if(tabs) tabs.innerHTML = [['shard', 'かけら交換'], ['fuku', 'ゴールド福袋']].map(t => '<button type="button" class="shopTab' + (excTab === t[0] ? ' on' : '') + '" onclick="excTabPick(\'' + t[0] + '\')">' + t[1] + '</button>').join('');
-  $('fukuSec').style.display = excTab === 'fuku' ? '' : 'none';
-  $('shopGrid').style.display = excTab === 'shard' ? '' : 'none';
   const grid = $('shopGrid'); grid.innerHTML = '';
   ['gold', 'prem'].forEach(kind => {
     const info = TICKET_INFO[kind];
@@ -13625,95 +13622,6 @@ function excExchangeTicketAll(kind){
   S.tickets[kind] += n;
   save(); renderTickets(); closeModal(); renderExchange();
   toast(TICKET_INFO[kind].name + ' ×' + n + ' 枚と交換しました');
-}
-/* ================= ゴールド福袋（review96・運試し） =================
-   ゴールドでしか買えないアイテム。中身はゴールドのみ（装飾・券・かけらは入れない）。
-   倍率テーブルは全サイズ共通（平均86.4%）。払戻 = 価格 × 倍率（端数切り捨て）。
-   購入回数の制限なし。開封演出は穏やかな小さな揺れ＋ポップのみ（点滅・画面揺れなし）。 */
-const FUKU_SIZES = [
-  {name: '小福袋', price: 500},
-  {name: '福袋', price: 2000},
-  {name: '大福袋', price: 10000}
-];
-const FUKU_TABLE = [[0.2, 30], [0.5, 25], [0.8, 20], [1.2, 12], [2, 8], [3, 3], [5, 1.5], [10, 0.5]];
-function fukuRoll(){
-  let r = Math.random() * 100;
-  for(let i = 0; i < FUKU_TABLE.length; i++){
-    if(r < FUKU_TABLE[i][1]) return FUKU_TABLE[i][0];
-    r -= FUKU_TABLE[i][1];
-  }
-  return FUKU_TABLE[FUKU_TABLE.length - 1][0];
-}
-function fukuMultLabel(m){ return (Number.isInteger(m) ? m : m.toFixed(1)) + '倍'; }
-function renderFukubukuro(){
-  const g = $('fukuGold'); if(g) g.textContent = fmtGold(S.gold);
-  const wrap = $('fukuCards'); if(!wrap) return;
-  wrap.innerHTML = '';
-  FUKU_SIZES.forEach((sz, i) => {
-    const poor = S.gold < sz.price;
-    const div = document.createElement('div');
-    div.className = 'fukuCard';
-    let inner = '<div class="fukuInfo"><div class="fukuName">' + sz.name + '</div>' +
-      '<div class="fukuPrice">' + fmt(sz.price) + ' ゴールド</div>';
-    if(poor) inner += '<div class="fukuPoor">ゴールド不足</div>';
-    inner += '</div>';
-    div.innerHTML = inner;
-    const bb = document.createElement('button');
-    bb.type = 'button'; bb.className = 'shopBuyBtn fukuBuyBtn'; bb.textContent = '買う';
-    if(poor) bb.disabled = true;
-    else bb.onclick = () => fukuAsk(i);
-    div.appendChild(bb);
-    wrap.appendChild(div);
-  });
-}
-function fukuAsk(i){
-  const sz = FUKU_SIZES[i]; if(!sz) return;
-  if(S.gold < sz.price){ toast('ゴールド不足'); renderFukubukuro(); return; }
-  const html = '<div class="shopConfirm fukuModal"><h2>購入の確認</h2>' +
-    '<div class="fukuMedal">福</div>' +
-    '<div style="margin-top:8px;font-weight:bold">' + sz.name + '</div>' +
-    '<div class="scPrice">' + fmt(sz.price) + ' ゴールド</div>' +
-    '<div style="margin-top:8px">中身はゴールドだけです。増えることも減ることもあります。</div>' +
-    '<div class="scAfter">所持ゴールド ' + fmtGold(S.gold) + '</div>' +
-    '<div class="scBtns"><button class="claimBtn" id="fukuYes" type="button">購入する</button>' +
-    '<button class="claimBtn" id="fukuNo" type="button">やめる</button></div></div>';
-  openModal(html);
-  $('fukuYes').onclick = () => fukuBuy(i);
-  $('fukuNo').onclick = () => closeModal();
-}
-let fukuSeq = 0;
-function fukuBuy(i){
-  const sz = FUKU_SIZES[i]; if(!sz) return;
-  if(S.gold < sz.price){ toast('ゴールド不足'); closeModal(); renderFukubukuro(); return; }
-  S.gold -= sz.price;
-  const mult = fukuRoll();
-  const payout = Math.floor(sz.price * mult);
-  S.gold += payout;
-  save(); renderGold(); renderFukubukuro();
-  const seq = ++fukuSeq;
-  openModal('<div class="shopConfirm fukuModal"><h2>' + sz.name + '</h2>' +
-    '<div class="fukuMedal opening">福</div>' +
-    '<div style="margin-top:10px">開封中…</div></div>');
-  setTimeout(() => {
-    if(seq !== fukuSeq) return;
-    if(!$('modalOverlay').classList.contains('open')) return;
-    const net = payout - sz.price;
-    const netHtml = net >= 0
-      ? '<div class="fukuNet" style="color:#8effa1">+' + fmt(net) + ' ゴールド</div>'
-      : '<div class="fukuNet" style="color:#ff9d9d">' + fmt(net) + ' ゴールド</div>';
-    openModal('<div class="shopConfirm fukuModal"><h2>' + sz.name + 'の結果</h2>' +
-      '<div class="fukuMedal pop">福</div>' +
-      '<div class="fukuMult" id="fukuResultMult">' + fukuMultLabel(mult) + '</div>' +
-      '<div class="fukuAmt"><span id="fukuResultAmt">' + fmt(payout) + '</span> ゴールド獲得</div>' +
-      netHtml +
-      '<div class="scAfter">所持ゴールド ' + fmtGold(S.gold) + '</div>' +
-      '<div class="fukuBtns"><button class="claimBtn" id="fukuAgain" type="button">もう一度買う</button>' +
-      '<button class="claimBtn" id="fukuClose" type="button">閉じる</button></div></div>');
-    const again = $('fukuAgain');
-    if(S.gold < sz.price) again.disabled = true;
-    else again.onclick = () => fukuBuy(i);
-    $('fukuClose').onclick = () => closeModal();
-  }, 1300);
 }
 function ownedOfType(type){ return Object.keys(DECO).filter(id => DECO[id].type === type && S.owned[id]); }
 function isEquipped(id){
@@ -13997,11 +13905,11 @@ function rulePanelsHtml(){
   h += '<div class="rulePanel" data-rpanel="gacha">' +
     '<h3>ガチャは4種類</h3><ul><li>ゴールドガチャ：ゴールド券1枚で1回。ゴールドか「かけら」が出ます</li><li>装飾ガチャ：装飾券1枚、または3,000ゴールドで1回。フレーム・カード・チップ・プレート・称号・テーマ・WIN演出・ATMなどの装飾が出ます</li><li>プレミアムガチャ：プレミアム券1枚で1回。レア以上か「かけら」が出ます。最高100万ゴールド、給料UP、ここだけの限定フレーム・プレート・称号もあります</li><li>トークガチャ：スタンプセットやトークの着せ替えが出ます（準備中・coming soon）</li></ul>' +
     '<h3>出る割合</h3><p>装飾ガチャは、かけら60%／ノーマル22%／レア11%／スーパーレア5%／ウルトラレア1.5%／レジェンド0.5%。ゴールドガチャの「かけら」は30%、プレミアムガチャは、かけら（3個）35%／レア40%／スーパーレア18%／ウルトラレア5.5%／レジェンド1.5%です。10連は、装飾ガチャがレア以上、プレミアムガチャがスーパーレア以上を1つ確定で引けます。詳しくは各ガチャの「中身」から見られます。</p>' +
-    '<h3>かけら</h3><p>かけらは、デイリーミッション、ガチャ、ログイン報酬でもらえます。かぶった装飾はかけらにはならず、期限が3日間延びます。かけらは「福袋・かけら交換」で券に交換できます（3個→ゴールド券、10個→プレミアム券）。ゴールド福袋（500／2,000／10,000ゴールド、中身はゴールドだけの運試し）もここにあります。</p>' +
+    '<h3>かけら</h3><p>かけらは、デイリーミッション、ガチャ、ログイン報酬でもらえます。かぶった装飾はかけらにはならず、期限が3日間延びます。かけらは「かけら交換」で券に交換できます（3個→ゴールド券、10個→プレミアム券）。</p>' +
     '<h3>10連</h3><p>どのガチャも10連ができます（装飾は券10枚、または30,000ゴールド）。装飾ガチャの10連は、1枠だけレア以上が確定します。</p>' +
     '<h3>装飾の期限</h3><p>装飾には3日間の期限があります。期限が来ると手元からなくなります（装備中だった場合は、自動で元に戻ります）。同じ装飾がかぶると、期限が3日間延びます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="mission">' +
-    '<h3>ミッション</h3><p>デイリーは毎日20枚（固定8種＋ランダム3種＋かけら9種）で、毎日リセットされます。常設は31種の段階式で、少しずつ進められます。かけらはデイリーだけで、1日最大22個もらえます。</p><p>達成したら「受け取る」ボタンで報酬がもらえます。報酬はゴールドや、装飾券・プレミアム券などです。</p>' +
+    '<h3>ミッション</h3><p>デイリーは毎日20枚（固定8種＋ランダム3種＋かけら9種）で、毎日リセットされます。常設は11種のくり返し式で、達成するたびに目標が上がって、何度でももらえます。かけらはデイリーだけで、1日最大22個もらえます。</p><p>達成したら「受け取る」ボタンで報酬がもらえます。報酬はゴールドや、装飾券・プレミアム券などです。</p>' +
     '<h3>ログイン報酬</h3><p>ミッション画面の一番上にあります。7日サイクルで、今日の分をタップして受け取ります（自動ではもらえません）。受け取り忘れた日は、あとから受け取れません。</p>' +
     '<ul><li>1日目：ゴールド券×1</li><li>2日目：ゴールド 2,000</li><li>3日目：装飾券×1</li><li>4日目：ゴールド 3,000</li><li>5日目：かけら×1</li><li>6日目：ゴールド 5,000</li><li>7日目：プレミアム券×1</li></ul></div>';
   h += '<div class="rulePanel" data-rpanel="salary">' +
