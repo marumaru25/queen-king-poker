@@ -1736,6 +1736,8 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
    （透明）に飛び、プレビューが「再生されない」状態になっていたため。
    本人が見たくて開くプレビュー限定で、本編盤面の演出には適用しない */
 @media (prefers-reduced-motion: reduce){
+  .gHandle.spin{animation-duration:1.02s!important}
+  .gStir{transition-duration:.16s!important}
   #fxDemo .fxBubble{animation:fxRise 1.6s ease-out forwards!important}
   #fxDemo .fxSnow{animation:fxFallSway 1.9s linear forwards!important}
   #fxDemo .fxPetal{animation:fxFallSpin 1.8s linear forwards!important}
@@ -11774,10 +11776,11 @@ function gachaPull(count, pay, confirmed){
   renderTickets(); renderGold();
   $('gMsg').textContent = 'ガチャガチャ…（タップで飛ばせるよ）';
   updateGachaControls();
-  if(REDUCED){ gLater(finishGachaReveal, 120); return; }
+  /* 「視差効果を減らす」がオンでも演出は見せる（review279・本人指示）。
+     ただし本体の揺れ・光の点滅・カプセルの震えは出さない */
   const h = $('gHandleImg'), m = $('gMachine');
   h.classList.remove('spin'); m.classList.remove('jolt'); void h.offsetWidth;
-  h.classList.add('spin'); m.classList.add('jolt');
+  h.classList.add('spin'); if(!REDUCED) m.classList.add('jolt');
   [170, 480, 790].forEach(t => gLater(sfxDial, t));
   gfxStir(box);
   gLater(() => { gachaAnim.phase = 'dropping'; gfxChute(box); }, 1000);
@@ -11915,7 +11918,7 @@ function gfxOne(an, src, art){
   gLater(() => sfxTone(130, 0, .14, 'sine', .11, 70), 480);
   const steps = Math.max(1, tier), T0 = 680, STEP = tier >= 3 ? 400 : 360;
   for(let i = 1; i <= steps; i++) gLater(() => {
-    const last = i === steps, rb = resultGlowKey(res) === 4 && last, amp = 1.4 + i * .7;
+    const last = i === steps, rb = resultGlowKey(res) === 4 && last, amp = REDUCED ? 0 : 1.4 + i * .7;
     const rgb = gfxStepRgb(res, tier === 0 ? 0 : i), g = gfxGlow(to.x, to.y, 300, rgb, rb), at = g.dataset.at;
     gfxPlay(g, [{transform: at + ' scale(.45)', opacity: 0}, {transform: at + ' scale(' + (.86 + i * .1) + ')', opacity: .95, offset: .35}, {transform: at + ' scale(' + (.74 + i * .1) + ')', opacity: .72}], {duration: STEP});
     const f = [];
@@ -11952,7 +11955,7 @@ function gfxTen(an, src, art){
         const g = gfxGlow(o.at.x, o.at.y, 130, rgb, resultGlowKey(o.res) === 4), at = g.dataset.at, f = [];
         gfxPlay(g, [{transform: at + ' scale(.4)', opacity: 0}, {transform: at + ' scale(1.05)', opacity: 1}], {duration: 260});
         gfxPlay(g, [{opacity: 1}, {opacity: 0}], {duration: 300, delay: 330, fill: 'forwards'});
-        for(let k = 0; k <= 8; k++) f.push({transform: gfxAt(o.at.x, o.at.y, sz, k ? 1.08 : 1, (k === 0 || k === 8 ? 0 : (k % 2 ? 4 : -4)))});
+        for(let k = 0; k <= 8; k++) f.push({transform: gfxAt(o.at.x, o.at.y, sz, k ? 1.08 : 1, (k === 0 || k === 8 ? 0 : (REDUCED ? 0 : k % 2 ? 4 : -4)))});
         gfxPlay(o.cap, f, {duration: 330, easing: 'linear'});
         sfxTone(420 + o.tier * 90, 0, .3, 'triangle', .05, 640 + o.tier * 130);
       }, t);
@@ -11987,6 +11990,7 @@ function gfxHandOver(){
   gLater(() => { $('gFxCaps').innerHTML = ''; }, 460);
 }
 function gfxFlash(rgb, a){
+  if(REDUCED) return;
   const f = $('gFxFlash'); f.style.background = 'radial-gradient(circle at 50% 38%,rgba(255,255,255,1),rgba(' + rgb + ',.7) 34%,rgba(' + rgb + ',.12) 78%)';
   gfxPlay(f, [{opacity: a}, {opacity: 0}], {duration: 380, fill: 'none'});
 }
