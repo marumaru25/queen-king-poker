@@ -557,7 +557,9 @@ body.cb-img .face.back{background-image:var(--cbimg);background-size:cover;backg
 body.chip-silver .chip{background:#8d99ae;border-color:#e8ecf3;color:#223}
 /* チップ装飾セット（絵）：装備中はチップバーのチップがセットの絵（額面入り）になる。
    選択中の黄色枠（.chip.sel の outline）はそのまま効く */
-body.chip-img .chip{background-color:transparent;background-size:100% 100%;background-repeat:no-repeat;background-position:center;
+/* 絵は枠線の下まで使い、絵の左右の余白のぶん広げて、枠いっぱいに出す（review290・本人指示）。
+   縦横の比率は変えない。広げる割合は --chipw（applyEquip で入れる） */
+body.chip-img .chip{background-color:transparent;background-origin:border-box;background-size:var(--chipw,100%) auto;background-repeat:no-repeat;background-position:center;border-radius:15px;
   border-color:transparent;color:transparent;text-shadow:none;box-shadow:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
 body.chip-img .chip[data-v="50"]{background-image:var(--chip50)}
 body.chip-img .chip[data-v="100"]{background-image:var(--chip100)}
@@ -13025,11 +13027,19 @@ function applyEquip(){
   const chId = Object.keys(DECO).find(id => DECO[id].type === 'chip' && DECO[id].val === S.equip.chip);
   if(chId && DECO[chId].imgs){
     document.body.classList.add('chip-img');
+    document.body.style.setProperty('--chipw', chipArtWidth(DECO[chId].val) + '%');
     [50,100,500,1000,5000].forEach((v, ix) => document.body.style.setProperty('--chip' + v, 'url("' + IMG[DECO[chId].imgs[ix]] + '")'));
   } else {
     [50,100,500,1000,5000].forEach(v => document.body.style.removeProperty('--chip' + v));
   }
   if(S.equip.chip === 'silver') document.body.classList.add('chip-silver');
+}
+/* チップの絵（336×144）の中で、チップが描かれている横幅。余白のない絵は336 */
+const CHIP_ART_W = {silver: 334, aqua: 328, amethyst: 302, sunset: 310, rosequartz: 288, blackdia: 306, icewhite: 287, platinum: 291, rainbowopal: 294, kingdom: 311};
+/* チップの枠（約70.8×33.6）に、縦も横もはみ出さない範囲でいちばん大きく出す割合（%） */
+function chipArtWidth(val){
+  const w = CHIP_ART_W[val] || 336, h = w === 336 ? 144 : 140;
+  return Math.round(336 / w * Math.min(1, 33.6 / 70.8 * w / h) * 1000) / 10;
 }
 /* 設定の所持装飾一覧の種類タブ（review136）：選択は保持され、再描画でも維持される */
 let setDecoKind = 'all';
