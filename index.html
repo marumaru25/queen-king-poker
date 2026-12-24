@@ -1110,6 +1110,10 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
 .rulePanel{display:none}
 .rulePanel.on{display:block}
 /* ===== ミッションのタブ（デイリー／常設、2026-12-16 本人指示） ===== */
+.msHead{display:flex;align-items:center;gap:10px;margin-top:14px;padding:10px 14px;border-radius:12px;border:1px solid #b98cf0;background:linear-gradient(90deg,#3d2168,#5a2a9c);color:#fff}
+.msHead img{width:40px;height:40px;object-fit:contain}.msHead b{font-size:18px}.msHead small{display:block;font-size:14px;line-height:1.4;color:#eadcff}
+.msHead.plain{border-color:var(--gold);background:linear-gradient(90deg,#5a3517,#7a4a1c)}
+.msStep{float:right;margin-left:8px;font-size:13px;line-height:20px;padding:0 9px;border-radius:999px;background:#5a2a9c;color:#fff;font-weight:bold}
 .mtabs{display:flex;gap:6px;margin-top:10px}
 .mtab{flex:1;font-family:inherit;font-size:var(--fs-base);font-weight:bold;padding:9px 0;border-radius:10px;cursor:pointer;
   border:1px solid var(--panel-line);background:rgba(255,240,210,.06);color:#cdb287;box-shadow:var(--sh-soft)}
@@ -2247,6 +2251,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
         <h3>券の入手</h3>
         <p>・ミッション達成</p>
         <p>・ランキングTOP3</p>
+        <p>・かけら交換（3個でゴールド券、10個でプレミアム券）</p>
       </div>
     </section>
 
@@ -3302,8 +3307,21 @@ const FIXED_DAILY_DEFS = [
   {id:'fd_tieaa', name:'今日タイかAAに的中する', target:1, reward:{deco:1}, rname:'装飾券×1'},
   {id:'fd_four', name:'今日フォーカード以上の勝者を当てる', target:1, reward:{coin:8000}, rname:'ゴールド 8,000'}
 ];
+/* かけらミッション・デイリー（review295・本人指示「ミッション増やしていっぱい欠片をゲットできるように」）。
+   [id, 名前, 目標, かけら, 数え方]。毎日リセット。全部達成で1日22個 */
+const SHARD_DAILY = [
+  ['fs_r5', '今日5局ベットする', 5, 1, 'rounds'], ['fs_r15', '今日15局ベットする', 15, 2, 'rounds'], ['fs_r30', '今日30局ベットする', 30, 3, 'rounds'], ['fs_r50', '今日50局ベットする', 50, 4, 'rounds'],
+  ['fs_w5', '今日、勝敗を5回当てる', 5, 2, 'win'], ['fs_w10', '今日、勝敗を10回当てる', 10, 3, 'win'],
+  ['fs_st5', '今日5連勝する', 5, 3, 'streak'], ['fs_fh', '今日フルハウス以上の勝者を当てる', 1, 3, 'fh'], ['fs_g1', '今日ガチャを1回引く', 1, 1, 'gacha']
+];
+SHARD_DAILY.forEach(a => FIXED_DAILY_DEFS.push({id: a[0], name: a[1], target: a[2], reward: {shards: a[3]}, rname: 'かけら×' + a[3], shard: 1}));
+function shardDailyProgress(src){
+  const d = S.daily;
+  return src === 'rounds' ? (d.betRounds || 0) : src === 'win' ? (d.winZoneHits || 0) : src === 'streak' ? Math.max(d.winStreakBest || 0, d.winStreak || 0) : src === 'fh' ? (d.fhHits || 0) : (d.gachaN || 0);
+}
 function fixedDailyProgress(id){
   const d = S.daily;
+  const sd = SHARD_DAILY.find(a => a[0] === id); if(sd) return shardDailyProgress(sd[4]);
   if(id === 'fd_rounds3' || id === 'fd_rounds10' || id === 'fd_rounds25') return d.betRounds || 0;
   if(id === 'fd_profit1000' || id === 'fd_profit3000') return Math.max(0, d.profits.player);
   if(id === 'fd_streak4') return d.winStreak || 0;
@@ -3354,6 +3372,23 @@ const PERM_MISSION_DEFS = [
   {id:'p_wingold100k', name:'総勝ちゴールド 100,000', target:100000, reward:{coin:15000}, rname:'ゴールド 15,000'},
   {id:'p_wingold500k', name:'総勝ちゴールド 500,000', target:500000, reward:{deco:1}, rname:'装飾券×1'}
 ];
+/* かけらミッション・常設（review295・本人指示）。段階式で、受け取ると次の段が出る（画面には今の段だけ出す）。
+   src は permProgress と同じ数え方。steps は [目標, かけら] */
+const SHARD_PERM = [
+  {k: 'login', src: 'loginDays', nm: n => '通算' + n + '日ログイン', steps: [[3, 3], [7, 5], [14, 8], [30, 15], [60, 25], [100, 40], [200, 60], [365, 100]]},
+  {k: 'rounds', src: 'stats.rounds', nm: n => '総対局数 ' + fmt(n) + '局', steps: [[30, 2], [100, 5], [200, 6], [300, 7], [500, 10], [700, 10], [1000, 15], [1500, 20], [2000, 20], [3000, 30], [5000, 50], [10000, 100]]},
+  {k: 'win', src: 'winZoneHits', nm: n => '勝敗を通算' + fmt(n) + '回当てる', steps: [[20, 2], [50, 4], [100, 6], [200, 10], [500, 20], [1000, 35], [2000, 50], [5000, 100]]},
+  {k: 'tie', src: 'tieHit', nm: n => 'タイを通算' + n + '回当てる', steps: [[1, 3], [5, 8], [10, 10], [20, 15], [50, 40], [100, 60]]},
+  {k: 'aa', src: 'aaHit', nm: n => 'AAを通算' + n + '回当てる', steps: [[1, 5], [3, 10], [5, 15], [10, 25], [20, 50]]},
+  {k: 'st', src: 'straightWin', nm: n => 'ストレート以上の勝者を通算' + n + '回当てる', steps: [[5, 3], [20, 6], [50, 12], [100, 20], [300, 50]]},
+  {k: 'fh', src: 'fhWin', nm: n => 'フルハウス以上の勝者を通算' + n + '回当てる', steps: [[3, 3], [15, 6], [30, 12], [70, 25], [150, 50]]},
+  {k: 'streak', src: 'streakBest', nm: n => n + '連勝する', steps: [[3, 2], [5, 5], [7, 10], [10, 20], [15, 50]]},
+  {k: 'bet', src: 'stats.totalBet', nm: n => '総ベット額 ' + fmt(n), steps: [[30000, 2], [200000, 5], [1000000, 10], [5000000, 20], [20000000, 40], [100000000, 80]]},
+  {k: 'gacha', src: 'gachaN', nm: n => 'ガチャを通算' + n + '回引く', steps: [[5, 2], [20, 4], [50, 8], [100, 15], [300, 30], [1000, 80]]}
+];
+const SHARD_PERM_SRC = {};
+SHARD_PERM.forEach(q => q.steps.forEach((st, i) => { const id = 'ps_' + q.k + st[0]; SHARD_PERM_SRC[id] = q.src;
+  PERM_MISSION_DEFS.push({id: id, name: q.nm(st[0]), target: st[0], reward: {shards: st[1]}, rname: 'かけら×' + st[1], shard: q.k, step: i + 1, steps: q.steps.length}); }));
 /* review90追加分の進捗ソース：'stats.*' はプロフィール統計、それ以外は S.perm.counts のキー */
 const PERM_COUNT_SRC = {
   p_rounds50:'stats.rounds', p_rounds100:'stats.rounds', p_rounds300:'stats.rounds', p_rounds500:'stats.rounds', p_rounds1000:'stats.rounds',
@@ -3367,7 +3402,7 @@ const PERM_COUNT_SRC = {
 };
 function permProgress(id){
   const P = (S.perm && S.perm.counts) || {};
-  const src90 = PERM_COUNT_SRC[id];
+  const src90 = PERM_COUNT_SRC[id] || SHARD_PERM_SRC[id];
   if(src90){
     if(src90 === 'stats.rounds') return (S.stats && S.stats.rounds) || 0;
     if(src90 === 'stats.totalBet') return (S.stats && S.stats.totalBet) || 0;
@@ -10133,7 +10168,7 @@ function settleDailyAwards(profits){
 }
 function rolloverIfNeeded(){
   const today = ecoTodayStr();
-  if(S.daily.date === today) return;
+  if(S.daily.date === today){ missionCountLogin(); return; }
   // 前日分のTOP3賞は、みんな版では共有データ（rankdaily）からオンライン決算する（review117）
   mpDailySettleCheck();
   // 連続ログイン
@@ -10144,9 +10179,27 @@ function rolloverIfNeeded(){
   pruneLoginClaims();
   toast('ログイン' + S.streak + '日目！ ログイン報酬を受け取ってね');
   S.daily = {date: today, profits: {player:0, bot0:0, bot1:0, bot2:0, bot3:0}, missions: pickMissions(today), winStreak: 0, betTotal: 0, winZoneHits: 0, betRounds: 0, tieHits: 0, aaHits: 0, fourHits: 0};
+  missionCountLogin();
   ensureFixedDaily();
   renderTickets(); renderMissions();
   save();
+}
+/* ガチャを引いた回数（かけらミッション用）。お知らせは出さず、ミッションの赤い丸だけで知らせる（演出の邪魔をしない） */
+function missionCountGacha(n){
+  if(!S.perm) S.perm = {counts: {}, claimed: {}};
+  S.perm.counts.gachaN = (S.perm.counts.gachaN || 0) + n;
+  S.daily.gachaN = (S.daily.gachaN || 0) + n;
+  ensureFixedDaily();
+  const m = S.daily.missions.fs_g1; if(m) m.done = true;
+  renderTabBadges();
+}
+/* 通算ログイン日数：1日1回だけ数える */
+function missionCountLogin(){
+  if(!S.perm) S.perm = {counts: {}, claimed: {}};
+  if(!S.perm.counts) S.perm.counts = {};
+  const t = ecoTodayStr(); if(S.perm.loginDay && S.perm.loginDay >= t) return;
+  S.perm.loginDay = t;
+  S.perm.counts.loginDays = Math.max((S.perm.counts.loginDays || 0) + 1, S.streak || 1);   /* 初めて数える日は、今の連続ログイン日数から始める */
 }
 function missionProgress(id){
   if(FIXED_DAILY_DEFS.some(x => x.id === id)) return fixedDailyProgress(id);
@@ -10163,6 +10216,7 @@ function updateMissions(winner, winScore, myBet, myPay){
   const myWinBet = (winner==='Q' && G.bets.player.qw>0) || (winner==='K' && G.bets.player.kw>0) || (winner==='T' && G.bets.player.tie>0);
   if(myWinBet) d.winZoneHits++;
   if(myBet > 0 && myPay > myBet) d.winStreak++; else if(myBet > 0) d.winStreak = 0;
+  d.winStreakBest = Math.max(d.winStreakBest || 0, d.winStreak || 0);
   const hits = holeHits(G.qHole, G.kHole);
   /* タイ的中系ミッションの数え方（review217・本人申告を受けて review152 から変更）：
      「タイ的中」は、タイ局でタイゾーン（tie）にベットして的中したときだけ数える。
@@ -10176,6 +10230,7 @@ function updateMissions(winner, winScore, myBet, myPay){
   if(myBet > 0) d.betRounds = (d.betRounds || 0) + 1;
   if(tieMissionHit) d.tieHits = (d.tieHits || 0) + 1;
   if(hits.aa && G.bets.player.aa > 0) d.aaHits = (d.aaHits || 0) + 1;
+  if(myWinBet && winner !== 'T' && winScore[0] >= 6) d.fhHits = (d.fhHits || 0) + 1;
   if(myWinBet && winner !== 'T' && winScore[0] >= 7) d.fourHits = (d.fourHits || 0) + 1;
   Object.keys(d.missions).forEach(id => {
     const m = d.missions[id]; if(m.done) return;
@@ -12055,6 +12110,7 @@ function gachaPull(count, pay, confirmed){
   gachaAnim = {box: box, phase: 'turning', result: results[0], results: results, count: count, pay: pay, t0: Date.now()};
   /* 結果が決まった時点で保存する（review267）：演出中に再読み込みすると券が戻り、
      引き直せていた。重い renderSettings() は従来どおり結果表示の後に行う */
+  missionCountGacha(count);
   save();
   renderTickets(); renderGold();
   $('gMsg').textContent = 'ガチャガチャ…（タップで飛ばせるよ）';
@@ -12807,11 +12863,13 @@ const TICKET_INFO = {
 function grantReward(reward){
   Object.keys(reward || {}).forEach(k => {
     if(k === 'coin') S.gold += reward[k];
+    else if(k === 'shards') S.shards += reward[k];
     else S.tickets[k] += reward[k];
   });
 }
 function rewardHtml(reward, rname){
   const keys = Object.keys(reward || {});
+  if(reward && reward.shards) return '<div class="rewardRow"><span class="rewardLbl">報酬</span><span class="rewardChip"><img src="' + IMG.shard + '" alt="">かけら ×' + reward.shards + '</span></div>';
   if(keys.length && keys.every(k => TICKET_INFO[k])){
     return '<div class="rewardRow"><span class="rewardLbl">報酬</span>' + keys.map(k =>
       '<span class="rewardChip"><img src="' + IMG[TICKET_INFO[k].img] + '" alt="' + TICKET_INFO[k].name + '">' +
@@ -12833,41 +12891,45 @@ function missionCard(name, p, target, reward, rname, state, onClaim){
   }
   return div;
 }
+/* 並び：かけらミッション→ほかのミッション。どちらも、受け取れるもの→進行中→受け取り済みの順 */
+function missionFill(box, rows, head){
+  box.innerHTML = '';
+  const ord = {ready: 0, progress: 1, claimed: 2};
+  const put = list => list.map((x, i) => [x, i]).sort((a, b) => ord[a[0].state] - ord[b[0].state] || a[1] - b[1]).forEach(p => {
+    const x = p[0], el = missionCard(x.def.name, x.p, x.def.target, x.def.reward, x.def.rname, x.state, () => {
+      grantReward(x.def.reward); x.claim(); toast(x.def.rname); renderGold(); renderTickets(); renderMissions(); save();
+    });
+    if(x.def.steps){ const h = document.createElement('span'); h.className = 'msStep'; h.textContent = x.def.step + ' / ' + x.def.steps + '段'; el.querySelector('h3').appendChild(h); }
+    box.appendChild(el);
+  });
+  const sh = rows.filter(x => x.def.shard), ot = rows.filter(x => !x.def.shard);
+  const h = document.createElement('div'); h.className = 'msHead'; h.innerHTML = '<img src="' + IMG.shard + '" alt=""><div><b>かけらミッション</b><small>' + head + '</small></div>'; box.appendChild(h);
+  put(sh);
+  const h2 = document.createElement('div'); h2.className = 'msHead plain'; h2.innerHTML = '<div><b>券とゴールドのミッション</b></div>'; box.appendChild(h2);
+  put(ot);
+}
 function renderMissions(){
   const list = $('missionList'); if(!list) return;
   ensureFixedDaily();
-  // デイリー
-  list.innerHTML = '';
-  MISSION_DEFS.filter(d => S.daily.missions[d.id]).forEach(def => {
+  // デイリー（日替わり3種＋固定＋かけら）
+  const dl = MISSION_DEFS.concat(FIXED_DAILY_DEFS).filter(d => S.daily.missions[d.id]).map(def => {
     const m = S.daily.missions[def.id];
-    const state = m.claimed ? 'claimed' : (m.done ? 'ready' : 'progress');
-    list.appendChild(missionCard(def.name, missionProgress(def.id), def.target, def.reward, def.rname, state, () => {
-      grantReward(def.reward);
-      m.claimed = true; toast(def.rname); renderGold(); renderTickets(); renderMissions(); save();
-    }));
+    return {def: def, p: missionProgress(def.id), state: m.claimed ? 'claimed' : (m.done ? 'ready' : 'progress'), claim: () => { m.claimed = true; }};
   });
-  // デイリー固定（review90：ランダム3種の下に常時表示）
-  FIXED_DAILY_DEFS.forEach(def => {
-    const m = S.daily.missions[def.id]; if(!m) return;
-    const state = m.claimed ? 'claimed' : (m.done ? 'ready' : 'progress');
-    list.appendChild(missionCard(def.name, missionProgress(def.id), def.target, def.reward, def.rname, state, () => {
-      grantReward(def.reward);
-      m.claimed = true; toast(def.rname); renderGold(); renderTickets(); renderMissions(); save();
-    }));
-  });
+  const sumN = a => a.reduce((n, x) => n + x.def.reward.shards, 0), ds = dl.filter(x => x.def.shard);
+  missionFill(list, dl, '今日もらった分 ' + sumN(ds.filter(x => x.state === 'claimed')) + ' / ' + sumN(ds) + '個（毎日リセット）');
   // 常設（累計）
   const plist = $('missionListPerm');
   if(plist){
-    plist.innerHTML = '';
     if(!S.perm) S.perm = {counts: {}, claimed: {}};
-    PERM_MISSION_DEFS.forEach(def => {
-      const p = permProgress(def.id);
-      const state = S.perm.claimed[def.id] ? 'claimed' : (p >= def.target ? 'ready' : 'progress');
-      plist.appendChild(missionCard(def.name, p, def.target, def.reward, def.rname, state, () => {
-        grantReward(def.reward);
-        S.perm.claimed[def.id] = true; toast(def.rname); renderGold(); renderTickets(); renderMissions(); save();
-      }));
-    });
+    if(!S.perm.claimed) S.perm.claimed = {};
+    const all = PERM_MISSION_DEFS.map(def => { const p = permProgress(def.id);
+      return {def: def, p: p, state: S.perm.claimed[def.id] ? 'claimed' : (p >= def.target ? 'ready' : 'progress'), claim: () => { S.perm.claimed[def.id] = true; }}; });
+    /* 段階式のかけらミッションは、まだ受け取っていない最初の段だけ（全部終わったら最後の段） */
+    const show = all.filter(x => { if(!x.def.shard) return true;
+      const g = all.filter(y => y.def.shard === x.def.shard); return x === (g.find(y => y.state !== 'claimed') || g[g.length - 1]); });
+    const ps = all.filter(x => x.def.shard);
+    missionFill(plist, show, 'もらった分 ' + fmt(sumN(ps.filter(x => x.state === 'claimed'))) + ' / ' + fmt(sumN(ps)) + '個（受け取ると次の段が出るよ）');
   }
   // タブ表示
   list.style.display = missionTab === 'daily' ? '' : 'none';
@@ -13903,11 +13965,11 @@ function rulePanelsHtml(){
   h += '<div class="rulePanel" data-rpanel="gacha">' +
     '<h3>ガチャは4種類</h3><ul><li>ゴールドガチャ：ゴールド券1枚で1回。ゴールドか「かけら」が出ます</li><li>装飾ガチャ：装飾券1枚、または3,000ゴールドで1回。フレーム・カード・チップ・プレート・称号・テーマ・WIN演出・ATMなどの装飾が出ます</li><li>プレミアムガチャ：プレミアム券1枚で1回。レア以上か「かけら」が出ます。最高100万ゴールド、給料UP、ここだけの限定フレーム・プレート・称号もあります</li><li>トークガチャ：スタンプセットやトークの着せ替えが出ます（準備中・coming soon）</li></ul>' +
     '<h3>出る割合</h3><p>装飾ガチャは、かけら60%／ノーマル22%／レア11%／スーパーレア5%／ウルトラレア1.5%／レジェンド0.5%。ゴールドガチャの「かけら」は30%、プレミアムガチャは、かけら（3個）35%／レア40%／スーパーレア18%／ウルトラレア5.5%／レジェンド1.5%です。10連は、装飾ガチャがレア以上、プレミアムガチャがスーパーレア以上を1つ確定で引けます。詳しくは各ガチャの「中身」から見られます。</p>' +
-    '<h3>かけら</h3><p>かけらは、ガチャで直接当たると1個もらえます。かぶった装飾はかけらにはならず、期限が3日間延びます。かけらは「福袋・かけら交換」で券に交換できます（3個→ゴールド券、10個→プレミアム券）。ゴールド福袋（500／2,000／10,000ゴールド、中身はゴールドだけの運試し）もここにあります。</p>' +
+    '<h3>かけら</h3><p>かけらは、ミッション（デイリーと常設）、ガチャ、ログイン報酬でもらえます。かぶった装飾はかけらにはならず、期限が3日間延びます。かけらは「福袋・かけら交換」で券に交換できます（3個→ゴールド券、10個→プレミアム券）。ゴールド福袋（500／2,000／10,000ゴールド、中身はゴールドだけの運試し）もここにあります。</p>' +
     '<h3>10連</h3><p>どのガチャも10連ができます（装飾は券10枚、または30,000ゴールド）。装飾ガチャの10連は、1枠だけレア以上が確定します。</p>' +
     '<h3>装飾の期限</h3><p>装飾には3日間の期限があります。期限が来ると手元からなくなります（装備中だった場合は、自動で元に戻ります）。同じ装飾がかぶると、期限が3日間延びます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="mission">' +
-    '<h3>ミッション</h3><p>デイリーは毎日11枚（固定8種＋ランダム3種）で、毎日リセットされます。常設は31種の段階式で、少しずつ進められます。</p><p>達成したら「受け取る」ボタンで報酬がもらえます。報酬はゴールドや、装飾券・プレミアム券などです。</p>' +
+    '<h3>ミッション</h3><p>デイリーは毎日20枚（固定8種＋ランダム3種＋かけら9種）で、毎日リセットされます。常設は31種と、段階式のかけらミッション10種類です。かけらはデイリーで1日最大22個もらえます。</p><p>達成したら「受け取る」ボタンで報酬がもらえます。報酬はゴールドや、装飾券・プレミアム券などです。</p>' +
     '<h3>ログイン報酬</h3><p>ミッション画面の一番上にあります。7日サイクルで、今日の分をタップして受け取ります（自動ではもらえません）。受け取り忘れた日は、あとから受け取れません。</p>' +
     '<ul><li>1日目：ゴールド券×1</li><li>2日目：ゴールド 2,000</li><li>3日目：装飾券×1</li><li>4日目：ゴールド 3,000</li><li>5日目：かけら×1</li><li>6日目：ゴールド 5,000</li><li>7日目：プレミアム券×1</li></ul></div>';
   h += '<div class="rulePanel" data-rpanel="salary">' +
