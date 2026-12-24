@@ -11541,6 +11541,8 @@ function dupeFix(){
   const now = ecoNow();
   Object.keys(S.decoExp || {}).forEach(id => { if(S.owned[id] && decoExpTarget(id)){ const n = Math.ceil((S.decoExp[id] - now) / DECO_TERM_MS - .001) - 1; if(n > 0) S.dupes[id] = (S.dupes[id] || 0) + n; } });
 }
+/* 公開スイッチ（review305・本人指示で一旦非公開）。true に戻すと、そのまま再開する。隠している間も、かぶりの数はためておく */
+const WISH_ON = false;
 const WISH_EASY = [{t: 'どれでも', n: 3, f: () => true}, {t: 'ノーマル', n: 2, f: d => d.rarity === 0}, {t: 'ノーマルかレア', n: 3, f: d => d.rarity <= 1}];
 const WISH_MID = [{t: 'フレーム', n: 2, f: d => d.type === 'frame'}, {t: 'カードセット', n: 2, f: d => d.type === 'cardset'}, {t: 'ATM', n: 1, f: d => d.type === 'atm'},
   {t: 'チップかプレート', n: 1, f: d => d.type === 'chip' || d.type === 'plate'}, {t: '称号かテーマかWIN演出', n: 1, f: d => d.type === 'title' || d.type === 'theme' || d.type === 'winfx'}];
@@ -11619,7 +11621,7 @@ function giveDeco(id){
   if(S.owned[id]){
     dupeFix(); S.dupes[id] = (S.dupes[id] || 0) + 1;   /* かぶりを1個ためる（今日のほしいもの交換で使う・review304） */
     /* かぶりの補償は期限＋3日間のみ（review188・本人決定：レア度別かけら補償は廃止）。期限が過ぎていたら今から3日間に数え直す */
-    if(decoExpTarget(id)){ if(!S.decoExp || typeof S.decoExp !== 'object') S.decoExp = {}; S.decoExp[id] = Math.max(S.decoExp[id] || 0, ecoNow()) + DECO_TERM_MS; toast('かぶり＋1 期限＋3日間', 'dup'); }
+    if(decoExpTarget(id)){ if(!S.decoExp || typeof S.decoExp !== 'object') S.decoExp = {}; S.decoExp[id] = Math.max(S.decoExp[id] || 0, ecoNow()) + DECO_TERM_MS; toast(WISH_ON ? 'かぶり＋1 期限＋3日間' : 'かぶり 期限＋3日間', 'dup'); }
     return false;
   }
   S.owned[id] = true;
@@ -12580,7 +12582,7 @@ function buildGachaRevealDOM(){
     html += '<span class="gRName">' + (resDeco ? decoNameHtml(resDeco) : res.name) + '</span>';
     if(res.decoId && res.isNew === false) html += '<div>所持済み</div>';
     /* 装飾の期限（review187・期間は review189）：新規は「期限3日間」、かぶりは「期限＋3日間」を出す */
-    if(res.decoId && decoExpTarget(res.decoId)) html += '<div>' + (res.isNew === false ? '期限＋3日間（' + decoExpRemainText(res.decoId) + '）・かぶり＋1' : '期限3日間（' + decoExpRemainText(res.decoId) + '）') + '</div>';
+    if(res.decoId && decoExpTarget(res.decoId)) html += '<div>' + (res.isNew === false ? '期限＋3日間（' + decoExpRemainText(res.decoId) + (WISH_ON ? '）・かぶり＋1' : '）') : '期限3日間（' + decoExpRemainText(res.decoId) + '）') + '</div>';
     if(res.shard) html += '<div>かけらはガチャタブの「かけら交換」で券と交換できるよ</div>';
     if(toastDeferred && toastDeferred.length) html += '<div>' + toastDeferred.map(o => o.m).join('／') + '</div>';
     toastDeferred = null;
@@ -12724,7 +12726,7 @@ function showGachaSingle(res){
   else if(res.decoId && res.isNew === false) html += '<div class="gDetailStat">所持済み</div>';
   /* 装飾の期限（review187・期間は review189）：新規は「期限3日間」、かぶりは「期限＋3日間」を出す */
   if(res.decoId && DECO[res.decoId].perm) html += '<div class="gDetailStat permTxt">✨ ずっと使えます</div>';
-  if(res.decoId && decoExpTarget(res.decoId)) html += '<div class="gDetailStat">' + (res.isNew === false ? '期限＋3日間（' + decoExpRemainText(res.decoId) + '）・かぶり＋1' : '期限3日間（' + decoExpRemainText(res.decoId) + '）') + '</div>';
+  if(res.decoId && decoExpTarget(res.decoId)) html += '<div class="gDetailStat">' + (res.isNew === false ? '期限＋3日間（' + decoExpRemainText(res.decoId) + (WISH_ON ? '）・かぶり＋1' : '）') : '期限3日間（' + decoExpRemainText(res.decoId) + '）') + '</div>';
   html += grSalaryHtml(res);
   if(res.shard) html += '<div class="gDetailStat">所持 ' + S.shards + ' 個</div>' +
     (S.shards >= SHARD_TICKET_COSTS.gold ? '<button type="button" class="grNoteBtn" onclick="gotoExchangeFromGRes()">券と交換する</button>'
@@ -12807,7 +12809,7 @@ function gachaCellTap(i){
   else if(r.decoId && r.isNew === false) html += '<div class="gDetailStat">所持済み</div>';
   /* 装飾の期限（review187・期間は review189）：新規は「期限3日間」、かぶりは「期限＋3日間」を出す */
   if(r.decoId && DECO[r.decoId].perm) html += '<div class="gDetailStat permTxt">✨ ずっと使えます</div>';
-  if(r.decoId && decoExpTarget(r.decoId)) html += '<div class="gDetailStat">' + (r.isNew === false ? '期限＋3日間（' + decoExpRemainText(r.decoId) + '）・かぶり＋1' : '期限3日間（' + decoExpRemainText(r.decoId) + '）') + '</div>';
+  if(r.decoId && decoExpTarget(r.decoId)) html += '<div class="gDetailStat">' + (r.isNew === false ? '期限＋3日間（' + decoExpRemainText(r.decoId) + (WISH_ON ? '）・かぶり＋1' : '）') : '期限3日間（' + decoExpRemainText(r.decoId) + '）') + '</div>';
   if(r.shard) html += '<div class="gDetailStat"><img class="shardIco" src="' + IMG.shard + '" alt=""> かけら ×' + (r.n || 1) + '（所持 ' + S.shards + ' 個）</div>';
   html += grSalaryHtml(r);
   if(resDeco){
@@ -12958,7 +12960,7 @@ function renderTabBadges(){
     let ready = S.streak > 0 && !loginTodayClaimed();
     if(!ready) ready = Object.values(S.daily.missions || {}).some(m => m.done && !m.claimed);
     if(!ready && S.perm) ready = PERM_SERIES.some(q => permAt(q).state === 'ready');
-    if(!ready) ready = wishCan();
+    if(!ready && WISH_ON) ready = wishCan();
     md.style.display = ready ? 'block' : 'none';
   }
   const gd = document.querySelector('#tabbar button[data-view="gacha"] .tabDot');
@@ -13031,7 +13033,7 @@ function missionCard(name, p, target, reward, rname, state, onClaim){
 /* 並び：かけらミッション→ほかのミッション。どちらも、受け取れるもの→進行中→受け取り済みの順 */
 function missionFill(box, rows, head){
   box.innerHTML = '';
-  if(box.id === 'missionList') wishRender(box);
+  if(WISH_ON && box.id === 'missionList') wishRender(box);
   const ord = {ready: 0, progress: 1, claimed: 2};
   const put = list => list.map((x, i) => [x, i]).sort((a, b) => ord[a[0].state] - ord[b[0].state] || a[1] - b[1]).forEach(p => {
     const x = p[0], el = missionCard(x.def.name, x.p, x.def.target, x.def.reward, x.def.rname, x.state, () => {
@@ -13998,7 +14000,7 @@ function rulePanelsHtml(){
   h += '<div class="rulePanel" data-rpanel="gacha">' +
     '<h3>ガチャは4種類</h3><ul><li>ゴールドガチャ：ゴールド券1枚で1回。ゴールドか「かけら」が出ます</li><li>装飾ガチャ：装飾券1枚、または3,000ゴールドで1回。フレーム・カード・チップ・プレート・称号・テーマ・WIN演出・ATMなどの装飾が出ます</li><li>プレミアムガチャ：プレミアム券1枚で1回。レア以上か「かけら」が出ます。最高100万ゴールド、給料UP、ここだけの限定フレーム・プレート・称号もあります</li><li>トークガチャ：スタンプセットやトークの着せ替えが出ます（準備中・coming soon）</li></ul>' +
     '<h3>出る割合</h3><p>装飾ガチャは、かけら60%／ノーマル22%／レア11%／スーパーレア5%／ウルトラレア1.5%／レジェンド0.5%。ゴールドガチャの「かけら」は30%、プレミアムガチャは、かけら（3個）35%／レア40%／スーパーレア18%／ウルトラレア5.5%／レジェンド1.5%です。10連は、装飾ガチャがレア以上、プレミアムガチャがスーパーレア以上を1つ確定で引けます。詳しくは各ガチャの「中身」から見られます。</p>' +
-    '<h3>かけら</h3><p>かけらは、デイリーミッション、ガチャ、ログイン報酬でもらえます。かぶった装飾は、期限が3日間延びて、「かぶり」が1個たまります。かぶりは、ミッションの「今日のほしいもの」に渡すと、券や限定の装飾と交換できます。かけらは「かけら交換」で券に交換できます（3個→ゴールド券、10個→プレミアム券）。</p>' +
+    '<h3>かけら</h3><p>かけらは、デイリーミッション、ガチャ、ログイン報酬でもらえます。' + (WISH_ON ? 'かぶった装飾は、期限が3日間延びて、「かぶり」が1個たまります。かぶりは、ミッションの「今日のほしいもの」に渡すと、券や限定の装飾と交換できます。' : 'かぶった装飾はかけらにはならず、期限が3日間延びます。') + 'かけらは「かけら交換」で券に交換できます（3個→ゴールド券、10個→プレミアム券）。</p>' +
     '<h3>10連</h3><p>どのガチャも10連ができます（装飾は券10枚、または30,000ゴールド）。装飾ガチャの10連は、1枠だけレア以上が確定します。</p>' +
     '<h3>装飾の期限</h3><p>装飾には3日間の期限があります。期限が来ると手元からなくなります（装備中だった場合は、自動で元に戻ります）。同じ装飾がかぶると、期限が3日間延びます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="mission">' +
