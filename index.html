@@ -9162,7 +9162,7 @@ function mpTick(){
   if(G.phase === 'bet' && off >= MP_PH.betEnd) endBetting();
   /* 配札（review267）：締切後に決まる。届くまではめくらず、遅れた分だけ公開を後ろへずらす */
   if(!G.dealt && off >= MP_PH.betEnd) mpDealRequest(n);
-  if(Date.now() - (MP._catchAt || 0) > 5000){ MP._catchAt = Date.now(); mpCatchUp(); }
+  if(Date.now() - (MP._catchAt || 0) > 5000){ MP._catchAt = Date.now(); mpCatchUp(); renderDots(); }
   const lag = G.dealLag || 0;
   if(G.dealt && G.phase !== 'bet' && !G.settled){
     if(off >= MP_PH.holesFlip + lag) mpEnsureHolesFlipped();
@@ -9316,6 +9316,9 @@ function mpSetupRound(n){
   if(G.dealt && off >= MP_PH.boardFlip){
     document.querySelectorAll('#boardRow .card').forEach(el => el.classList.add('flipped'));
   }
+  /* 別の画面やアプリから戻ったときも、その間に終わった局の結果をすぐ出す（review273）。
+     以前は次に手札が開くまで、ドットが出かける前のまま止まっていた */
+  renderDots();
   MP.attachRound(n);
   if(G.dealt && off >= MP_PH.showdown && !G.settled){
     if(MP.syncedRound === n || MP.mode === 'off') showdown();
@@ -9575,24 +9578,40 @@ function mpRoundOutcome(n){
 function handHitFor(o, z){
   return o.winZone === z;
 }
-let dotsSyncedKey = '';
+let dotsSyncedKey = '', trendTimer = null;
+/* 直近の局の結果が確定して手元にあるか（review273）。まだ届いていない局は、
+   仮の結果を出さずに空けておき、サーバーに聞いて届いたら埋める */
+const DOT_ROUNDS = 7;
+function mpResultKnown(r, now){
+  if(mpDealReady(r) || r < now - DOT_ROUNDS) return true;
+  return MP.mode === 'off' && Date.now() - mpBootAt > 12000; /* つながらないまま遊んでいるとき */
+}
+/* トレンドを開いたままでも、新しい結果が出たら一覧を作り直す（見ている位置は保つ） */
+function trendRefresh(){
+  if(!$('modalOverlay').classList.contains('open') || !document.querySelector('#modalBody .trendList')) return;
+  const y = $('modalBody').scrollTop; showModal('trend'); $('modalBody').scrollTop = y;
+}
 function syncDots(){
   const n = mpCurrentRound(), off = mpRoundOffset();
   /* 配札が遅れている間は、今の局をまだ数えない（review267） */
   const live = (G && G.roundNo === n) ? G : null;
   const holeUpTo = (off >= MP_PH.holeHits && live && live.holeRevealed) ? n : n - 1;
   const winUpTo = (off >= MP_PH.showdown && live && live.settled) ? n : n - 1;
-  const key = holeUpTo + '/' + winUpTo;
+  const known = x => mpResultKnown(x, n);
+  let key = holeUpTo + '/' + winUpTo;
+  for(let x = Math.max(1, n - DOT_ROUNDS); x < n; x++) if(!known(x)){ key += '/' + x; mpDealRequest(x); }
   if(key === dotsSyncedKey) return;
   dotsSyncedKey = key;
+  if(trendTimer) clearTimeout(trendTimer);
+  trendTimer = setTimeout(trendRefresh, 60);
   if(!S.holeDots) S.holeDots = {sc:[], pair:[], aa:[]};
   if(!S.holeNoShow) S.holeNoShow = {sc:0, pair:0};
   ['sc','pair','aa'].forEach(z => {
     const arr = [];
-    for(let r = Math.max(1, holeUpTo - 6); r <= holeUpTo; r++){ const o = mpRoundOutcome(r); if(o) arr.push(!!o.hits[z]); }
+    for(let r = Math.max(1, holeUpTo - 6); r <= holeUpTo; r++){ if(!known(r)){ arr.push(null); continue; } const o = mpRoundOutcome(r); if(o) arr.push(!!o.hits[z]); }
     S.holeDots[z] = arr;
     let c = 0;
-    for(let r = holeUpTo; r >= 1; r--){ const o = mpRoundOutcome(r); if(!o || o.hits[z]) break; c++; }
+    for(let r = holeUpTo; r >= 1; r--){ if(!known(r)) continue; const o = mpRoundOutcome(r); if(!o || o.hits[z]) break; c++; }
     if(z === 'aa') S.noShowAA = c; else S.holeNoShow[z] = c;
   });
   if(!S.handDots) S.handDots = {hw:[], tp:[], tsf:[], fh:[], big:[]};
@@ -9601,22 +9620,22 @@ function syncDots(){
   if(!S.winNoShow) S.winNoShow = {tie:0};
   ['hw','tp','tsf','fh','big'].forEach(z => {
     const arr = [];
-    for(let r = Math.max(1, winUpTo - 6); r <= winUpTo; r++){ const o = mpRoundOutcome(r); if(o) arr.push(handHitFor(o, z)); }
+    for(let r = Math.max(1, winUpTo - 6); r <= winUpTo; r++){ if(!known(r)){ arr.push(null); continue; } const o = mpRoundOutcome(r); if(o) arr.push(handHitFor(o, z)); }
     S.handDots[z] = arr;
     let c = 0;
-    for(let r = winUpTo; r >= 1; r--){ const o = mpRoundOutcome(r); if(!o || handHitFor(o, z)) break; c++; }
+    for(let r = winUpTo; r >= 1; r--){ if(!known(r)) continue; const o = mpRoundOutcome(r); if(!o || handHitFor(o, z)) break; c++; }
     if(z === 'big') S.noShowBig = c; else S.handNoShow[z] = c;
   });
   [['qw','Q'],['tie','T'],['kw','K']].forEach(([z, w]) => {
     const arr = [];
-    for(let r = Math.max(1, winUpTo - 6); r <= winUpTo; r++){ const o = mpRoundOutcome(r); if(o) arr.push(o.winner === w); }
+    for(let r = Math.max(1, winUpTo - 6); r <= winUpTo; r++){ if(!known(r)){ arr.push(null); continue; } const o = mpRoundOutcome(r); if(o) arr.push(o.winner === w); }
     S.winDots[z] = arr;
   });
   let tc = 0;
-  for(let r = winUpTo; r >= 1; r--){ const o = mpRoundOutcome(r); if(!o || o.winner === 'T') break; tc++; }
+  for(let r = winUpTo; r >= 1; r--){ if(!known(r)) continue; const o = mpRoundOutcome(r); if(!o || o.winner === 'T') break; tc++; }
   S.winNoShow.tie = tc;
   const res = [];
-  for(let r = winUpTo; r >= Math.max(1, winUpTo - 49); r--){ const o = mpRoundOutcome(r); if(o) res.push(o.winner); }
+  for(let r = winUpTo; r >= Math.max(1, winUpTo - 49); r--){ if(!known(r)){ res.push(null); continue; } const o = mpRoundOutcome(r); if(o) res.push(o.winner); }
   S.results = res;
 }
 /* 旧来の追加タイミング（ホール公開時・ショーダウン時・後精算時）からは再構成だけを行う。
@@ -9649,6 +9668,7 @@ function buildTrendList(){
   let li = 0;
   const list = [];
   for(let r = winUpTo; r >= Math.max(1, winUpTo - 49); r--){
+    if(!mpResultKnown(r, n)) continue;
     const o = mpRoundOutcome(r); if(!o) continue;
     let rec = byRound[r] || null;
     if(!rec && li < legacy.length){
@@ -10051,7 +10071,7 @@ function renderHistBar(){
   const res = (Array.isArray(S.results) ? S.results : []).slice(0, 7).reverse();
   const cells = [];
   for(let i = 0; i < 7 - res.length; i++) cells.push('<span class="hbDot"></span>');
-  res.forEach(w => cells.push('<span class="hbDot ' + (w === 'Q' ? 'q' : (w === 'K' ? 'k' : 't')) + '"></span>'));
+  res.forEach(w => cells.push('<span class="hbDot ' + (!w ? '' : w === 'Q' ? 'q' : (w === 'K' ? 'k' : 't')) + '"></span>'));
   el.innerHTML = cells.join('');
 }
 function renderDots(){
