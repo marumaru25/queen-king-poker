@@ -4715,8 +4715,10 @@ function mpRankRows(kind){
   let seenMeRow = false; /* 自分の行が実際に入ったか（review249：週間側の自分行フォールバック判定用） */
   Object.keys(src).forEach(cid => {
     const e = src[cid]; if(!e) return;
+    /* 自分の行は、いつも手元の確定値で作る（下の needMine・review281）。公開データは一往復ぶん古く、
+       負けた直後に前の数字のまま見えていた */
     const isMe = cid === MP.clientId;
-    if(isMe) seenMe = true;
+    if(isMe) return;
     if(kind === 'day'){
       if(e.day !== today) return;
       /* review218（本人指示「本日のランキングの今日まだかけてないひとは表示しない」）：
@@ -4747,7 +4749,7 @@ function mpRankRows(kind){
   const myBetTodayFb = mpBetTodaySelf(today);
   /* review249：累計（週間）では、自分の公開データが先週のまま（week 不一致で
      行が落ちた）場合でも、自分の行は手元の週間純利益で必ず含める */
-  const needMine = (kind === 'day') ? (!seenMe && myBetTodayFb) : !seenMeRow;
+  const needMine = (kind === 'day') ? myBetTodayFb : true;
   if(MP.clientId && needMine){
     const mine = kind === 'day' ? ((M && M.rankDay === today) ? (M.rankDayProfit || 0) : 0) : ((M && M.rankWeek === week) ? (M.rankWeekProfit || 0) : 0);
     const myFrame = (S.equip && S.equip.frame && DECO[S.equip.frame]) ? DECO[S.equip.frame].img : null;
@@ -4769,14 +4771,20 @@ function mpRankRows(kind){
   return rows;
 }
 /* ランキングモーダルを開いている間は、共有データの更新に合わせて表示も追いかける */
-let rankModalKind = null, rankModalRefreshAt = 0;
-function mpRankingsUpdated(){
+let rankModalKind = null, rankModalRefreshAt = 0, rankModalTimer = null;
+/* now=true は自分の精算直後（すぐ反映）。それ以外は3秒に1回までにまとめるが、
+   間引いた分は捨てずに、3秒たったところで必ず反映する（review281。
+   以前は捨てていたため、開いたままの表が1局前の数字で止まることがあった） */
+function mpRankingsUpdated(now){
   if(!rankModalKind) return;
   const ov = $('modalOverlay');
   if(!ov || !ov.classList.contains('open')) return;
-  const now = Date.now();
-  if(now - rankModalRefreshAt < 3000) return;
-  rankModalRefreshAt = now;
+  const wait = now === true ? 0 : 3000 - (Date.now() - rankModalRefreshAt);
+  if(wait > 0){
+    if(!rankModalTimer) rankModalTimer = setTimeout(() => { rankModalTimer = null; mpRankingsUpdated(); }, wait + 20);
+    return;
+  }
+  rankModalRefreshAt = Date.now();
   const st = $('modalBody').scrollTop;
   showModal(rankModalKind);
   $('modalBody').scrollTop = st;
@@ -8471,7 +8479,7 @@ function mpCatchUp(){
   });
   if(!settledAny) return;
   renderGold();
-  if(list.length){ save(); MP.publishRanking(); }
+  if(list.length){ save(); MP.publishRanking(); renderPlayers(); mpRankingsUpdated(true); }
   /* 復活ルーレット（review204）：不在中の精算で破産していたら通知する */
   if(list.length) sysCheckBroke();
 }
@@ -9866,6 +9874,7 @@ function showdown(){
   save();
   MP.publishPresence();
   MP.publishRanking();
+  mpRankingsUpdated(true);
   /* 次局への移行は共有時計（mpTick）が行う。結果表示はその局の残り時間そのまま */
 }
 
@@ -10131,9 +10140,9 @@ function renderGold(){
    切り替わる（毎日リセット） */
 function mpRowDayProfit(cid, isMe){
   const today = mpTodayStr();
+  if(isMe) return (M && M.rankDay === today) ? (M.rankDayProfit || 0) : 0; /* 自分は手元の確定値（review281） */
   const e = (MP.rankings || {})[cid];
   if(e && e.day === today) return e.dayProfit || 0;
-  if(isMe) return (M && M.rankDay === today) ? (M.rankDayProfit || 0) : 0;
   return 0;
 }
 /* プレイヤー行に出す顔ぶれ（review128 本人決定→review191 本人指示で本日分に変更）：
