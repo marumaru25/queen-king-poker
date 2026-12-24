@@ -10686,7 +10686,7 @@ function bankDepositTap(){
 const BANK_FEE = 50000;   // 引き出し手数料（2回目以降・1回あたり）
 function bankFee(){ return (S.bank && (S.bank.withdrawCount | 0) >= 1) ? BANK_FEE : 0; }
 /* 自動で入ったお金（review277・本人指示）は、自分で入れた分と分けて、いつでも好きな額だけおろせる。
-   手数料なし・引き出し回数にも数えない。3日たった分から先に出し（ボーナスあり）、
+   手数料と引き出し回数は、自分で入れた分と同じ（review278・本人指示）。3日たった分から先に出し（ボーナスあり）、
    足りなければ3日たっていない分から出す（ボーナスなし） */
 let bankWdSrc = 'self';
 function bankAutoTotal(){ return (S.bank ? S.bank.deps : []).reduce((a, d) => a + (d.auto ? d.amt : 0), 0); }
@@ -10706,7 +10706,7 @@ function bankPlanWithdraw(mode, wantPrin){
     const room = bankBonusRoom();
     if(bonus > room) bonus = room;
   }
-  const total = prin + bonus, fee = mode === 'auto' ? 0 : bankFee();
+  const total = prin + bonus, fee = bankFee();
   return {plan: plan, prin: prin, bonus: bonus, total: total, fee: fee, net: total - fee, avail: avail};
 }
 let bankWdDraft = '', bankWdDone = 0;   /* bankWdDone＝この画面を開いてから実際におろした回数（パネルを閉じる合図） */
@@ -10736,7 +10736,7 @@ function bankDoWithdraw(mode){
     p2.plan.forEach(({d, take}) => { d.amt -= take; });
     S.bank.deps = S.bank.deps.filter(d => d.amt > 0);
     if(p2.bonus > 0) bankAddBonusPaid(p2.bonus);
-    if(mode !== 'auto') S.bank.withdrawCount = (S.bank.withdrawCount | 0) + 1;
+    S.bank.withdrawCount = (S.bank.withdrawCount | 0) + 1;
     bankWdDone++;
     S.gold += p2.net;
     bankWdDraft = '';
@@ -10863,17 +10863,17 @@ function atmWithdrawFormHtml(){
   if(auto) h += '<div class="atmWdTabs">' + [['self', '自分で入れた', self], ['auto', '自動で入った', auto]].map(t =>
     '<button type="button" class="bankChip' + (bankWdSrc === t[0] ? ' on' : '') + '"' + (t[2] > 0 ? '' : ' disabled') + ' onclick="atmWdSrcSet(\'' + t[0] + '\')">' + t[1] + '<br><b>' + fmtGold(t[2]) + '</b></button>').join('') + '</div>';
   h += '<div class="bankRow"><input type="text" id="bankWdInput" inputmode="numeric" autocomplete="off" placeholder="' + (bankWdSrc === 'auto' ? 'おろす金額（好きな額でOK）' : 'おろす金額（元金）') + '" value="' + amtComma(bankWdDraft) + '" oninput="atmWdLive(this)" style="flex:1;min-width:120px"></div>';
-  h += '<div class="bankRow">' + (bankWdSrc === 'auto' ? [1000, 5000, 10000, 50000] : [10000, 50000, 100000]).map(v => '<button type="button" class="bankChip" onclick="atmWdQuick(' + v + ')">' + fmt(v) + '</button>').join('') + '<button type="button" class="bankChip" onclick="atmWdQuick(\'all\')">' + (bankWdSrc === 'auto' ? '全額' : 'おろせる全額') + '</button></div>';
+  h += '<div class="bankRow">' + (bankFee() > 0 ? [100000, 300000, 500000] : [10000, 50000, 100000]).map(v => '<button type="button" class="bankChip" onclick="atmWdQuick(' + v + ')">' + fmt(v) + '</button>').join('') + '<button type="button" class="bankChip" onclick="atmWdQuick(\'all\')">' + (bankWdSrc === 'auto' ? '全額' : 'おろせる全額') + '</button></div>';
   return h + '<div id="atmWdInfo">' + atmWdInfoHtml() + '</div>';
 }
 function atmWdInfoHtml(){
   const want = bankParseAmt(bankWdDraft);
   let h = '';
   if(bankWdSrc === 'auto'){
-    const p = bankPlanWithdraw('auto', want), over = want > p.avail;
-    h += '<p class="bankNote2">手数料：なし</p>';
-    h += '<p><button class="claimBtn" type="button" onclick="atmWithdrawTap(\'auto\')"' + (p.avail > 0 && !over ? '' : ' disabled') + '>' + (over ? '入っている額を こえています' : (want ? '' : '全部 ') + 'おろす（元金 ' + fmtGold(p.prin) + (p.bonus ? ' ＋ ボーナス ' + fmtGold(p.bonus) : '') + '）') + '</button></p>';
-    h += '<p class="bankNote">自動で入ったお金は、いつでも 好きな額だけ おろせます。<br>3日たった分には ボーナスが つきます（3日たった分から先に おろします）。</p>';
+    const p = bankPlanWithdraw('auto', want), over = want > p.avail, few = !over && p.fee > 0 && p.total <= p.fee;
+    h += '<p class="bankNote2">手数料：' + (p.fee > 0 ? fmtGold(p.fee) + ' ゴールド（2回目以降のおろし）' : '初回は無料') + (p.avail > 0 && !over && !few ? '<br>手取り ' + fmtGold(p.net) + ' ゴールド' : '') + '</p>';
+    h += '<p><button class="claimBtn" type="button" onclick="atmWithdrawTap(\'auto\')"' + (p.avail > 0 && !over && !few ? '' : ' disabled') + '>' + (over ? '入っている額を こえています' : few ? '手数料より大きい額で おろせます' : (want ? '' : '全部 ') + 'おろす（元金 ' + fmtGold(p.prin) + (p.bonus ? ' ＋ ボーナス ' + fmtGold(p.bonus) : '') + '）') + '</button></p>';
+    h += '<p class="bankNote">自動で入ったお金は、3日たっていなくても 好きな額だけ おろせます。<br>3日たった分には ボーナスが つきます（3日たった分から先に おろします）。<br>引き出しは 初回だけ無料で、2回目からは 手数料 ' + fmtGold(BANK_FEE) + ' ゴールドが おろす額から差し引かれます。</p>';
     return h;
   }
   const planM = bankPlanWithdraw('mature', want), planE = bankPlanWithdraw('early', want), mPrin = planM.avail, lPrin = planE.avail;
@@ -11075,7 +11075,7 @@ function renderAtmPanel(){
       inner += atmFormHead('自動定期預金');
       inner += '<p class="bankNote2">' + (S.bank.autoPct === 0 ? 'いまは <b>オフ</b> です（自動では 入りません）' : 'いまは <b>' + S.bank.autoPct + '%</b> に設定しています') + '</p>';
       inner += '<div class="bankRow">' + [0, 10, 20, 30].map(p => '<button type="button" class="bankChip' + (S.bank.autoPct === p ? ' on' : '') + '" onclick="atmAutoSet(' + p + ')">' + (p === 0 ? 'オフ' : p + '%') + '</button>').join('') + '</div>';
-      inner += '<p class="bankNote">ゲームに勝って ふえたお金（利益）の中から、選んだ割合が 自動でATMに入ります。<br>自動で入ったお金は、いつでも 好きな額だけ 手数料なしで おろせます。3日たった分には ボーナスが つきます。</p>';
+      inner += '<p class="bankNote">ゲームに勝って ふえたお金（利益）の中から、選んだ割合が 自動でATMに入ります。<br>自動で入ったお金は、いつでも 好きな額だけ おろせます（手数料は 自分で入れた分と同じ）。3日たった分には ボーナスが つきます。</p>';
     }
     if(atmPanelMsg) inner += '<p class="atmPanelMsg" style="color:' + (atmPanelMsgColor || 'inherit') + '">' + atmPanelMsg + '</p>';
     h += '<div class="atmLcdForm tone-' + kind + '" style="left:' + P.scr[0] + '%;top:' + P.scr[1] + '%;width:' + P.scr[2] + '%;height:' + P.scr[3] + '%">' + inner + '</div>';
@@ -13562,7 +13562,7 @@ function rulePanelsHtml(){
   h += '<div class="rulePanel" data-rpanel="bank">' +
     '<h3>ATM</h3><p>下の「ATM」タブで、所持ゴールドの一部をATMに移せます。ATMの中身はベットや買い物には使えません（負けて全部なくなるのを防げます）。</p>' +
     '<h3>ロックとボーナス</h3><p>入れたゴールドは、入れた分ごとに3日間ロックされます。3日たつと引き出せます。引き出すとき、その日のボーナスレート（0.5%〜10%の間で毎日変わります。全員共通です）でボーナスが付きます。ボーナスはおろす日のレートで決まるので、高いレートの日まで待ってからおろすこともできます。ロック中に今すぐ引き出すこともできますが、その分はボーナスなしです。ボーナスは1日に100,000までです。</p>' +
-    '<h3>引き出しと手数料</h3><p>おろす金額は自由に決められます（一部だけおろすこともできます）。引き出しは初回だけ手数料無料で、2回目からは1回につき手数料50,000ゴールドが、おろす額から差し引かれます。ロック中の今すぐおろしも、引き出し1回に数えます。</p><p>自動で入ったお金は別で、いつでも好きな額だけ、手数料なしでおろせます（3日たった分にはボーナスがつきます）。</p>' +
+    '<h3>引き出しと手数料</h3><p>おろす金額は自由に決められます（一部だけおろすこともできます）。引き出しは初回だけ手数料無料で、2回目からは1回につき手数料50,000ゴールドが、おろす額から差し引かれます。ロック中の今すぐおろしも、引き出し1回に数えます。</p><p>自動で入ったお金は別で、3日たつ前でも好きな額だけおろせます（手数料は同じで、3日たった分にはボーナスがつきます）。</p>' +
     '<h3>目標と自動定期預金</h3><p>目標金額を決めると、貯まった割合がバーで見られます。自動定期預金を設定すると、勝った局の純利益から選んだ割合（10%／20%／30%）が自動でATMに入ります（自動で入った分も、3日ロックとボーナスの対象です）。</p>' +
     '<h3>ATMの見た目</h3><p>ATMの絵は、装飾ガチャで手に入る「ATM」スキンで変えられます。設定の「装飾」から装備できます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="talk">' +
