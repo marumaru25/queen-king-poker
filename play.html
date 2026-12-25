@@ -14910,7 +14910,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '321';
+const APP_VER = '322';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -16536,14 +16536,14 @@ body.theme-vip1,.themeSw.tv-vip1{--th-bar:linear-gradient(90deg,#20252d,#525c6b,
 .v2{--v1:#b8791a;--v2:#ffe8a3;--vk:#3a2205;--vb:linear-gradient(118deg,#a96c12,#f0c65a 28%,#cf962a 46%,#fff0b8 62%,#b8791a)}
 .v3{--v1:#6ba3d2;--v2:#e9f7ff;--vk:#10294a;--vb:linear-gradient(118deg,#6796c0,#d9effd 28%,#9cc6e6 46%,#ffffff 62%,#7dacd4)}
 .v4{--v1:#d8a83a;--v2:#ffe7a8;--vk:#ffe7a8;--vb:linear-gradient(118deg,#050405,#25201d 30%,#0c0a0b 48%,#3a2f1c 62%,#080607)}
-.vipCard{position:relative;flex:none;height:116px;border-radius:12px;padding:11px 16px;background:var(--vb);color:var(--vk);overflow:hidden;box-shadow:0 5px 14px rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,255,255,.5);display:flex;flex-direction:column;text-align:left}
+.vipCard{position:relative;flex:none;height:88px;border-radius:11px;padding:9px 14px;background:var(--vb);color:var(--vk);overflow:hidden;box-shadow:0 5px 14px rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,255,255,.5);display:flex;flex-direction:column;text-align:left}
 .vipCard.v4{box-shadow:0 5px 14px rgba(0,0,0,.6),inset 0 0 0 1.5px #d8a83a}
 .vipCard::before{content:"";position:absolute;inset:0;background:repeating-radial-gradient(circle at 88% 120%,transparent 0 7px,rgba(255,255,255,.17) 7px 8px);opacity:.75}.vipCard.v4::before{background:repeating-radial-gradient(circle at 88% 120%,transparent 0 7px,rgba(216,168,58,.28) 7px 8px)}
 .vipCard::after{content:"";position:absolute;top:-30%;bottom:-30%;width:34%;left:-50%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);transform:rotate(16deg);animation:vipSweep 4.5s ease-in-out infinite}.vipCard.v4::after{opacity:.4}@keyframes vipSweep{0%,55%{left:-50%}100%{left:130%}}
-.vcMark{position:absolute;right:14px;top:11px;width:50px}.vcMark img{width:100%;display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}
-.vcTop{position:relative;display:flex;align-items:baseline;gap:8px}.vcTop b{font-size:27px;line-height:1;letter-spacing:.06em;font-family:Georgia,"Times New Roman",serif}.vcTop span{font-size:15px;font-weight:bold}
-.vcName{position:relative;margin-top:auto;font-size:20px;font-weight:bold;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vcNo{position:relative;font-size:13px;line-height:1.4;font-variant-numeric:tabular-nums}
-.vipCard.mini{height:104px;width:230px;margin:10px auto 4px;padding:10px 13px}.mini .vcTop b{font-size:21px}.mini .vcTop span{font-size:13px}.mini .vcName{font-size:16px}.mini .vcMark{width:38px;top:8px;right:11px}
+.vcMark{position:absolute;right:12px;top:9px;width:36px}.vcMark img{width:100%;display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))}
+.vcTop{position:relative;display:flex;align-items:baseline;gap:8px}.vcTop b{font-size:21px;line-height:1;letter-spacing:.06em;font-family:Georgia,"Times New Roman",serif}.vcTop span{font-size:15px;font-weight:bold}
+.vcName{position:relative;margin-top:auto;font-size:17px;font-weight:bold;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vcNo{position:relative;font-size:13px;line-height:1.4;font-variant-numeric:tabular-nums}
+.vipCard.mini{height:50px;width:176px;margin:7px auto 3px;padding:7px 11px;border-radius:9px;box-shadow:0 2px 5px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.4)}.vipCard.mini.v4{box-shadow:0 2px 5px rgba(0,0,0,.35),inset 0 0 0 1px #d8a83a}.vipCard.mini::after,.mini .vcName{display:none}.mini .vcTop{gap:6px}.mini .vcTop b{font-size:16px}.mini .vcTop span{font-size:13px}.mini .vcNo{margin-top:auto;font-size:12px;line-height:1.25}.mini .vcMark{width:25px;top:6px;right:9px}
 #modalPanel.vipOpen{background:linear-gradient(180deg,#1d1713,#0c090a);border-top:2px solid #d8a83a;padding:0;height:min(700px,97%);max-height:97%}
 #modalPanel.vipOpen #modalBody{display:flex;overflow:hidden;padding:12px 14px}#modalPanel.vipOpen #modalClose{top:10px}
 .vipBox{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px;color:#f6ead0}
