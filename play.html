@@ -11481,7 +11481,7 @@ function extRenew(id){
    ・働けないときも「れんしゅう」（バイト代なし）で遊べる */
 const JOB_MAX = 5, JOB_MIN = 3000, JOB_GOLD = 1000, JOB_BANK = 10000, JOB_KEEP = 50000, JOB_SEC = 20;
 /* まだ試し中：false のあいだは、管理人（OWNER_CLIENT_ID）だけに見える。全員に公開するときは true にする */
-const JOB_OPEN = false;
+const JOB_OPEN = true;
 function jobSee(){ return JOB_OPEN || (!!MP.clientId && MP.clientId === OWNER_CLIENT_ID); }
 const JOBS = {
   tray: {name: 'グラス運び', how: 'トレイがかたむいたら、反対がわへ指をうごかしてね', sub: 'こぼさずに運ぼう'},
@@ -14910,7 +14910,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '320';
+const APP_VER = '321';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
