@@ -1869,6 +1869,7 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
 .pava .fface{font-size:19px}
 #profAva .fface{font-size:27px}
 .fpAva .fface{font-size:48px}
+.fpAva.prof{width:108px;height:108px}.fpAva.prof .fface{font-size:var(--pf,40px)}.fpAva.prof>div:not(.fstage){width:108px!important;height:108px!important}
 .fstage .fface{font-size:38cqw}
 .fstage .ffr{position:absolute;inset:0;width:100%;height:100%}
 #profStage{position:absolute;inset:0;pointer-events:none}
@@ -10955,10 +10956,14 @@ function showPlayerProfile(who){
   openModal(html);
   /* フレームの絵がアイコン枠より大きくはみ出す分だけ上下に余白を確保する
      （フレームプレビューと同じ処理。名前や統計に絵が被らないように） */
+  const pfAva = document.querySelector('.fpAva');
+  if(pfAva) pfAva.classList.add('prof');
   if(frameKey){
-    const fpEl = document.querySelector('.fpAva');
+    const fpEl = pfAva;
     if(fpEl){
-      const L = 130 / frameEqD(frameKey), ov = Math.max(0, Math.ceil((L - 130) / 2));
+      /* 顔は108px、フレームを含めた全体は190pxまで（review325・本人指示）。飾りの大きいフレームで画面が埋まらないように */
+      const q = frameEqD(frameKey), D = Math.min(108, Math.round(190 * q)), L = D / q, ov = Math.max(0, Math.ceil((L - D) / 2));
+      fpEl.style.width = fpEl.style.height = D + 'px'; fpEl.style.setProperty('--pf', Math.round(D * .37) + 'px');
       fpEl.style.marginTop = ov + 'px';
       fpEl.style.marginBottom = (ov + 4) + 'px';
     }
@@ -15194,7 +15199,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '324';
+const APP_VER = '325';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
