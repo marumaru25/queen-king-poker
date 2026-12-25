@@ -2288,10 +2288,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
 
     <!-- ================= 貯金箱（review193：下タブから開く画面） ================= -->
     <section class="view" id="view-bank">
-      <div class="setCard">
-        <h3>ATM</h3>
-        <div id="bankBody"></div>
-      </div>
+      <div id="bankBody"></div>
     </section>
 
     <!-- ================= フレンド（review156、旧・交換タブ） ================= -->
@@ -2738,9 +2735,9 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
 
   <nav id="tabbar">
     <button data-view="main" class="on">メイン</button>
-    <button data-view="gacha">ガチャ<span class="tabDot"></span></button>
-    <button data-view="bank">ATM</button>
     <button data-view="friend">フレンド<span class="tabBadge" id="friendTabBadge" style="display:none"></span></button>
+    <button data-view="bank">ATM</button>
+    <button data-view="gacha">ガチャ<span class="tabDot"></span></button>
     <button data-view="settings">設定<span class="tabDot"></span></button>
   </nav>
 </div>
@@ -7290,7 +7287,7 @@ function sysCheckBank(){
   S.bank.deps.forEach(d => {
     if(!bankIsMature(d, now)) return;
     sysPush('bank_' + d.at + '_' + d.amt, 'bank',
-      'ATMの ' + fmtGold(d.amt) + ' ゴールドがおろせるようになりました' +
+      'ATMの ' + fmtGold(d.amt) + ' ゴールドに、ボーナスがつくようになりました' +
       '（ボーナスはおろす日のレートで決まります）');
   });
 }
@@ -10942,21 +10939,21 @@ function claimSalary(){
    所持ゴールド（S.gold）とは別枠の金庫。支払いはすべて S.gold からという既存構造のままなので、
    貯金箱の中身はベット・譲渡・福袋・ガチャ等には使えない（負けて全部なくなるのを防ぐ）。
    データは S.bank に持ち、みんな版エコノミー（MULTI_KEY の eco）に含めて保存する。
-   - ロックは預け入れごとに3日間。3日たつと引き出せる（ボーナス付き）
+   - いつでも引き出せる（review314・本人指示で3日ロックを廃止）。入れてから3日たった分にはボーナスが付く
    - ボーナスは review201 で変動制に変更（本人決定：株みたいに変動制／適用はおろす日のレート）：
      レートは日替わりで、日付から決定的に決まるため全プレイヤー共通（0.5%〜10%、平均約3%）。
      適用レートは預けた日ではなく実際におろす日のレート。預け入れごとに切り捨て。
      既存の預け入れ分も区別なく変動制の対象（預け入れデータにレートは持たない）
    - ボーナスの支払いは1日合計100,000まで（暴走防止の上限）。上限を超えた分はその日は払われない
      （元金は全額引き出せる。日付が変われば上限はリセットされる）
-   - ロック中の今すぐ引き出しは元金のみ（ボーナスなし）。確認ダイアログを挟む
+   - 3日たつ前の分は元金のみ（ボーナスなし）。確認ダイアログを挟む
    - 自動貯金：局の純利益（払戻−ベット）がプラスのとき、その純利益の autoPct%（切り捨て）を
      精算直後に所持ゴールドから貯金箱へ回す。自動分も通常の預け入れとして3日ロック＋ボーナス対象。
      同日内の自動分は1件に合算する（ロック開始はその日最初の自動預け入れ時刻）
    - 特別コード「あにゃさまたすけてください」の所持50未満判定には貯金箱分を含めない
      （判定は従来どおり S.gold のみ。貯金箱は「使えないお金」として分離するのが守り貯金箱の前提のため。
      判定コード自体は無変更） */
-const BANK_LOCK_MS = 3 * 24 * 60 * 60 * 1000;   // ロック期間：3日間
+const BANK_LOCK_MS = 3 * 24 * 60 * 60 * 1000;   // ボーナスがつくまでの期間：3日間
 const BANK_BONUS_DAY_CAP = 100000;               // ボーナス支払いの上限：1日合計100,000まで
 /* ボーナスレート（review201・本人決定：株みたいに変動制）。
    レートは日替わりで、日付文字列から mpHash/mpRng（局のカードと同じ決定的計算）で決まるため、
@@ -11015,238 +11012,210 @@ function bankAutoSave(net){
   return bankDepositMove(Math.floor(net * S.bank.autoPct / 100), true);
 }
 function bankRemainText(d, now){
-  let ms = d.at + BANK_LOCK_MS - now; if(ms < 0) ms = 0;
+  const ms = Math.ceil(Math.max(0, d.at + BANK_LOCK_MS - now) / 60000) * 60000;   /* 分で切り上げてから分ける（「60分」と出さない） */
   const day = Math.floor(ms / 86400000), hr = Math.floor((ms % 86400000) / 3600000), min = Math.ceil((ms % 3600000) / 60000);
   if(day > 0) return day + '日' + hr + '時間';
   if(hr > 0) return hr + '時間' + min + '分';
   return Math.max(1, min) + '分';
 }
-/* 入力中の金額・目標は再描画で消えないよう下書きとして保持する（renderSettings が割り込むため） */
-let bankAmtDraft = '', bankGoalDraft = '', bankMsg = '', bankMsgColor = '';
-function bankShowMsg(msg, color){ bankMsg = msg; bankMsgColor = color || ''; renderBank(); }
-function bankAmtIn(v){ bankAmtDraft = v; }
-function bankGoalIn(v){ bankGoalDraft = v; }
-function bankParseAmt(v){ const n = parseInt(String(v).replace(/[^0-9]/g, ''), 10); return isNaN(n) ? 0 : n; }
-function bankQuick(v){ bankAmtDraft = (v === 'all') ? String(S.gold) : String(v); renderBank(); }
-function bankDepositTap(){
-  const amt = bankParseAmt(bankAmtDraft);
-  if(amt <= 0){ bankShowMsg('金額を入力してください', '#ff9d9d'); return; }
-  if(amt > S.gold){ bankShowMsg('所持ゴールドが足りません', '#ff9d9d'); return; }
-  bankDepositMove(amt, false);
-  bankAmtDraft = '';
-  save(); renderGold();
-  bankShowMsg(fmt(amt) + 'ゴールドをATMに入れました（3日間ロック）', '#8fe3b0');
-}
 /* ================= 引き出し（review229・ATM化：金額自由＋手数料） =================
-   引き出し回数は S.bank.withdrawCount に記録する（既存プレイヤーは0から）。
-   初回は手数料無料、2回目以降は1回 50,000 ゴールドを、引き出す総額（元金＋ボーナス）から差し引く。
-   手数料がかかる回は、総額が手数料より大きくないと引き出せない。
-   金額は自由指定で一部だけ引き出せる（空なら全額）。対象は指定モードの預け入れから古い順に充当し、
-   ボーナスは出金する元金分に今日のレートを適用する（1日上限の残り枠内）。
-   ロック中の早出し（元金のみ）も引き出し1回に数え、手数料ルールは同じ */
+   引き出し回数は S.bank.withdrawCount に記録する。初回は手数料無料、2回目以降は1回 50,000 ゴールドを
+   引き出す総額（元金＋ボーナス）から差し引く。手数料がかかる回は、総額が手数料より大きくないと引き出せない。
+   ボーナスは、3日たった元金分に今日のレートを適用する（1日上限の残り枠内）。
+   3日たつ前の分は元金のみ（ボーナスなし） */
 const BANK_FEE = 50000;   // 引き出し手数料（2回目以降・1回あたり）
 function bankFee(){ return (S.bank && (S.bank.withdrawCount | 0) >= 1) ? BANK_FEE : 0; }
-/* 自動で入ったお金（review277・本人指示）は、自分で入れた分と分けて、いつでも好きな額だけおろせる。
-   手数料と引き出し回数は、自分で入れた分と同じ（review278・本人指示）。3日たった分から先に出し（ボーナスあり）、
-   足りなければ3日たっていない分から出す（ボーナスなし） */
-let bankWdSrc = 'self';
+/* 引き出しは1つの口座から（review314・本人指示）。自動で入った分も自分で入れた分も分けない。
+   3日たった分から先に出し（古い順・ボーナスあり）、足りなければ3日たつ前の分から出す（新しい順・ボーナスなし） */
 function bankAutoTotal(){ return (S.bank ? S.bank.deps : []).reduce((a, d) => a + (d.auto ? d.amt : 0), 0); }
-/* 引き出しプラン：mode='mature'（自分で入れた、おろせる分）／'early'（自分で入れた、ロック中）
-   ／'auto'（自動で入った分）。wantPrin<=0 は全額 */
-function bankPlanWithdraw(mode, wantPrin){
-  const now = ecoNow();
-  const list = (S.bank ? S.bank.deps : []).filter(d => mode === 'auto' ? d.auto : (!d.auto && (mode === 'mature') === bankIsMature(d, now)))
-    .slice().sort((a, b) => a.at - b.at);   /* 古い順＝3日たった分が必ず先になる */
+/* 引き出しプラン。wantPrin<=0 は全額。ripe＝ボーナスがつく元金の合計、cold＝今回おろす中でボーナスがつかない元金 */
+function bankPlanWithdraw(wantPrin){
+  const now = ecoNow(), ok = d => bankIsMature(d, now);
+  const list = (S.bank ? S.bank.deps : []).slice().sort((a, b) => ok(a) !== ok(b) ? (ok(a) ? -1 : 1) : ok(a) ? a.at - b.at : b.at - a.at);
+  const ripe = list.reduce((a, d) => a + (ok(d) ? d.amt : 0), 0);
   const avail = list.reduce((a, d) => a + d.amt, 0);
   const prin = (wantPrin > 0) ? Math.min(wantPrin, avail) : avail;
   let rest = prin; const plan = [];
   for(const d of list){ if(rest <= 0) break; const take = Math.min(d.amt, rest); plan.push({d: d, take: take}); rest -= take; }
   let bonus = 0;
-  if(mode !== 'early' && prin > 0){
+  if(prin > 0){
     bonus = plan.reduce((a, p) => a + (bankIsMature(p.d, now) ? Math.floor(p.take * bankTodayRate() / 100) : 0), 0);
     const room = bankBonusRoom();
     if(bonus > room) bonus = room;
   }
   const total = prin + bonus, fee = bankFee();
-  return {plan: plan, prin: prin, bonus: bonus, total: total, fee: fee, net: total - fee, avail: avail};
+  return {plan: plan, ripe: ripe, cold: Math.max(0, prin - ripe), prin: prin, bonus: bonus, total: total, fee: fee, net: total - fee, avail: avail};
 }
-let bankWdDraft = '', bankWdDone = 0;   /* bankWdDone＝この画面を開いてから実際におろした回数（パネルを閉じる合図） */
-function bankWdIn(v){ bankWdDraft = v; }
-function bankWdQuick(v){
-  if(v === 'all'){
-    const now = ecoNow();
-    bankWdDraft = String(S.bank.deps.filter(d => bankWdSrc === 'auto' ? d.auto : (!d.auto && bankIsMature(d, now))).reduce((a, d) => a + d.amt, 0));
-  } else bankWdDraft = String(v);
-  renderBank();
+/* ===== ATMの画面（review312・本人指示「プロっぽく」） =====
+   メイン＝ATMの絵＋液晶（残高と取引ボタン）を1画面に。取引は画面いっぱいのテンキーで行い、終わると明細票が出る。
+   液晶の色は、装備中のスキンのトーン（.atmLcdForm.tone-◯◯）をそのまま使う */
+function bkDate(ms, time){
+  const d = new Date(ms + 9 * 3600000), p = n => String(n).padStart(2, '0');
+  return (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + (time ? ' ' + d.getUTCHours() + ':' + p(d.getUTCMinutes()) : '');
 }
-function bankDoWithdraw(mode){
-  const want = bankParseAmt(bankWdDraft);
-  const p = bankPlanWithdraw(mode, want);
-  if(p.avail <= 0){ bankShowMsg(mode === 'auto' ? '自動で入ったお金は ありません' : mode === 'mature' ? 'おろせるお金は まだありません' : 'まだ おろせないお金はありません', '#ff9d9d'); return; }
-  if(want > p.avail){ bankShowMsg('おろせる額を超えています（' + fmtGold(p.avail) + ' ゴールドまで）', '#ff9d9d'); return; }
-  if(p.fee > 0 && p.total <= p.fee){ bankShowMsg('手数料（' + fmtGold(p.fee) + ' ゴールド）より大きい額でないと おろせません', '#ff9d9d'); return; }
-  const lines = (mode !== 'early'
-    ? '引き出す額：元金 ' + fmtGold(p.prin) + ' ＋ ボーナス ' + fmtGold(p.bonus) + ' ＝ ' + fmtGold(p.total) + ' ゴールド'
-    : '引き出す額：元金 ' + fmtGold(p.prin) + ' ゴールド（ボーナスなし）')
-    + '\n手数料：' + (p.fee > 0 ? fmtGold(p.fee) + ' ゴールド' : '無料')
-    + '\n手取り：' + fmtGold(p.net) + ' ゴールド';
-  askConfirm('お金をおろしますか？\n' + lines, () => {
+/* けた数が多くても1行に収まる文字の大きさ（w＝使える幅px） */
+function bkFs(t, max, w){ return Math.max(13, Math.min(max, Math.floor(w / (t.length * .58)))); }
+/* 取引ボタンの色：スキンの2色のうち、文字がはっきり読めるほうを選ぶ */
+function bkTone(el){
+  if(!el) return;
+  const cs = getComputedStyle(el), lum = h => { const v = [1, 3, 5].map(i => { const c = parseInt(h.substr(i, 2), 16) / 255; return c <= .03928 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4); }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+  const cr = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+  let best = null;
+  ['--lcd-btnB', '--lcd-btnA'].forEach(k => { const c = cs.getPropertyValue(k).trim(); if(!/^#[0-9a-f]{6}$/i.test(c)) return;
+    ['#ffffff', '#24180f'].forEach(t => { const q = cr(c, t); if(!best || (best.q < 4.5 && q > best.q)) best = {c: c, t: t, q: q}; }); });
+  /* 地の色が濃くて文字が読みにくいスキンは、読める所まで地を明るく（文字が明るいスキンは暗く）する */
+  const hex = v => '#' + v.map(x => ('0' + Math.round(x).toString(16)).slice(-2)).join(''), ink = cs.getPropertyValue('--lcd-ink').trim();
+  const bg = (cs.backgroundImage.match(/rgb\([^)]*\)/g) || []).map(c => c.match(/\d+/g).map(Number)), to = lum(ink) > .4 ? 0 : 255;
+  if(bg.length === 2 && to === 255 && el.closest('.sk')){ bg.forEach(c => c.forEach((x, k) => { c[k] = x + (255 - x) * .42; })); el.style.background = 'linear-gradient(180deg,' + hex(bg[0]) + ',' + hex(bg[1]) + ')'; }   /* スキンのときは、地をやさしいパステルに */
+  if(bg.length === 2 && bg.some(c => cr(hex(c), ink) < 4.6)){
+    for(let i = 0; i < 40 && bg.some(c => cr(hex(c), ink) < 4.6); i++) bg.forEach(c => { if(cr(hex(c), ink) < 4.6) c.forEach((x, k) => { c[k] = x + (to - x) * .06; }); });
+    el.style.background = 'linear-gradient(180deg,' + hex(bg[0]) + ',' + hex(bg[1]) + ')';
+  }
+  if(best){ el.style.setProperty('--bk-btn', best.c); el.style.setProperty('--bk-on', best.t); }
+}
+function renderBank(){
+  const el = $('bankBody'); if(!el) return;
+  if(!S.bank) S.bank = defaultBank();
+  const total = fmtGold(bankTotal()), rdy = bankPlanMature(), can = fmtGold(rdy.prin + rdy.bonus), n = S.bank.deps.length, g = S.bank.goal;
+  const pct = g > 0 ? Math.min(100, Math.floor(bankTotal() / g * 100)) : 0;
+  const kind = atmLcdKind();
+  if(kind !== 'default'){
+    el.innerHTML = '<button type="button" class="bkHero" onclick="openAtmPanel()" aria-label="ATMの液晶を開く"><img src="' + IMG[atmEquippedImgKey()] + '" alt="ATM"></button>' + atmLcdHtml(kind) +
+      '<div class="atmLcdForm bkCon sk tone-' + kind + '" id="bkCon"><div class="bkSub"><div><span>ボーナスつきでおろせる</span><b style="font-size:' + bkFs(can, 18, 150) + 'px">' + can + '</b></div><div><span>今日のボーナス</span><b>' + bankRateText() + '</b></div></div>' +
+      '<div class="bkMenu"><button type="button" class="bkBtn s" onclick="atmPanelGo(\'book\')"><span>通帳</span><small>' + n + '件</small></button><button type="button" class="bkBtn s" onclick="atmPanelGo(\'goal\')"><span>目標</span><small>' + (g > 0 ? (pct >= 100 ? '達成！' : pct + '%') : '決める') + '</small></button></div></div>';
+    bkTone($('bkCon')); atmLcdFit(el); return;
+  }
+  el.innerHTML = '<button type="button" class="bkHero" onclick="openAtmPanel()" aria-label="ATMの液晶を開く"><img src="' + IMG[atmEquippedImgKey()] + '" alt="ATM"></button>' +
+    '<div class="atmLcdForm bkCon tone-' + atmLcdKind() + '" id="bkCon">' +
+    '<div class="bkBal"><span>お預かり残高</span><b style="font-size:' + bkFs(total, 32, 166) + 'px">' + total + '</b><small>ゴールド</small></div>' +
+    '<div class="bkSub"><div><span>ボーナスつきでおろせる</span><b style="font-size:' + bkFs(can, 18, 150) + 'px">' + can + '</b></div><div><span>今日のボーナス</span><b>' + bankRateText() + '</b></div></div>' +
+    '<div class="bkMenu">' + [['deposit', 'お預け入れ', ''], ['withdraw', 'お引き出し', ''], ['auto', '自動定期預金', S.bank.autoPct ? S.bank.autoPct + '%' : 'オフ'], ['book', '通帳', n + '件']].map(m =>
+      '<button type="button" class="bkBtn' + (m[2] ? ' s' : '') + '" onclick="atmPanelGo(\'' + m[0] + '\')"><span>' + m[1] + '</span>' + (m[2] ? '<small>' + m[2] + '</small>' : '') + '</button>').join('') + '</div>' +
+    '<button type="button" class="bkGoal" onclick="atmPanelGo(\'goal\')">' + (g > 0
+      ? '<span>目標 <b>' + fmt(g) + '</b></span><i><u style="width:' + pct + '%"></u></i><span><b>' + (pct >= 100 ? '達成！' : pct + '%') + '</b></span>'
+      : '<span>貯金の目標を決める</span>') + '</button></div>';
+  bkTone($('bkCon'));
+}
+/* 自分で入れた分・自動の分をあわせた「3日たった分」（ボーナスは1日の上限まで） */
+function bankPlanMature(){
+  const now = ecoNow(), m = S.bank.deps.filter(d => bankIsMature(d, now));
+  return {prin: m.reduce((a, d) => a + d.amt, 0), bonus: Math.min(bankBonusRoom(), m.reduce((a, d) => a + bankBonusOf(d), 0))};
+}
+
+/* ---- 取引画面 ---- */
+let atmPanelMode = 'menu';
+let bkBase = 0, bkCur = '';   /* 入力中の金額：「1万」まで打った分と、そのあとの数字 */
+function bkAmt(){ return bkBase + (parseInt(bkCur, 10) || 0); }
+function bkMax(){ return atmPanelMode === 'deposit' ? S.gold : atmPanelMode === 'withdraw' ? bankTotal() : 0; }
+function bkKey(k){
+  const was = [bkBase, bkCur];
+  if(k === 'c'){ bkBase = 0; bkCur = ''; }
+  else if(k === 'all'){ bkBase = bkMax(); bkCur = ''; }
+  else if(k === 'b'){ const t = String(bkAmt()); bkBase = 0; bkCur = t.length > 1 ? t.slice(0, -1) : ''; }
+  else if(k === '万' || k === '千'){ const n = parseInt(bkCur, 10) || 0; if(n){ bkBase += n * (k === '万' ? 10000 : 1000); bkCur = ''; } }
+  else { bkCur = (bkCur + k).replace(/^0+/, ''); }
+  if(bkAmt() > 999999999999999){ bkBase = was[0]; bkCur = was[1]; }
+  bkLive();
+}
+function openAtmPanel(){ atmPanelMode = 'menu'; renderAtmPanel(); }
+function atmPanelGo(mode){
+  atmPanelMode = mode; bkBase = 0; bkCur = '';
+  if(!S.bank) S.bank = defaultBank();
+  bkRender();
+}
+function bkRows(list){ return '<dl class="bkDl">' + list.filter(Boolean).map(x => '<div' + (x[2] ? ' class="' + x[2] + '"' : '') + '><dt>' + x[0] + '</dt><dd>' + x[1] + '</dd></div>').join('') + '</dl>'; }
+/* 金額の表示・内訳・決定ボタン。テンキーを押すたびに、ここだけ描き直す */
+function bkView(){
+  const a = bkAmt(), G = v => fmtGold(v);
+  if(atmPanelMode === 'deposit') return {lab: 'お預け入れ金額', go: '預け入れる', ng: a > S.gold ? '手元のお金が足りません' : '',
+    rows: [['手元のお金', G(S.gold)], ['お預け入れ後の残高', G(bankTotal() + a)], ['ボーナスがつく日', bkDate(ecoNow() + BANK_LOCK_MS, true) + ' から']]};
+  if(atmPanelMode === 'goal') return {lab: '目標の金額', go: '目標にする', ng: '',
+    rows: [['お預かり残高', G(bankTotal())], ['目標まで', a ? (a > bankTotal() ? 'あと ' + G(a - bankTotal()) : '達成') : '—'], ['いまの目標', S.bank.goal ? G(S.bank.goal) : 'なし']]};
+  const p = bankPlanWithdraw(a), auto = bankAutoTotal(), fee = bankFee();
+  return {lab: 'お引き出し金額', go: '引き出す', ng: !p.avail ? 'お金が入っていません' : a > p.avail ? '残高を超えています' : a && p.fee > 0 && p.total <= p.fee ? '手数料より大きい額を入れてください' : '',
+    rows: [['残高' + (auto ? '<small>（うち自動 ' + fmt(auto) + '）</small>' : ''), G(p.avail)], ['ボーナスがつく分', p.ripe ? G(p.ripe) + ' まで' : 'まだありません'], ['ボーナス（今日 ' + bankRateText() + '）', '+' + G(a ? p.bonus : 0)], ['手数料', fee ? '−' + G(fee) : '初回無料'], ['お受け取り', G(a && a <= p.avail ? Math.max(0, p.net) : 0), 'sum']]};
+}
+function bkLive(){
+  const v = bkView(), t = fmtGold(bkAmt()), top = $('bkTop'), go = $('bkGo'); if(!top || !go) return;
+  top.innerHTML = '<div class="bkAmt"><span>' + v.lab + '</span><b style="font-size:' + bkFs(t, 34, atmLcdKind() === 'default' ? 162 : 136) + 'px">' + t + '</b><small>ゴールド</small></div>' + bkRows(v.rows);
+  go.textContent = v.ng || (bkAmt() ? v.go : '金額を入れてください'); go.disabled = !!v.ng || !bkAmt();
+}
+/* 液晶の絵の「残高プレートまで」を画面の上に、下の飾りを画面の下に使い、残高プレートには本物の残高を出す */
+function bkFrame(kind){
+  const P = ATM_LCD_PANELS[kind], f = $('bkFr'), w = f.offsetWidth, H = w * (kind === 'gem' || kind === 'crown' ? .75 : .66625), t = P.bal[1] + P.bal[3] + 3.6, y = Math.round(H * t / 100);
+  f.style.borderImageSource = 'url("' + IMG[P.img] + '")';
+  f.style.borderImageSlice = t + '% 5.6% 12.5% 5.6%';
+  f.style.borderWidth = y + 'px ' + Math.round(w * .056) + 'px ' + Math.round(H * .125) + 'px';
+  const bal = fmtGold(bankTotal()), d = document.createElement('div');
+  d.className = 'atmLcd bkFrBal'; d.dataset.panel = kind; d.style.cssText = 'top:' + (-y) + 'px;left:' + (-Math.round(w * .056)) + 'px;width:' + w + 'px;height:' + H + 'px';
+  d.innerHTML = '<div class="atmLcdBal" style="left:' + P.bal[0] + '%;top:' + P.bal[1] + '%;width:' + P.bal[2] + '%;height:' + P.bal[3] + '%;color:' + P.balColor + '"><span style="font-size:' + Math.min(P.balFs, P.bal[2] / (Math.max(1, bal.length) * .4125)).toFixed(2) + 'cqw">' + bal + '</span></div>';
+  f.appendChild(d); atmLcdFit(f);
+  $('modalClose').style.top = (y + 7) + 'px';
+}
+function bkShell(title, body, cls){
+  $('modalClose').style.top = '';
+  const kind = atmLcdKind(), sk = kind !== 'default', mp = $('modalPanel');
+  if(mp){ mp.classList.remove('atmLcdOpen'); mp.classList.add('atmTx'); mp.classList.toggle('sk', sk); }
+  const h = '<div class="atmLcdForm bkTx tone-' + kind + (cls ? ' ' + cls : '') + '" id="bkTx"><div class="bkHd">' + title + '</div>' + body + '</div>';
+  openModal(sk ? '<div class="bkFr" id="bkFr">' + h + '</div>' : h);
+  if(sk) bkFrame(kind);
+  bkTone($('bkTx'));
+}
+function bkRender(){
+  const m = atmPanelMode;
+  if(m === 'auto'){
+    bkShell('自動定期預金', '<p class="bkNote">ゲームに勝って増えたお金から、選んだ割合を自動でお預けします。自分で入れたお金と同じ口座に入ります。</p><div class="bkOpts">' + [0, 10, 20, 30].map(p =>
+      '<button type="button" class="bkOpt' + (S.bank.autoPct === p ? ' on' : '') + '" aria-pressed="' + (S.bank.autoPct === p) + '" onclick="atmAutoSet(' + p + ')"><b>' + (p ? p + '%' : 'オフ') + '</b><span>' + (p ? '10,000勝つと ' + fmt(p * 100) + 'をお預け' : '自動ではお預けしません') + '</span></button>').join('') + '</div>' + bkRows([['自動で入ったお金', fmtGold(bankAutoTotal())]]), 'auto');
+    return;
+  }
+  if(m === 'book'){
+    const now = ecoNow(), list = S.bank.deps.slice().sort((a, b) => b.at - a.at);
+    bkShell('通帳', '<div class="bkBook"><div class="bkBookHd"><span>お預け日</span><span>金額</span><span>状態</span></div><div class="bkBookBd">' + (list.length ? list.map(d => { const ok = bankIsMature(d, now), t = fmtGold(d.amt);
+      return '<div class="bkLn"><span>' + bkDate(d.at) + (d.auto ? '<small>自動</small>' : '') + '</span><b style="font-size:' + bkFs(t, 17, 130) + 'px">' + t + '</b><span class="' + (ok ? 'ok' : '') + '">' + (ok ? 'ボーナスつき<small>+' + fmt(bankBonusOf(d)) + '</small>' : 'あと' + bankRemainText(d, now) + '<small>でボーナスつき</small>') + '</span></div>'; }).join('')
+      : '<p class="bkEmpty">まだお預け入れがありません。<br>「お預け入れ」から入れると、ここに記帳されます。</p>') + '</div><div class="bkBookFt"><span>お預かり残高</span><b>' + fmtGold(bankTotal()) + '</b></div></div>', 'book');
+    return;
+  }
+  const last = m === 'goal' ? '' : 'all', keys = ['1', '2', '3', '万', '4', '5', '6', '千', '7', '8', '9', 'b', '0', '00', last, 'c'], nm = {b: '1字消す', c: '訂正', all: '全額', '': '000'};
+  bkShell({deposit: 'お預け入れ', withdraw: 'お引き出し', goal: '貯金の目標'}[m], '<div id="bkTop"></div><div class="bkPad">' + keys.map(k => { const v = k === '' ? '000' : k;
+      return '<button type="button" class="' + (/^\d+$/.test(v) ? 'n' : v === 'c' ? 'f c' : 'f') + '" onclick="bkKey(\'' + v + '\')">' + (nm[k] || k) + '</button>'; }).join('') + '</div>' +
+    '<div class="bkGoRow">' + (m === 'goal' && S.bank.goal ? '<button type="button" class="bkGo sub" onclick="bkGoalClear()">目標をやめる</button>' : '') + '<button type="button" class="bkGo" id="bkGo" onclick="bkGoTap()"></button></div>');
+  bkLive();
+}
+function bkGoTap(){
+  const a = bkAmt(); if(!a || bkView().ng){ bkLive(); return; }
+  if(atmPanelMode === 'goal'){ S.bank.goal = a; save(); renderBank(); closeModal(); toast('目標を ' + fmt(a) + ' ゴールドにしました'); return; }
+  if(atmPanelMode === 'deposit'){
+    if(!bankDepositMove(a, false)){ bkLive(); return; }
+    save(); renderGold(); renderBank();
+    bkReceipt('お預け入れ', [['お預け入れ金額', fmtGold(a)], ['ボーナスがつく日', bkDate(ecoNow() + BANK_LOCK_MS, true)]]);
+    return;
+  }
+  bankDoWithdraw(a);
+}
+function bankDoWithdraw(want){
+  const p = bankPlanWithdraw(want);
+  askConfirm('お金をおろしますか？\n元金 ' + fmtGold(p.prin) + (p.bonus > 0 ? ' ＋ ボーナス ' + fmtGold(p.bonus) : '') + (p.cold > 0 ? '\n※' + fmtGold(p.cold) + ' は3日たつ前なので、ボーナスなし' : '') + '\n手数料：' + (p.fee > 0 ? fmtGold(p.fee) : '無料') + '\nお受け取り：' + fmtGold(p.net) + ' ゴールド', () => {
     /* 確認中に状態が変わる場合に備え、実行時にもう一度プランを作り直す */
-    const p2 = bankPlanWithdraw(mode, want);
-    if(p2.prin <= 0 || (p2.fee > 0 && p2.total <= p2.fee)){ renderBank(); return; }
+    const p2 = bankPlanWithdraw(want);
+    if(want > p2.avail || p2.prin <= 0 || (p2.fee > 0 && p2.total <= p2.fee)){ renderBank(); if($('bkGo')) bkRender(); return; }
     p2.plan.forEach(({d, take}) => { d.amt -= take; });
     S.bank.deps = S.bank.deps.filter(d => d.amt > 0);
     if(p2.bonus > 0) bankAddBonusPaid(p2.bonus);
     S.bank.withdrawCount = (S.bank.withdrawCount | 0) + 1;
-    bankWdDone++;
     S.gold += p2.net;
-    bankWdDraft = '';
-    save(); renderGold();
-    bankShowMsg(fmt(p2.net) + 'ゴールドを引き出しました' + (p2.bonus > 0 ? '（ボーナス +' + fmt(p2.bonus) + '）' : '') + (p2.fee > 0 ? '（手数料 −' + fmt(p2.fee) + '）' : ''), '#8fe3b0');
+    save(); renderGold(); renderBank();
+    bkReceipt('お引き出し', [['お引き出し金額', fmtGold(p2.prin)], p2.bonus > 0 && ['ボーナス', '+' + fmtGold(p2.bonus)], ['手数料', p2.fee > 0 ? '−' + fmtGold(p2.fee) : '無料'], ['お受け取り', fmtGold(p2.net), 'sum']]);
   });
 }
-function bankGoalPreset(v){ bankGoalDraft = String(v); renderBank(); }
-function bankGoalSet(){
-  const g = bankParseAmt(bankGoalDraft);
-  if(g <= 0){ bankShowMsg('目標金額を入力してください', '#ff9d9d'); return; }
-  S.bank.goal = g; save();
-  bankShowMsg('目標を ' + fmt(g) + 'ゴールドに設定しました', '#8fe3b0');
+/* 取引のあとに、明細票が機械から出てくる */
+function bkReceipt(kind, rows){
+  atmPanelMode = 'done';
+  bkShell('お取引が完了しました', '<div class="bkSlot"></div><div class="bkPaperWrap"><div class="bkPaper"><h4>ご利用明細票</h4>' + bkRows([['日時', bkDate(ecoNow(), true)], ['お取引', kind]].concat(rows, [['お預かり残高', fmtGold(bankTotal())]])) + '</div></div><div class="bkGoRow"><button type="button" class="bkGo" onclick="closeModal()">確認</button></div>', 'done');
 }
-function bankGoalClear(){ S.bank.goal = 0; bankGoalDraft = ''; save(); bankShowMsg('目標をやめました', ''); }
+function bkGoalClear(){ S.bank.goal = 0; save(); renderBank(); closeModal(); toast('目標をやめました'); }
 function bankAutoPctSet(p){ if(S.bank){ S.bank.autoPct = p; save(); } renderBank(); }
-function renderBank(){
-  const el = $('bankBody'); if(!el) return;
-  if(!S.bank) S.bank = defaultBank();
-  const now = ecoNow();
-  const total = bankTotal();
-  const mature = S.bank.deps.filter(d => bankIsMature(d, now));
-  const locked = S.bank.deps.filter(d => !bankIsMature(d, now));
-  const mPrin = mature.reduce((a, d) => a + d.amt, 0);
-  const lPrin = locked.reduce((a, d) => a + d.amt, 0);
-  let mBonus = mature.reduce((a, d) => a + bankBonusOf(d), 0);
-  const room = bankBonusRoom();
-  const bonusCapped = mBonus > room;
-  if(mBonus > room) mBonus = room;
-  let h = '';
-  /* ---- ヒーロー：装備中ATMスキン（中央・主役）＋自動定期預金バー（横1行） ---- */
-  h += '<div class="bankHero"><div class="bankHeroImg"><img class="bankAtmImg" src="' + IMG[atmEquippedImgKey()] + '" alt="ATM" onclick="openAtmPanel()"></div>';
-  h += '<div class="bankOpWrap"><button type="button" class="bankOpBtn" onclick="openAtmPanel()">ATMを操作する</button></div>';
-  h += '</div>';
-  h += '<p class="bankLead">お金を入れておくと、ベットや買い物で なくす心配がありません。3日たつと、ボーナスつきで おろせます。</p>';
-  h += '<div class="bankRateBox"><div class="lab">今日のボーナスレート</div><div class="bankRateBig">' + bankRateText() + '</div><div class="sub">レートは毎日変わります。<br>ボーナスは、おろす日のレートで決まります。</div></div>';
-  /* ---- いまの状態（合計／おろせる分／おろせない分） ---- */
-  h += '<div class="bankSec"><div class="bankSecTitle">いまのATM</div>';
-  h += '<p class="bankTotalLab">ATMに入っているお金</p>';
-  h += '<div class="bankBig">' + fmtGold(total) + ' <span style="font-size:16px">ゴールド</span></div>';
-  h += '<div class="bankStatRow">';
-  h += '<div class="bankStat ready"><div class="lab">いま おろせる</div><div class="num">' + fmtGold(mPrin + mBonus) + '</div><div class="sub">' + (mPrin > 0 ? '元金 ' + fmtGold(mPrin) + '<br>＋ ボーナス ' + fmtGold(mBonus) + '<br>（今日のレート ' + bankRateText() + '）' : 'まだ ありません') + '</div></div>';
-  h += '<div class="bankStat"><div class="lab">3日たっていない分</div><div class="num">' + fmtGold(lPrin) + '</div><div class="sub">' + (lPrin > 0 ? '3日たつと<br>ボーナスつき' : 'ありません') + '</div></div>';
-  h += '</div>';
-  if(bonusCapped) h += '<p class="bankNote">※ ボーナスは 1日に 100,000 までです</p>';
-  h += '</div>';
-  /* ---- 目標 ---- */
-  h += '<div class="bankSec"><div class="bankSecTitle">目標</div>';
-  if(S.bank.goal > 0){
-    const pct = Math.min(100, Math.floor(total / S.bank.goal * 100));
-    if(total >= S.bank.goal){
-      h += '<p class="bankNote2">目標は ' + fmtGold(S.bank.goal) + ' ゴールド<br>いま ' + fmtGold(total) + ' ゴールド　<b style="color:#8fe3b0">目標達成！</b></p>';
-    } else {
-      h += '<p class="bankNote2">目標は ' + fmtGold(S.bank.goal) + ' ゴールド<br>いま ' + fmtGold(total) + ' ゴールド<br>目標まで あと <b>' + fmtGold(S.bank.goal - total) + '</b> ゴールド</p>';
-    }
-    h += '<div class="bankBarOuter"><div class="bankBarInner" style="width:' + pct + '%"></div></div>';
-    h += '<p class="bankPct">' + pct + '%</p>';
-  } else {
-    h += '<p class="bankNote2">目標は まだ決まっていません。<br>決めると、あといくらで届くかが ここに出ます。</p>';
-  }
-  h += '<div class="bankRow"><input type="text" id="bankGoalInput" inputmode="numeric" autocomplete="off" placeholder="目標の金額" value="' + bankGoalDraft + '" oninput="bankGoalIn(this.value)" style="flex:1;min-width:120px"></div>';
-  h += '<div class="bankRow">' + [100000, 300000, 1000000, 3000000].map(v => '<button type="button" class="bankChip" onclick="bankGoalPreset(' + v + ')">' + fmt(v) + '</button>').join('') + '</div>';
-  h += '<div class="bankRow"><button class="claimBtn" type="button" onclick="bankGoalSet()">目標を決める</button>' + (S.bank.goal > 0 ? '<button class="bankSubBtn" type="button" onclick="bankGoalClear()">目標をやめる</button>' : '') + '</div>';
-  h += '</div>';
-  /* ---- 入れたお金の一覧（1つずつ） ---- */
-  if(S.bank.deps.length){
-    h += '<div class="bankSec"><div class="bankSecTitle">入れたお金（1つずつ）</div>';
-    h += S.bank.deps.slice().sort((a, b) => a.at - b.at).map(d => {
-      const b = bankBonusOf(d);
-      const amtLine = '<div class="amt">' + fmtGold(d.amt) + ' ゴールド' + (d.auto ? '<span class="bankAutoTag">自動で入った分</span>' : '') + '</div>';
-      if(bankIsMature(d, now)){
-        return '<div class="bankDep ready">' + amtLine + '<div class="st"><b style="color:#8fe3b0">いま おろせます</b><br>今日おろすと ボーナス +' + fmtGold(b) + '（レート ' + bankRateText() + '）がついて、<b>' + fmtGold(d.amt + b) + '</b> ゴールド おろせます</div></div>';
-      }
-      return '<div class="bankDep">' + amtLine + '<div class="st">あと ' + bankRemainText(d, now) + ' で ' + (d.auto ? 'ボーナスがつきます（いまも 好きな額だけ おろせます）' : 'おろせるようになります') + '<br>ボーナスは おろす日のレートで決まります</div></div>';
-    }).join('');
-    h += '</div>';
-  }
-  h += '<p class="bankMsg" style="color:' + (bankMsgColor || 'inherit') + '">' + bankMsg + '</p>';
-  el.innerHTML = h;
-}
+function atmAutoSet(p){ bankAutoPctSet(p); bkRender(); }
 
-/* ================= ATM操作パネル（review229・3回目） =================
-   ATMの絵（または「ATMを操作する」ボタン）を押すと開く操作パネル（既存モーダル様式）。
-   中身は従来メイン表示にあった「入れる／おろす／自動定期預金」のフォームをそのまま移設したもの。
-   操作が完了したらパネルを閉じ、メイン表示（bankMsg の完了メッセージ）に戻る。 */
-let atmPanelMode = 'menu';
-let atmPanelMsg = '';
-let atmPanelMsgColor = '';
-let atmWdWatch = null;
-
-function openAtmPanel(){
-  atmPanelMode = 'menu';
-  atmPanelMsg = ''; atmPanelMsgColor = '';
-  renderAtmPanel();
-}
-function atmPanelGo(mode){
-  atmPanelMode = mode;
-  atmPanelMsg = ''; atmPanelMsgColor = '';
-  renderAtmPanel();
-}
-function atmPanelShowMsg(msg, color){
-  atmPanelMsg = msg; atmPanelMsgColor = color || '';
-  renderAtmPanel();
-}
-function atmFormHead(title){
-  return '<div class="atmFormHead"><button type="button" class="bankSubBtn" onclick="atmPanelGo(\'menu\')">‹ もどる</button><div class="atmFormTitle">' + title + '</div></div>';
-}
-function atmDepositFormHtml(){
-  let h = '';
-  h += '<p class="bankNote2">手元のお金：' + fmtGold(S.gold) + ' ゴールド</p>';
-  h += '<div class="bankRow"><input type="text" id="bankAmtInput" inputmode="numeric" autocomplete="off" placeholder="入れる金額" value="' + bankAmtDraft + '" oninput="bankAmtIn(this.value)" style="flex:1;min-width:120px"></div>';
-  h += '<div class="bankRow">' + [1000, 5000, 10000, 50000].map(v => '<button type="button" class="bankChip" onclick="atmQuick(' + v + ')">' + fmt(v) + '</button>').join('') + '<button type="button" class="bankChip" onclick="atmQuick(\'all\')">全額</button></div>';
-  h += '<p style="margin-top:8px"><button class="claimBtn" type="button" onclick="atmDepositTap()">ATMに入れる</button></p>';
-  h += '<p class="bankNote">入れたお金は 3日間 おろせません。<br>3日たつと おろせるようになります。ボーナスは おろす日のレートで決まります（今日のレートは ' + bankRateText() + '）。</p>';
-  return h;
-}
-function atmWdSrcSet(v){ bankWdSrc = v; bankWdDraft = ''; atmPanelMsg = ''; renderAtmPanel(); }
-/* 金額を打っている間は入力欄を作り直さず、下の表示だけ更新する（キーボードが閉じないように） */
-function atmWdLive(el){ amtInput(el); bankWdIn(el.value); const w = $('atmWdInfo'); if(w) w.innerHTML = atmWdInfoHtml(); }
-function atmWithdrawFormHtml(){
-  const auto = bankAutoTotal(), self = bankTotal() - auto;
-  if(!auto) bankWdSrc = 'self'; else if(!self) bankWdSrc = 'auto';
-  let h = '';
-  if(auto) h += '<div class="atmWdTabs">' + [['self', '自分で入れた', self], ['auto', '自動で入った', auto]].map(t =>
-    '<button type="button" class="bankChip' + (bankWdSrc === t[0] ? ' on' : '') + '"' + (t[2] > 0 ? '' : ' disabled') + ' onclick="atmWdSrcSet(\'' + t[0] + '\')">' + t[1] + '<br><b>' + fmtGold(t[2]) + '</b></button>').join('') + '</div>';
-  h += '<div class="bankRow"><input type="text" id="bankWdInput" inputmode="numeric" autocomplete="off" placeholder="' + (bankWdSrc === 'auto' ? 'おろす金額（好きな額でOK）' : 'おろす金額（元金）') + '" value="' + amtComma(bankWdDraft) + '" oninput="atmWdLive(this)" style="flex:1;min-width:120px"></div>';
-  h += '<div class="bankRow">' + (bankFee() > 0 ? [100000, 300000, 500000] : [10000, 50000, 100000]).map(v => '<button type="button" class="bankChip" onclick="atmWdQuick(' + v + ')">' + fmt(v) + '</button>').join('') + '<button type="button" class="bankChip" onclick="atmWdQuick(\'all\')">' + (bankWdSrc === 'auto' ? '全額' : 'おろせる全額') + '</button></div>';
-  return h + '<div id="atmWdInfo">' + atmWdInfoHtml() + '</div>';
-}
-function atmWdInfoHtml(){
-  const want = bankParseAmt(bankWdDraft);
-  let h = '';
-  if(bankWdSrc === 'auto'){
-    const p = bankPlanWithdraw('auto', want), over = want > p.avail, few = !over && p.fee > 0 && p.total <= p.fee;
-    h += '<p class="bankNote2">手数料：' + (p.fee > 0 ? fmtGold(p.fee) + ' ゴールド（2回目以降のおろし）' : '初回は無料') + (p.avail > 0 && !over && !few ? '<br>手取り ' + fmtGold(p.net) + ' ゴールド' : '') + '</p>';
-    h += '<p><button class="claimBtn" type="button" onclick="atmWithdrawTap(\'auto\')"' + (p.avail > 0 && !over && !few ? '' : ' disabled') + '>' + (over ? '入っている額を こえています' : few ? '手数料より大きい額で おろせます' : (want ? '' : '全部 ') + 'おろす（元金 ' + fmtGold(p.prin) + (p.bonus ? ' ＋ ボーナス ' + fmtGold(p.bonus) : '') + '）') + '</button></p>';
-    h += '<p class="bankNote">自動で入ったお金は、3日たっていなくても 好きな額だけ おろせます。<br>3日たった分には ボーナスが つきます（3日たった分から先に おろします）。<br>引き出しは 初回だけ無料で、2回目からは 手数料 ' + fmtGold(BANK_FEE) + ' ゴールドが おろす額から差し引かれます。</p>';
-    return h;
-  }
-  const planM = bankPlanWithdraw('mature', want), planE = bankPlanWithdraw('early', want), mPrin = planM.avail, lPrin = planE.avail;
-  const feeNow = bankFee();
-  h += '<p class="bankNote2">手数料：' + (feeNow > 0 ? fmtGold(feeNow) + ' ゴールド（2回目以降のおろし）' : '初回は無料') + (mPrin > 0 ? '<br>いま おろせる分で計算すると 手取り ' + fmtGold(Math.max(0, planM.net)) + ' ゴールド' : '') + '</p>';
-  h += '<p><button class="claimBtn" type="button" onclick="atmWithdrawTap(\'mature\')"' + (mPrin > 0 ? '' : ' disabled') + '>お金をおろす' + (mPrin > 0 ? '（元金 ' + fmtGold(planM.prin) + ' ＋ ボーナス ' + fmtGold(planM.bonus) + '）' : '') + '</button></p>';
-  if(mPrin > 0) h += '<p class="bankNote">3日たった分から、古い順に おろします。<br>金額を入れると 一部だけ おろせます。入れないと 全部 おろします。</p>';
-  else h += '<p class="bankNote">おろせるお金は まだありません。<br>入れてから 3日たつと、ここから おろせます。</p>';
-  h += '<p style="margin-top:10px"><button class="bankSubBtn" type="button" onclick="atmWithdrawTap(\'early\')"' + (lPrin > 0 ? '' : ' disabled') + '>待たずに 今すぐおろす' + (lPrin > 0 ? '（元金 ' + fmtGold(planE.prin) + '）' : '') + '</button></p>';
-  h += '<p class="bankNote">まだ おろせない分を、今すぐ おろすこともできます。<br>その場合は ボーナスは つきません（元金だけ もどります）。<br>引き出しは 初回だけ無料で、2回目からは 手数料 ' + fmtGold(BANK_FEE) + ' ゴールドが おろす額から差し引かれます。</p>';
-  return h;
-}
 /* ATM液晶パネル（review229・4回目→5回目で全種対応）：スキンごとのパネル対応。
    ATM_SKIN_PANELS が「外観スキン（DECO id）→ パネル種別」の対応表。
    5回目でガチャ全45種に専用パネルを割り当て、全46種（デフォルト含む）が専用パネルを持つ。
@@ -11406,97 +11375,34 @@ function atmEquippedDecoId(){
   }
   return null;
 }
-function renderAtmPanel(){
-  if(!S.bank) S.bank = defaultBank();
-  const kind = atmLcdKind();
-  const P = ATM_LCD_PANELS[kind];
-  let h = '<div class="atmLcd" data-panel="' + kind + '">';
-  h += '<img class="atmLcdImg" src="' + IMG[P.img] + '" alt="ATM液晶パネル" draggable="false">';
-  if(atmPanelMode === 'menu'){
-    /* 残高：絵に描かれた数字は画像側で消してあり、本物の残高を文字だけ重ねる（覆いの箱はなし・review264） */
-    const bal = fmtGold(bankTotal());
-    const fs = Math.min(P.balFs, P.bal[2] / (Math.max(1, bal.length) * 0.4125));
-    h += '<div class="atmLcdBal" style="left:' + P.bal[0] + '%;top:' + P.bal[1] + '%;width:' + P.bal[2] + '%;height:' + P.bal[3] + '%;color:' + P.balColor + '"><span style="font-size:' + fs.toFixed(2) + 'cqw">' + bal + '</span></div>';
-    /* 描かれたボタンへの透明タップ領域（位置は絵の実測） */
-    const modes = ['deposit', 'withdraw', 'auto'];
-    const labels = ['お預け入れ', 'お引き出し', '自動定期預金'];
-    P.hot.forEach((r, k) => {
-      h += '<button type="button" class="atmLcdHot" aria-label="' + labels[k] + '" style="left:' + r[0] + '%;top:' + r[1] + '%;width:' + r[2] + '%;height:' + r[3] + '%" onclick="atmPanelGo(\'' + modes[k] + '\')"></button>';
-    });
-  } else {
-    /* フォーム：絵を枠として残し、画面エリアの中にだけ液晶風フォームを出す */
-    let inner = '';
-    if(atmPanelMode === 'deposit'){
-      inner += atmFormHead('お金を入れる');
-      inner += atmDepositFormHtml();
-    } else if(atmPanelMode === 'withdraw'){
-      inner += atmFormHead('お金をおろす');
-      inner += atmWithdrawFormHtml();
-    } else if(atmPanelMode === 'auto'){
-      inner += atmFormHead('自動定期預金');
-      inner += '<p class="bankNote2">' + (S.bank.autoPct === 0 ? 'いまは <b>オフ</b> です（自動では 入りません）' : 'いまは <b>' + S.bank.autoPct + '%</b> に設定しています') + '</p>';
-      inner += '<div class="bankRow">' + [0, 10, 20, 30].map(p => '<button type="button" class="bankChip' + (S.bank.autoPct === p ? ' on' : '') + '" onclick="atmAutoSet(' + p + ')">' + (p === 0 ? 'オフ' : p + '%') + '</button>').join('') + '</div>';
-      inner += '<p class="bankNote">ゲームに勝って ふえたお金（利益）の中から、選んだ割合が 自動でATMに入ります。<br>自動で入ったお金は、いつでも 好きな額だけ おろせます（手数料は 自分で入れた分と同じ）。3日たった分には ボーナスが つきます。</p>';
-    }
-    if(atmPanelMsg) inner += '<p class="atmPanelMsg" style="color:' + (atmPanelMsgColor || 'inherit') + '">' + atmPanelMsg + '</p>';
-    h += '<div class="atmLcdForm tone-' + kind + '" style="left:' + P.scr[0] + '%;top:' + P.scr[1] + '%;width:' + P.scr[2] + '%;height:' + P.scr[3] + '%">' + inner + '</div>';
-  }
-  h += '</div>';
-  if(atmPanelMode === 'menu' && atmPanelMsg) h += '<p class="atmPanelMsg atmLcdMsg" style="color:' + (atmPanelMsgColor || 'inherit') + '">' + atmPanelMsg + '</p>';
-  const mp = $('modalPanel'); if(mp) mp.classList.add('atmLcdOpen');
-  openModal(h);
-  /* 残高の文字がプレートの枠からはみ出さないよう、実測でフォントを自動調整（review265）
-     画像のレイアウト前に測ると高さ0になるため、load完了後に実測する */
-  const balFitImg = document.querySelector('.atmLcdImg');
-  const balFitRun = () => {
-    const balFitEl = document.querySelector('.atmLcdBal');
-    if(!balFitEl) return;
-    const balFitSp = balFitEl.querySelector('span');
-    if(!balFitSp) return;
-    let bf = parseFloat(balFitSp.style.fontSize) || 8;
-    for(let bi = 0; bi < 30; bi++){
-      const br = balFitEl.getBoundingClientRect(), sr = balFitSp.getBoundingClientRect();
-      if(br.height < 2) break;
-      if(sr.width <= br.width - 1 && sr.height <= br.height - 0.5) break;
-      bf *= 0.94; balFitSp.style.fontSize = bf.toFixed(2) + 'cqw';
+/* スキン専用の液晶（絵のボタンの上に、透明のタップ場所と本物の残高を重ねる） */
+function atmLcdHtml(kind){
+  const P = ATM_LCD_PANELS[kind], bal = fmtGold(bankTotal()), pos = r => 'left:' + r[0] + '%;top:' + r[1] + '%;width:' + r[2] + '%;height:' + r[3] + '%';
+  const fs = Math.min(P.balFs, P.bal[2] / (Math.max(1, bal.length) * 0.4125));
+  return '<div class="atmLcd" data-panel="' + kind + '"><img class="atmLcdImg" src="' + IMG[P.img] + '" alt="ATM液晶パネル" draggable="false">' +
+    '<div class="atmLcdBal" style="' + pos(P.bal) + ';color:' + P.balColor + '"><span style="font-size:' + fs.toFixed(2) + 'cqw">' + bal + '</span></div>' +
+    [['deposit', 'お預け入れ'], ['withdraw', 'お引き出し'], ['auto', '自動定期預金']].map((m, n) => '<button type="button" class="atmLcdHot" aria-label="' + m[1] + '" style="' + pos(P.hot[n]) + '" onclick="atmPanelGo(\'' + m[0] + '\')"></button>').join('') + '</div>';
+}
+/* 残高の文字がプレートの枠からはみ出さないよう、実測で文字を小さくする（review265）。絵の読み込みが終わってから測る */
+function atmLcdFit(root){
+  if(!root) return; const img = root.querySelector('.atmLcdImg');
+  const run = () => {
+    const el = root.querySelector('.atmLcdBal'), sp = el && el.querySelector('span'); if(!sp) return;
+    let f = parseFloat(sp.style.fontSize) || 8;
+    for(let i = 0; i < 30; i++){
+      const a = el.getBoundingClientRect(), b = sp.getBoundingClientRect();
+      if(a.height < 2 || (b.width <= a.width - 1 && b.height <= a.height - .5)) break;
+      f *= .94; sp.style.fontSize = f.toFixed(2) + 'cqw';
     }
   };
-  if(balFitImg && !balFitImg.complete) balFitImg.addEventListener('load', balFitRun, {once: true});
-  else balFitRun();
-  const mb = $('modalBody'); if(mb) mb.scrollTop = 0;
+  if(img && !img.complete) img.addEventListener('load', run, {once: true}); else run();
 }
-/* パネル内フォームのラッパー：既存ハンドラを呼んだあと、パネル側の表示を最新にそろえる */
-function atmQuick(v){ bankQuick(v); renderAtmPanel(); }
-function atmWdQuick(v){ bankWdQuick(v); renderAtmPanel(); }
-function atmAutoSet(p){ bankAutoPctSet(p); renderAtmPanel(); }
-function atmDepositTap(){
-  const before = bankTotal();
-  bankDepositTap();
-  if(bankTotal() > before){ atmPanelMsg = ''; atmPanelMsgColor = ''; closeModal(); }
-  else atmPanelShowMsg(bankMsg, bankMsgColor);
+function renderAtmPanel(){
+  if(!S.bank) S.bank = defaultBank();
+  const mp = $('modalPanel'); if(mp){ mp.classList.remove('atmTx', 'sk'); mp.classList.add('atmLcdOpen'); } $('modalClose').style.top = '';
+  openModal(atmLcdHtml(atmLcdKind()));
+  atmLcdFit($('modalBody'));
 }
-function atmWithdrawTap(mode){
-  atmWdWatch = { count: bankWdDone };
-  bankDoWithdraw(mode);
-  const ov = $('confirmOverlay');
-  if(!ov || !ov.classList.contains('open')){
-    atmWdWatch = null;
-    atmPanelShowMsg(bankMsg, bankMsgColor);
-  }
-}
-/* 引き出しの確認ダイアログで OK が押され、実際に引き出されたらパネルを閉じる */
-document.addEventListener('click', function(e){
-  if(!atmWdWatch || !e.target) return;
-  if(e.target.id === 'confirmOk'){
-    setTimeout(function(){
-      if(atmWdWatch && bankWdDone > atmWdWatch.count){
-        atmWdWatch = null; atmPanelMsg = ''; atmPanelMsgColor = ''; closeModal();
-      }
-    }, 60);
-  } else if(e.target.id === 'confirmCancel'){
-    atmWdWatch = null;
-  }
-}, true);
 
 /* ================= ガチャ ================= */
 function rollRarity(table){
@@ -12983,7 +12889,6 @@ function showGachaResults(){
     html += '<button type="button" class="gCell' + hi + fr + (isTitle ? ' hasTitle' : '') + '" onclick="gachaCellTap(' + i + ')">' + inner + nb + '</button>';
   });
   html += '</div></div>';
-  html += grSummaryHtml(lastGachaBox, results);
   if(S.shards >= 3) html += '<button type="button" class="grNoteBtn" onclick="gotoExchangeFromGRes()">かけら交換できます</button>';
   html += grBtnsHtml();
   openGRes(html);
@@ -14217,9 +14122,9 @@ function rulePanelsHtml(){
     '<p>上限になっているときに給料UPが当たると、代わりにゴールド150,000がもらえます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="bank">' +
     '<h3>ATM</h3><p>下の「ATM」タブで、所持ゴールドの一部をATMに移せます。ATMの中身はベットや買い物には使えません（負けて全部なくなるのを防げます）。</p>' +
-    '<h3>ロックとボーナス</h3><p>入れたゴールドは、入れた分ごとに3日間ロックされます。3日たつと引き出せます。引き出すとき、その日のボーナスレート（0.5%〜10%の間で毎日変わります。全員共通です）でボーナスが付きます。ボーナスはおろす日のレートで決まるので、高いレートの日まで待ってからおろすこともできます。ロック中に今すぐ引き出すこともできますが、その分はボーナスなしです。ボーナスは1日に100,000までです。</p>' +
-    '<h3>引き出しと手数料</h3><p>おろす金額は自由に決められます（一部だけおろすこともできます）。引き出しは初回だけ手数料無料で、2回目からは1回につき手数料50,000ゴールドが、おろす額から差し引かれます。ロック中の今すぐおろしも、引き出し1回に数えます。</p><p>自動で入ったお金は別で、3日たつ前でも好きな額だけおろせます（手数料は同じで、3日たった分にはボーナスがつきます）。</p>' +
-    '<h3>目標と自動定期預金</h3><p>目標金額を決めると、貯まった割合がバーで見られます。自動定期預金を設定すると、勝った局の純利益から選んだ割合（10%／20%／30%）が自動でATMに入ります（自動で入った分も、3日ロックとボーナスの対象です）。</p>' +
+    '<h3>ボーナス</h3><p>入れたゴールドは、入れてから3日たつとボーナスつきで引き出せます。引き出すとき、その日のボーナスレート（0.5%〜10%の間で毎日変わります。全員共通です）でボーナスが付きます。ボーナスはおろす日のレートで決まるので、高いレートの日まで待ってからおろすこともできます。3日たつ前でもいつでも引き出せますが、その分はボーナスなしです。ボーナスは1日に100,000までです。</p>' +
+    '<h3>引き出しと手数料</h3><p>おろす金額は自由に決められます（一部だけおろすこともできます）。引き出しは初回だけ手数料無料で、2回目からは1回につき手数料50,000ゴールドが、おろす額から差し引かれます。自分で入れたお金も自動で入ったお金も、同じ口座からまとめておろします。3日たった分（ボーナスつき）から先に出て、足りない分だけ3日たつ前の分から出ます。</p>' +
+    '<h3>目標と自動定期預金</h3><p>目標金額を決めると、貯まった割合がバーで見られます。自動定期預金を設定すると、勝った局の純利益から選んだ割合（10%／20%／30%）が自動でATMに入ります（自動で入った分も、3日たつとボーナスがつきます）。</p>' +
     '<h3>ATMの見た目</h3><p>ATMの絵は、装飾ガチャで手に入る「ATM」スキンで変えられます。設定の「装飾」から装備できます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="talk">' +
     '<h3>フレンド</h3><p>申請して、相手が承認するとフレンドになります。探し方は、名前の一部で検索するか、5桁のID（完全一致）で検索。自分のIDは設定の「フレンド」で見られます。</p>' +
@@ -14278,7 +14183,7 @@ function openModal(html){
   $('modalBody').scrollTop = (modalScrollRestore !== null) ? modalScrollRestore : 0;
   modalScrollRestore = null;
 }
-function closeModal(){ stopFxDemo(); $('modalOverlay').classList.remove('open'); const _mp = $('modalPanel'); if(_mp){ _mp.classList.remove('atmSkin', 'atmLcdOpen'); _mp.style.removeProperty('--atm-a'); _mp.style.removeProperty('--atm-b'); } prizeBackFn = null; previewBackFn = null; rankModalKind = null; friendModalOpen = false; profileOpenWho = null; modalBack = null; }
+function closeModal(){ stopFxDemo(); $('modalOverlay').classList.remove('open'); const _mp = $('modalPanel'); if(_mp){ $('modalClose').style.top = ''; _mp.classList.remove('atmSkin', 'atmLcdOpen', 'atmTx', 'sk'); _mp.style.removeProperty('--atm-a'); _mp.style.removeProperty('--atm-b'); } prizeBackFn = null; previewBackFn = null; rankModalKind = null; friendModalOpen = false; profileOpenWho = null; modalBack = null; }
 /* 右上の「閉じる」ボタン（全モーダル共通の1個だけ）：プレビュー表示中は
    プレビューだけを閉じて一覧に戻り、それ以外はモーダル自体を閉じる */
 function modalCloseTap(){
@@ -15999,6 +15904,93 @@ window.__mpLoadFirebase();
 .gTab.on.t-gold{background:#FFD968}.gTab.on.t-deco{background:#ffb7d5}.gTab.on.t-prem{background:#d3b8ff}.gTab.on.t-talk{background:#9fe3c4}
 .gTab:disabled{cursor:default}
 /* スクロールさせない（review291） */
+/* ===== ATM（review312） ===== */
+#view-bank.active{display:flex;flex-direction:column;overflow:hidden;padding-bottom:8px}
+#bankBody{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+.bkHero{flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center;border:0;background:none;padding:6px 0 0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.bkHero img{max-width:100%;max-height:100%;height:100%;object-fit:contain;filter:drop-shadow(0 8px 12px rgba(0,0,0,.45));-webkit-touch-callout:none}
+.bkHero:active img{transform:scale(.985)}
+.atmLcdForm.bkCon,.atmLcdForm.bkTx{position:relative;line-height:1.3;font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+.atmLcdForm.bkCon{flex:none;padding:12px 12px 10px;border-radius:10px;overflow:visible;box-shadow:inset 0 0 0 1.5px var(--lcd-line),0 0 0 5px #15181d,0 0 0 6px #4a4f58,0 6px 14px rgba(0,0,0,.4);margin:0 6px 6px}
+.bkBal,.bkAmt{display:flex;align-items:baseline;gap:6px;white-space:nowrap}
+.bkBal span,.bkAmt span{font-size:15px;font-weight:bold;margin-right:auto}
+.bkBal b,.bkAmt b{font-weight:bold;line-height:1.1;letter-spacing:.01em}
+.bkBal small,.bkAmt small{font-size:13px}
+.bkBal{padding-bottom:8px;min-height:44px;border-bottom:1.5px solid var(--lcd-line)}
+.bkSub{display:grid;grid-template-columns:1.35fr 1fr;padding:7px 0 9px;gap:12px}
+.bkSub>div+div{border-left:1px solid var(--lcd-line);padding-left:12px}
+.bkSub span{display:block;font-size:13px;white-space:nowrap}.bkSub b{display:block;font-size:18px;line-height:24px}
+.bkMenu{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.bkBtn,.bkGo{font-family:inherit;font-weight:bold;border:1px solid var(--lcd-line);border-radius:6px;background:var(--bk-btn,var(--lcd-btnB));color:var(--bk-on,#fff);cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 2px 0 rgba(0,0,0,.28);-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.bkBtn{height:52px;font-size:19px;letter-spacing:.04em}
+.bkBtn.s{height:44px;font-size:15px;letter-spacing:0;display:flex;align-items:center;justify-content:space-between;padding:0 10px;background:var(--lcd-field);color:var(--lcd-ink)}
+.bkBtn.s small{font-size:14px;font-weight:bold}
+.bkBtn:active,.bkGo:active,.bkPad button:active{transform:translateY(2px);box-shadow:none}
+.bkGoal{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;margin-top:8px;padding:5px 0 1px;border:0;background:none;color:inherit;font-family:inherit;font-size:14px;cursor:pointer;white-space:nowrap}
+.bkGoal i{flex:1;height:8px;border-radius:2px;background:var(--lcd-field);box-shadow:inset 0 0 0 1px var(--lcd-line);overflow:hidden}
+.bkGoal u{display:block;height:100%;background:var(--lcd-ink)}
+#modalPanel.atmTx{padding:0;background:#15181d;border-top:2px solid #4a4f58;height:min(620px,94%);max-height:94%}
+#modalPanel.atmTx #modalBody{overflow:hidden;display:flex;padding:6px}
+#modalPanel.atmTx #modalClose{top:14px;right:14px}
+.atmLcdForm.bkTx{flex:1;min-width:0;display:flex;flex-direction:column;gap:9px;padding:12px;border-radius:8px;overflow:hidden}
+.bkHd{font-size:20px;font-weight:bold;min-height:38px;display:flex;align-items:center;padding-right:84px;letter-spacing:.03em}
+.bkAmt{background:var(--lcd-field);border:1.5px solid var(--lcd-line);border-radius:6px;padding:0 10px;height:56px;align-items:center}
+.bkAmt span{font-size:14px}
+.bkDl{margin:8px 0 0;font-size:15px}
+.bkDl>div{display:flex;justify-content:space-between;gap:10px;padding:3px 2px;white-space:nowrap}
+.bkDl dd{margin:0;font-weight:bold}.bkDl small{font-size:13px}
+.bkDl .sum{font-size:17px;border-top:1px solid var(--lcd-line);margin-top:2px;padding-top:5px}
+.bkPad{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:1fr 1fr 1fr 1.1fr;grid-auto-rows:1fr;gap:6px;max-height:262px;margin-top:auto}
+.bkPad button{font-family:inherit;min-height:0;padding:0;border:1px solid rgba(0,0,0,.35);border-radius:6px;background:linear-gradient(180deg,#fbfbfa,#dcdfe2);color:#1d2229;font-size:23px;font-weight:bold;box-shadow:0 2px 0 rgba(0,0,0,.3);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.bkPad .f{background:linear-gradient(180deg,#c9ced4,#aab1b9);font-size:17px}
+.bkPad .f.c{background:linear-gradient(180deg,#f3cf57,#dcae22)}
+.bkGoRow{display:flex;gap:8px;flex:none}
+.bkGo{flex:1.6;height:52px;font-size:18px}.bkGo.sub{flex:1;background:var(--lcd-field);color:var(--lcd-ink);font-size:15px}
+.bkGo:disabled{opacity:.55;box-shadow:none}
+#modalPanel .bkNote{font-size:15px;line-height:1.55;margin:0}
+.bkOpts{display:grid;gap:7px}
+.bkOpt{font-family:inherit;height:58px;display:flex;align-items:center;gap:12px;padding:0 14px;border:1px solid var(--lcd-line);border-radius:6px;background:var(--lcd-field);color:var(--lcd-ink);cursor:pointer;text-align:left}
+.bkOpt b{font-size:20px;min-width:58px}.bkOpt span{font-size:14px}
+.bkOpt.on{background:var(--bk-btn);color:var(--bk-on)}
+#modalPanel.atmTx:has(.bkTx.auto),#modalPanel.atmTx:has(.bkTx.done){height:auto}
+.bkBook{flex:1;min-height:0;display:flex;flex-direction:column;background:#fbfcf7;color:#23302b;border:1px solid #6f9183;border-radius:3px;overflow:hidden}
+.bkBookHd,.bkLn{display:grid;grid-template-columns:78px 1fr 118px}
+.bkBookHd{background:#d5e6dc;font-size:13px;font-weight:bold;text-align:center;border-bottom:1.5px solid #6f9183}
+.bkBookHd span{padding:5px 0}.bkBookHd span+span,.bkLn>*+*{border-left:1px solid #a9c4b7}
+.bkBookBd{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:repeating-linear-gradient(180deg,#fbfcf7 0 50px,#eff6ee 50px 100px) local}
+.bkLn{height:50px;border-bottom:1px solid #c4d8cc;font-size:14px}
+.bkLn>*{display:flex;flex-direction:column;justify-content:center;padding:0 8px;line-height:1.3;white-space:nowrap;overflow:hidden}
+.bkLn b{text-align:right}.bkLn small{font-size:12px;color:#4c6157}.bkLn .ok{font-weight:bold;color:#0d6b45}
+#modalPanel .bkEmpty{padding:34px 12px;text-align:center;font-size:15px}
+.bkBookFt{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-top:1.5px solid #6f9183;background:#d5e6dc;font-size:14px}.bkBookFt b{font-size:18px}
+.bkSlot{height:12px;margin:2px 8px 0;border-radius:6px;background:#15181d;box-shadow:inset 0 2px 4px #000,0 1px 0 rgba(255,255,255,.5);flex:none}
+.bkPaperWrap{overflow:hidden;margin:-15px 20px 0;padding:0 6px 12px}
+.bkPaper{background:#fffefa;color:#22252a;padding:18px 16px 20px;box-shadow:0 3px 8px rgba(0,0,0,.25);animation:bkPrint .9s steps(14,end) both;-webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/12px 100%;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/12px 100%}
+.bkPaper h4{margin:0 0 4px;font-size:17px;text-align:center;letter-spacing:.12em}
+.bkPaper .bkDl .sum{border-top:1px dashed #777;border-bottom:1px dashed #777;padding:6px 2px;margin:4px 0}
+@keyframes bkPrint{from{transform:translateY(-102%)}to{transform:none}}
+/* ATMスキンのとき（review313・本人指示「もっとかわいく」）：専用の液晶の絵・絵のふち・丸いボタン */
+#bankBody>.atmLcd{flex:none;width:auto;margin:0;clip-path:inset(1.6% 1.3% 1.8% 1.3% round 15px)}
+.atmLcdForm.bkCon.sk{margin:0 4px 2px;padding:7px 12px 9px;border-radius:18px;box-shadow:inset 0 0 0 1.5px var(--lcd-line),inset 0 0 0 4px rgba(255,255,255,.35),0 0 0 2px #e6b34d,0 4px 10px rgba(0,0,0,.35)}
+.bkCon.sk .bkSub{padding:0 4px 6px}.bkCon.sk .bkSub>div{display:flex;flex-direction:column}
+.bkCon.sk .bkBtn.s{height:38px;border-radius:999px;padding:0 16px;background:var(--bk-btn);color:var(--bk-on);font-size:16px;border:1.5px solid #e6b34d}
+#modalPanel.atmTx.sk{background:none;border:0;box-shadow:none;height:94%}
+#modalPanel.atmTx.sk #modalBody{padding:0 2px 2px}
+#modalPanel.atmTx.sk #modalClose{right:32px;border-radius:999px;padding:5px 13px;font-size:15px}
+.bkFr{flex:1;min-width:0;display:flex;box-sizing:border-box;border-style:solid;border-color:transparent;border-image-repeat:stretch;position:relative;clip-path:inset(4px 5px 4px 5px round 16px)}
+.bkFrBal{position:absolute!important;pointer-events:none}
+.bkFr>.atmLcdForm.bkTx{border-radius:16px;margin:0 -2px -2px;padding:8px 12px 11px;gap:7px;box-shadow:inset 0 0 0 1.5px var(--lcd-line),inset 0 0 0 4px rgba(255,255,255,.35),0 0 0 2px #e6b34d}
+.sk .bkHd{min-height:34px;padding-left:4px;font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif}
+.sk .bkAmt,.sk .bkOpt{border-radius:18px}.sk .bkAmt{height:52px}
+.sk .bkPad button{border-radius:20px;background:var(--lcd-field);color:var(--lcd-ink);border:1.5px solid var(--lcd-line);box-shadow:inset 0 -4px 0 rgba(0,0,0,.07),0 2px 0 rgba(0,0,0,.18)}
+.sk .bkPad .f{background:var(--bk-btn);color:var(--bk-on)}
+.sk .bkPad .f.c{background:linear-gradient(180deg,#ffe58a,#eebc3a);color:#3a2708}
+.sk .bkGo{border-radius:999px;border:2px solid #e6b34d}
+.sk .bkBook{border-color:var(--lcd-line);border-radius:14px;background:#fffdf9}
+.sk .bkBookHd,.sk .bkBookFt{background:var(--bk-btn);color:var(--bk-on);border-color:var(--lcd-line)}
+.sk .bkBookBd{background:#fffdf9}.sk .bkLn{border-bottom:1.5px dotted var(--lcd-line)}.sk .bkLn>*+*{border-left:0}
+.sk .bkPaper{border-radius:10px 10px 0 0}
+#modalPanel.atmTx.sk:has(.bkTx.auto),#modalPanel.atmTx.sk:has(.bkTx.done){height:auto}
 #view-gacha.active{overflow:hidden;touch-action:none;overscroll-behavior:none}
 #view-gacha .gStage1{transform-origin:50% 0}
 #gResScroll{overflow:hidden;touch-action:none;overscroll-behavior:none}
