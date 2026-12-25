@@ -7285,7 +7285,7 @@ function sysCheckSalary(){
   sysPush('salary_' + S.salaryStart, 'salary',
     'お給料 ' + fmtGold(salaryAmount()) + ' ゴールドが受け取れるようになりました');
 }
-function sysCheck(){ mpBanCheckNow(); mpWarnCheckNow(); sysCheckSalary(); sysCheckBroke(); try{ mpXmasMaybeShow(); }catch(e){} }
+function sysCheck(){ if(S && S.owned && S.bank) sweepDecoExp(); mpBanCheckNow(); mpWarnCheckNow(); sysCheckSalary(); sysCheckBroke(); try{ mpXmasMaybeShow(); }catch(e){} }
 
 /* ---------- 復活ルーレット（review204・本人指示） ----------
    破産（所持ゴールドが50以下）や大負け（1局の純損失が大きい）のときに、
@@ -10944,7 +10944,7 @@ function bankRateForDate(dateStr){
 function bankTodayRate(){ return bankRateForDate(ecoTodayStr()); }
 function bankSign(n, t){ return (n > 0 ? '+' : n < 0 ? '−' : '±') + t; }
 function bankRateText(){ const v = bankTodayRate(); return bankSign(v, Math.abs(v).toFixed(1) + '%'); }
-function defaultBank(){ return {deps: [], goal: 0, autoPct: 0, bonusDate: '', bonusPaid: 0, lossPaid: 0, withdrawCount: 0}; }
+function defaultBank(){ return {deps: [], goal: 0, autoPct: 0, bonusDate: '', bonusPaid: 0, lossPaid: 0, withdrawCount: 0, ext: {}, debits: []}; }
 function normBank(o){
   const b = defaultBank();
   if(!o || typeof o !== 'object') return b;
@@ -10955,6 +10955,8 @@ function normBank(o){
   if(typeof o.bonusPaid === 'number' && o.bonusPaid > 0) b.bonusPaid = Math.floor(o.bonusPaid);
   if(typeof o.lossPaid === 'number' && o.lossPaid > 0) b.lossPaid = Math.floor(o.lossPaid);
   if(typeof o.withdrawCount === 'number' && o.withdrawCount > 0) b.withdrawCount = Math.floor(o.withdrawCount);
+  if(o.ext && typeof o.ext === 'object') Object.keys(o.ext).forEach(id => { if(o.ext[id] && DECO[id]) b.ext[id] = 1; });
+  if(Array.isArray(o.debits)) b.debits = o.debits.filter(d => d && d.amt > 0 && typeof d.at === 'number' && DECO[d.id]).map(d => ({at: d.at, amt: Math.floor(d.amt), id: d.id})).slice(-20);
   return b;
 }
 function bankTotal(){ return (S.bank ? S.bank.deps : []).reduce((a, d) => a + d.amt, 0); }
@@ -11040,21 +11042,22 @@ function bkTone(el){
 function renderBank(){
   const el = $('bankBody'); if(!el) return;
   if(!S.bank) S.bank = defaultBank();
-  const total = fmtGold(bankTotal()), can = fmtGold(bankPlanWithdraw(0).total), n = S.bank.deps.length, g = S.bank.goal;
+  const total = fmtGold(bankTotal()), can = fmtGold(bankPlanWithdraw(0).total), n = S.bank.deps.length, g = S.bank.goal, extOn = extList().filter(id => S.bank.ext[id]).length;
   const pct = g > 0 ? Math.min(100, Math.floor(bankTotal() / g * 100)) : 0;
   const kind = atmLcdKind();
   if(kind !== 'default'){
     el.innerHTML = '<button type="button" class="bkHero" onclick="openAtmPanel()" aria-label="ATMの液晶を開く"><img src="' + IMG[atmEquippedImgKey()] + '" alt="ATM"></button>' + atmLcdHtml(kind) +
       '<div class="atmLcdForm bkCon sk tone-' + kind + '" id="bkCon"><div class="bkSub"><div><span>いま全部おろすと</span><b style="font-size:' + bkFs(can, 18, 150) + 'px">' + can + '</b></div><div><span>今日のレート</span><b>' + bankRateText() + '</b></div></div>' +
-      '<div class="bkMenu"><button type="button" class="bkBtn s" onclick="atmPanelGo(\'book\')"><span>通帳</span><small>' + n + '件</small></button><button type="button" class="bkBtn s" onclick="atmPanelGo(\'goal\')"><span>目標</span><small>' + (g > 0 ? (pct >= 100 ? '達成！' : pct + '%') : '決める') + '</small></button></div></div>';
+      '<div class="bkMenu three"><button type="button" class="bkBtn s" onclick="atmPanelGo(\'debit\')"><span>自動引き落とし</span><small>' + (extOn ? extOn + '件' : 'オフ') + '</small></button><button type="button" class="bkBtn s" onclick="atmPanelGo(\'book\')"><span>通帳</span><small>' + n + '件</small></button><button type="button" class="bkBtn s" onclick="atmPanelGo(\'goal\')"><span>目標</span><small>' + (g > 0 ? (pct >= 100 ? '達成！' : pct + '%') : '決める') + '</small></button></div></div>';
     bkTone($('bkCon')); atmLcdFit(el); return;
   }
   el.innerHTML = '<button type="button" class="bkHero" onclick="openAtmPanel()" aria-label="ATMの液晶を開く"><img src="' + IMG[atmEquippedImgKey()] + '" alt="ATM"></button>' +
     '<div class="atmLcdForm bkCon tone-' + atmLcdKind() + '" id="bkCon">' +
     '<div class="bkBal"><span>お預かり残高</span><b style="font-size:' + bkFs(total, 32, 166) + 'px">' + total + '</b><small>ゴールド</small></div>' +
     '<div class="bkSub"><div><span>いま全部おろすと</span><b style="font-size:' + bkFs(can, 18, 150) + 'px">' + can + '</b></div><div><span>今日のレート</span><b>' + bankRateText() + '</b></div></div>' +
-    '<div class="bkMenu">' + [['deposit', 'お預け入れ', ''], ['withdraw', 'お引き出し', ''], ['auto', '自動定期預金', S.bank.autoPct ? S.bank.autoPct + '%' : 'オフ'], ['book', '通帳', n + '件']].map(m =>
-      '<button type="button" class="bkBtn' + (m[2] ? ' s' : '') + '" onclick="atmPanelGo(\'' + m[0] + '\')"><span>' + m[1] + '</span>' + (m[2] ? '<small>' + m[2] + '</small>' : '') + '</button>').join('') + '</div>' +
+    '<div class="bkMenu">' + [['deposit', 'お預け入れ'], ['withdraw', 'お引き出し']].map(m => '<button type="button" class="bkBtn" onclick="atmPanelGo(\'' + m[0] + '\')">' + m[1] + '</button>').join('') + '</div>' +
+    '<div class="bkMenu three">' + [['auto', '自動定期預金', S.bank.autoPct ? S.bank.autoPct + '%' : 'オフ'], ['debit', '自動引き落とし', extOn ? extOn + '件' : 'オフ'], ['book', '通帳', n + '件']].map(m =>
+      '<button type="button" class="bkBtn s" onclick="atmPanelGo(\'' + m[0] + '\')"><span>' + m[1] + '</span><small>' + m[2] + '</small></button>').join('') + '</div>' +
     '<button type="button" class="bkGoal" onclick="atmPanelGo(\'goal\')">' + (g > 0
       ? '<span>目標 <b>' + fmt(g) + '</b></span><i><u style="width:' + pct + '%"></u></i><span><b>' + (pct >= 100 ? '達成！' : pct + '%') + '</b></span>'
       : '<span>貯金の目標を決める</span>') + '</button></div>';
@@ -11126,9 +11129,17 @@ function bkRender(){
       '<button type="button" class="bkOpt' + (S.bank.autoPct === p ? ' on' : '') + '" aria-pressed="' + (S.bank.autoPct === p) + '" onclick="atmAutoSet(' + p + ')"><b>' + (p ? p + '%' : 'オフ') + '</b><span>' + (p ? '10,000勝つと ' + fmt(p * 100) + 'をお預け' : '自動ではお預けしません') + '</span></button>').join('') + '</div>' + bkRows([['自動で入ったお金', fmtGold(bankAutoTotal())]]), 'auto');
     return;
   }
+  if(m === 'debit'){
+    const ids = extList(), sum = ids.reduce((a, id) => a + (S.bank.ext[id] ? extPrice(id) : 0), 0);
+    bkShell('自動引き落とし', '<p class="bkNote">つけている装飾の期限が切れるとき、残高から払って3日のばします。</p><div class="bkExt">' + (ids.length ? ids.map(id => { const on = !!S.bank.ext[id], d = DECO[id];
+      return '<button type="button" class="bkExtRow' + (on ? ' on' : '') + '" role="switch" aria-checked="' + on + '" onclick="extToggle(\'' + id + '\')"><span class="bkExtTh">' + pzDecoThumb(d) + '</span><span class="bkExtNm"><b>' + decoShortName(d) + '</b><small>' + RARITY_NAMES[d.rarity] + ' ' + decoExpRemainText(id) + '</small></span><span class="bkExtPr">' + fmtGold(extPrice(id)) + '</span><i class="bkSw"></i></button>'; }).join('')
+      : '<p class="bkEmpty">期限のある装飾をつけていません。<br>設定の「装飾」でつけると、ここに出ます。</p>') + '</div>' + bkRows([['お預かり残高', fmtGold(bankTotal())], ['3日ごとの引き落とし', fmtGold(sum), 'sum']]), 'debit');
+    return;
+  }
   if(m === 'book'){
-    const list = S.bank.deps.slice().sort((a, b) => b.at - a.at);
-    bkShell('通帳', '<div class="bkBook"><div class="bkBookHd"><span>お預け日</span><span>金額</span><span>今日のレート</span></div><div class="bkBookBd">' + (list.length ? list.map(d => { const ok = bankIsRated(d), t = fmtGold(d.amt), v = bankGainOf(d.amt);
+    const list = S.bank.deps.concat(S.bank.debits || []).sort((a, b) => b.at - a.at);
+    bkShell('通帳', '<div class="bkBook"><div class="bkBookHd"><span>日付</span><span>金額</span><span>今日のレート</span></div><div class="bkBookBd">' + (list.length ? list.map(d => { if(d.id) return '<div class="bkLn"><span>' + bkDate(d.at) + '</span><b class="ng" style="font-size:17px">−' + fmtGold(d.amt) + '</b><span>装飾の延長<small>' + decoShortName(DECO[d.id]) + '</small></span></div>';
+      const ok = bankIsRated(d), t = fmtGold(d.amt), v = bankGainOf(d.amt);
       return '<div class="bkLn"><span>' + bkDate(d.at) + (d.auto ? '<small>自動</small>' : '') + '</span><b style="font-size:' + bkFs(t, 17, 130) + 'px">' + t + '</b><span class="' + (ok ? (v < 0 ? 'ng' : 'ok') : '') + '">' + (ok ? bankSign(v, fmt(Math.abs(v))) + '<small>いまおろすと</small>' : 'レートなし<small>明日からつくよ</small>') + '</span></div>'; }).join('')
       : '<p class="bkEmpty">まだお預け入れがありません。<br>「お預け入れ」から入れると、ここに記帳されます。</p>') + '</div><div class="bkBookFt"><span>お預かり残高</span><b>' + fmtGold(bankTotal()) + '</b></div></div>', 'book');
     return;
@@ -11138,6 +11149,17 @@ function bkRender(){
       return '<button type="button" class="' + (/^\d+$/.test(v) ? 'n' : v === 'c' ? 'f c' : 'f') + '" onclick="bkKey(\'' + v + '\')">' + (nm[k] || k) + '</button>'; }).join('') + '</div>' +
     '<div class="bkGoRow">' + (m === 'goal' && S.bank.goal ? '<button type="button" class="bkGo sub" onclick="bkGoalClear()">目標をやめる</button>' : '') + '<button type="button" class="bkGo" id="bkGo" onclick="bkGoTap()"></button></div>');
   bkLive();
+}
+/* 自動引き落としの対象：つけている装飾のうち、期限のあるもの（高い順） */
+function extList(){ return Object.keys(S.owned || {}).filter(id => S.owned[id] && decoExpTarget(id) && isEquipped(id)).sort((a, b) => DECO[b].rarity - DECO[a].rarity); }
+function extToggle(id){
+  if(!DECO[id] || !isEquipped(id)) return;
+  if(!S.bank.ext) S.bank.ext = {};
+  const box = document.querySelector('.bkExt'), y = box ? box.scrollTop : 0;
+  if(S.bank.ext[id]) delete S.bank.ext[id];
+  else { S.bank.ext[id] = 1; if(bankTotal() < extPrice(id)) toast('いまの残高だと足りないよ。期限までに入れておいてね'); }
+  save(); renderBank(); bkRender();
+  const b2 = document.querySelector('.bkExt'); if(b2) b2.scrollTop = y;
 }
 function bkGoTap(){
   const a = bkAmt(); if(!a || bkView().ng){ bkLive(); return; }
@@ -11394,6 +11416,30 @@ function decoExpRemainText(id){
   if(days >= 1) return 'あと' + days + '日';
   return 'あと' + Math.max(1, Math.ceil(ms / 3600000)) + '時間';
 }
+/* ===== 自動引き落とし：つけている装飾の自動延長（review317・本人指示） =====
+   期限が切れるときに、ATMの残高からレアリティごとの料金を引いて3日のばす。手数料とレートはかからない。
+   つけている装飾だけが対象。残高が足りなければ引かずに終わる（借金にはしない）。
+   何日も開いていなかったときも、引くのは1回分だけ（開いた時から3日） */
+const EXT_PRICE = [3000, 6000, 12000, 25000, 50000];
+function extPrice(id){ return EXT_PRICE[DECO[id].rarity] || EXT_PRICE[0]; }
+function extRenew(id){
+  if(!S.bank || !S.bank.ext || !S.bank.ext[id]) return false;
+  const name = decoShortName(DECO[id]), p = extPrice(id), now = ecoNow();
+  if(!isEquipped(id)){ delete S.bank.ext[id]; return false; }
+  if(bankTotal() < p){
+    delete S.bank.ext[id];
+    sysPush('extng_' + id + '_' + now, 'bank', 'ATMの残高が足りなくて、「' + name + '」を延長できませんでした（必要な額 ' + fmtGold(p) + ' ゴールド）');
+    return false;
+  }
+  let rest = p;
+  S.bank.deps.sort((a, b) => a.at - b.at).forEach(d => { const t = Math.min(d.amt, rest); d.amt -= t; rest -= t; });
+  S.bank.deps = S.bank.deps.filter(d => d.amt > 0);
+  if(!Array.isArray(S.bank.debits)) S.bank.debits = [];
+  S.bank.debits.push({at: now, amt: p, id: id}); S.bank.debits = S.bank.debits.slice(-20);
+  S.decoExp[id] = now + DECO_TERM_MS;
+  sysPush('ext_' + id + '_' + now, 'bank', '「' + name + '」を3日のばしました（ATMから ' + fmtGold(p) + ' ゴールド）');
+  return true;
+}
 /* 期限の整理：期限切れの所持を取り消し、装備が外れたらデフォルトへ戻す。
    期限レコードの無い所持品（この版で初めて見る所持品＝移行分）には、その時点＋3日間を付ける。
    review189 の初回だけは、既存の所持品すべての期限を「その時点＋3日間」に付け直す。
@@ -11413,7 +11459,7 @@ function sweepDecoExp(){
     if(!decoExpTarget(id)) return;
     const exp = S.decoExp[id];
     if(typeof exp !== 'number' || !exp){ S.decoExp[id] = now + DECO_TERM_MS; changed = true; return; }
-    if(exp <= now){ delete S.owned[id]; delete S.decoExp[id]; changed = true; }
+    if(exp <= now){ if(extRenew(id)){ changed = true; return; } delete S.owned[id]; delete S.decoExp[id]; changed = true; }
   });
   /* 所持していない装飾の期限レコードは掃除する */
   Object.keys(S.decoExp).forEach(id => { if(!S.owned[id] || !decoExpTarget(id)){ delete S.decoExp[id]; changed = true; } });
@@ -14084,6 +14130,7 @@ function rulePanelsHtml(){
     '<h3>レート</h3><p>おろすとき、その日のレートでお金が増えたり減ったりします。レートは毎日変わり、−5.0%〜+5.0%の間です（全員共通です）。マイナスの日は待って、プラスの日におろすこともできます。いつでもおろせます。入れた当日の分にはレートがかかりません（次の日からかかります）。レートで増える額と減る額は、それぞれ1日100,000までです。</p>' +
     '<h3>引き出しと手数料</h3><p>おろす金額は自由に決められます（一部だけおろすこともできます）。引き出しは初回だけ手数料無料で、2回目からは1回につき手数料50,000ゴールドが、おろす額から差し引かれます。自分で入れたお金も自動で入ったお金も、同じ口座からまとめておろします。</p>' +
     '<h3>目標と自動定期預金</h3><p>目標金額を決めると、貯まった割合がバーで見られます。自動定期預金を設定すると、勝った局の純利益から選んだ割合（10%／20%／30%）が自動でATMに入ります。</p>' +
+    '<h3>自動引き落とし</h3><p>つけている装飾を、期限が切れるときに自動で3日のばせます。料金はATMの残高から引かれます（ノーマル3,000／レア6,000／スーパーレア12,000／ウルトラレア25,000／レジェンドレア50,000。3日ごと）。装飾ごとにオン・オフできて、手数料とレートはかかりません。残高が足りないときは引かれず、装飾の期限が切れます。外している装飾からは引かれません。</p>' +
     '<h3>ATMの見た目</h3><p>ATMの絵は、装飾ガチャで手に入る「ATM」スキンで変えられます。設定の「装飾」から装備できます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="talk">' +
     '<h3>フレンド</h3><p>申請して、相手が承認するとフレンドになります。探し方は、名前の一部で検索するか、5桁のID（完全一致）で検索。自分のIDは設定の「フレンド」で見られます。</p>' +
@@ -14394,8 +14441,43 @@ function showModal(kind){
   }
 }
 
+/* ================= 古い画面を自動で新しくする（review317） =================
+   スマホに残った古い画面が開くと、もう無い機能が出てしまう。ver.txt（小さい文字だけのファイル）を見て、
+   この画面より新しければ読み直す。賭けている局・ガチャの演出・文字を打っている間は待つ。
+   ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる */
+const APP_VER = '317';
+let verWait = false, verAt = 0;
+function verBusy(){
+  const a = document.activeElement;
+  return !!((G && !G.settled && G.bets && myBetTotal() > 0) || (gachaAnim && gachaAnim.phase !== 'idle') || document.querySelector('#confirmOverlay.open') || (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)));
+}
+function verGo(v){
+  /* 読み直しても古いままのとき、くり返さない（1つの版につき2回まで） */
+  let n = 0; try{ n = +sessionStorage.getItem('qk_ver_' + v) || 0; if(n >= 2) return; sessionStorage.setItem('qk_ver_' + v, n + 1); }catch(e){ return; }
+  try{ save(); }catch(e){}
+  if(n === 0){ location.reload(); return; }
+  const u = new URL(location.href); u.searchParams.set('v', v); location.replace(u.href);
+}
+function verCheck(force){
+  if(!/^https:/.test(location.protocol) || (!force && Date.now() - verAt < 60000)) return;
+  verAt = Date.now();
+  fetch('ver.txt?t=' + Date.now(), {cache: 'no-store'}).then(q => q.ok ? q.text() : '').then(t => {
+    t = t.trim(); if(!/^\d+$/.test(t) || +t <= +APP_VER || verWait) return;
+    verWait = true;
+    const go = () => { if(verBusy()) setTimeout(go, 3000); else verGo(t); };
+    go();
+  }).catch(() => {});
+}
+function verStart(){
+  verCheck(true);
+  document.addEventListener('visibilitychange', () => { if(!document.hidden) verCheck(); });
+  window.addEventListener('pageshow', () => verCheck());
+  setInterval(() => { if(!document.hidden) verCheck(); }, 5 * 60000);
+}
+
 /* ================= 初期化 ================= */
 function init(){
+  verStart();
   if(!tabStart()) return;
   load();
   if(mpDeletedMark()){ mpShowDeleted(); return; }   /* 自分で削除済み（review282） */
@@ -15928,6 +16010,25 @@ window.__mpLoadFirebase();
 .bkPaper h4{margin:0 0 4px;font-size:17px;text-align:center;letter-spacing:.12em}
 .bkPaper .bkDl .sum{border-top:1px dashed #777;border-bottom:1px dashed #777;padding:6px 2px;margin:4px 0}
 @keyframes bkPrint{from{transform:translateY(-102%)}to{transform:none}}
+/* 自動引き落とし（review317） */
+.bkMenu.three{grid-template-columns:repeat(3,1fr);margin-top:7px}
+.bkMenu.three .bkBtn.s{flex-direction:column;justify-content:center;height:46px;padding:0 2px;font-size:14px;line-height:1.3;white-space:nowrap;letter-spacing:-.02em}
+.bkCon.sk .bkMenu.three{margin-top:0;gap:6px}.bkCon.sk .bkMenu.three .bkBtn.s{height:42px;border-radius:14px;padding:0 2px;font-size:14px}
+.bkMenu.three .bkBtn.s small{font-size:13px}
+#modalPanel .bkTx.debit .bkNote{font-size:14px}
+.bkExt{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;display:flex;flex-direction:column;gap:6px}
+.bkExtRow{font-family:inherit;flex:none;height:54px;display:flex;align-items:center;gap:8px;padding:0 9px 0 6px;border:1px solid var(--lcd-line);border-radius:8px;background:var(--lcd-field);color:var(--lcd-ink);cursor:pointer;text-align:left;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.sk .bkExtRow{border-radius:16px}
+.bkExtTh{flex:none;width:42px;height:42px;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:7px;background:#3d2817}
+.bkExtTh>*{max-width:42px;max-height:42px;width:auto;height:auto;object-fit:contain;margin:0!important}
+.bkExtTh>span{width:42px;height:42px;font-size:10px;line-height:1.2;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;padding:1px;border-width:1px}
+.bkExtTh>span.titleTile{font-size:9px!important;letter-spacing:0;white-space:normal;word-break:break-all}
+.bkExtNm{flex:1;min-width:0;line-height:1.3}.bkExtNm b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bkExtNm small{font-size:13px;white-space:nowrap}
+.bkExtPr{font-size:16px;font-weight:bold}
+.bkSw{flex:none;width:42px;height:24px;border-radius:99px;background:rgba(120,120,120,.45);position:relative;transition:background .15s}
+.bkSw::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.4);transition:transform .15s}
+.bkExtRow.on .bkSw{background:#2e9e62}.bkExtRow.on .bkSw::after{transform:translateX(18px)}
+.bkLn b.ng{color:#b3202c}
 /* ATMスキンのとき（review313・本人指示「もっとかわいく」）：専用の液晶の絵・絵のふち・丸いボタン */
 #bankBody>.atmLcd{flex:none;width:auto;margin:0;clip-path:inset(1.6% 1.3% 1.8% 1.3% round 15px)}
 .atmLcdForm.bkCon.sk{margin:0 4px 2px;padding:7px 12px 9px;border-radius:18px;box-shadow:inset 0 0 0 1.5px var(--lcd-line),inset 0 0 0 4px rgba(255,255,255,.35),0 0 0 2px #e6b34d,0 4px 10px rgba(0,0,0,.35)}
