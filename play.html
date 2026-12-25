@@ -2010,10 +2010,12 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
     <p class="banText" style="margin-top:12px">アカウントは1つの端末につき1つまでなので、この端末では新しく作れません。</p>
   </div>
 </div>
+<div id="xferOverlay"><div id="xferBody"></div></div>
 <div id="createBlockOverlay">
   <div id="createBlockPanel">
     <div class="banTitle">この端末ではすでにアカウントが作成されています</div>
     <p class="banText">ホールデムカジノでは、1つの端末につきアカウントは1つまでとなっています。以前のアカウントの記録が残っている場合は、同じブラウザで開くと続きから遊べます。</p>
+    <button type="button" class="claimBtn" style="margin-top:16px" onclick="xferEnter()">コードを入れる</button>
   </div>
 </div>
 <div id="mpClockVeil">
@@ -2074,7 +2076,19 @@ body.mpLive #mpClockVeil{display:none}
 #createBlockOverlay{position:fixed;inset:0;background:#160b06;display:none;z-index:390;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
 #createBlockOverlay.open{display:flex}
 #createBlockPanel{text-align:center;max-width:340px}
-#adminBanInput,#adminWarnInput,#adminWarnReason{width:100%;box-sizing:border-box;margin-top:6px;padding:11px 12px;font-size:16px;border-radius:10px;border:1px solid #a8874f;background:#fff8ea;color:#2a1a08}
+#xferOverlay{position:fixed;inset:0;background:#160b06;display:none;z-index:395;overflow-y:auto;padding:20px;box-sizing:border-box}
+#xferOverlay.open{display:flex}
+#xferBody{margin:auto;width:100%;max-width:330px;text-align:center;color:#e8dcc3;zoom:var(--appScale,1)}
+#xferBody .claimBtn{display:block;width:100%;margin-top:12px}#xferBody .claimBtn:disabled{opacity:.45}#xferBody .claimBtn.sub{background:none;box-shadow:none;border-color:rgba(255,233,176,.4);color:#ffe9b0}
+.xfCode{font:700 27px/1.3 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.02em;color:#ffe9b0;background:rgba(0,0,0,.35);border:1.5px solid #c9a227;border-radius:12px;padding:14px 4px;white-space:nowrap;user-select:all;-webkit-user-select:all}
+.xfList{text-align:left;margin:14px 0 4px;padding-left:24px;font-size:15px;line-height:1.65}.xfList li{margin-bottom:6px}.xfList b{color:#ffd968}
+.xfNote{font-size:15px;line-height:1.6;margin-top:10px}.xfMsg{min-height:23px;margin-top:10px;font-size:15px;line-height:1.5;color:#ffb3a8}
+.xfInput{width:100%;box-sizing:border-box;margin-top:14px;padding:13px 6px;font:700 22px/1.2 ui-monospace,Menlo,Consolas,monospace;text-align:center;text-transform:uppercase;color:#3a2413;background:#fff8e6;border:2px solid #c9a227;border-radius:12px}
+.xfWho{display:flex;flex-direction:column;gap:5px;padding:14px;border:1.5px solid #c9a227;border-radius:12px;background:rgba(0,0,0,.3);font-size:16px}.xfWho b{font-size:21px;color:#ffe9b0}
+.xfWarn{margin-top:12px;font-size:15px;line-height:1.6;color:#ff9d9d;font-weight:bold}
+.xfLink{display:block;margin:12px auto 0;padding:8px 10px;font:inherit;font-size:15px;color:#ffd968;background:none;border:0;text-decoration:underline;cursor:pointer}
+.arName{font-size:18px;font-weight:bold;margin-bottom:6px}.arRow{display:flex;justify-content:space-between;gap:10px;font-size:15px;line-height:1.75}
+#adminBanInput,#adminResInput,#adminResGold,#adminWarnInput,#adminWarnReason{width:100%;box-sizing:border-box;margin-top:6px;padding:11px 12px;font-size:16px;border-radius:10px;border:1px solid #a8874f;background:#fff8ea;color:#2a1a08}
 .adminBanNote{font-size:13px;line-height:1.6;color:#cbb98a;text-align:left}
 
 </style>
@@ -2617,6 +2631,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
           <button type="button" class="setRow" onclick="adminPageOpen('requests')"><span class="setRowIco">📮</span><span class="setRowName">届いた要望</span><span class="setRowDot" id="adminReqDot" style="display:none"></span><span class="adminCnt" id="adminCntReqs"></span><span class="setRowChev">›</span></button>
         </div>
         <div class="setMenuGroup">
+          <button type="button" class="setRow" onclick="adminPageOpen('restore')"><span class="setRowIco">🔑</span><span class="setRowName">アカウントを戻す</span><span class="adminCnt"></span><span class="setRowChev">›</span></button>
           <button type="button" class="setRow" onclick="adminPageOpen('ban')"><span class="setRowIco">🚫</span><span class="setRowName">禁止アカウント（BAN）</span><span class="adminCnt" id="adminCntBan"></span><span class="setRowChev">›</span></button>
           <button type="button" class="setRow" onclick="adminPageOpen('warn')"><span class="setRowIco">⚠️</span><span class="setRowName">警告の管理</span><span class="adminCnt" id="adminCntWarn"></span><span class="setRowChev">›</span></button>
         </div>
@@ -2635,6 +2650,12 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
         </div>
         <div class="setPane" data-apane="requests">
           <div id="adminReqs"></div>
+        </div>
+        <div class="setPane" data-apane="restore">
+          <p class="adminBanNote">端末のセーブが消えた人を、もとのアカウントに戻すコードを作れます。戻るのは名前・ID・写真・記録・フレンドと、下で決めたゴールドです。装飾・券・かけら・ATMは戻りません。本人か、必ず確かめてください。</p>
+          <input type="text" id="adminResInput" inputmode="numeric" maxlength="5" placeholder="プレイヤーID（5桁）" autocomplete="off">
+          <div class="reqFormBtns"><button type="button" class="claimBtn" onclick="adminResFind()">調べる</button></div>
+          <div id="adminResBox"></div>
         </div>
         <div class="setPane" data-apane="ban">
           <p class="adminBanNote">clientIdを指定して禁止／解除できます。禁止された端末は次に読み込んだ時点で止まり、データは消去されます。名前が「あなた」「あ」「削除」「た」のアカウントは自動で禁止されます。</p>
@@ -2720,6 +2741,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
       <input type="text" id="setupNameInput" maxlength="10" placeholder="名前を入力してね">
       <p id="setupWarn" style="display:none">名前を入力してください</p>
       <button class="claimBtn" id="setupStartBtn" type="button">はじめる</button>
+      <button class="xfLink" type="button" onclick="xferEnter()">前のアカウントで続ける</button>
     </div>
   </div>
 
@@ -4091,8 +4113,9 @@ function mpIdentityResolveIdb(){
 function mpFbResolveIdentity(F, done){
   let finished = false;
   const finish = () => { if(!finished){ finished = true; done(); } };
-  setTimeout(finish, 5000);
+  const cut = setTimeout(finish, 5000);
   if(!F || !F.uid){ finish(); return; }
+  if(M && M.xferFin){ clearTimeout(cut); xferFinish(F, finish); return; }   /* 引き継いだ直後（review324） */
   try{
     const ref = F.ref(F.db, MP_NS + '/ident/' + F.uid);
     const unsub = F.onValue(ref, s => {
@@ -4101,6 +4124,8 @@ function mpFbResolveIdentity(F, done){
       const mapped = (v && typeof v === 'object') ? v : (typeof v === 'string' ? { cid: v } : null);
       /* 自分で削除したアカウント（review282）には戻さない */
       if(mapped && mapped.deleted){ mpShowDeleted(); return; }
+      if(mapped && mapped.moved){ xferMovedOut(); return; }   /* 別の場所へ引き継ぎ済み（review324） */
+      if(mapped && mapped.seat && M) M.seatTok = mapped.seat;
       if(mapped && typeof mapped.cid === 'string' && mapped.cid){
         if(mapped.cid !== MP.clientId){
           M.clientId = mapped.cid; MP.clientId = mapped.cid;
@@ -4323,6 +4348,7 @@ const MP = {
       try{ F.onValue(F.ref(F.db, MP_NS + '/warns/' + MP.clientId), s => { MP._myWarn = s.val() || null; mpWarnCheckNow(); }); }catch(e){}
       if(mpBanNameHit()){ mpBanExecute('name'); return; }
       if(MP.banned) return;
+      xferSeatWatch(F);
       /* 初回付与の1回固定（review232）：接続と identity が確定した時点で、
          付与済みの既存プレイヤーは grants へ backfill、未付与なら保留中の付与判定を行う */
       try{ mpGrantOnConnect(); }catch(e){}
@@ -6588,6 +6614,211 @@ async function deleteAccountGo(){
   closeModal();
   mpShowDeleted();
 }
+/* ================= アカウントを戻す（review324・本人指示） =================
+   端末のセーブが消えた人のために、運営メニューから1回だけ使えるコードを作る。
+   - 戻るのは、ランキングに残っている名前・記録・写真と、管理人が決めたゴールドだけ
+   - コードは12文字。サーバーには、コードから作った番号の場所に、コードで鍵をかけた中身だけを置く
+   - 使った場所の印を seat/{cid} に置き、前の場所で同じアカウントが開いたら止める（2か所で遊べないように）
+   - みんなが自分で出す「引き継ぎコード」は、本人の決定でいったん見送り */
+const XFER_MOVED_KEY = 'queenKingPokerMovedV1';
+const XFER_CHARS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', XFER_ADMIN_DAYS = 7;
+let xferBusy = false, xferView = '', xferFound = null;
+function xferGet(k){ try{ return JSON.parse(localStorage.getItem(k) || 'null'); }catch(e){ return null; } }
+function xferNorm(v){ return String(v || '').normalize('NFKC').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+function xferShow(code){ return code.replace(/(.{4})(?=.)/g, '$1-'); }
+function xferNewCode(){ const a = crypto.getRandomValues(new Uint8Array(12)); return Array.from(a, x => XFER_CHARS[x % 32]).join(''); }
+function xferB64(u8){ let s = ''; for(let i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return btoa(s); }
+function xferUnB64(s){ const b = atob(s), u = new Uint8Array(b.length); for(let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+async function xferKey(code){
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveBits']);
+  const b = new Uint8Array(await crypto.subtle.deriveBits({name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode('qkp-xfer-1'), iterations: 150000}, base, 384));
+  return {id: Array.from(b.subarray(0, 16), x => x.toString(16).padStart(2, '0')).join(''),
+    key: await crypto.subtle.importKey('raw', b.subarray(16, 48), 'AES-GCM', false, ['encrypt', 'decrypt'])};
+}
+async function xferSeal(k, obj){
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const d = await crypto.subtle.encrypt({name: 'AES-GCM', iv: iv}, k.key, new TextEncoder().encode(JSON.stringify(obj)));
+  return {iv: xferB64(iv), d: xferB64(new Uint8Array(d))};
+}
+async function xferOpen(k, rec){
+  const d = await crypto.subtle.decrypt({name: 'AES-GCM', iv: xferUnB64(rec.iv)}, k.key, xferUnB64(rec.d));
+  return JSON.parse(new TextDecoder().decode(d));
+}
+function xferRace(p, ms){ return Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]); }
+function xferFb(){ return window.__mpFb || null; }
+function xferPath(p){ const F = xferFb(); return F.ref(F.db, MP_NS + '/' + p); }
+function xferRead(p){
+  const F = xferFb();
+  return xferRace(new Promise((ok, no) => { let off = null, done = false; const un = F.onValue(xferPath(p), s => { if(done) return; done = true; ok(s.val()); if(off) off(); }, no); off = un; if(done) off(); }), 12000);
+}
+/* ---- 画面（全部を1枚の幕に出す） ---- */
+function xferOpenView(v, html){
+  xferView = v; $('xferBody').innerHTML = html; $('xferOverlay').classList.add('open'); $('xferOverlay').scrollTop = 0;
+}
+function xferClose(){ if(xferBusy) return; xferView = ''; xferFound = null; $('xferOverlay').classList.remove('open'); }
+function xferMsg(t, ok){ const e = $('xferMsg'); if(e){ e.textContent = t || ''; e.style.color = ok ? '#8effa1' : ''; } }
+function xferCopy(code){
+  const ok = () => xferMsg('コピーしたよ', true), ng = () => xferMsg('コピーできなかったよ。文字を長押ししてコピーしてね');
+  try{ navigator.clipboard.writeText(code).then(ok, ng); }catch(e){ ng(); }
+}
+function xferCodeBox(code){ return '<div class="xfCode">' + xferShow(code) + '</div><button type="button" class="claimBtn" onclick="xferCopy(\'' + xferShow(code) + '\')">コピーする</button><p class="xfMsg" id="xferMsg"></p>'; }
+function xferHasBet(){
+  if(M && M.pendingBets && Object.keys(M.pendingBets).length) return true;
+  return !!(typeof G !== 'undefined' && G && !G.settled && G.bets && G.bets.player && betTotalOf(G.bets.player) > 0);
+}
+/* ほかの場所へ移った：この端末のセーブを消して止める */
+function xferMovedOut(){
+  if(xferGet(XFER_MOVED_KEY) && xferView === 'moved') return;
+  const cid = MP.clientId || null, F = xferFb();
+  MP.banned = true;
+  try{ localStorage.setItem(XFER_MOVED_KEY, String(Date.now())); }catch(e){}
+  mpBanWipeLocal();
+  if(F && F.uid){ try{ F.set(xferPath('ident/' + F.uid), {cid: cid || 'moved', ts: Date.now(), moved: true}); }catch(e){} }
+  xferMovedView();
+}
+function xferMovedView(){
+  MP.banned = true;
+  const v = $('mpClockVeil'); if(v) v.classList.remove('open');
+  xferOpenView('moved', '<div class="banTitle">アカウントは別の場所に移りました</div><p class="banText" style="margin-bottom:16px">続きは、新しい場所で遊んでね。</p>' +
+    '<button type="button" class="claimBtn" onclick="xferEnter()">コードを入れる</button>');
+}
+/* 開いたときの確認。true なら、ゲームを始めずにここで止まる */
+function xferBootStop(){
+  if(xferGet(XFER_MOVED_KEY)){ xferMovedView(); return true; }
+  return false;
+}
+/* 同じアカウントが、ほかの場所に引き継がれていないかを見る */
+function xferSeatWatch(F){
+  try{ F.onValue(F.ref(F.db, MP_NS + '/seat/' + MP.clientId), s => {
+    const v = s.val(); if(!v || !v.tok || MP.banned) return;
+    if(v.tok === M.seatTok || v.uid === MP._fbUid) return;
+    xferMovedOut();
+  }); }catch(e){}
+}
+/* 引き継いだ直後の1回だけ：途中で閉じていても、サーバー側の印をここで必ずそろえる */
+function xferFinish(F, done){
+  const id = M.xferFin, cid = M.clientId, pid = M.pid || null, tok = M.seatTok;
+  MP.clientId = cid;
+  xferRace(Promise.all([F.set(F.ref(F.db, MP_NS + '/ident/' + F.uid), {cid: cid, pid: pid, ts: Date.now(), seat: tok}),
+    F.set(F.ref(F.db, MP_NS + '/seat/' + cid), {tok: tok, uid: F.uid, ts: Date.now()}),
+    F.set(F.ref(F.db, MP_NS + '/xfer/' + id), {done: true, used: F.uid, ts: Date.now()})]), 12000)
+    .then(() => { delete M.xferFin; save(); }, () => {}).then(() => { mpIdentityStore(); toast('おかえりなさい！続きから遊べるよ'); done(); });
+}
+/* ---- 入れる側 ---- */
+function xferEnter(code){
+  if(!window.crypto || !crypto.subtle){ toast('このブラウザでは使えません'); return; }
+  const back = xferGet(XFER_MOVED_KEY) ? 'xferMovedView()' : 'xferClose()';
+  xferOpenView('enter', '<div class="banTitle">前のアカウントで続ける</div><p class="banText">管理人からもらった12文字のコードを入れてね</p>' +
+    '<input type="text" id="xferInput" class="xfInput" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX">' +
+    '<p class="xfMsg" id="xferMsg"></p><button type="button" class="claimBtn" id="xferGo" onclick="xferLookup()">次へ</button><button type="button" class="claimBtn sub" onclick="' + back + '">もどる</button>');
+  if(code){ $('xferInput').value = xferShow(code); xferLookup(); }
+}
+async function xferLookup(){
+  if(xferBusy) return;
+  const code = xferNorm($('xferInput').value), F = xferFb();
+  if(code.length !== 12){ xferMsg('12文字のコードを入れてね'); return; }
+  if(!F){ xferMsg('まだつながっていないよ。少し待ってね'); return; }
+  if(M && M.profileSetup === true && !MP.banned && xferHasBet()){ xferMsg('ベット中の対局が終わってから入れてね'); return; }
+  xferBusy = true; $('xferGo').disabled = true; xferMsg('調べているよ…', true);
+  let err = '';
+  try{
+    const k = await xferKey(code), rec = await xferRead('xfer/' + k.id);
+    if(!rec) err = 'コードが違うか、取り消されているよ';
+    else if(rec.done || (rec.used && rec.used !== F.uid)) err = 'このコードは、もう使われているよ';
+    else if(rec.exp && Date.now() > rec.exp) err = 'このコードは期限が切れているよ';
+    else { const d = await xferOpen(k, rec); if(await xferRead('banned/' + d.cid)) err = 'このアカウントは使えません'; else xferFound = {id: k.id, d: d}; }
+  }catch(e){ err = e && e.message === 'timeout' ? '通信できなかったよ。もう一度押してね' : 'コードを確かめられなかったよ。もう一度押してね'; }
+  xferBusy = false;
+  if(err){ $('xferGo').disabled = false; xferMsg(err); return; }
+  const d = xferFound.d, mine = M && M.profileSetup === true && !xferGet(XFER_MOVED_KEY) && M.clientId !== d.cid;
+  xferOpenView('confirm', '<div class="banTitle">このアカウントで続ける？</div><div class="xfWho"><b>' + mpEsc(d.name || '') + '</b><span>ID ' + mpEsc(d.pid || '-----') + '</span><span>' + fmtGold(d.gold || 0) + ' ゴールド</span></div>' +
+    (mine ? '<p class="xfWarn">いまここで遊んでいる「' + mpEsc(S.profile.name) + '」（' + fmtGold(S.gold) + ' ゴールド）は、消えて元に戻せません。</p>' : '') +
+    '<p class="xfMsg" id="xferMsg"></p><button type="button" class="claimBtn" id="xferGo" onclick="xferTake()">' + (mine ? '消して、続ける' : 'このアカウントで続ける') + '</button><button type="button" class="claimBtn sub" onclick="xferEnter()">もどる</button>');
+}
+/* 管理人が出したコード：ランキングに残っている記録と、決めたゴールドだけでセーブを作る */
+function xferBuild(d){
+  const base = defaultState(), r = d.rank || {};
+  base.profile = {name: d.name, color: r.color || base.profile.color, photo: r.photo || null, nameColor: null};
+  const st = Object.assign({}, base.stats, r.pstats || {}, {rounds: r.rounds || 0, maxGold: Math.max(r.maxGold || 0, d.gold), maxWin: r.maxWin || 0, giftOut: r.giftOut || 0, giftIn: r.giftIn || 0});
+  const eco = {gold: d.gold, pool: base.pool, stats: st, bots: base.bots, totalProfit: r.total || 0, history: [], results: [], handDots: base.handDots, handNoShow: base.handNoShow, holeDots: base.holeDots, holeNoShow: base.holeNoShow,
+    winDots: base.winDots, winNoShow: base.winNoShow, noShowAA: 0, noShowBig: 0, dailyProfits: null, bank: null};
+  const m = {clientId: d.cid, pid: d.pid, pidClaimed: true, granted: true, profileSetup: true, lastSettledRound: 0, pendingBets: {}, eco: eco, createdAt: 0, myNames: [d.name],
+    rankDay: r.day || null, rankDayProfit: r.dayProfit || 0, rankDayRounds: r.dayRounds || 0, rankWeek: r.week || null, rankWeekProfit: r.weekProfit || 0, weekSeeded: r.week || null};
+  return {multi: JSON.stringify(m), base: JSON.stringify(base)};
+}
+async function xferTake(){
+  const f = xferFound, F = xferFb(); if(!f || !F || xferBusy) return;
+  const d = f.d, had = !!M && !MP.banned, oldMulti = localStorage.getItem(MULTI_KEY), oldBase = localStorage.getItem(SAVE_KEY);
+  if(had && M.profileSetup === true && xferHasBet()){ xferMsg('ベット中の対局が終わってからにしてね'); return; }
+  xferBusy = true; $('xferGo').disabled = true; xferMsg('引き継いでいるよ。閉じないでね…', true);
+  const fail = t => { xferBusy = false; $('xferGo').disabled = false; xferMsg(t); };
+  /* 1. コードを自分の分として押さえる（同時に2か所で入れても、通るのは1つ） */
+  try{
+    const r = await xferRace(F.runTransaction(xferPath('xfer/' + f.id), c => c == null ? null : (c.done || (c.used && c.used !== F.uid)) ? undefined : Object.assign({}, c, {used: F.uid})), 15000);
+    if(!r.committed || !r.snapshot.val()){ fail('このコードは、もう使えないよ'); return; }
+  }catch(e){ fail('通信できなかったよ。もう一度押してね'); return; }
+  /* 2. この端末に書く。書けなければ、押さえたコードを返して元に戻す */
+  MP.banned = true;
+  const tok = mpNewClientId();
+  try{
+    const sv = xferBuild(d);
+    const m = JSON.parse(sv.multi); m.seatTok = tok; m.xferFin = f.id; const txt = JSON.stringify(m);
+    localStorage.setItem(MULTI_KEY, txt); localStorage.setItem(SAVE_KEY, sv.base);
+    if(localStorage.getItem(MULTI_KEY) !== txt || localStorage.getItem(SAVE_KEY) !== sv.base) throw new Error('write');
+  }catch(e){
+    try{ oldMulti === null ? localStorage.removeItem(MULTI_KEY) : localStorage.setItem(MULTI_KEY, oldMulti); oldBase === null ? localStorage.removeItem(SAVE_KEY) : localStorage.setItem(SAVE_KEY, oldBase); }catch(e2){}
+    try{ await xferRace(F.set(xferPath('xfer/' + f.id + '/used'), null), 8000); }catch(e2){}
+    MP.banned = !had; fail('この場所には保存できなかったよ。シークレットモードなら、ふつうのモードで開いてね'); return;
+  }
+  /* 3. ここで遊んでいた別のアカウントは消す */
+  if(had && M.profileSetup === true && M.clientId !== d.cid) mpBanDeleteServer();
+  /* 4. この場所を、新しい持ち場にする */
+  const rec = {cid: d.cid, pid: d.pid || null, fbUid: F.uid, ts: Date.now()};
+  try{ localStorage.setItem(MP_ID_LS_KEY, JSON.stringify(rec)); document.cookie = 'qkp_id=' + encodeURIComponent(d.cid) + (d.pid ? '.' + d.pid : '') + '; max-age=31536000; path=/; SameSite=Lax'; }catch(e){}
+  mpIdbSetIdentity(rec);
+  localStorage.removeItem(XFER_MOVED_KEY);
+  try{ await xferRace(Promise.all([F.set(xferPath('ident/' + F.uid), {cid: d.cid, pid: d.pid || null, ts: Date.now(), seat: tok}), F.set(xferPath('seat/' + d.cid), {tok: tok, uid: F.uid, ts: Date.now()})]), 12000); }catch(e){}
+  /* 5. 中身を消して、使用済みにする（前の端末はこれを見て止まる） */
+  try{ await xferRace(F.set(xferPath('xfer/' + f.id), {done: true, used: F.uid, ts: Date.now()}), 12000); }catch(e){}
+  await new Promise(r => setTimeout(r, 600));
+  location.reload();
+}
+/* ---- 運営メニュー：アカウントを戻す ---- */
+let adminResRow = null;
+async function adminResFind(){
+  const box = $('adminResBox'), pid = String($('adminResInput').value || '').normalize('NFKC').replace(/\D/g, '');
+  adminResRow = null;
+  if(!/^\d{5}$/.test(pid)){ box.innerHTML = '<div class="chatEmpty">5桁のIDを入れてね</div>'; return; }
+  if(MP.mode !== 'fb'){ box.innerHTML = '<div class="chatEmpty">つながっていないので調べられません</div>'; return; }
+  box.innerHTML = '<div class="chatEmpty">調べています…</div>';
+  try{
+    const cid = await xferRead('pids/' + pid), r = typeof cid === 'string' ? await xferRead('ranking/' + cid) : null;
+    if(!r){ box.innerHTML = '<div class="chatEmpty">このIDの記録は見つかりません</div>'; return; }
+    adminResRow = {cid: cid, pid: pid, r: r};
+    const row = (a, b) => '<div class="arRow"><span>' + a + '</span><b>' + b + '</b></div>';
+    box.innerHTML = '<div class="reqItem"><div class="arName">' + mpEsc(r.name) + '</div>' + row('最後の記録', chatDateLabel(r.ts) + ' ' + chatTimeLabel(r.ts)) + row('対局', fmtGold(r.rounds || 0) + '局') + row('最高所持', fmtGold(r.maxGold || 0)) + row('通算の純利益', (r.total > 0 ? '+' : '') + fmtGold(r.total || 0)) +
+      '<p class="adminBanNote" style="margin-top:10px">最後の所持ゴールドは残っていません。渡す額を決めてください。</p><input type="text" id="adminResGold" inputmode="numeric" autocomplete="off" placeholder="渡すゴールド" oninput="amtInput(this)">' +
+      '<div class="reqFormBtns"><button type="button" class="claimBtn" onclick="adminResIssue()">コードを作る</button></div></div>';
+  }catch(e){ box.innerHTML = '<div class="chatEmpty">調べられませんでした。もう一度押してください</div>'; }
+}
+function adminResIssue(){
+  const a = adminResRow; if(!a || xferBusy) return;
+  const gold = amtNum($('adminResGold').value);
+  if(!(gold >= 0) || $('adminResGold').value === ''){ toast('渡すゴールドを入れてください'); return; }
+  askConfirm('「' + a.r.name + '」さん（ID ' + a.pid + '）を、' + fmtGold(gold) + ' ゴールドで戻すコードを作りますか？\n使われると、前の場所のセーブは消えます。', async () => {
+    xferBusy = true;
+    try{
+      const code = xferNewCode(), k = await xferKey(code), r = a.r;
+      const rank = {color: r.color || null, photo: r.photo || null, pstats: r.pstats || null, rounds: r.rounds || 0, maxGold: r.maxGold || 0, maxWin: r.maxWin || 0, giftOut: r.giftOut || 0, giftIn: r.giftIn || 0, total: r.total || 0,
+        day: r.day || null, dayProfit: r.dayProfit || 0, dayRounds: r.dayRounds || 0, week: r.week || null, weekProfit: r.weekProfit || 0};
+      const sealed = await xferSeal(k, {t: 'admin', cid: a.cid, pid: a.pid, name: r.name, gold: gold, rank: rank});
+      await xferRace(xferFb().set(xferPath('xfer/' + k.id), Object.assign({v: 1, ts: Date.now(), exp: Date.now() + XFER_ADMIN_DAYS * 86400000}, sealed)), 15000);
+      xferBusy = false;
+      xferOpenView('admin', '<div class="banTitle">' + mpEsc(r.name) + ' さんのコード</div>' + xferCodeBox(code) +
+        '<p class="xfNote">本人だけに送ってください。' + XFER_ADMIN_DAYS + '日間・1回だけ使えます。この画面を閉じると、もう見られません。</p><button type="button" class="claimBtn sub" onclick="xferClose()">閉じる</button>');
+    }catch(e){ xferBusy = false; toast('コードを作れませんでした。もう一度押してください'); }
+  });
+}
 /* ---------- 運営ビュー：禁止リストの管理（review210） ---------- */
 let adminBanMap = {};
 function renderAdminBan(){
@@ -7798,7 +8029,7 @@ function mpAdminSubscribe(){
    そのページだけを表示する。設定画面（review168）と同じ作りで、再描画でも状態は保持される。
    ヘッダーの「‹ 戻る」は一覧では運営ビューを閉じ、個別ページでは一覧へ戻る */
 let adminPage = null;
-const ADMIN_PAGE_TITLES = {official:'公式お知らせ', requests:'届いた要望', ban:'禁止アカウント（BAN）', warn:'警告の管理'};
+const ADMIN_PAGE_TITLES = {official:'公式お知らせ', requests:'届いた要望', restore:'アカウントを戻す', ban:'禁止アカウント（BAN）', warn:'警告の管理'};
 function adminPageOpen(key){ adminPage = key; applyAdminPage(); const p = $('adminPanes'); if(p) p.scrollTop = 0; }
 function adminPageBack(){ adminPage = null; applyAdminPage(); }
 function adminHeadBack(){ if(adminPage) adminPageBack(); else closeAdmin(); }
@@ -13888,6 +14119,7 @@ function redeemCode(){
   if(jp === RESCUE_CODE){ redeemRescueCode(show, inp); return; }
   if(jp === RESCUE2_CODE){ redeemRescue2Code(show, inp); return; }
   if(inp.value && adminPassOk(inp.value.trim())){ inp.value = ''; show(''); openAdmin(); return; } /* review268 */
+  if(xferNorm(inp.value).length === 12){ const c = xferNorm(inp.value); inp.value = ''; show(''); xferEnter(c); return; }   /* 管理人からもらったコード（review324） */
   const code = (inp.value || '').trim().toUpperCase();
   if(!/^([A-Z0-9]{4}|[0-9]{8})$/.test(code)){ show('4文字か8桁の数字で入力してください', '#ff9d9d'); return; }
   /* 本人専用コード（review256）：本人の clientId のときだけ何回でも使える。
@@ -14962,7 +15194,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '323';
+const APP_VER = '324';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -15000,6 +15232,7 @@ function init(){
   if(!tabStart()) return;
   load();
   if(mpDeletedMark()){ mpShowDeleted(); return; }   /* 自分で削除済み（review282） */
+  if(xferBootStop()) return;   /* 別の場所へ移った（review324） */
   mpLoadState();
   /* 装飾の期限（review187）：起動時に期限切れを整理する。review189 の初回読み込みでは、
      既存の所持品すべてに「今＋3日間」の期限を付け直す */
