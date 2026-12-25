@@ -1132,6 +1132,20 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
 .slQh{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:15px}.slQh button{flex:none;font-family:inherit;font-size:15px;font-weight:bold;padding:6px 16px;border-radius:999px;border:0;background:#FFD968;color:#3b2415}
 .slQb{display:flex;align-items:center;gap:8px;margin-top:6px}.slQb button{flex:none;width:44px;height:40px;border-radius:10px;border:1px solid var(--gold);background:#6b4527;color:#FFF0D2;font-size:22px;font-weight:bold;line-height:1}.slQb button:disabled{opacity:.4}
 .slQb input{flex:1;min-width:0;accent-color:#FFD968}.slQb span{flex:none;font-size:15px}.slQb span b{display:inline-block;min-width:30px;text-align:right;font-size:26px;line-height:1.1;color:#FFD968}.slQty small{display:block;margin-top:4px;font-size:14px}
+.slW{position:absolute;left:3px;top:2px;z-index:2;font-size:13px;font-weight:bold;line-height:20px;padding:0 6px;border-radius:999px;background:#FFD968;color:#3b2415}
+.wtBox{margin-top:12px;padding:9px 9px 8px;border-radius:14px;border:1px solid #f0a3bd;background:linear-gradient(180deg,#5e2540,#3c1a2b)}
+.wtHead{display:flex;justify-content:space-between;align-items:center;padding:0 3px;color:#fff}.wtHead>b{font-size:17px}.wtHead span{font-size:14px;padding:1px 11px;border-radius:999px;background:#FFD968;color:#3b2415}.wtHead span b{font-size:17px}
+.wtGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:7px}
+.wtItem{display:flex;flex-direction:column;align-items:center;min-width:0;padding:4px 3px 5px;border-radius:10px;border:1px solid rgba(255,227,236,.3);background:rgba(0,0,0,.25);color:#ffe3ec;text-align:center}
+.wtItem.ok{border-color:#FFD968;background:rgba(255,217,104,.14)}.wtItem.done{opacity:.6}
+.wtItem small{font-size:13px;line-height:17px}.wtTh{height:46px;display:flex;align-items:center;justify-content:center;overflow:hidden;max-width:100%}.wtTh img{width:44px;height:44px;object-fit:contain;margin:0}
+.wtNm{flex:1;display:flex;align-items:center;text-wrap:balance;letter-spacing:-.02em;font-size:14px;line-height:1.25;min-height:35px;color:#fff}
+.wtItem button,.wtSt{width:100%;box-sizing:border-box;font-family:inherit;font-size:14px;font-weight:bold;line-height:22px;white-space:nowrap}
+.wtItem button{border:0;border-radius:8px;padding:5px 0;background:linear-gradient(180deg,#4a9a72,#2f6b4c);color:#fff}.wtItem button img,.wtSt img{width:18px;height:18px;object-fit:contain;vertical-align:-4px;margin:0}
+.wtSt{display:flex;flex-direction:column;font-size:13px;line-height:16px}
+.wtItem.taken{opacity:.6}.wtItem button:disabled{opacity:.55}.wtWho{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.wtNote{margin:6px 3px 0!important;font-size:13px!important;line-height:1.4;color:#ffe3ec}
+.excOpenBtn.hasWant{position:relative}.excOpenBtn.hasWant::after{content:"";position:absolute;right:3px;top:-2px;width:11px;height:11px;border-radius:50%;background:#e5333f;border:1px solid #fff}
 .slWarn{color:#ffb3a8;font-weight:bold}
 #slAll{font-size:15px;padding-left:6px;padding-right:6px}
 .slItem .shardIco,.slInfo .shardIco{width:20px;height:20px;object-fit:contain;vertical-align:middle;display:inline-block;margin:0}
@@ -2466,6 +2480,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
       <div class="shopList" id="shopList">
         <div class="decoGrid" id="shopGrid"></div>
         <button class="slOpen" type="button" onclick="showSell()"><b>装飾をかけらに替える</b><small>いらない装飾がかけらになるよ</small></button>
+        <div class="wtBox" id="wantBox"></div>
       </div>
     </div>
   </div>
@@ -4253,6 +4268,7 @@ const MP = {
       try{ mpReliefOnConnect(); }catch(e){}
       try{ mpXmasOnConnect(); }catch(e){}
       mpDealSubscribe(F);
+      wantSubscribe(F);
       mpGiftOutboxFlush();
       hqSweep();
       F.onValue(F.ref(F.db, MP_NS + '/presence'), s => { MP.others = s.val() || {}; renderPlayers(); if(friendModalOpen) refreshFriendModal(); mpChatPump(); });
@@ -11581,7 +11597,7 @@ function showSell(){
   openModal('<h2>装飾をかけらに替える</h2>' +
     '<div class="slRate"><span>ノーマル・レア<b>1</b></span><span>スーパー<b>2</b></span><span>ウルトラ<b>3</b></span><span>レジェンド<b>5</b></span></div>' +
     '<p class="slWarn">替えた分は、もう使えなくなるよ。</p><p><b>長押しすると、個数が増えるよ</b>（1個＝3日分）</p>' +
-    (list.length ? '<div class="pzWrap"><div class="pzGrid">' + list.map(id => '<div class="pzItem slItem" id="sl_' + id + '" data-id="' + id + '" role="button">' + (sellMax(id) > 1 ? '<span class="slX">×' + sellMax(id) + '</span>' : '') + pzDecoThumb(DECO[id]) + '<div class="pzNm">' + decoNameHtml(DECO[id]) + '</div><div class="pzPc">' + (DECO[id].prem ? '<b class="pzOnly">限定</b> ' : '') + '<img class="shardIco" src="' + IMG.shard + '" alt="かけら">' + SELL_RATE[DECO[id].rarity] + '<span class="slN"></span></div></div>').join('') + '</div></div>'
+    (list.length ? '<div class="pzWrap"><div class="pzGrid">' + list.map(id => '<div class="pzItem slItem" id="sl_' + id + '" data-id="' + id + '" role="button">' + (sellMax(id) > 1 ? '<span class="slX">×' + sellMax(id) + '</span>' : '') + (wantState(id) === 'ok' && wantList().indexOf(id) >= 0 ? '<span class="slW">' + WANT_X + '倍</span>' : '') + pzDecoThumb(DECO[id]) + '<div class="pzNm">' + decoNameHtml(DECO[id]) + '</div><div class="pzPc">' + (DECO[id].prem ? '<b class="pzOnly">限定</b> ' : '') + '<img class="shardIco" src="' + IMG.shard + '" alt="かけら">' + SELL_RATE[DECO[id].rarity] + '<span class="slN"></span></div></div>').join('') + '</div></div>'
       : '<p style="text-align:center;padding:18px 0">替えられる装飾がありません。</p>') +
     '<div class="slFoot"><div class="slQty" id="slQty"></div><div class="slInfo" id="slInfo"></div><div class="slBtns"><button type="button" class="claimBtn sub" id="slAll"></button><button type="button" class="claimBtn ready" id="slGo">替える</button></div></div>');
   $('slAll').onclick = () => { if(Object.keys(sellSel).length) sellSel = {}; else sellLow(); sellQtyClose(); sellPaint(); };
@@ -11633,6 +11649,7 @@ function sellLow(){
 }
 function sellTap(id){
   if(sellMax(id) < 1) return;
+  if(!sellSel[id] && wantList().indexOf(id) >= 0 && wantState(id) === 'ok') toast('「今日のほしいもの競走」で渡すと' + WANT_X + '倍だよ！');
   sellQtyClose();
   if(sellSel[id]) delete sellSel[id];
   else if(sellSum() + SELL_RATE[DECO[id].rarity] > sellLeft()){ toast('今日は、あと' + sellLeft() + '個まで替えられるよ'); return; }
@@ -11663,6 +11680,109 @@ function sellDo(){
   S.sell.n += get; S.shards += get;
   save(); renderTickets(); renderExchange(); renderSettings();
   toast('かけら×' + get + 'をもらいました'); showSell();
+}
+/* ===== 今日のほしいもの競走（review310・本人指示） =====
+   借り物競争のお題のように、装飾を名指しで毎日6つ出す。渡すと、ふつうに替えるときの WANT_X 倍のかけらになる。
+   ・やりとりするのは装飾とかけらだけ（券やゴールドは出さない）
+   ・お題は日付で決まる（全員同じ）。レア度ごとに決まった順で回すので、一巡するまで同じものは出ない
+   ・全員で早い者勝ち。お題1つにつき先着1名。MP_NS + '/claims/want/{日付}_{id}' に、配札キー（claims/deal）と
+     同じ形の印を、トランザクションで最初の1人だけが書ける。書けた人だけ装飾を渡して、かけらをもらう
+     （書けなかった人の装飾は減らない）。書けた直後に画面が閉じたときは、次に開いたとき wantResume が続きをする
+   ・1日 SELL_DAY 個の上限とは別枠（全部渡しても上限があるので、ゴールドは無限に増えない） */
+const WANT_X = 3, WANT_MIX = [0, 0, 1, 1, 2, 3];
+function wantDay(){
+  const t = ecoTodayStr();
+  if(!S.want || S.want.date !== t) S.want = {date: t, done: {}};
+  return S.want;
+}
+function wantList(){
+  const day = Math.floor(Date.parse(ecoTodayStr() + 'T00:00:00Z') / 86400000), used = {}, out = [];
+  WANT_MIX.forEach((rar, i) => {
+    /* 6つ目はウルトラレアとレジェンドを1日おきに */
+    const q = (rar === 3 && day % 2) ? 4 : rar, per = WANT_MIX.filter(x => x === rar).length;
+    /* 名前の並びに偏りが出ないよう、id から作った数で並べ替えた順に回す */
+    const h = id => { let n = 7; for(const c of id) n = (n * 31 + c.charCodeAt(0)) % 1000003; return n; };
+    const pool = DECO_POOL[q].concat(q === 4 ? ['crown'] : []).filter((id, n, a) => DECO[id] && a.indexOf(id) === n).sort((a, b) => h(a) - h(b) || (a < b ? -1 : 1));
+    const k = used[q] = (used[q] || 0) + 1, turn = rar === 3 ? Math.floor(day / 2) : day;
+    out.push(pool[(turn * per + k - 1) % pool.length]);
+  });
+  return out;
+}
+function wantPay(id){ return SELL_RATE[DECO[id].rarity] * WANT_X; }
+let wantClaims = {}, wantBusy = '', wantResumed = false;
+function wantKey(id){ return wantDay().date + '_' + id; }
+function wantOnline(){ return MP.mode === 'fb' && !!MP._fb && !!MP.clientId && !MP.banned; }
+/* みんなの先着の状況を見張る（新しい日付の分だけ） */
+function wantSubscribe(F){
+  try{
+    const base = F.ref(F.db, MP_NS + '/claims/want');
+    F.onValue((F.query && F.orderByKey && F.limitToLast) ? F.query(base, F.orderByKey(), F.limitToLast(18)) : base, s => {
+      wantClaims = s.val() || {}; wantResume(); renderWants();
+      if($('excOpenBtn')) $('excOpenBtn').classList.toggle('hasWant', wantCan());
+    }, () => {});
+  }catch(e){}
+}
+/* 先着を取ったのに、受け取る前に画面が閉じていた分（起動後の最初の1回だけ。別タブで取った分は触らない） */
+function wantResume(){
+  if(wantResumed || !MP.clientId) return; wantResumed = true;
+  wantList().forEach(id => { const c = wantClaims[wantKey(id)]; if(c && c.cid === MP.clientId && !wantDay().done[id] && c.ts < MP.serverNow() - 3000) wantFinish(id); });
+}
+/* taken＝ほかの人が先着／done＝自分が先着／ok＝渡せる／use＝装備中で1個だけ／no＝持っていない */
+function wantState(id){
+  if(wantDay().done[id]) return 'done';
+  const c = wantClaims[wantKey(id)]; if(c) return c.cid === MP.clientId ? 'done' : 'taken';
+  if(!S.owned[id]) return 'no';
+  return isEquipped(id) && sellCopies(id) < 2 ? 'use' : 'ok';
+}
+function wantCan(){ return wantOnline() && wantList().some(id => wantState(id) === 'ok'); }
+function renderWants(){
+  const box = $('wantBox'); if(!box) return;
+  const lab = {done: '👑 先着ゲット', no: '持ってない', use: '装備中'}, on = wantOnline();
+  box.innerHTML = '<div class="wtHead"><b>今日のほしいもの競走</b><span>かけら<b>' + WANT_X + '倍</b></span></div><p class="wtNote"><b>全員で早い者勝ち！</b>お題ごとに先着1名だよ。</p><div class="wtGrid">' + wantList().map(id => {
+    const st = wantState(id), d = DECO[id];
+    return '<div class="wtItem ' + st + '"><small>' + (DECO_TYPE_LABELS[d.type] || '') + '</small><div class="wtTh">' + pzDecoThumb(d) + '</div><b class="wtNm">' + decoShortName(d) + '</b>' +
+      (st === 'taken' ? '<div class="wtSt">🏁 終了<span class="wtWho">' + mpEsc(wantWho(id)) + '</span></div>'
+        : st === 'ok' ? '<button type="button"' + (on && !wantBusy ? '' : ' disabled') + ' onclick="wantAsk(\'' + id + '\')">' + (wantBusy === id ? '確認中…' : '渡す <img src="' + IMG.shard + '" alt="かけら">' + wantPay(id)) + '</button>'
+        : '<div class="wtSt">' + lab[st] + '<span><img src="' + IMG.shard + '" alt="かけら">' + wantPay(id) + '</span></div>') + '</div>';
+  }).join('') + '</div><p class="wtNote">' + (on ? '日付が変わると、お題も変わるよ。' : 'サーバーにつながると渡せるよ。') + '</p>';
+}
+/* 先着の人の名前（いま見えている人の中から探す。わからなければ「ほかの人」） */
+function wantWho(id){
+  const c = wantClaims[wantKey(id)]; if(!c) return '';
+  const n = mpGiftNameOf(c.cid); return n && n !== 'プレイヤー' ? n + 'さん' : 'ほかの人';
+}
+function wantAsk(id){
+  if(!wantOnline()){ toast('サーバーにつながると渡せるよ'); return; }
+  sweepDecoExp(); if(wantState(id) !== 'ok'){ renderWants(); return; }
+  const last = sellCopies(id) < 2;
+  askConfirm((DECO[id].perm ? '「ずっと使える」装飾です。\n' : '') + '「' + decoShortName(DECO[id]) + '」を渡して、かけら' + wantPay(id) + '個をもらいますか？\n' + (last ? '渡すと、もう使えなくなります。' : '期限が3日短くなります。'), () => wantGive(id));
+}
+/* 早い者勝ちの判定。書けた（committed）ときだけ渡す */
+function wantGive(id){
+  sweepDecoExp();
+  if(wantBusy) return;
+  if(!wantOnline()){ toast('サーバーにつながると渡せるよ'); return; }
+  if(wantList().indexOf(id) < 0 || wantState(id) !== 'ok'){ if(wantState(id) === 'taken') toast('ひと足おそかった…！装飾は減ってないよ'); renderWants(); return; }
+  const F = MP._fb, key = wantKey(id), me = MP.clientId, rec = {cid: me, ts: MP.serverNow(), done: true, amt: wantPay(id)};
+  wantBusy = id; renderWants();
+  let over = false;
+  const end = msg => { if(over) return; over = true; wantBusy = ''; if(msg) toast(msg); renderWants(); };
+  /* 返事が来ないまま待ち続けない。あとから届いたときは、その時点で受け取る */
+  const tm = setTimeout(() => end('通信が不安定みたい。結果がわかりしだい反映するよ'), 12000);
+  F.runTransaction(F.ref(F.db, MP_NS + '/claims/want/' + key), cur => (cur == null ? rec : undefined), {applyLocally: false}).then(res => {
+    clearTimeout(tm);
+    const v = res && res.snapshot && res.snapshot.val(); if(v) wantClaims[key] = v;
+    if(res && res.committed && v && v.cid === me){ if(key === wantKey(id)) wantFinish(id); end(''); }
+    else end('ひと足おそかった…！装飾は減ってないよ');
+  }).catch(() => { clearTimeout(tm); end('うまく渡せなかったよ。装飾は減ってないよ'); });
+}
+/* 先着が決まったあとの受け渡し（1つのお題につき1回だけ） */
+function wantFinish(id){
+  const d = wantDay(); if(d.done[id]) return; d.done[id] = 1;
+  if(S.owned[id]){ if(sellCopies(id) < 2){ delete S.owned[id]; if(S.decoExp) delete S.decoExp[id]; sweepDecoExp(); } else S.decoExp[id] -= DECO_TERM_MS; }
+  const n = wantPay(id); S.shards += n;
+  save(); renderTickets(); renderExchange(); renderSettings();
+  toast('👑 先着！かけら×' + n + 'をもらいました');
 }
 /* ===== ガチャの履歴（review306・要望）：新しい順に50回分 ===== */
 const GLOG_MAX = 50;
@@ -12141,6 +12261,7 @@ function updateGachaControls(){
   /* かけらの進捗バー：次の交換目安（ゴールド券3個／プレミアム券10個）に対して表示する */
   const sf = $('shardFill'); if(sf) sf.style.width = Math.min(100, S.shards / 10 * 100) + '%';
   const sn = $('shardNext'); if(sn) sn.textContent = S.shards >= 10 ? '交換所でプレミアム券と交換できるよ' : (S.shards >= 3 ? '交換所でゴールド券と交換できるよ' : 'あと' + (3 - S.shards) + '個でゴールド券と交換可');
+  $('excOpenBtn').classList.toggle('hasWant', wantCan());   /* 渡せるお題があるとき、かけら交換ボタンに赤い丸 */
   const can1 = !!gachaAnyPay(selGachaBox, 1);
   const soon = selGachaBox === 'talk' && TALK_GACHA_SOON;
   $('gMachine').classList.toggle('noTix', !can1);
@@ -13697,6 +13818,7 @@ function renderSettings(){
    1回ずつの交換も従来どおり残してある。 */
 const SHARD_TICKET_COSTS = {gold: 3, prem: 10};
 function renderExchange(){
+  renderWants();
   $('excShards').textContent = S.shards;
   const ico = $('excShardIco'); if(ico) ico.src = IMG.shard;
   const es2 = $('excShards2'); if(es2) es2.textContent = S.shards;
@@ -14063,7 +14185,7 @@ function rulePanelsHtml(){
   h += '<div class="rulePanel" data-rpanel="gacha">' +
     '<h3>ガチャは4種類</h3><ul><li>ゴールドガチャ：ゴールド券1枚で1回。ゴールドか「かけら」が出ます</li><li>装飾ガチャ：装飾券1枚、または3,000ゴールドで1回。フレーム・カード・チップ・プレート・称号・テーマ・WIN演出・ATMなどの装飾が出ます</li><li>プレミアムガチャ：プレミアム券1枚で1回。レア以上か「かけら」が出ます。最高100万ゴールド、給料UP、ここだけの限定フレーム・プレート・称号もあります</li><li>トークガチャ：スタンプセットやトークの着せ替えが出ます（準備中・coming soon）</li></ul>' +
     '<h3>出る割合</h3><p>装飾ガチャは、かけら60%／ノーマル22%／レア11%／スーパーレア5%／ウルトラレア1.5%／レジェンド0.5%。ゴールドガチャの「かけら」は30%、プレミアムガチャは、かけら（3個）35%／レア40%／スーパーレア18%／ウルトラレア5.5%／レジェンド1.5%です。10連は、装飾ガチャがレア以上、プレミアムガチャがスーパーレア以上を1つ確定で引けます。詳しくは各ガチャの「中身」から見られます。</p>' +
-    '<h3>かけら</h3><p>かけらは、デイリーミッション、ガチャ、ログイン報酬でもらえます。かぶった装飾は、期限が3日間延びます。いらない装飾は「かけら交換」でかけらに替えられます。何個もあるもの（1個＝期限3日分）は、長押しすると個数が増えます。替えた分は使えなくなります（ノーマル・レア1個、スーパーレア2個、ウルトラレア3個、レジェンド5個。1日' + SELL_DAY + '個まで）。かけらは「かけら交換」で券に交換できます（3個→ゴールド券、10個→プレミアム券）。</p>' +
+    '<h3>かけら</h3><p>かけらは、デイリーミッション、ガチャ、ログイン報酬でもらえます。かぶった装飾は、期限が3日間延びます。いらない装飾は「かけら交換」でかけらに替えられます。何個もあるもの（1個＝期限3日分）は、長押しすると個数が増えます。替えた分は使えなくなります（ノーマル・レア1個、スーパーレア2個、ウルトラレア3個、レジェンド5個。1日' + SELL_DAY + '個まで）。「今日のほしいもの競走」に出ている装飾なら、お題ごとに先着1名だけ、' + WANT_X + '倍のかけらになります。かけらは「かけら交換」で券に交換できます（3個→ゴールド券、10個→プレミアム券）。</p>' +
     '<h3>10連</h3><p>どのガチャも10連ができます（装飾は券10枚、または30,000ゴールド）。装飾ガチャの10連は、1枠だけレア以上が確定します。</p>' +
     '<h3>装飾の期限</h3><p>装飾には3日間の期限があります。期限が来ると手元からなくなります（装備中だった場合は、自動で元に戻ります）。同じ装飾がかぶると、期限が3日間延びます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="mission">' +
