@@ -1131,7 +1131,7 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
 .slQty{display:none;margin-bottom:8px;padding:8px 10px;border:1px solid #FFD968;border-radius:12px;background:#4b2d18}.slQty.open{display:block}
 .slQh{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:15px}.slQh button{flex:none;font-family:inherit;font-size:15px;font-weight:bold;padding:6px 16px;border-radius:999px;border:0;background:#FFD968;color:#3b2415}
 .slQb{display:flex;align-items:center;gap:8px;margin-top:6px}.slQb button{flex:none;width:44px;height:40px;border-radius:10px;border:1px solid var(--gold);background:#6b4527;color:#FFF0D2;font-size:22px;font-weight:bold;line-height:1}.slQb button:disabled{opacity:.4}
-.slQb input{flex:1;min-width:0;accent-color:#FFD968}.slQb span{flex:none;font-size:15px}.slQb span b{font-size:20px;color:#FFD968}.slQty small{display:block;margin-top:4px;font-size:14px}
+.slQb input{flex:1;min-width:0;accent-color:#FFD968}.slQb span{flex:none;font-size:15px}.slQb span b{display:inline-block;min-width:30px;text-align:right;font-size:26px;line-height:1.1;color:#FFD968}.slQty small{display:block;margin-top:4px;font-size:14px}
 .slWarn{color:#ffb3a8;font-weight:bold}
 #slAll{font-size:15px;padding-left:6px;padding-right:6px}
 .slItem .shardIco,.slInfo .shardIco{width:20px;height:20px;object-fit:contain;vertical-align:middle;display:inline-block;margin:0}
@@ -11554,7 +11554,8 @@ function sweepDecoExp(){
    かけら→ゴールド券→ゴールドの平均が3,000Gを少し超えるので、上限なしだとゴールドが無限に増える。
    ・個数＝残り期限÷3日（切り上げ）。かぶるたびに期限が3日のびるため（review308）。替えた分だけ期限がへり、
      全部替えると手持ちから消えて、もう使えない（本人指示）。装備中のものは1個残して、余りだけ替えられる
-   ・タップで1個、長押しで個数を選ぶ
+   ・タップで1個（もう一度で外す）。長押しすると個数のバーが出て、押している間ずっと個数が増える。
+     離したあともバーで直せる（review309・本人指示）
    ・「ずっと使える」ものは出さない。限定コレクションの記録は残る */
 const SELL_RATE = [1, 1, 2, 3, 5], SELL_DAY = 30;
 let sellSel = {};
@@ -11579,7 +11580,7 @@ function showSell(){
   const list = sellList();
   openModal('<h2>装飾をかけらに替える</h2>' +
     '<div class="slRate"><span>ノーマル・レア<b>1</b></span><span>スーパー<b>2</b></span><span>ウルトラ<b>3</b></span><span>レジェンド<b>5</b></span></div>' +
-    '<p class="slWarn">替えた分は、もう使えなくなるよ。</p><p>×2などは<b>長押しで個数を選べる</b>よ（1個＝3日分）</p>' +
+    '<p class="slWarn">替えた分は、もう使えなくなるよ。</p><p><b>長押しすると、個数が増えるよ</b>（1個＝3日分）</p>' +
     (list.length ? '<div class="pzWrap"><div class="pzGrid">' + list.map(id => '<div class="pzItem slItem" id="sl_' + id + '" data-id="' + id + '" role="button">' + (sellMax(id) > 1 ? '<span class="slX">×' + sellMax(id) + '</span>' : '') + pzDecoThumb(DECO[id]) + '<div class="pzNm">' + decoNameHtml(DECO[id]) + '</div><div class="pzPc">' + (DECO[id].prem ? '<b class="pzOnly">限定</b> ' : '') + '<img class="shardIco" src="' + IMG.shard + '" alt="かけら">' + SELL_RATE[DECO[id].rarity] + '<span class="slN"></span></div></div>').join('') + '</div></div>'
       : '<p style="text-align:center;padding:18px 0">替えられる装飾がありません。</p>') +
     '<div class="slFoot"><div class="slQty" id="slQty"></div><div class="slInfo" id="slInfo"></div><div class="slBtns"><button type="button" class="claimBtn sub" id="slAll"></button><button type="button" class="claimBtn ready" id="slGo">替える</button></div></div>');
@@ -11588,15 +11589,24 @@ function showSell(){
   document.querySelectorAll('#modalBody .slItem').forEach(sellBind);
   sellPaint();
 }
-/* タップ＝1個、長押し（0.45秒）＝個数選び。指が動いたらスクロールとみなしてやめる */
+/* 長押し：0.35秒でバーを出して数え始め、押している間1個ずつ増える（だんだん速く）。最大で止まる。
+   数え始める前に指が動いたらスクロールとみなしてやめる。数え始めたあとは画面を動かさない */
 function sellBind(el){
-  const id = el.dataset.id; let tm = 0, x = 0, y = 0, long = false;
+  const id = el.dataset.id; let tm = 0, x = 0, y = 0, long = false, moved = false;
   const stop = () => { clearTimeout(tm); tm = 0; };
-  el.addEventListener('pointerdown', e => { long = false; x = e.clientX; y = e.clientY; stop(); tm = setTimeout(() => { tm = 0; long = true; sellQty(id); }, 450); });
-  el.addEventListener('pointermove', e => { if(tm && Math.hypot(e.clientX - x, e.clientY - y) > 10) stop(); });
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => el.addEventListener(n, stop));
+  const step = (n, set) => {
+    tm = 0; if(!document.body.contains(el)) return;
+    const cur = sellSel[id] || 0;
+    if(set(cur + 1) > cur) tm = setTimeout(() => step(n + 1, set), n < 4 ? 260 : n < 10 ? 150 : 75);
+  };
+  el.addEventListener('pointerdown', e => { if(e.isPrimary === false) return; long = moved = false; x = e.clientX; y = e.clientY; stop();
+    try{ el.setPointerCapture(e.pointerId); }catch(_){}   /* バーが出て一覧が動いても、押し続けているとみなす */
+    tm = setTimeout(() => { tm = 0; long = true; const had = sellSel[id] || 0, set = sellQty(id); if(set) step(0, set); else if(!had) sellPaint(); }, 350); });
+  el.addEventListener('pointermove', e => { if(!long && tm && Math.hypot(e.clientX - x, e.clientY - y) > 10){ stop(); moved = true; } });
+  ['pointerup', 'pointercancel'].forEach(n => el.addEventListener(n, stop));
+  el.addEventListener('touchmove', e => { if(long && e.cancelable) e.preventDefault(); }, {passive: false});
   el.addEventListener('contextmenu', e => e.preventDefault());
-  el.addEventListener('click', () => { if(long){ long = false; return; } sellTap(id); });
+  el.addEventListener('click', () => { if(long || moved){ long = moved = false; return; } sellTap(id); });
 }
 /* 個数選び：下の固定バーの中に出す（画面の高さは変えない） */
 function sellQty(id){
@@ -11605,14 +11615,15 @@ function sellQty(id){
   if(max < 1){ toast('今日は、あと' + sellLeft() + '個まで替えられるよ'); return; }
   if(sellMax(id) < 2){ sellSel[id] = 1; sellPaint(); toast('これは1個だけだよ'); return; }
   const box = $('slQty'), eq = isEquipped(id);
-  const set = v => { v = Math.max(0, Math.min(max, v)); if(v) sellSel[id] = v; else delete sellSel[id]; $('slQr').value = v; $('slQn').textContent = v; $('slQm').disabled = v <= 0; $('slQp').disabled = v >= max; sellPaint(); };
+  const set = v => { v = Math.max(0, Math.min(max, v)); if(v) sellSel[id] = v; else delete sellSel[id]; $('slQr').value = v; $('slQn').textContent = v; $('slQm').disabled = v <= 0; $('slQp').disabled = v >= max; sellPaint(); return v; };
   box.innerHTML = '<div class="slQh"><b>' + decoShortName(DECO[id]) + '</b><button type="button" id="slQd">決定</button></div>' +
     '<div class="slQb"><button type="button" id="slQm" aria-label="1個へらす">−</button><input type="range" id="slQr" min="0" max="' + max + '" step="1" aria-label="個数"><button type="button" id="slQp" aria-label="1個ふやす">＋</button><span><b id="slQn"></b> / ' + max + '個</span></div>' +
     (eq ? '<small>装備中なので、1個は残るよ</small>' : max < sellMax(id) ? '<small>今日の上限まで（持っているのは' + sellMax(id) + '個）</small>' : '');
   box.classList.add('open');
   $('slQm').onclick = () => set((sellSel[id] || 0) - 1); $('slQp').onclick = () => set((sellSel[id] || 0) + 1);
   $('slQr').oninput = e => set(Number(e.target.value)); $('slQd').onclick = sellQtyClose;
-  set(sellSel[id] || 1);
+  set(sellSel[id] || 0);
+  return set;
 }
 function sellQtyClose(){ const b = $('slQty'); if(b){ b.classList.remove('open'); b.innerHTML = ''; } }
 /* まとめて選ぶのはノーマルとレアだけ（レアなものをうっかり替えないように） */
@@ -14052,7 +14063,7 @@ function rulePanelsHtml(){
   h += '<div class="rulePanel" data-rpanel="gacha">' +
     '<h3>ガチャは4種類</h3><ul><li>ゴールドガチャ：ゴールド券1枚で1回。ゴールドか「かけら」が出ます</li><li>装飾ガチャ：装飾券1枚、または3,000ゴールドで1回。フレーム・カード・チップ・プレート・称号・テーマ・WIN演出・ATMなどの装飾が出ます</li><li>プレミアムガチャ：プレミアム券1枚で1回。レア以上か「かけら」が出ます。最高100万ゴールド、給料UP、ここだけの限定フレーム・プレート・称号もあります</li><li>トークガチャ：スタンプセットやトークの着せ替えが出ます（準備中・coming soon）</li></ul>' +
     '<h3>出る割合</h3><p>装飾ガチャは、かけら60%／ノーマル22%／レア11%／スーパーレア5%／ウルトラレア1.5%／レジェンド0.5%。ゴールドガチャの「かけら」は30%、プレミアムガチャは、かけら（3個）35%／レア40%／スーパーレア18%／ウルトラレア5.5%／レジェンド1.5%です。10連は、装飾ガチャがレア以上、プレミアムガチャがスーパーレア以上を1つ確定で引けます。詳しくは各ガチャの「中身」から見られます。</p>' +
-    '<h3>かけら</h3><p>かけらは、デイリーミッション、ガチャ、ログイン報酬でもらえます。かぶった装飾は、期限が3日間延びます。いらない装飾は「かけら交換」でかけらに替えられます。何個もあるもの（1個＝期限3日分）は、長押しで個数を選べます。替えた分は使えなくなります（ノーマル・レア1個、スーパーレア2個、ウルトラレア3個、レジェンド5個。1日' + SELL_DAY + '個まで）。かけらは「かけら交換」で券に交換できます（3個→ゴールド券、10個→プレミアム券）。</p>' +
+    '<h3>かけら</h3><p>かけらは、デイリーミッション、ガチャ、ログイン報酬でもらえます。かぶった装飾は、期限が3日間延びます。いらない装飾は「かけら交換」でかけらに替えられます。何個もあるもの（1個＝期限3日分）は、長押しすると個数が増えます。替えた分は使えなくなります（ノーマル・レア1個、スーパーレア2個、ウルトラレア3個、レジェンド5個。1日' + SELL_DAY + '個まで）。かけらは「かけら交換」で券に交換できます（3個→ゴールド券、10個→プレミアム券）。</p>' +
     '<h3>10連</h3><p>どのガチャも10連ができます（装飾は券10枚、または30,000ゴールド）。装飾ガチャの10連は、1枠だけレア以上が確定します。</p>' +
     '<h3>装飾の期限</h3><p>装飾には3日間の期限があります。期限が来ると手元からなくなります（装備中だった場合は、自動で元に戻ります）。同じ装飾がかぶると、期限が3日間延びます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="mission">' +
