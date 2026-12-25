@@ -1407,6 +1407,8 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
   background:linear-gradient(180deg,rgba(26,15,4,.88),rgba(10,5,1,.92));
   box-shadow:inset 0 0 0 3px rgba(5,2,0,.92),inset 0 0 0 4px rgba(230,179,77,.22),0 12px 32px rgba(0,0,0,.55)}
 #gResOverlay .gGrid10{margin-top:0;gap:8px}
+#gResOverlay .gGrid10.few{display:flex;flex-wrap:wrap;justify-content:center;margin:0 auto;width:calc((100% - 32px)/5*var(--k) + (var(--k) - 1)*8px + 1px)}
+#gResOverlay .gGrid10.few .gCell{flex:0 0 calc((100% - 1px - (var(--k) - 1)*8px)/var(--k));min-width:0}
 #gResOverlay .gCell{border-radius:14px;padding:6px;border:1px solid rgba(230,179,77,.55);
   background:linear-gradient(180deg,#221304,#120801);
   box-shadow:inset 0 2px 8px rgba(0,0,0,.65),inset 0 0 0 2px rgba(8,4,0,.85),0 2px 6px rgba(0,0,0,.45)}
@@ -12294,14 +12296,15 @@ function renderGachaPulls(busy){
   }
   /* 回数を大きく、使うものをその下に小さく出す。装飾は左がゴールド、右が券 */
   const btns = [];
-  [1, 10].forEach(n => {
-    if(byGold) btns.push({n: n, pay: 'gold', cost: fmt(gachaPrice(box) * n) + 'G'});
-    if(box !== 'talk') btns.push({n: n, pay: 'ticket', cost: tn + n + '枚'});
+  [1, 10].forEach(k => {
+    const num = pay => k === 1 ? 1 : (gachaBulkN(box, pay) || 10);
+    if(byGold){ const n = num('gold'); btns.push({n: n, pay: 'gold', cost: fmt(gachaPrice(box) * n) + 'G'}); }
+    if(box !== 'talk'){ const n = num('ticket'); btns.push({n: n, pay: 'ticket', cost: tn + n + '枚'}); }
   });
   wrap.innerHTML = btns.map(b => {
     const ok = !busy && gachaCanPay(box, b.n, b.pay);
     return '<button type="button" class="gPullBtn' + (b.n === 10 && (byGold || box === 'prem') ? ' sure' : '') + '"' + (ok ? '' : ' disabled') + ' onclick="gachaPull(' + b.n + ',\'' + b.pay + '\')">' +
-      '<b>' + (b.n === 1 ? '1回' : '10連') + '</b><small>' + b.cost + '</small>' +
+      '<b>' + (b.n === 1 ? '1回' : b.n === 10 ? '10連' : 'すべて引く') + '</b><small>' + b.cost + '</small>' +
       (b.n === 10 && byGold ? '<i>レア以上1つ確定</i>' : b.n === 10 && box === 'prem' ? '<i>スーパーレア以上1つ確定</i>' : '') + '</button>';
   }).join('');
   if(note) note.textContent = box === 'deco' ? '当たった装飾は3日間使えるよ（かぶると＋3日）'
@@ -12375,6 +12378,18 @@ function gachaAnyPay(box, count){
   if(gachaCanPay(box, count, 'ticket')) return 'ticket';
   if(gachaCanPay(box, count, 'gold')) return 'gold';
   return null;
+}
+/* まとめて引ける回数（review311・本人指示）：10回ぶんあれば10。足りなくて2回以上なら、引けるぶん全部（2〜9）。それ以外は0 */
+function gachaBulkN(box, pay){
+  for(let n = 10; n >= 2; n--) if(gachaCanPay(box, n, pay)) return n;
+  return 0;
+}
+/* 結果画面の「もう10連／すべて引く」：さっきと同じ払い方を先に見る */
+function gachaBulkAgain(box, last){
+  const order = last === 'gold' ? ['gold', 'ticket'] : ['ticket', 'gold'];
+  for(const p of order) if(gachaCanPay(box, 10, p)) return {n: 10, pay: p};
+  for(const p of order){ const n = gachaBulkN(box, p); if(n) return {n: n, pay: p}; }
+  return {n: 10, pay: null};
 }
 function gachaPayNow(box, count, pay){
   if(pay === 'ticket') S.tickets[box] -= count;
@@ -12524,7 +12539,7 @@ function gfxCenter(el){
 }
 /* 開封ステージ：結果画面の景品の位置へカプセルを飛ばして、そこで開ける */
 function gfxStage(){
-  const an = gachaAnim, ov = $('gResOverlay'), ten = an.count === 10;
+  const an = gachaAnim, ov = $('gResOverlay'), ten = an.count > 1;
   buildGachaRevealDOM();
   $('gResScroll').scrollTop = 0;
   ov.classList.remove('cutIn');
@@ -12636,7 +12651,7 @@ function gfxTen(an, src, art){
     return {cap: cap, cell: c, at: to, res: an.results[i], tier: gfxTier(an.results[i])};
   });
   const order = caps.slice().sort((a, b) => (a.tier >= 2 ? a.tier : 0) - (b.tier >= 2 ? b.tier : 0));
-  let t = 75 * 9 + 500 + 220, curt = false;
+  let t = 75 * (caps.length - 1) + 500 + 220, curt = false;
   order.forEach((o, n) => {
     if(!curt && an.box === 'prem' && o.res.rar === 4){ curt = true; t = gfxCurtain(t + 120) + 900; }
     const sp = o.tier >= 2, rgb = gfxStepRgb(o.res, o.tier);
@@ -12752,7 +12767,7 @@ function buildGachaRevealDOM(){
   gachaAnim.domBuilt = true;
   const box = gachaAnim.box, results = gachaAnim.results, res = gachaAnim.result;
   lastGachaResults = results; lastGachaBox = box;
-  if(gachaAnim.count === 10){
+  if(gachaAnim.count > 1){
     /* ステージには一番レアなものを大きく出す（表示は reveal 時） */
     let best = results[0], bestRank = -1;
     results.forEach(r => { const k = resultGlowKey(r); const rank = k === 'shard' ? 0.5 : (k === 'gold' ? 0 : k); if(rank > bestRank){ bestRank = rank; best = r; } });
@@ -12774,7 +12789,7 @@ function buildGachaRevealDOM(){
   }
   /* 結果オーバーレイも中身だけ先に作る（.open は付けない） */
   gResPrebuild = true;
-  if(gachaAnim.count === 10) showGachaResults(); else showGachaSingle(res);
+  if(gachaAnim.count > 1) showGachaResults(); else showGachaSingle(res);
   gResPrebuild = false;
 }
 /* 結果の表示（1回＝ステージに大きく、10連＝結果グリッドのモーダル）。
@@ -12785,7 +12800,7 @@ function finishGachaReveal(burst){
   if(burst !== true) gfxClear();
   gachaAnim.phase = 'revealed';
   $('gResult').classList.add('hasRes');
-  const res = gachaAnim.count === 10 ? gachaAnim.best : gachaAnim.result;
+  const res = gachaAnim.count > 1 ? gachaAnim.best : gachaAnim.result;
   sfxChime((res && res.rar) || 0);
   gResShow();
   if(gachaAnim.box === 'prem') premShout(gachaAnim.results);
@@ -12852,9 +12867,10 @@ function gachaPayLabel(box, count){
   return fmt(DECO_GOLD_PRICE * count) + 'G';
 }
 function grBtnsHtml(){
-  const l1 = gachaPayLabel(lastGachaBox, 1), l10 = gachaPayLabel(lastGachaBox, 10);
+  const box = lastGachaBox, l1 = gachaPayLabel(box, 1), b = gachaBulkAgain(box, gachaAnim && gachaAnim.pay);
+  const l2 = !b.pay ? '' : b.pay === 'ticket' ? GACHA_BOX_SUB[box].tname + b.n + '枚' : fmt(gachaPrice(box) * b.n) + 'G';
   return '<div class="grBtns"><button class="grBtn" type="button" onclick="gachaGridAgain(1)"><span>もう1回</span><span class="grCost">' + (l1 || '&nbsp;') + '</span></button>' +
-    '<button class="grBtn" type="button" onclick="gachaGridAgain(10)"><span>もう10連</span><span class="grCost">' + (l10 || '&nbsp;') + '</span></button></div>' + grWalletHtml();
+    '<button class="grBtn" type="button" onclick="gachaGridAgain(' + b.n + ')"><span>' + (b.n === 10 ? 'もう10連' : 'すべて引く') + '</span><span class="grCost">' + (l2 || '&nbsp;') + '</span></button></div>' + grWalletHtml();
 }
 /* 項目9（review105）：所持ゴールドと、そのガチャの券の残数をボタンの近くに小さく出す。
    結果画面は再抽選のたびに描き直されるので、残数表示もその時点の最新値になる */
@@ -12946,8 +12962,10 @@ function showGachaResults(){
   const results = lastGachaResults; if(!results) return;
   prizeBackFn = showGachaResults;
   setGrTop(false);
-  let html = grTitleHtml(GACHA_BOX_INFO[lastGachaBox].name + ' 10連の結果');
-  html += '<div class="grGridFrame"><div class="gGrid10">';
+  let html = grTitleHtml(GACHA_BOX_INFO[lastGachaBox].name + (results.length === 10 ? ' 10連' : ' ' + results.length + '回') + 'の結果');
+  /* 10個より少ないときは、マスの大きさはそのままで真ん中に寄せる */
+  const gk = [0, 1, 2, 3, 4, 5, 3, 4, 4, 5][results.length];
+  html += '<div class="grGridFrame"><div class="gGrid10' + (gk ? ' few" style="--k:' + gk : '') + '">';
   results.forEach((r, i) => {
     const hi = (r.rar === 2) ? ' hi2' : (r.rar === 3) ? ' hi3' : (r.rar === 4) ? ' hi4' : '';
     const fr = (r.rar !== null && r.rar !== undefined) ? ' fr' + r.rar : (r.shard ? ' frS' : '');
@@ -14186,7 +14204,7 @@ function rulePanelsHtml(){
     '<h3>ガチャは4種類</h3><ul><li>ゴールドガチャ：ゴールド券1枚で1回。ゴールドか「かけら」が出ます</li><li>装飾ガチャ：装飾券1枚、または3,000ゴールドで1回。フレーム・カード・チップ・プレート・称号・テーマ・WIN演出・ATMなどの装飾が出ます</li><li>プレミアムガチャ：プレミアム券1枚で1回。レア以上か「かけら」が出ます。最高100万ゴールド、給料UP、ここだけの限定フレーム・プレート・称号もあります</li><li>トークガチャ：スタンプセットやトークの着せ替えが出ます（準備中・coming soon）</li></ul>' +
     '<h3>出る割合</h3><p>装飾ガチャは、かけら60%／ノーマル22%／レア11%／スーパーレア5%／ウルトラレア1.5%／レジェンド0.5%。ゴールドガチャの「かけら」は30%、プレミアムガチャは、かけら（3個）35%／レア40%／スーパーレア18%／ウルトラレア5.5%／レジェンド1.5%です。10連は、装飾ガチャがレア以上、プレミアムガチャがスーパーレア以上を1つ確定で引けます。詳しくは各ガチャの「中身」から見られます。</p>' +
     '<h3>かけら</h3><p>かけらは、デイリーミッション、ガチャ、ログイン報酬でもらえます。かぶった装飾は、期限が3日間延びます。いらない装飾は「かけら交換」でかけらに替えられます。何個もあるもの（1個＝期限3日分）は、長押しすると個数が増えます。替えた分は使えなくなります（ノーマル・レア1個、スーパーレア2個、ウルトラレア3個、レジェンド5個。1日' + SELL_DAY + '個まで）。「今日のほしいもの競走」に出ている装飾なら、お題ごとに先着1名だけ、' + WANT_X + '倍のかけらになります。かけらは「かけら交換」で券に交換できます（3個→ゴールド券、10個→プレミアム券）。</p>' +
-    '<h3>10連</h3><p>どのガチャも10連ができます（装飾は券10枚、または30,000ゴールド）。装飾ガチャの10連は、1枠だけレア以上が確定します。</p>' +
+    '<h3>10連</h3><p>どのガチャも10連ができます（装飾は券10枚、または30,000ゴールド）。装飾ガチャの10連は、1枠だけレア以上が確定します。10回ぶんなくても2回以上引けるときは、ボタンが「すべて引く」に変わります（確定枠は10連だけです）。</p>' +
     '<h3>装飾の期限</h3><p>装飾には3日間の期限があります。期限が来ると手元からなくなります（装備中だった場合は、自動で元に戻ります）。同じ装飾がかぶると、期限が3日間延びます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="mission">' +
     '<h3>ミッション</h3><p>デイリーは毎日20枚（固定8種＋ランダム3種＋かけら9種）で、毎日リセットされます。常設は11種のくり返し式で、達成するたびに目標が上がって、何度でももらえます。かけらはデイリーだけで、1日最大22個もらえます。</p><p>達成したら「受け取る」ボタンで報酬がもらえます。報酬はゴールドや、装飾券・プレミアム券などです。</p>' +
