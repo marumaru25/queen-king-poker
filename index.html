@@ -1124,6 +1124,19 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
 .msHead.wish{justify-content:space-between;cursor:pointer;border-color:#f0a3bd;background:linear-gradient(90deg,#7a2b4d,#a8476d)}.msHead.wish small{color:#ffe3ec}.wishN{flex:none;font-size:14px;font-weight:bold}
 .wishBonus{margin-top:5px;padding:7px 11px;border-radius:10px;border:1px dashed #f0a3bd;color:#ffe3ec;font-size:14px;line-height:1.4;text-align:center}.wishBonus.on{border-style:solid;color:#8effa1}
 .wishBtns{display:flex;gap:10px;margin-top:14px}.wishBtns .claimBtn{flex:1}.wishImg{width:84px;height:60px;object-fit:contain}
+.slOpen{display:block;width:100%;margin-top:12px;padding:11px 12px;border-radius:12px;border:1px solid #b98cf0;background:linear-gradient(90deg,#3d2168,#5a2a9c);color:#fff;font-family:inherit;text-align:center;cursor:pointer}.slOpen b{display:block;font-size:17px}.slOpen small{font-size:14px;color:#eadcff}
+.slRate{display:flex;justify-content:space-between;margin:6px 0 8px;font-size:14px;line-height:1.5;white-space:nowrap}.slRate b{color:#FFD968;font-size:16px;margin-left:3px}
+.slItem{cursor:pointer;border-radius:10px;border:2px solid transparent;position:relative}.slItem.on{border-color:#FFD968;background:rgba(255,217,104,.14)}
+.slWarn{color:#ffb3a8;font-weight:bold}
+#slAll{font-size:15px;padding-left:6px;padding-right:6px}
+.slItem .shardIco,.slInfo .shardIco{width:20px;height:20px;object-fit:contain;vertical-align:middle;display:inline-block;margin:0}
+.slFoot{position:sticky;bottom:0;z-index:3;margin-top:10px;padding:8px 0 4px;background:#3b2415;border-top:1px solid var(--gold)}.slFoot .wishBtns{margin-top:6px}.slFoot .claimBtn{margin:0}.slFoot .claimBtn:disabled{opacity:.45}
+.slInfo{display:flex;justify-content:space-between;align-items:center;font-size:16px}.slInfo b{color:#FFD968;font-size:18px}.slInfo small{font-size:14px}
+.glRow{display:flex;align-items:center;gap:9px;padding:6px 2px;border-bottom:1px solid rgba(230,179,77,.25)}
+.glImg{flex:none;width:42px;height:38px;display:flex;align-items:center;justify-content:center;overflow:hidden}.glImg img{max-width:42px;max-height:38px;width:auto;height:auto;object-fit:contain;margin:0}
+.glTi{font-size:14px;color:#FFD968;border:1px solid #FFD968;border-radius:6px;padding:0 4px;line-height:20px}
+.glMain{flex:1;min-width:0}.glMain b{display:block;font-size:15px;line-height:1.3}.glMain small{font-size:13px;opacity:.85}.glMain i{font-style:normal;font-weight:bold;color:#ff9ab8}
+.glRar{flex:none;font-size:13px;margin:0}
 .msHead.plain{border-color:var(--gold);background:linear-gradient(90deg,#5a3517,#7a4a1c)}
 .msRow{display:flex;align-items:center;gap:8px;min-height:48px;box-sizing:border-box;margin-top:5px;padding:4px 6px 4px 11px;border-radius:10px;border:1px solid var(--gold);background:linear-gradient(180deg,#FFFDF7,#FFF6DF);color:#3A2410}
 .msRow.claimed{opacity:.6}
@@ -2202,6 +2215,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
              小窓はガチャごとに専用のまま、表示されるのは選択中のガチャの分だけ -->
         <div class="gLinkRow">
           <button class="excOpenBtn" id="excOpenBtn" type="button" onclick="openExchange()">かけら交換</button>
+          <button class="excOpenBtn" id="gLogBtn" type="button" onclick="showGachaLog()">履歴</button>
           <div class="prizeMini" id="prizeMini-gold">
             <span class="pmLabel">中身を全部見る</span>
             <span class="pmGo">›</span>
@@ -2446,6 +2460,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
       </div>
       <div class="shopList" id="shopList">
         <div class="decoGrid" id="shopGrid"></div>
+        <button class="slOpen" type="button" onclick="showSell()"><b>装飾をかけらに替える</b><small>いらない装飾がかけらになるよ</small></button>
       </div>
     </div>
   </div>
@@ -11617,6 +11632,89 @@ function wishRender(box){
   const n = d.done.filter(x => x).length, b = document.createElement('div'); b.className = 'wishBonus' + (d.bonus ? ' on' : '');
   b.innerHTML = d.bonus ? '✓ 今日のコンプリート達成！限定の装飾をもらったよ' : '3つ全部で <b>限定の装飾</b> がもらえる（' + n + ' / 3）'; box.appendChild(b);
 }
+/* ===== 装飾をかけらに替える（review306・ぷまるさんの要望を採用） =====
+   ノーマル・レア1／スーパーレア2／ウルトラレア3／レジェンド5。1日 SELL_DAY 個まで。
+   上限の理由：装飾ガチャは1回3,000Gで、当たった装飾を全部かけらにすると1回あたり平均約1.1個。
+   かけら→ゴールド券→ゴールドの平均が3,000Gを少し超えるので、上限なしだとゴールドが無限に増える。
+   ・替えた装飾は手持ちから消えて、もう使えない（本人指示）。かぶりの数（S.dupes）には触らない
+   ・装備中と「ずっと使える」ものは出さない。限定コレクションの記録は残る */
+const SELL_RATE = [1, 1, 2, 3, 5], SELL_DAY = 30;
+let sellSel = {};
+let SELL_IDS = null;
+function sellOk(id){
+  if(!SELL_IDS){ SELL_IDS = {}; Object.values(DECO_POOL).flat().concat(PREM_ALL, PREM_PERM, Object.values(PREM_MONTHLY)).forEach(x => { SELL_IDS[x] = 1; }); }
+  return !!(SELL_IDS[id] && DECO[id]);
+}
+function sellLeft(){
+  const t = ecoTodayStr();
+  if(!S.sell || S.sell.date !== t) S.sell = {date: t, n: 0};
+  return Math.max(0, SELL_DAY - S.sell.n);
+}
+/* 替えられる装飾の一覧。レア度の低い順 */
+function sellList(){
+  return Object.keys(S.owned || {}).filter(id => S.owned[id] && sellOk(id) && !DECO[id].perm && !isEquipped(id)).sort((a, b) => DECO[a].rarity - DECO[b].rarity);
+}
+function sellSum(){ return Object.keys(sellSel).reduce((n, id) => n + SELL_RATE[DECO[id].rarity], 0); }
+function showSell(){
+  sweepDecoExp(); sellSel = {};
+  const list = sellList();
+  openModal('<h2>装飾をかけらに替える</h2>' +
+    '<div class="slRate"><span>ノーマル・レア<b>1</b></span><span>スーパー<b>2</b></span><span>ウルトラ<b>3</b></span><span>レジェンド<b>5</b></span></div>' +
+    '<p class="slWarn">替えた装飾は、もう使えなくなるよ。</p><p>装備中のものと「ずっと使える」ものは出ません。</p>' +
+    (list.length ? '<div class="pzWrap"><div class="pzGrid">' + list.map(id => '<div class="pzItem slItem" id="sl_' + id + '" role="button" onclick="sellTap(\'' + id + '\')">' + pzDecoThumb(DECO[id]) + '<div class="pzNm">' + decoNameHtml(DECO[id]) + '</div><div class="pzPc">' + (DECO[id].prem ? '<b class="pzOnly">限定</b> ' : '') + '<img class="shardIco" src="' + IMG.shard + '" alt="かけら">' + SELL_RATE[DECO[id].rarity] + '</div></div>').join('') + '</div></div>'
+      : '<p style="text-align:center;padding:18px 0">替えられる装飾がありません。</p>') +
+    '<div class="slFoot"><div class="slInfo" id="slInfo"></div><div class="wishBtns"><button type="button" class="claimBtn sub" id="slAll"></button><button type="button" class="claimBtn ready" id="slGo">替える</button></div></div>');
+  $('slAll').onclick = () => { if(Object.keys(sellSel).length) sellSel = {}; else sellLow(); sellPaint(); };
+  $('slGo').onclick = sellAsk;
+  sellPaint();
+}
+/* まとめて選ぶのはノーマルとレアだけ（レアなものをうっかり替えないように） */
+function sellLow(){
+  sellSel = {}; let left = sellLeft();
+  sellList().forEach(id => { const p = SELL_RATE[DECO[id].rarity]; if(DECO[id].rarity <= 1 && p <= left){ sellSel[id] = 1; left -= p; } });
+}
+function sellTap(id){
+  if(sellList().indexOf(id) < 0) return;
+  if(sellSel[id]) delete sellSel[id];
+  else if(sellSum() + SELL_RATE[DECO[id].rarity] > sellLeft()){ toast('今日は、あと' + sellLeft() + '個まで替えられるよ'); return; }
+  else sellSel[id] = 1;
+  sellPaint();
+}
+function sellPaint(){
+  sellList().forEach(id => { const el = $('sl_' + id); if(el) el.classList.toggle('on', !!sellSel[id]); });
+  const c = Object.keys(sellSel).length;
+  $('slInfo').innerHTML = '<span>' + c + '個選択 → <img class="shardIco" src="' + IMG.shard + '" alt="かけら"> <b>×' + sellSum() + '</b></span><small>今日はあと' + sellLeft() + '個まで</small>';
+  $('slGo').disabled = !c; $('slGo').classList.toggle('ready', !!c);
+  $('slAll').textContent = c ? '選びなおす' : 'ノーマル・レアを選ぶ';
+}
+function sellAsk(){
+  const ids = Object.keys(sellSel); if(!ids.length) return;
+  askConfirm((ids.some(id => DECO[id].prem) ? '限定の装飾が入っています。\n' : '') + ids.length + '個の装飾を、かけら' + sellSum() + '個に替えますか？\n替えた装飾は、もう使えなくなります。', sellDo);
+}
+function sellDo(){
+  const get = sellSum(), avail = sellList(), ids = Object.keys(sellSel);
+  if(!get || get > sellLeft() || ids.some(id => avail.indexOf(id) < 0)){ showSell(); return; }
+  ids.forEach(id => { delete S.owned[id]; if(S.decoExp) delete S.decoExp[id]; });
+  S.sell.n += get; S.shards += get;
+  save(); renderTickets(); renderExchange(); renderSettings();
+  toast('かけら×' + get + 'をもらいました'); showSell();
+}
+/* ===== ガチャの履歴（review306・要望）：新しい順に50回分 ===== */
+const GLOG_MAX = 50;
+function gachaLogAdd(box, results){
+  if(!Array.isArray(S.gachaLog)) S.gachaLog = [];
+  const t = ecoNow();
+  S.gachaLog = results.map(x => ({t: t, b: box, n: x.name, r: x.rar === undefined ? null : x.rar, d: x.decoId || 0, i: typeof x.img === 'string' && IMG[x.img] ? x.img : '', w: x.decoId ? (x.isNew ? 1 : 2) : 0})).reverse().concat(S.gachaLog).slice(0, GLOG_MAX);
+}
+function showGachaLog(){
+  if(gachaAnim && gachaAnim.phase !== 'idle' && gachaAnim.phase !== 'revealed'){ toast('結果が出てから見られるよ'); return; }
+  const l = Array.isArray(S.gachaLog) ? S.gachaLog : [], bn = {gold: 'ゴールド', deco: '装飾', prem: 'プレミアム', talk: 'トーク'};
+  const tm = t => { const d = new Date(t), z = n => String(n).padStart(2, '0'); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); };
+  openModal('<h2>ガチャの履歴</h2><p>新しい順に、' + GLOG_MAX + '回分まで残るよ。</p>' + (l.length ? l.map(x => '<div class="glRow">' +
+    '<span class="glImg">' + (x.d && DECO[x.d] ? (DECO[x.d].type === 'title' ? '<b class="glTi">称号</b>' : pzDecoThumb(DECO[x.d])) : (x.i && IMG[x.i] ? '<img src="' + IMG[x.i] + '" alt="">' : '')) + '</span>' +
+    '<div class="glMain"><b>' + mpEsc(String(x.n)) + '</b><small>' + (bn[x.b] || '') + '　' + tm(x.t) + (x.w === 1 ? '　<i>NEW</i>' : x.w === 2 ? '　かぶり' : '') + '</small></div>' +
+    (x.r === null || !RARITY_NAMES[x.r] ? '' : '<span class="rarity r' + Number(x.r) + ' glRar">' + RARITY_NAMES[x.r].replace('レジェンドレア', 'レジェンド') + '</span>') + '</div>').join('') : '<p style="text-align:center;padding:18px 0">まだ履歴がありません。これから引いた分が残るよ。</p>'));
+}
 function giveDeco(id){
   if(S.owned[id]){
     dupeFix(); S.dupes[id] = (S.dupes[id] || 0) + 1;   /* かぶりを1個ためる（今日のほしいもの交換で使う・review304） */
@@ -12239,6 +12337,7 @@ function gachaPull(count, pay, confirmed){
   /* 結果が決まった時点で保存する（review267）：演出中に再読み込みすると券が戻り、
      引き直せていた。重い renderSettings() は従来どおり結果表示の後に行う */
   missionCountGacha(count);
+  gachaLogAdd(box, results);
   save();
   renderTickets(); renderGold();
   $('gMsg').textContent = 'ガチャガチャ…（タップで飛ばせるよ）';
@@ -13626,7 +13725,8 @@ function renderSettings(){
 }
 /* ================= かけら交換（review97で作り替え） =================
    かけら（S.shards）の使い道は券交換のみ：3個→ゴールドガチャ券1枚／10個→プレミアムガチャ券1枚。
-   装飾そのものとの交換（旧・レア度別価格）と、かけら→装飾券の交換は review97 で廃止した
+   装飾→かけらは review306 で追加（showSell）。
+   かけら→装飾の交換（旧・レア度別価格）と、かけら→装飾券の交換は review97 で廃止した
    （装飾はガチャだけから出る）。残るのは、この券交換のみ（福袋は review303 で廃止）。
    review156で置き場所はガチャタブの小ボタンから開くポップアップ（#excOverlay）へ移転。
    内部の id・CSSクラス（shop*）は互換のため旧名を流用している。
@@ -14000,7 +14100,7 @@ function rulePanelsHtml(){
   h += '<div class="rulePanel" data-rpanel="gacha">' +
     '<h3>ガチャは4種類</h3><ul><li>ゴールドガチャ：ゴールド券1枚で1回。ゴールドか「かけら」が出ます</li><li>装飾ガチャ：装飾券1枚、または3,000ゴールドで1回。フレーム・カード・チップ・プレート・称号・テーマ・WIN演出・ATMなどの装飾が出ます</li><li>プレミアムガチャ：プレミアム券1枚で1回。レア以上か「かけら」が出ます。最高100万ゴールド、給料UP、ここだけの限定フレーム・プレート・称号もあります</li><li>トークガチャ：スタンプセットやトークの着せ替えが出ます（準備中・coming soon）</li></ul>' +
     '<h3>出る割合</h3><p>装飾ガチャは、かけら60%／ノーマル22%／レア11%／スーパーレア5%／ウルトラレア1.5%／レジェンド0.5%。ゴールドガチャの「かけら」は30%、プレミアムガチャは、かけら（3個）35%／レア40%／スーパーレア18%／ウルトラレア5.5%／レジェンド1.5%です。10連は、装飾ガチャがレア以上、プレミアムガチャがスーパーレア以上を1つ確定で引けます。詳しくは各ガチャの「中身」から見られます。</p>' +
-    '<h3>かけら</h3><p>かけらは、デイリーミッション、ガチャ、ログイン報酬でもらえます。' + (WISH_ON ? 'かぶった装飾は、期限が3日間延びて、「かぶり」が1個たまります。かぶりは、ミッションの「今日のほしいもの」に渡すと、券や限定の装飾と交換できます。' : 'かぶった装飾はかけらにはならず、期限が3日間延びます。') + 'かけらは「かけら交換」で券に交換できます（3個→ゴールド券、10個→プレミアム券）。</p>' +
+    '<h3>かけら</h3><p>かけらは、デイリーミッション、ガチャ、ログイン報酬でもらえます。' + (WISH_ON ? 'かぶった装飾は、期限が3日間延びて、「かぶり」が1個たまります。かぶりは、ミッションの「今日のほしいもの」に渡すと、券や限定の装飾と交換できます。' : 'かぶった装飾は、期限が3日間延びます。') + 'いらない装飾は「かけら交換」でかけらに替えられます。替えた装飾は使えなくなります（ノーマル・レア1個、スーパーレア2個、ウルトラレア3個、レジェンド5個。1日' + SELL_DAY + '個まで）。かけらは「かけら交換」で券に交換できます（3個→ゴールド券、10個→プレミアム券）。</p>' +
     '<h3>10連</h3><p>どのガチャも10連ができます（装飾は券10枚、または30,000ゴールド）。装飾ガチャの10連は、1枠だけレア以上が確定します。</p>' +
     '<h3>装飾の期限</h3><p>装飾には3日間の期限があります。期限が来ると手元からなくなります（装備中だった場合は、自動で元に戻ります）。同じ装飾がかぶると、期限が3日間延びます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="mission">' +
