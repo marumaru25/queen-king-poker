@@ -8952,13 +8952,15 @@ const vcRow = (a, ic, t, d, c) => '<button type="button" class="vcRow ' + (c || 
 function vcMemSheet(cid){
   const m = vcMembers(VC.rid).find(x => x.cid === cid); if(!m) return; const me = MP.clientId, d = 'data-c="' + cid + '"';
   let h = '<div class="vcWhoTop">' + vcAva(m, 68) + '<b>' + vcNm(m) + '</b><small>' + (cid === VC.rid ? 'オーナー' : vcIsMod(cid) ? '管理人' : m.seat >= 0 ? '話している人' : '聞いている人') + (m.g ? '／もらったギフト ' + fmt(m.g) + 'G分' : '') + '</small></div>';
-  if(cid === me){ if(m.seat >= 0) h += vcRow('mic', m.m ? VI.mic : VI.off, m.m ? 'マイクをつける' : 'マイクを切る') + (me === VC.rid ? '' : vcRow('stand', VI.down, '席から下りる')); else h += vcRow('mic', VI.mic, '席に座って話す'); }
+  if(cid === me){   /* 自分も、ほかの人と同じならび（review340・本人指示） */
+    h += '<div class="vcTwo">' + vcRow('gift', VI.gift, 'ギフト', d) + vcRow('prof', VI.people, 'プロフィール', d) + (m.seat >= 0 ? vcRow('mic', m.m ? VI.mic : VI.off, m.m ? 'マイクをつける' : 'マイクを切る') + (me === VC.rid ? '' : vcRow('stand', VI.down, '席から下りる')) : vcRow('mic', VI.mic, '席に座って話す')) + '</div>';
+  }
   else {
     h += '<div class="vcTwo">' + vcRow('gift', VI.gift, 'ギフト', d) + vcRow('prof', VI.people, 'プロフィール', d) + (mpIsFriend(cid) ? vcRow('talk', VI.send, 'チャット', d) : '') + vcRow('quiet', VC.quiet[cid] ? VI.note : VI.off, VC.quiet[cid] ? '声を聞く' : '声を消す', d) + '</div>';
     if(vcIsMod(me) && cid !== VC.rid && (me === VC.rid || !vcIsMod(cid))) h += '<h4>ルームの管理</h4><div class="vcTwo">' + (m.seat >= 0 ? vcRow(m.hm ? 'cunmute' : 'cmute', m.hm ? VI.mic : VI.off, m.hm ? 'ミュート解除' : 'ミュートする', d) + vcRow('cdown', VI.down, '席から下ろす', d) : vcRow('ccall', VI.add, '席に呼ぶ', d)) + vcRow('ckick', VI.out, '退出させる', d, 'red') + (me === VC.rid ? vcRow('mod', VI.shield, vcIsMod(cid) ? '管理人を外す' : '管理人にする', d) : '') + '</div>';
     h += vcRow('report', VI.note, '運営に通報する', d, 'red');
   }
-  vcSheet(cid === me ? '自分' : 'メンバー', h);
+  vcSheet('メンバー', h);
 }
 /* いる人の一覧。管理人は、聞いている人を席に呼べる */
 function vcWhoSheet(){
@@ -9127,7 +9129,7 @@ function vcAct(a, b){
   else if(a === 'smute'){ const r = vcRoom(), i = +d.i; vcPut('vrooms/' + VC.rid + '/sm/' + i, r.sm && r.sm[i] ? null : 1); vcSheetClose(); }
   else if(a === 'emo'){ if(VC.me){ vcPost({st: d.i}); if(VC.me.seat >= 0){ VC.me.e = {i: d.i, ts: vcNow()}; vcPush(); vcDraw(); setTimeout(vcDraw, 4100); } } vcSheetClose(); }
   else if(a === 'gift') vcGiftSheet(c); else if(a === 'gto'){ vcGiftSheet(c); } else if(a === 'gi'){ vcGiftI = +d.i; vcGiftSheet(vcGiftTo); } else if(a === 'gsend') vcGiftSend();
-  else if(a === 'prof'){ vcSheetClose(); openProfileByCid(c); } else if(a === 'talk'){ vcMinimize(); openChat(c); }
+  else if(a === 'prof'){ vcSheetClose(); if(c === MP.clientId) showPlayerProfile('me'); else openProfileByCid(c); } else if(a === 'talk'){ vcMinimize(); openChat(c); }
   else if(a === 'quiet'){ vcQuiet(c, !VC.quiet[c]); vcSheetClose(); } else if(a === 'report') vcReport(c);
   else if(a === 'cmute' || a === 'cunmute' || a === 'cdown' || a === 'ccall'){ vcCtl(c, a.slice(1)); vcSheetClose(); toast(a === 'ccall' ? '席に呼びました' : '伝えました'); }
   else if(a === 'ckick') askConfirm('退出させますか？ 30分間は入れなくなります。', () => { vcPut('vban/' + VC.rid + '/' + c, vcNow() + 1800000); vcCtl(c, 'kick'); vcSheetClose(); });
@@ -16586,7 +16588,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '339';
+const APP_VER = '340';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
