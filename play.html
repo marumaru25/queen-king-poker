@@ -239,7 +239,7 @@ body.cf-moon .face.front,body.cf-emerald .face.front,body.cf-royal .face.front{t
 #timerWrap{margin-top:2px}
 #timerText{text-align:center;font-weight:bold;font-size:17px;white-space:nowrap}
 #timerBarOuter{height:5px;background:#1c1108;border-radius:6px;overflow:hidden;border:1px solid #E6B34D}
-#timerBar{height:100%;width:100%;background:linear-gradient(90deg,#E6B34D,#ff8a5c);transition:width .1s linear}
+#timerBar{height:100%;width:100%;background:linear-gradient(90deg,#E6B34D,#ff8a5c)}
 /* ===== 勝敗履歴ドットバー（review71）：直近7局の勝敗を原作風にメイン画面上部へ。
    左が古い→右が最新。女王勝ち=赤／王勝ち=青／タイ=グレー。
    バー全体タップでトレンド画面を開く（review76、本人追加指示。原作でも上部からトレンドへ入る） ===== */
@@ -2712,7 +2712,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
   <input type="file" id="chatPhotoFile" accept="image/*" style="display:none" onchange="onChatPhotoPicked(this)">
 
   <div id="vcRoom">
-    <div id="vcBg"></div><canvas id="vcAmb"></canvas><div id="vcHead"></div><div id="vcNote"></div><div id="vcSeats"></div><div id="vcAud"></div><div id="vcMsgs"></div>
+    <div id="vcBg"></div><canvas id="vcAmb"></canvas><div id="vcHead"></div><div id="vcNote"></div><div id="vcSeats"></div><div id="vcAud"></div><div id="vcMsgs"></div><button type="button" id="vcNew" data-va="newest">新しいコメント ↓</button>
     <div id="vcBar"><button type="button" id="vcSpk" data-va="spk"></button><button type="button" id="vcMic" data-va="mic"></button>
       <form onsubmit="vcSay();return false"><input id="vcIn" maxlength="100" placeholder="なにか話そう" autocomplete="off" enterkeyhint="send" oninput="vcInBtn()"><button type="button" id="vcPhB" data-va="photo" aria-label="写真を送る"></button><button type="submit" id="vcSdB" style="display:none" aria-label="送る"></button></form>
       <button type="button" data-va="emos" id="vcB1" aria-label="スタンプ"></button><button type="button" data-va="gift" id="vcB2" aria-label="ギフト"></button><button type="button" data-va="menu" id="vcB3" aria-label="メニュー"></button></div>
@@ -4904,7 +4904,7 @@ function mpEsc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
 function ncFx(c){ return c === 'rainbow' || /^vip[1-4]$/.test(c || ''); }   /* 1色ではなく、文字に模様をつける色 */
 function ncValid(c){ return ncFx(c) ? c : (typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c)) ? c.toLowerCase() : null; }   /* rainbow＝限定コンプリートの報酬（review293） */
 function myNameColor(){ return ncValid(S.profile && S.profile.nameColor); }
-const NC_METAL = g => 'background:linear-gradient(100deg,' + g + ');background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;text-shadow:none;animation:vipShine 3.6s linear infinite;filter:drop-shadow(0 1px 1px rgba(0,0,0,.85))';
+const NC_METAL = g => 'background:linear-gradient(100deg,' + g + ');background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;text-shadow:none;animation:vipShine 3.6s steps(36) infinite;filter:drop-shadow(0 1px 1px rgba(0,0,0,.85))';
 const NC_VIP = ['', NC_METAL('#aeb8c6,#eef2f8 25%,#ffffff 40%,#aeb8c6 60%,#e6ebf3 80%,#aeb8c6'), NC_METAL('#d9a02c,#ffe59a 25%,#fffbe0 40%,#d9a02c 60%,#ffd968 80%,#d9a02c'), NC_METAL('#8fc6f0,#e2f5ff 25%,#ffffff 40%,#8fc6f0 60%,#cfeaff 80%,#8fc6f0'), NC_METAL('#ffe7a8,#c78a22 18%,#fff6cf 34%,#ffd35a 50%,#a96d12 66%,#ffe7a8 84%,#c78a22')];
 const NC_RAINBOW = 'background:linear-gradient(90deg,#ff7aa2,#ffb45a,#ffe66b,#7be39a,#6cc3ff,#c48bff);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;text-shadow:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.75))';
 function ncShadow(c){
@@ -7920,7 +7920,7 @@ audMode();
 /* 電話やほかのアプリで音が止まったあと、もどってきたら鳴らし直す */
 function audBack(){
   if(document.hidden) return;
-  try{ if(sfxCtx && sfxCtx.state !== 'running' && sfxCtx.state !== 'closed') sfxCtx.resume().catch(() => {}); }catch(e){}
+  try{ if(!VC.rid && sfxCtx && sfxCtx.state !== 'running' && sfxCtx.state !== 'closed') sfxCtx.resume().catch(() => {}); }catch(e){}
   if(VC.rid) vcPlayAll();
 }
 try{ if(navigator.audioSession) navigator.audioSession.addEventListener('statechange', () => { if(navigator.audioSession.state !== 'interrupted') audBack(); }); }catch(e){}
@@ -7999,7 +7999,7 @@ async function vcJoin(rid, o){
   if(!window.RTCPeerConnection){ toast('このブラウザでは音声が使えません。SafariかChromeで開いてね'); return; }
   let ok = false; try{ ok = localStorage.getItem('qk_vc_ok') === '1'; }catch(e){}
   if(!ok && !o.agreed){ vcRules(() => vcJoin(rid, Object.assign({}, o, {agreed: true}))); return; }
-  vcCtx();
+  sfxRest();
   if(!(await vcWaitLobby(8000))){ toast('ルームを読みこめませんでした。もう一度押してね'); return; }
   const r = vcRoom(rid), me = MP.clientId;
   if(!r){ toast('このルームは見つかりません'); return; }
@@ -8024,7 +8024,7 @@ async function vcJoin(rid, o){
   if(alone){ ['vchat/', 'vsig/', 'vctl/'].forEach(k => vcPut(k + rid, null)); }
   vcMembers(rid).forEach(m => { VC.seen[m.cid] = m; });
   vcPush(); vcSubs();
-  VC.beat = setInterval(vcBeat, VC_BEAT); VC.tick = setInterval(vcLevels, 120);
+  VC.beat = setInterval(vcBeat, VC_BEAT); VC.tick = setInterval(vcLevels, 200);
   try{ if(navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { if(VC.rid) VC.wake = w; else w.release(); }, () => {}); }catch(e){}
   if(o.re && o.re.n) vcMinimize(); else vcOpenRoom();
   if(o.re && o.re.s > 0 && rid !== me){ const q = {}; vcMembers(rid).forEach(m => { if(m.cid !== me) q[m.seat] = 1; }); const i = q[o.re.s] ? vcFree() : o.re.s; if(i > 0) vcSit(i, true, o.re.m); }
@@ -8080,7 +8080,7 @@ function vcLeave(msg){
 }
 setTimeout(vcResume, 0);
 window.addEventListener('pagehide', e => { vcKeep(); if(VC.rid && !e.persisted){ try{ vcSet('vmem/' + VC.rid + '/' + MP.clientId, null).catch(() => {}); }catch(x){} } });
-document.addEventListener('visibilitychange', () => { if(document.hidden || !VC.rid) return; vcPush(); if(VC.ctx && VC.ctx.state !== 'running') VC.ctx.resume().catch(() => {}); vcPlayAll();
+document.addEventListener('visibilitychange', () => { if(document.hidden || !VC.rid) return; vcPush(); vcPlayAll();
   try{ if(navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { VC.wake = w; }, () => {}); }catch(e){} });
 /* ---- 席とマイク ---- */
 async function vcSit(i, asked, quiet){
@@ -8117,13 +8117,13 @@ async function vcMicStart(){
     const st = await navigator.mediaDevices.getUserMedia({audio: vcAudioOpt()});
     if(VC.rid !== rid || !VC.me || VC.me.seat < 0){ st.getTracks().forEach(t => t.stop()); audMode(); return false; }
     VC.mic = st; const t = st.getAudioTracks()[0]; t.onended = () => { if(VC.mic === st){ vcMicStop(); if(VC.me){ VC.me.m = 1; vcPush(); vcDraw(); } } };
-    VC.micAn = vcAnalyse(st); vcMicApply(); vcSendTracks(); return true;
+    vcMicApply(); vcSendTracks(); return true;
   }catch(e){
     audMode(); toast(e && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'マイクが許可されていません。ブラウザの設定でマイクをオンにしてね' : 'マイクが使えません。SafariかChromeで開いてみてね'); return false;
   }
 }
-function vcMicApply(){ if(VC.mic) VC.mic.getAudioTracks().forEach(t => { t.enabled = !!(VC.me && !VC.me.m && !VC.hm); }); }
-function vcMicStop(){ if(VC.mic){ const s = VC.mic; VC.mic = null; s.getTracks().forEach(t => t.stop()); } VC.micAn = null; vcSendTracks(); audMode(); }
+function vcMicApply(){ if(VC.mic) VC.mic.getAudioTracks().forEach(t => { t.enabled = !!(VC.me && !VC.me.m && !VC.hm); }); vcSendTracks(); }
+function vcMicStop(){ if(VC.mic){ const s = VC.mic; VC.mic = null; s.getTracks().forEach(t => t.stop()); } vcSolo(false); vcSendTracks(); audMode(); }
 async function vcSetHq(on){
   VC.hq = on; try{ localStorage.setItem('qk_vc_hq', on ? '1' : '0'); }catch(e){}
   if(VC.mic){ vcMicStop(); await vcMicStart(); }
@@ -8131,12 +8131,18 @@ async function vcSetHq(on){
   Object.keys(VC.peers).forEach(c => { const p = VC.peers[c]; if(VC.sid < p.sid) vcCall(c, p.sid, 0); else vcSig(p, {k: 'r'}); });
 }
 /* ---- 音声の接続 ---- */
-function vcCtx(){ try{ if(!VC.ctx) VC.ctx = new (window.AudioContext || window.webkitAudioContext)(); if(VC.ctx.state !== 'running') VC.ctx.resume().catch(() => {}); }catch(e){} return VC.ctx; }
-function vcAnalyse(st){ try{ const c = vcCtx(), a = c.createAnalyser(); a.fftSize = 512; const s = c.createMediaStreamSource(st); s.connect(a); return {a: a, s: s, b: new Uint8Array(512)}; }catch(e){ return null; } }
-function vcTrack(){ return VC.mic ? VC.mic.getAudioTracks()[0] : null; }
+/* iPhoneは、通話の声とWebAudio（AudioContext）を同時に動かすとプツプツ鳴る（WebKitの不具合 218762・225880）。
+   だから相手がいる間は AudioContext を使わず、声の大きさは通信の情報から読む。1人だけのときのマイクの光にだけ使う */
+function vcSolo(on){
+  if(!on){ if(VC.ctx){ try{ VC.ctx.close().catch(() => {}); }catch(e){} VC.ctx = null; VC.micAn = null; } return; }
+  if(VC.micAn) return;
+  try{ const c = VC.ctx = new (window.AudioContext || window.webkitAudioContext)(), a = c.createAnalyser(); a.fftSize = 512; const m = c.createMediaStreamSource(VC.mic); m.connect(a); if(c.state !== 'running') c.resume().catch(() => {}); VC.micAn = {a: a, s: m, b: new Uint8Array(512)}; }catch(e){ VC.micAn = {}; }
+}
+/* ミュート中は null＝何も送らない（無音を全員に送り続けると、電池と通信のむだになる） */
+function vcTrack(){ return VC.mic && VC.me && !VC.me.m && !VC.hm ? VC.mic.getAudioTracks()[0] : null; }
 /* 1人あたりの送る音質：人数が少ないほど高く（Opus 48kHz） */
-function vcRate(){ const n = Object.keys(VC.peers).length; return n <= 4 ? 128000 : (n <= 7 ? 96000 : 64000); }
-function vcSendTracks(){ const t = vcTrack(); Object.keys(VC.peers).forEach(c => { const p = VC.peers[c]; if(p.tx) p.tx.sender.replaceTrack(t).catch(() => {}); }); vcRates(); }
+function vcRate(){ const n = Object.keys(VC.peers).length; return VC.hq ? (n <= 4 ? 128000 : n <= 7 ? 96000 : 64000) : (n <= 4 ? 64000 : n <= 7 ? 48000 : 40000); }
+function vcSendTracks(){ const t = vcTrack(); Object.keys(VC.peers).forEach(c => { const p = VC.peers[c]; if(p.tx && p.tx.sender.track !== t) p.tx.sender.replaceTrack(t).catch(() => {}); }); vcRates(); }
 function vcRates(){
   const r = vcRate();
   Object.keys(VC.peers).forEach(c => { const p = VC.peers[c]; if(!p.tx) return; try{ const s = p.tx.sender, q = s.getParameters(); if(q.encodings && q.encodings.length && q.encodings[0].maxBitrate !== r){ q.encodings[0].maxBitrate = r; q.encodings[0].priority = 'high'; q.encodings[0].networkPriority = 'high'; s.setParameters(q).catch(() => {}); } }catch(e){} });
@@ -8170,7 +8176,8 @@ function vcPeer(c, sid, a, n){
   pc.ontrack = e => {
     const st = new MediaStream([e.track]); if(p.au) p.au.remove();
     p.au = document.createElement('audio'); p.au.autoplay = true; p.au.setAttribute('playsinline', ''); p.au.srcObject = st; p.au.muted = !!(VC.quiet[c] || VC.deaf); $('vcAudio').appendChild(p.au);
-    p.an = vcAnalyse(st); vcPlay(p);
+    try{ if('jitterBufferTarget' in e.receiver) e.receiver.jitterBufferTarget = 120; else if('playoutDelayHint' in e.receiver) e.receiver.playoutDelayHint = .12; }catch(x){}   /* 電波のゆれで途切れないように、少しためてから鳴らす */
+    p.rx = e.receiver; vcPlay(p);
   };
   pc.onconnectionstatechange = () => {
     if(VC.peers[c] !== p) return; const s = pc.connectionState; clearTimeout(p.wd);
@@ -8186,9 +8193,10 @@ function vcRetry(p){
   if(VC.sid < p.sid){ if(p.n >= 6){ p.dead = true; vcDrawSoon(); return; } vcCall(p.cid, p.sid, p.n + 1); }
   else { vcSig(p, {k: 'r'}); p.n++; if(p.n < 6) p.wd = setTimeout(() => { if(!p.ok) vcRetry(p); }, 12000); else { p.dead = true; vcDrawSoon(); } }
 }
+function vcRed(tx){ try{ const c = RTCRtpReceiver.getCapabilities('audio').codecs, red = c.filter(x => /\/red$/i.test(x.mimeType)); if(red.length) tx.setCodecPreferences(red.concat(c.filter(x => red.indexOf(x) < 0))); }catch(e){} }
 async function vcCall(c, sid, n){
   const p = vcPeer(c, sid, mpChatNewId(), n);
-  try{ p.tx = p.pc.addTransceiver('audio', {direction: 'sendrecv'}); await p.tx.sender.replaceTrack(vcTrack()); const o = vcSdp(await p.pc.createOffer()); await p.pc.setLocalDescription(o); if(VC.peers[c] === p) vcSig(p, {k: 'o', d: o.sdp}); }catch(e){}
+  try{ p.tx = p.pc.addTransceiver('audio', {direction: 'sendrecv'}); vcRed(p.tx); await p.tx.sender.replaceTrack(vcTrack()); const o = vcSdp(await p.pc.createOffer()); await p.pc.setLocalDescription(o); if(VC.peers[c] === p) vcSig(p, {k: 'o', d: o.sdp}); }catch(e){}
 }
 let vcSigBusy = Promise.resolve();
 function vcOnSig(v){
@@ -8203,7 +8211,7 @@ async function vcSigOne(m){
     if(VC.sid < m.s) return;   /* かけるのは sid の小さいほうだけ */
     p = vcPeer(m.from, m.s, m.a, p && p.sid === m.s ? p.n : 0);
     await p.pc.setRemoteDescription({type: 'offer', sdp: m.d});
-    p.tx = p.pc.getTransceivers()[0]; p.tx.direction = 'sendrecv'; await p.tx.sender.replaceTrack(vcTrack());
+    p.tx = p.pc.getTransceivers()[0]; p.tx.direction = 'sendrecv'; vcRed(p.tx); await p.tx.sender.replaceTrack(vcTrack());
     await vcFlush(p);
     const a = vcSdp(await p.pc.createAnswer()); await p.pc.setLocalDescription(a); vcSig(p, {k: 'a', d: a.sdp}); vcRates(); return;
   }
@@ -8215,12 +8223,25 @@ async function vcSigOne(m){
 }
 async function vcFlush(p){ for(const c of p.cq.splice(0)){ try{ await p.pc.addIceCandidate(c); }catch(e){} } }
 function vcPlay(p){ if(!p.au) return; const q = p.au.play(); if(q && q.catch) q.catch(() => { VC.blocked = true; vcDrawSoon(); }); }
-function vcPlayAll(){ VC.blocked = false; vcCtx(); Object.keys(VC.peers).forEach(c => vcPlay(VC.peers[c])); vcDrawSoon(); }
+function vcPlayAll(){ VC.blocked = false; Object.keys(VC.peers).forEach(c => vcPlay(VC.peers[c])); vcDrawSoon(); }
 /* 話している人（声の大きさ 0〜1） */
+function vcRms(a){ if(!a || !a.a) return 0; a.a.getByteTimeDomainData(a.b); let s = 0; for(let i = 0; i < a.b.length; i++){ const d = (a.b[i] - 128) / 128; s += d * d; } return Math.sqrt(s / a.b.length); }
+function vcStat(o, k, from, type){
+  if(o[k + 'B']) return; o[k + 'B'] = 1;
+  from.getStats().then(x => { x.forEach(q => { if(q.type === type && q.kind !== 'video' && typeof q.audioLevel === 'number') o[k] = q.audioLevel; }); }, () => {}).then(() => { o[k + 'B'] = 0; });
+}
 function vcLevels(){
-  const lv = {}, f = a => { if(!a) return 0; a.a.getByteTimeDomainData(a.b); let s = 0; for(let i = 0; i < a.b.length; i++){ const d = (a.b[i] - 128) / 128; s += d * d; } return Math.sqrt(s / a.b.length); };
-  if(VC.me && !VC.me.m && VC.micAn) lv[MP.clientId] = f(VC.micAn);
-  Object.keys(VC.peers).forEach(c => { const m = (VC.mem[VC.rid] || {})[c]; if(m && !m.m) lv[c] = f(VC.peers[c].an); });
+  if(document.hidden) return;
+  const lv = {}, ps = Object.keys(VC.peers), talk = !!(VC.me && !VC.me.m && VC.mic);
+  vcSolo(talk && !ps.length); VC.lvN = (VC.lvN || 0) + 1;
+  if(talk){ if(!ps.length) lv[MP.clientId] = vcRms(VC.micAn); else { const p = VC.peers[ps.find(c => VC.peers[c].ok) || ps[0]]; if(p.tx && VC.lvN % 2) vcStat(VC, 'myLv', p.tx.sender, 'media-source'); lv[MP.clientId] = VC.myLv || 0; } }
+  ps.forEach(c => {
+    const m = (VC.mem[VC.rid] || {})[c], p = VC.peers[c]; if(!m || m.m || !p.rx) return;
+    let v; try{ const q = p.rx.getSynchronizationSources()[0]; if(q && typeof q.audioLevel === 'number') v = q.audioLevel; }catch(e){}
+    if(v === undefined){ if(VC.lvN % 2) vcStat(p, 'lv', p.rx, 'inbound-rtp'); v = p.lv || 0; }
+    lv[c] = v;
+  });
+  Object.keys(lv).forEach(c => { lv[c] = Math.max(lv[c], ((VC.lv || {})[c] || 0) * .55); });   /* 光がチカチカしないように、少しだけ残す */
   let any = false;
   document.querySelectorAll('#vcRoom [data-vc]').forEach(e => { const on = (lv[e.dataset.vc] || 0) > .018; e.classList.toggle('talk', on); });
   Object.keys(lv).forEach(c => { if(lv[c] > .018) any = true; });
@@ -8363,10 +8384,10 @@ function vcAmb(k){
 let vcAmbL = 0;
 function vcAmbLoop(t){
   if(!vcAmbK || !VC.rid){ vcAmbT = 0; vcAmbK = ''; return; }
-  vcAmbT = requestAnimationFrame(vcAmbLoop);
-  if(document.hidden || VC.min || t - vcAmbL < 33) return; const dt = Math.min(.1, (t - vcAmbL) / 1000); vcAmbL = t;
-  const c = $('vcAmb'), W = c.clientWidth, H = c.clientHeight; if(!W) return; if(c.width !== W * 2){ c.width = W * 2; c.height = H * 2; }
-  const g = c.getContext('2d'); g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, W, H); const k = vcAmbK, up = k === 'bub' || k === 'ember';
+  vcAmbT = setTimeout(() => requestAnimationFrame(vcAmbLoop), document.hidden || VC.min ? 1000 : 55);   /* ゆっくりな粒なので、1秒に約15回で足りる */
+  if(document.hidden || VC.min) return; const dt = Math.min(.1, (t - vcAmbL) / 1000); vcAmbL = t;
+  const c = $('vcAmb'), W = c.clientWidth, H = c.clientHeight; if(!W) return; if(c.width !== Math.round(W * 1.25)){ c.width = Math.round(W * 1.25); c.height = Math.round(H * 1.25); }
+  const g = c.getContext('2d'); g.setTransform(1.25, 0, 0, 1.25, 0, 0); g.clearRect(0, 0, W, H); const k = vcAmbK, up = k === 'bub' || k === 'ember';
   vcAmbP.forEach(q => {
     q.p += dt * q.v; if(k !== 'star') q.y += (up ? -1 : 1) * dt * q.v * (k === 'gold' ? .018 : .035); q.x += Math.sin(q.p * .8) * dt * .012;
     if(q.y > 1.05){ q.y = -.05; q.x = Math.random(); } if(q.y < -.05){ q.y = 1.05; q.x = Math.random(); }
@@ -8378,25 +8399,39 @@ function vcAmbLoop(t){
   });
 }
 /* ================= ギフト =================
-   贈った人のゴールドが減り、もらった人に「値段×還元率」が増える（自分あてもOK）。残りは消える＝ゴールドの使い道。
-   還元は vgift/{もらう人}/{id} に置き、もらった人の端末が1回だけ受け取る。金額は端末の表から計算するので、書きかえられても増えない。
+   贈った人のゴールドが減り、もらった人にもゴールドが還元される（自分あてもOK）。
+   還元は1ゴールド〜値段の400%のランダム（review335・本人指示）。100%以上は合わせて3%。平均は約35%なので、ゴールドは増えすぎずに減っていく。
+   当たりはギフトの番号（id）から決まるので、どの端末でも同じ金額になり、開き直しても変わらない。
+   還元は vgift/{もらう人}/{id} に置き、もらった人の端末が1回だけ受け取る。
    譲渡と同じ決まり（作りたて・バイト代は渡せない）にあてはまるときは、ほかの人への還元はなし */
 /* c＝ジャンル（0かわいい 1ロマンス 2ゴージャス 3ファンタジー 4クール・和風）、t＝チャットに出るひとこと、w＝絵ができるまで出さない、s＝大型シーンの番号 */
 const VC_GIFT = [
-  {n: '赤い薔薇', p: 1000, r: 20, d: 2600, c: 1, t: 'まずは一輪、気持ちをこめて'}, {n: 'キャンディポット', p: 3000, r: 22, d: 2800, c: 0, t: 'あまいの、おすそわけ'}, {n: 'シャンパン', p: 10000, r: 25, d: 3200, c: 2, t: '今夜に、かんぱい！'},
-  {n: '金箔いちごのケーキ', p: 30000, r: 28, d: 3400, c: 0, t: 'なんでもない日も、お祝いしよう'}, {n: '薔薇の花束', p: 50000, r: 30, d: 3800, c: 1, t: '両手いっぱいの好きを、あなたに'}, {n: '宝石箱', p: 100000, r: 33, d: 4200, c: 2, t: 'ひらいたら、ぜんぶあなたのもの'},
-  {n: '黄金の花火', p: 200000, r: 36, d: 5000, c: 2, t: 'この夜空、まるごと贈ります'}, {n: '天馬の馬車', p: 300000, r: 40, d: 5000, c: 3, t: 'おむかえに来たよ。さあ、乗って'}, {n: 'おとぎの城', p: 500000, r: 43, d: 5600, c: 3, t: '今日からここが、ふたりのおうち'},
-  {n: '黄金の帆船', p: 1000000, r: 46, d: 6000, c: 2, t: '宝の地図の先に、あなたがいた'}, {n: '黄金の龍', p: 3000000, r: 48, d: 6600, c: 4, t: '龍がのぼる夜、願いはかなう'}, {n: '王冠とダイヤモンド', p: 5000000, r: 50, d: 7000, c: 2, t: 'この部屋でいちばん輝く人へ'},
-  {n: 'うさぎの三日月ブランコ', p: 20000, r: 26, d: 6000, c: 0, s: 0, t: '月まで、ゆらゆらおさんぽしよう'}, {n: '黒猫の恋文便', p: 40000, r: 29, d: 6200, c: 0, s: 1, t: 'だいじな手紙、風にのせて届けます'}, {n: 'お菓子の国の馬車', p: 70000, r: 31, d: 6200, c: 0, s: 2, t: 'おなかも心も、あまくなあれ'},
-  {n: 'シャンパンタワー', p: 150000, r: 35, d: 6800, c: 2, s: 3, t: '朝まで帰さないよ！'}, {n: '九尾の狐火', p: 250000, r: 38, d: 6800, c: 4, s: 4, t: '化かされたのは、わたしのほう'}, {n: '恋の魔法使い', p: 400000, r: 41, d: 7200, c: 3, s: 5, t: 'もう、かかってるよ'},
-  {n: '真夜中の吸血鬼', p: 600000, r: 44, d: 7200, c: 4, s: 6, t: '夜明けまで、あなたのそばに'}, {n: '星空のワルツ', p: 800000, r: 45, d: 7600, c: 1, s: 7, t: '一曲、おどっていただけますか'}, {n: '人魚姫の真珠', p: 1200000, r: 46, d: 7600, c: 3, s: 8, t: '海の底でいちばんの宝物'},
-  {n: '銀河の歌姫', p: 2000000, w: 1, r: 47, d: 7800, c: 2, s: 9, t: '宇宙でいちばんの声援を、きみに'}, {n: '黒薔薇の騎士', p: 4000000, w: 1, r: 49, d: 7800, c: 4, s: 10, t: 'この剣は、あなただけのために'}, {n: '四季の花女王', p: 10000000, w: 1, r: 50, d: 9000, c: 3, s: 11, t: '春も夏も秋も冬も、ずっとあなたを'},
-  {n: 'くまさんの風船', p: 35000, r: 28, d: 5600, c: 0, s: 12, o: 1, t: 'ぎゅってしに、飛んできたよ'}, {n: '花かごの妖精', p: 60000, w: 1, r: 30, d: 6000, c: 3, s: 13, o: 1, t: '通った道に、花がさきますように'}, {n: '桜の舞姫', p: 120000, w: 1, r: 34, d: 6400, c: 4, s: 14, o: 1, t: '散るまでのあいだ、わたしだけ見て'},
-  {n: '黄金のスーパーカー', p: 350000, r: 40, d: 5600, c: 2, s: 15, o: 1, t: '海まで、ぶっとばそう！'}, {n: '白鳥のプリマ', p: 700000, r: 44, d: 6800, c: 1, s: 16, o: 1, t: 'あなたの前でだけ、羽をひろげる'}, {n: '白虎の雷鳴', p: 1500000, r: 46, d: 6400, c: 4, s: 17, o: 1, t: 'この先は、だれも通さない'}
+  {n: '赤い薔薇', p: 1000, d: 2600, c: 1, t: 'まずは一輪、気持ちをこめて'}, {n: 'キャンディポット', p: 3000, d: 2800, c: 0, t: 'あまいの、おすそわけ'}, {n: 'シャンパン', p: 10000, d: 3200, c: 2, t: '今夜に、かんぱい！'},
+  {n: '金箔いちごのケーキ', p: 30000, d: 3400, c: 0, t: 'なんでもない日も、お祝いしよう'}, {n: '薔薇の花束', p: 50000, d: 3800, c: 1, t: '両手いっぱいの好きを、あなたに'}, {n: '宝石箱', p: 100000, d: 4200, c: 2, t: 'ひらいたら、ぜんぶあなたのもの'},
+  {n: '黄金の花火', p: 200000, d: 5000, c: 2, t: 'この夜空、まるごと贈ります'}, {n: '天馬の馬車', p: 300000, d: 5000, c: 3, t: 'おむかえに来たよ。さあ、乗って'}, {n: 'おとぎの城', p: 500000, d: 5600, c: 3, t: '今日からここが、ふたりのおうち'},
+  {n: '黄金の帆船', p: 1000000, d: 6000, c: 2, t: '宝の地図の先に、あなたがいた'}, {n: '黄金の龍', p: 3000000, d: 6600, c: 4, t: '龍がのぼる夜、願いはかなう'}, {n: '王冠とダイヤモンド', p: 5000000, d: 7000, c: 2, t: 'この部屋でいちばん輝く人へ'},
+  {n: 'うさぎの三日月ブランコ', p: 20000, d: 6000, c: 0, s: 0, t: '月まで、ゆらゆらおさんぽしよう'}, {n: '黒猫の恋文便', p: 40000, d: 6200, c: 0, s: 1, t: 'だいじな手紙、風にのせて届けます'}, {n: 'お菓子の国の馬車', p: 70000, d: 6200, c: 0, s: 2, t: 'おなかも心も、あまくなあれ'},
+  {n: 'シャンパンタワー', p: 150000, d: 6800, c: 2, s: 3, t: '朝まで帰さないよ！'}, {n: '九尾の狐火', p: 250000, d: 6800, c: 4, s: 4, t: '化かされたのは、わたしのほう'}, {n: '恋の魔法使い', p: 400000, d: 7200, c: 3, s: 5, t: 'もう、かかってるよ'},
+  {n: '真夜中の吸血鬼', p: 600000, d: 7200, c: 4, s: 6, t: '夜明けまで、あなたのそばに'}, {n: '星空のワルツ', p: 800000, d: 7600, c: 1, s: 7, t: '一曲、おどっていただけますか'}, {n: '人魚姫の真珠', p: 1200000, d: 7600, c: 3, s: 8, t: '海の底でいちばんの宝物'},
+  {n: '銀河の歌姫', p: 2000000, w: 1, d: 7800, c: 2, s: 9, t: '宇宙でいちばんの声援を、きみに'}, {n: '黒薔薇の騎士', p: 4000000, w: 1, d: 7800, c: 4, s: 10, t: 'この剣は、あなただけのために'}, {n: '四季の花女王', p: 10000000, w: 1, d: 9000, c: 3, s: 11, t: '春も夏も秋も冬も、ずっとあなたを'},
+  {n: 'くまさんの風船', p: 35000, d: 5600, c: 0, s: 12, o: 1, t: 'ぎゅってしに、飛んできたよ'}, {n: '花かごの妖精', p: 60000, w: 1, d: 6000, c: 3, s: 13, o: 1, t: '通った道に、花がさきますように'}, {n: '桜の舞姫', p: 120000, w: 1, d: 6400, c: 4, s: 14, o: 1, t: '散るまでのあいだ、わたしだけ見て'},
+  {n: '黄金のスーパーカー', p: 350000, d: 5600, c: 2, s: 15, o: 1, t: '海まで、ぶっとばそう！'}, {n: '白鳥のプリマ', p: 700000, d: 6800, c: 1, s: 16, o: 1, t: 'あなたの前でだけ、羽をひろげる'}, {n: '白虎の雷鳴', p: 1500000, d: 6400, c: 4, s: 17, o: 1, t: 'この先は、だれも通さない'}
 ];
 const VC_GCAT = ['かわいい', 'ロマンス', 'ゴージャス', 'ファンタジー', 'クール・和風'], VC_GO = VC_GIFT.map((g, i) => i).filter(i => !VC_GIFT[i].w).sort((a, b) => VC_GIFT[a].p - VC_GIFT[b].p);
 function vcGT(i){ const p = VC_GIFT[i].p; return p < 50000 ? 0 : p < 250000 ? 1 : p < 1000000 ? 2 : 3; }
-function vcGBack(g){ return Math.floor(g.p * g.r / 100); }
+/* [出る割合%, 下, 上] */
+const VC_BACK = [[45, 0, 20], [35, 20, 50], [17, 50, 100], [2.4, 100, 200], [.5, 200, 300], [.1, 300, 400]];
+function vcGHash(t){ let h = 2166136261; for(let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); h ^= h >>> 16; h = Math.imul(h, 2246822507); h ^= h >>> 13; h = Math.imul(h, 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; }
+function vcGPct(id){ let u = vcGHash(id + '#a') * 100; const v = vcGHash('b#' + id); for(const [w, a, b] of VC_BACK){ if(u < w) return a + (b - a) * v; u -= w; } return 10; }
+/* 20%で装飾（review335・本人指示）。ギフトのランク（vcGT）ごとに、ノーマル／レア／スーパーレア／ウルトラレア／レジェンドレアの割合% */
+const VC_BACK_DECO = 20, VC_BACK_RAR = [[55, 27.5, 12.5, 3.75, 1.25], [40, 32, 19, 7, 2], [20, 35, 28, 13, 4], [0, 30, 40, 22, 8]];
+function vcDn(id){ return decoShortName(DECO[id]).replace(/^「|」$/g, ''); }
+function vcGDeco(gi, id){
+  if(vcGHash('d#' + id) * 100 >= VC_BACK_DECO) return null;
+  let u = vcGHash(id + '#r') * 100, q = 1; const t = VC_BACK_RAR[vcGT(gi)]; for(let i = 0; i < 5; i++){ if(u < t[i]){ q = i; break; } u -= t[i]; }
+  const a = DECO_POOL[q].filter(x => DECO[x]); return a[Math.min(a.length - 1, Math.floor(vcGHash('p#' + id) * a.length))];
+}
+function vcGBack(g, id){ return Math.min(g.p * 4, Math.max(1, Math.floor(g.p * vcGPct(id) / 100))); }
 function vcGOk(i){ return Number.isInteger(i) && i >= 0 && i < VC_GIFT.length && !VC_GIFT[i].w; }
 function vcG(n){ return Math.floor(n).toLocaleString('ja-JP'); }
 let vcGiftTo = null, vcGiftI = 0, vcGiftBusy = false, vcGCat = -1, vcGMsg = '';
@@ -8408,7 +8443,7 @@ function vcGiftSheet(cid){
     '<div class="vcTo">' + ms.map(m => '<button type="button" data-va="gto" data-c="' + m.cid + '" class="' + (m.cid === vcGiftTo ? 'on' : '') + '">' + vcAva(m, 40, false) + '<b>' + (m.cid === MP.clientId ? '自分' : vcNm(m)) + '</b></button>').join('') + '</div>' +
     '<div class="vcGC"><button type="button" data-va="gc" data-i="-1" class="' + (vcGCat < 0 ? 'on' : '') + '">すべて</button>' + VC_GCAT.map((c, i) => '<button type="button" data-va="gc" data-i="' + i + '" class="' + (vcGCat === i ? 'on' : '') + '">' + c + '</button>').join('') + '</div>' +
     '<div class="vcGifts">' + VC_GO.filter(i => vcGCat < 0 || VC_GIFT[i].c === vcGCat).map(i => { const x = VC_GIFT[i]; return '<button type="button" data-va="gi" data-i="' + i + '" class="t' + vcGT(i) + (i === vcGiftI ? ' on' : '') + (S.gold < x.p ? ' po' : '') + '">' + (x.s !== undefined ? '<em' + (x.o ? ' class="o"' : '') + '>' + (x.o ? '大型' : 'シーン') + '</em>' : '') + '<img src="' + IMG['vg_' + i] + '" alt=""><b>' + x.n + '</b><small>' + vcShort(x.p) + '</small></button>'; }).join('') + '</div>' +
-    '<div class="vcGFoot"><input id="vcGM" class="vcInp" maxlength="30" placeholder="' + mpEsc(g.t) + '" value="' + mpEsc(vcGMsg) + '" oninput="vcGMsg=this.value" aria-label="いっしょに送るメッセージ"><p><span>' + (me ? '自分' : 'もらう人') + 'に還元</span><b>' + (nr ? 'なし' : '＋' + vcG(vcGBack(g))) + '</b><small>' + (nr ? '始めたばかりの人やバイト代からは、還元がつきません' : g.r + '%') + '</small></p><button type="button" class="vcGo" data-va="gsend"' + (left < 0 ? ' disabled' : '') + '>' + (left < 0 ? 'ゴールドが足りません' : vcG(g.p) + ' G で贈る') + '</button></div>');
+    '<div class="vcGFoot"><input id="vcGM" class="vcInp" maxlength="30" placeholder="' + mpEsc(g.t) + '" value="' + mpEsc(vcGMsg) + '" oninput="vcGMsg=this.value" aria-label="いっしょに送るメッセージ"><p><span>' + (me ? '自分' : 'もらう人') + 'への還元</span><b>' + (nr ? 'なし' : '最大 ' + vcShort(g.p * 4) + ' G') + '</b><small>' + (nr ? '始めたばかりの人やバイト代からは、還元がつきません' : '80%でゴールド（1〜値段の400%）、20%で装飾。高いギフトほどレアが出やすい') + '</small></p><button type="button" class="vcGo" data-va="gsend"' + (left < 0 ? ' disabled' : '') + '>' + (left < 0 ? 'ゴールドが足りません' : vcG(g.p) + ' G で贈る') + '</button></div>');
   const t = document.querySelector('#vcSheetB .vcTo'); if(t) t.scrollLeft = sx; document.querySelector('#vcSheetB .vcGC').scrollLeft = cx; $('vcSheetB').scrollTop = sy; vcGPre(vcGiftI);
 }
 function vcGiftSend(){
@@ -8439,15 +8474,23 @@ function vcGiftIn(){
   const F = vcFb(); if(!F || !MP.clientId || VC.gin || MP.banned || typeof M === 'undefined' || !M) return; VC.gin = MP.clientId;
   const me = MP.clientId;
   F.onValue(vcRef('vgift/' + me), s => {
-    const v = s.val(); if(!v || !tabOwns()) return; let sum = 0;
+    const v = s.val(); if(!v || !tabOwns()) return; let sum = 0, hit = 0, got = null;
     if(!Array.isArray(M.vcGot)) M.vcGot = [];
     Object.keys(v).forEach(id => {
       const x = v[id]; if(!x || !vcGOk(x.g) || M.vcGot.indexOf(id) >= 0){ vcPut('vgift/' + me + '/' + id, null); return; }
-      const b = vcGBack(VC_GIFT[x.g]); M.vcGot.push(id); M.vcGot = M.vcGot.slice(-200); S.gold += b; sum += b;
+      M.vcGot.push(id); M.vcGot = M.vcGot.slice(-200);
+      const dc = vcGDeco(x.g, id); if(dc){
+        giveDeco(dc); got = dc;
+        sysPush('vg' + id, 'gift', (x.f === me ? '自分' : mpEsc(mpNickDisp(x.f, String(x.n || '').slice(0, 24))) + 'さん') + 'からの「' + VC_GIFT[x.g].n + '」で、装飾「' + vcDn(dc) + '」（' + RARITY_NAMES[DECO[dc].rarity] + '）をもらいました');
+        vcPut('vgift/' + me + '/' + id, null); return;
+      }
+      const b = vcGBack(VC_GIFT[x.g], id); if(b >= VC_GIFT[x.g].p) hit = 1; S.gold += b; sum += b;
       sysPush('vg' + id, 'gift', (x.f === me ? '自分' : mpEsc(mpNickDisp(x.f, String(x.n || '').slice(0, 24))) + 'さん') + 'からの「' + VC_GIFT[x.g].n + '」で、' + vcG(b) + ' ゴールド還元されました');
       vcPut('vgift/' + me + '/' + id, null);
     });
-    if(sum){ save(); renderGold(); if(VC.rid && !VC.min) VC.back = sum; toast('ギフトの還元 ＋' + vcG(sum) + ' ゴールド'); }
+    const seen = VC.rid && !VC.min && !document.hidden;   /* 部屋ではチャットに出るので、小さいお知らせは出さない */
+    if(got){ save(); renderSettings(); if(!sum && !seen) toast('装飾「' + vcDn(got) + '」をもらいました（' + decoExpRemainText(got) + '）'); }
+    if(sum){ save(); renderGold(); if(VC.rid && !VC.min) VC.back = sum; if(!seen) toast((hit ? '大当たり！ ' : '') + 'ギフトの還元 ＋' + vcG(sum) + ' ゴールド' + (got ? ' と、装飾「' + vcDn(got) + '」' : '')); }
   }, () => { VC.gin = null; });
 }
 setInterval(vcGiftIn, 4000);
@@ -8474,10 +8517,10 @@ const vcGIm = {};
 function vcGPre(i){ if(vcGIm[i]) return vcGIm[i]; const im = new Image(); im.src = VC_GIFT[i].s !== undefined ? 'rb/sc' + VC_GIFT[i].s + 'f.webp' : 'rb/gift' + i + '.webp'; if(VC_GIFT[i].s !== undefined && !VC_GIFT[i].o) new Image().src = 'rb/sc' + VC_GIFT[i].s + 'b.webp'; im._p = new Promise(ok => { im.onload = () => ok(im); im.onerror = () => { delete vcGIm[i]; const t = new Image(); t.onload = () => ok(t); t.src = IMG['vg_' + i]; }; }); return vcGIm[i] = im; }
 let vcFxQ = [], vcFxOn = false;
 function vcGiftFx(m){ if(VC.min || document.hidden || vcFxQ.length > (m.cb ? 2 : 5)) return; vcFxQ.push(m); vcGPre(m.g2); if(!vcFxOn) vcFxNext(); }
-function vcFxEnd(){ vcFxOn = false; const b = $('vcFx'); b.innerHTML = ''; b.classList.remove('on'); }
+function vcFxEnd(){ vcFxOn = false; const b = $('vcFx'); b.innerHTML = ''; b.classList.remove('on'); $('vcRoom').classList.remove('fx'); }
 async function vcFxNext(){
   const m = vcFxQ.shift(); if(!m || !VC.rid || VC.min){ vcFxQ = []; vcFxEnd(); return; } vcFxOn = true;
-  const g = VC_GIFT[m.g2], b = $('vcFx'); b.classList.add('on');
+  const g = VC_GIFT[m.g2], b = $('vcFx'); b.classList.add('on'); $('vcRoom').classList.add('fx');
   const who = mpEsc(vrName({cid: m.f, n: m.n})), to = m.f === m.to ? '自分' : mpEsc(vrName({cid: m.to, n: m.tn})), msg = m.ms ? mpEsc(String(m.ms).slice(0, 30)) : '';
   b.innerHTML = '<div class="dim' + (g.o ? ' lt' : '') + '"></div>' + (g.s !== undefined && !g.o ? '<div class="scb" style="background-image:url(rb/sc' + g.s + 'b.webp)"></div>' : '') + '<canvas></canvas>' + (vcGT(m.g2) > 0
     ? '<div class="rib t' + vcGT(m.g2) + '"><img src="' + IMG['vg_' + m.g2] + '" alt=""><div><p><b>' + who + '</b> が <b>' + to + '</b> に <b>' + g.n + '</b> を贈りました' + (msg ? '　<em>メッセージ：' + msg + '</em>' : '') + '</p></div></div>'
@@ -8730,12 +8773,18 @@ function vcDrawRoom(){
 /* ---- 部屋のチャット ---- */
 let vcFxSeen = {};
 function vcLine(k, m){ VC.lines.push({k: 's', id: k + m.cid + vcNow(), ts: vcNow(), t: vrName(m) + (/(さん|ちゃん|くん|君|様)$/.test(vrName(m)) ? '' : 'さん') + (k === 'in' ? 'が入室しました' : 'が退出しました')}); if(VC.lines.length > 40) VC.lines.shift(); vcOnChat(); }
+function vcGBackHtml(m, g){
+  const dc = vcGDeco(m.g2, m.id);
+  if(dc){ const d = DECO[dc], im = decoImg(d); return '<small class="dc' + (d.rarity >= 3 ? ' hit' : '') + '">' + (im && IMG[im] ? '<img src="' + IMG[im] + '" alt="">' : '') + '<span>もらった人に ' + (DECO_TYPE_LABELS[d.type] || '装飾') + '<br><em>「' + vcDn(dc) + '」</em><i class="rarity r' + d.rarity + '">' + RARITY_NAMES[d.rarity] + '</i></span></small>'; }
+  const b = vcGBack(g, m.id), h = b >= g.p; return '<small' + (h ? ' class="hit"' : '') + '>' + (h ? '<b>大当たり ' + Math.floor(vcGPct(m.id)) + '%</b>' : 'もらった人に ') + '<em>ゴールド ＋' + vcG(b) + '</em>' + (h ? '' : '（' + (vcGPct(m.id) < 1 ? '1%未満' : Math.floor(vcGPct(m.id)) + '%') + '）') + '</small>';
+}
 function vcOnChat(end){
   VC.chat.forEach(m => { if(vcFxSeen[m.id]) return; const now = m.ts > Math.max(VC.joinAt, VC.chatOld || 0) && vcNow() - m.ts < 15000;
     if(m.k === 'g' && vcGOk(m.g2)){ vcFxSeen[m.id] = 1; if(now){ vcGiftFx(m); if(m.to === MP.clientId && VC.me){ VC.me.g = (VC.me.g || 0) + VC_GIFT[m.g2].p; vcPush(); } } }
-    else if(m.k === 'l'){ vcFxSeen[m.id] = 1; if(now) toast('ルームが Lv.' + (m.lv | 0) + ' になりました！'); } });
+    else if(m.k === 'l'){ vcFxSeen[m.id] = 1; if(now && VC.min) toast('ルームが Lv.' + (m.lv | 0) + ' になりました！'); } });
   const b = $('vcMsgs'); if(!b || !$('vcRoom').classList.contains('open')) return;
-  const stick = end || b.scrollHeight - b.scrollTop - b.clientHeight < 60;
+  vcPinInit(b); const last = VC.chat.length ? VC.chat[VC.chat.length - 1] : null, nw = last && last.id !== VC.lastMsg;
+  if(end || (nw && last.f === MP.clientId)) vcPin = true; if(nw){ VC.lastMsg = last.id; if(!vcPin) $('vcNew').classList.add('on'); }
   const a = VC.chat.concat(VC.lines).filter(m => m.k === 's' || !mpNameIsMasked(m.n)).sort((x, y) => x.ts - y.ts).slice(-80);
   const room = vcRoom() || {};
   vcPutHTML('vcMsgs', '<p class="sy"><b>システム</b>相手がいやがることはやめて、楽しく話そうね。本名や学校、住所は話さないでね。</p>' + (room.note ? '<p class="no" data-va="note">' + vcI(VI.note, 16) + '<b>お知らせ</b>' + mpEsc(String(room.note).slice(0, 120)) + '</p>' : '') + a.map(m => {
@@ -8743,11 +8792,23 @@ function vcOnChat(end){
     if(m.k === 'l'){ const got = Object.keys(VC_RB).find(k => VC_RB[k].lv === (m.lv | 0)); return '<p class="lv">' + vcI(VI.crown, 17) + '<span>ルームが <b>Lv.' + (m.lv | 0) + '</b> になりました' + (got ? '。背景「' + VC_RB[got].n + '」が使えます' : '') + '</span></p>'; }
     const w = vcNm({cid: m.f, n: m.n, nc: m.nc});
     const tag = m.f === VC.rid ? '<i class="tg o">オーナー</i>' : vcIsMod(m.f) ? '<i class="tg">管理人</i>' : '';
-    if(m.k === 'g'){ if(!vcGOk(m.g2)) return ''; const g = VC_GIFT[m.g2]; return '<div class="gf t' + vcGT(m.g2) + '"><div class="hd"><b>' + w + '</b>' + tag + '</div><p><img src="' + IMG['vg_' + m.g2] + '" alt=""><span>' + (m.f === m.to ? '自分' : '<b>' + mpEsc(vrName({cid: m.to, n: m.tn})) + '</b>') + ' に「' + g.n + '」を贈りました' + (m.cb ? '（' + (m.cb | 0) + 'コンボ）' : '') + '。' + mpEsc(m.ms ? String(m.ms).slice(0, 30) : g.t) + '</span></p>' + (m.nr ? '' : '<small>もらった人に <em>ゴールド ＋' + vcG(vcGBack(g)) + '</em></small>') + '</div>'; }
+    if(m.k === 'g'){ if(!vcGOk(m.g2)) return ''; const g = VC_GIFT[m.g2]; return '<div class="gf t' + vcGT(m.g2) + '"><div class="hd"><b>' + w + '</b>' + tag + '</div><p><img src="' + IMG['vg_' + m.g2] + '" alt=""><span>' + (m.f === m.to ? '自分' : '<b>' + mpEsc(vrName({cid: m.to, n: m.tn})) + '</b>') + ' に「' + g.n + '」を贈りました' + (m.cb ? '（' + (m.cb | 0) + 'コンボ）' : '') + '。' + mpEsc(m.ms ? String(m.ms).slice(0, 30) : g.t) + '</span></p>' + (m.nr ? '' : vcGBackHtml(m, g)) + '</div>'; }
     const im = vcImg(m.im), st = m.st && DECO[m.st] && DECO[m.st].type === 'stamp' && stampImgSrc(m.st);
     return '<p class="' + (im || st ? 'me' : '') + '"><b>' + w + '</b>' + tag + (im ? '<img class="ph" src="' + im + '" alt="写真" onclick="openPhotoView(this.src)">' : st ? '<img class="st" src="' + st + '" alt="' + mpEsc(stampPhrase(m.st)) + '">' : '<span>' + mpEsc(String(m.t || '').slice(0, 120)) + '</span>') + '</p>';
   }).join(''));
-  if(stick) b.scrollTop = b.scrollHeight;
+  vcToEnd();
+}
+/* いつも最新のコメントを見せる（review335）。写真があとから開いたり、キーボードで画面が縮んだりしても下にそろえる。
+   指でさかのぼった時だけ止めて、8秒さわらなければ最新にもどる */
+let vcPin = true, vcPinT = 0, vcTouchAt = 0;
+function vcToEnd(force){ const b = $('vcMsgs'); if(force) vcPin = true; if(!vcPin) return; $('vcNew').classList.remove('on'); b.scrollTop = b.scrollHeight; }
+function vcPinInit(b){
+  if(b._pin) return; b._pin = 1;
+  const touch = () => { vcTouchAt = Date.now(); clearTimeout(vcPinT); if(!vcPin) vcPinT = setTimeout(() => vcToEnd(true), 8000); };
+  ['touchstart', 'touchmove', 'wheel', 'pointerdown'].forEach(k => b.addEventListener(k, touch, {passive: true}));
+  b.addEventListener('scroll', () => { const low = b.scrollHeight - b.scrollTop - b.clientHeight < 40; if(low){ vcPin = true; clearTimeout(vcPinT); $('vcNew').classList.remove('on'); } else if(vcPin && Date.now() - vcTouchAt < 1500){ vcPin = false; touch(); } }, {passive: true});
+  b.addEventListener('load', () => vcToEnd(), true);
+  if(window.ResizeObserver) new ResizeObserver(() => vcToEnd()).observe(b);
 }
 let vcChatAt = 0;
 function vcSay(){
@@ -8944,6 +9005,7 @@ function vcAct(a, b){
   else if(a === 'mod'){ if(VC.rid === me){ vcModSet(c, !vcIsMod(c)); vcSheetClose(); } }
   else if(a === 'mods') vcModSheet(); else if(a === 'modt'){ vcModSet(c, !vcIsMod(c)); vcModSheet(); }
   else if(a === 'lock') vcLockSheet(); else if(a === 'lk2'){ vcLk = d.v; vcLockSync(); } else if(a === 'lksave') vcLockSave();
+  else if(a === 'newest') vcToEnd(true);
   else if(a === 'mix'){ vcSetMix(d.v === '1'); vcMenu(); }
   else if(a === 'hq'){ vcSetHq(d.v === '1'); vcMenu(); }
   else if(a === 'icon') vcPickIcon(); else if(a === 'th'){ vcD.th = +d.i; vcMakeSync(); } else if(a === 'lk'){ vcD.lock = d.v; vcMakeSync(); } else if(a === 'save') vcSaveRoom();
@@ -11152,12 +11214,14 @@ function tickTimer(){
     /* 表示はカットイン終了からの15秒で数える（review235）：カットイン中は
        残り15秒・バー満タンのまま止め、終わった瞬間から減らし始める */
     const showRemain = Math.min(remain, G.betDurMs || remain);
-    $('timerText').textContent = 'ベット あと' + Math.ceil(showRemain/1000) + '秒'; /* 給料の残り時間が入るよう短くした（review268） */
-    $('timerBar').style.width = (showRemain / (G.betDurMs || T.bet) * 100) + '%';
+    /* 変わったときだけ書く（review335）。毎回書くと、ずっと描き直しになってスマホが熱くなる */
+    const tx = 'ベット あと' + Math.ceil(showRemain/1000) + '秒', bw = Math.ceil(showRemain / (G.betDurMs || T.bet) * 100) + '%'; /* 給料の残り時間が入るよう短くした（review268） */
+    if($('timerText').textContent !== tx) $('timerText').textContent = tx;
+    if($('timerBar').style.width !== bw) $('timerBar').style.width = bw;
     /* 残り5秒を切ったら数字とバーの色を一度だけ変える（点滅はしない、項目11） */
     const low = showRemain <= 5000;
-    $('timerText').style.color = low ? '#ff9d9d' : '';
-    $('timerBar').style.background = low ? 'linear-gradient(90deg,#ff6b5c,#ff9d5c)' : '';
+    if(!!$('timerText').style.color !== low) $('timerText').style.color = low ? '#ff9d9d' : '';
+    if(!!$('timerBar').style.background !== low) $('timerBar').style.background = low ? 'linear-gradient(90deg,#ff6b5c,#ff9d5c)' : '';
   }
 }
 function setPhaseMsg(t){ $('phaseMsg').textContent = t; }
@@ -14149,11 +14213,13 @@ function gLater(fn, ms){ gachaTimers.push(setTimeout(fn, ms)); }
 const REDUCED = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 function gDur(ms){ return REDUCED ? Math.min(ms, 120) : ms; }
 /* 小さな合成音（ねこ勤怠方式：音源ファイルなし、WebAudioで作る） */
-let sfxCtx = null;
+let sfxCtx = null, sfxEnd = 0, sfxT = 0;
+function sfxRest(){ clearTimeout(sfxT); sfxT = setTimeout(() => { if(VC.rid && sfxCtx && sfxCtx.state === 'running') sfxCtx.suspend().catch(() => {}); }, Math.max(0, sfxEnd - Date.now()) + 500); }
 function sfxTone(freq, delay, dur, type, gain, slideTo){
   try{
     if(!sfxCtx) sfxCtx = new (window.AudioContext || window.webkitAudioContext)();
     if(sfxCtx.state !== 'running') sfxCtx.resume().catch(() => {});
+    if(VC.rid){ sfxEnd = Math.max(sfxEnd, Date.now() + (delay + dur) * 1000); sfxRest(); }
     const t0 = sfxCtx.currentTime + delay;
     const o = sfxCtx.createOscillator(), g = sfxCtx.createGain();
     o.type = type; o.frequency.setValueAtTime(freq, t0);
@@ -16390,7 +16456,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '334';
+const APP_VER = '335';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -17572,7 +17638,7 @@ window.__mpLoadFirebase();
 @media (prefers-reduced-motion: reduce){#vcFx .dim,#vcFx .rib,#vcFx .gchip{animation-duration:.4s!important}#vcFx .rib p.mv{animation-duration:4.6s!important}}
 .vcGifts{grid-template-columns:repeat(3,minmax(0,1fr))!important}.vcGFoot{z-index:3}.vcBgT>span{background-position:top center!important}
 .pzItem img.pzRb,.decoItem img.pzRb{width:78px!important;height:104px!important;object-fit:cover!important;border-radius:11px}
-.vcBgT b{white-space:normal!important;line-height:1.25!important;overflow:visible!important}.vcGifts b{white-space:normal!important;line-height:1.25!important;min-height:2.5em;display:flex!important;align-items:center;text-align:center;padding:0 4px;overflow:visible!important}
+#vcRoom.fx #vcMsgs{z-index:7;-webkit-mask-image:linear-gradient(#0000 calc(100% - 200px),#000 calc(100% - 170px));mask-image:linear-gradient(#0000 calc(100% - 200px),#000 calc(100% - 170px))}#vcRoom.fx #vcMsgs .gf>p,#vcRoom.fx #vcMsgs .gf>small:not(.hit){background-color:rgba(24,10,38,.9)!important}#vcRoom #vcCombo{z-index:8}#vcFx .gchip{bottom:auto!important;top:58px}#vcMsgs .gf>small{font-size:15px!important}#vcMsgs .gf>small em{font-size:18px}#vcRoom #vcNew{display:none;width:max-content;right:auto;position:absolute;left:50%;transform:translateX(-50%);bottom:72px;z-index:3;min-height:36px;padding:0 16px;border:0;border-radius:18px;background:#ffd968;color:#3a1d05;font:bold 15px/1 inherit;font-family:inherit;box-shadow:0 3px 10px rgba(0,0,0,.4)}#vcRoom #vcNew.on{display:block}#vcMsgs .gf>small.hit{background:linear-gradient(90deg,#8a5a12,#c98f22)!important;color:#fff}#vcMsgs .gf>small.hit b{margin-right:8px;color:#fff3b8}#vcMsgs .gf>small.hit em{color:#fff!important}#vcMsgs .gf>small.dc{display:flex;align-items:center;gap:8px}#vcMsgs .gf>small.dc img{width:34px;height:34px;object-fit:contain;flex:none}#vcMsgs .gf>small.dc i{font-style:normal;margin-left:4px;white-space:nowrap}#vcMsgs .gf>small.hit.dc i{color:#fff3b8!important}#vcMsgs .gf>small.dc em{display:inline-block}.vcGFoot p{flex-wrap:wrap;margin-top:8px!important}.vcGFoot p span,.vcGFoot p b{white-space:nowrap}.vcGFoot p small{line-height:1.35;flex:0 0 100%}.vcBgT b{white-space:normal!important;line-height:1.25!important;overflow:visible!important}.vcGifts b{white-space:normal!important;line-height:1.25!important;min-height:2.5em;display:flex!important;align-items:center;text-align:center;padding:0 4px;overflow:visible!important}
 .reqMeta{font-size:12.5px;color:#a68a54}
 .reqText{margin-top:4px;font-size:15.5px;line-height:1.55;white-space:pre-wrap;word-break:break-word;color:#FFF0D2}
 .reqImg{margin-top:8px}
