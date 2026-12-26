@@ -7881,7 +7881,9 @@ function reqTyping(box){ const e = document.activeElement; return !!(e && box.co
    少なくとも片方が席にいる組だけをつなぐ（聞くだけの人どうしはつながない） */
 /* まだ試し中：false のあいだは、管理人（OWNER_CLIENT_ID）だけに見える。全員に公開するときは true にする */
 const VC_OPEN = false;
-function vcSee(){ return VC_OPEN || (!!MP.clientId && MP.clientId === OWNER_CLIENT_ID); }
+const VC_TEST_CID = ['pmxveh1lqsspf6'], VC_TEST_PID = ['63191'];   /* いっしょに試す人 */
+function vcTester(cid, pid){ return !!cid && (cid === OWNER_CLIENT_ID || VC_TEST_CID.indexOf(cid) >= 0 || VC_TEST_PID.indexOf(String(pid || '')) >= 0); }
+function vcSee(){ return VC_OPEN || vcTester(MP.clientId, typeof M !== 'undefined' && M ? M.pid : ''); }
 function vcTab(){ const b = document.querySelector('#tabbar button[data-view="voice"]'), d = vcSee() ? '' : 'none'; if(b && b.style.display !== d) b.style.display = d; }
 const VC_COST = 500000, VC_MAX = 12, VC_SEATS = 9, VC_STALE = 75000, VC_BEAT = 25000;
 const VC_ICE = [{urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302']}, {urls: 'stun:stun.cloudflare.com:3478'}];
@@ -8374,10 +8376,9 @@ async function vcSaveRoom(){
 let vcInv = {};
 function vcInvite(){
   if(!VC.rid) return; vcInv = {};
-  if(!VC_OPEN){ toast('いまは試し中なので、招待は全員に公開してから使えるよ'); return; }
-  const fr = Object.keys((M && M.friends) || {}).map(friendPlayerInfo).filter(i => !mpNameIsMasked(i.name)).sort((a, b) => (b.online ? 1 : 0) - (a.online ? 1 : 0)), gs = Object.keys(MP._groups || {});
+  const fr = Object.keys((M && M.friends) || {}).map(friendPlayerInfo).filter(i => !mpNameIsMasked(i.name) && (VC_OPEN || vcTester(i.cid, i.pid))).sort((a, b) => (b.online ? 1 : 0) - (a.online ? 1 : 0)), gs = VC_OPEN ? Object.keys(MP._groups || {}) : [];
   const row = (k, id, ic, n, s) => '<button type="button" class="vcIv" data-va="ivt" data-k="' + k + id + '">' + ic + '<span><b>' + n + '</b><small>' + s + '</small></span><i></i></button>';
-  vcSheet('ルームに招待する', (fr.length || gs.length ? '<div class="vcIvs">' + gs.map(g => row('g', g, '<span class="vcGi">' + vcI(VI.people, 20) + '</span>', mpEsc(groupInfo(g).name), 'グループ・' + grpMembers(g).length + '人')).join('') + fr.map(i => row('f', i.cid, vcAva({cid: i.cid, n: i.name, c: i.color, p: i.photo && i.photo.length < 60000 ? i.photo : null}, 40, false), mpEsc(mpNickName(i.cid, i.name)), i.online ? 'オンライン' : 'オフライン')).join('') + '</div><button type="button" class="vcGo" data-va="ivs">招待を送る</button>' : '<p class="vrP">フレンドやグループができると、ここから招待を送れます。</p>'));
+  vcSheet('ルームに招待する', (fr.length || gs.length ? '<div class="vcIvs">' + gs.map(g => row('g', g, '<span class="vcGi">' + vcI(VI.people, 20) + '</span>', mpEsc(groupInfo(g).name), 'グループ・' + grpMembers(g).length + '人')).join('') + fr.map(i => row('f', i.cid, vcAva({cid: i.cid, n: i.name, c: i.color, p: i.photo && i.photo.length < 60000 ? i.photo : null}, 40, false), mpEsc(mpNickName(i.cid, i.name)), i.online ? 'オンライン' : 'オフライン')).join('') + '</div><button type="button" class="vcGo" data-va="ivs">招待を送る</button>' : '<p class="vrP">' + (VC_OPEN ? 'フレンドやグループができると、ここから招待を送れます。' : 'いまは試し中なので、招待できるのは、いっしょに試しているフレンドだけです。') + '</p>'));
 }
 function vcInviteSend(){
   const ks = Object.keys(vcInv).filter(k => vcInv[k]), r = vcRoom(); if(!ks.length){ toast('送る相手をえらんでね'); return; } if(!r) return;
@@ -15871,7 +15872,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '330';
+const APP_VER = '331';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
