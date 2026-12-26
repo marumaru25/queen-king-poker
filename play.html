@@ -11311,7 +11311,7 @@ let selectedChip = 50;
 let riggedDeck = null;
 let timers = [];
 function later(fn, ms){ const id = setTimeout(fn, ms); timers.push(id); return id; }
-function clearTimers(){ timers.forEach(clearTimeout); timers = []; if(G && G.tickInt){ clearInterval(G.tickInt); G.tickInt = null; } }
+function clearTimers(){ timers.forEach(clearTimeout); timers = []; if(G && G.tickInt){ clearInterval(G.tickInt); G.tickInt = null; } const b = $('banner'); if(b) b.classList.remove('open'); }
 
 function emptyBets(){ return {qw:0,tie:0,kw:0,sc:0,pair:0,aa:0,hw:0,tp:0,tsf:0,fh:0,big:0}; }
 
@@ -11442,7 +11442,7 @@ function tickTimer(){
   const remain = Math.max(0, G.deadline - Date.now());
   if(G.phase === 'bet'){
     /* 裏に回ってタイマーが遅れても、締切を過ぎたらその場で締め切る（項目2） */
-    if(remain <= 0){ endBetting(); return; }
+    if(remain <= 0){ if(G.roundNo === mpCurrentRound()) endBetting(); return; }
     /* 表示はカットイン終了からの15秒で数える（review235）：カットイン中は
        残り15秒・バー満タンのまま止め、終わった瞬間から減らし始める */
     const showRemain = Math.min(remain, G.betDurMs || remain);
@@ -16689,7 +16689,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '346';
+const APP_VER = '347';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -16946,7 +16946,7 @@ window.addEventListener('resize', () => {
 document.addEventListener('visibilitychange', () => {
   if(document.visibilityState !== 'visible') return;
   /* 裏に回っている間に締切を過ぎていたら、表に戻った瞬間にベットを締め切る（項目2） */
-  if(G && G.phase === 'bet' && Date.now() >= G.deadline) endBetting();
+  if(G && G.phase === 'bet' && Date.now() >= G.deadline && G.roundNo === mpCurrentRound()) endBetting();
   /* バックグラウンドでタイマーが絞られていた分を、絶対時刻から一気に合わせ直す */
   if(typeof mpTick === 'function' && M) mpTick();
   /* 長く裏にいた場合はオフセットも取り直す（端末時計の進み方の差の蓄積を防ぐ） */
