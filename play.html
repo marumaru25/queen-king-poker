@@ -2775,7 +2775,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
 
   <nav id="tabbar">
     <button data-view="main" class="on">メイン</button>
-    <button data-view="voice" style="display:none">ボイス</button>
+    <button data-view="voice">ボイス</button>
     <button data-view="friend">フレンド<span class="tabBadge" id="friendTabBadge" style="display:none"></span></button>
     <button data-view="bank">ATM</button>
     <button data-view="gacha">ガチャ<span class="tabDot"></span></button>
@@ -2914,26 +2914,26 @@ const DECO = {
   st_warai:{name:'スタンプ・笑', type:'stamp', val:'warai', img:'st_warai', rarity:1},
   st_donmai:{name:'スタンプ・ドンマイ', type:'stamp', val:'donmai', img:'st_donmai', rarity:2},
   st_atosukoshi:{name:'スタンプ・あと少し！', type:'stamp', val:'atosukoshi', img:'st_atosukoshi', rarity:2},
-  rb_rainy:{name:'ルーム背景・雨の窓辺', type:'roombg', val:'rainy', img:'rb_rainy', rarity:0, perm:1},
-  rb_sheep:{name:'ルーム背景・ひつじ雲の丘', type:'roombg', val:'sheep', img:'rb_sheep', rarity:0, perm:1},
-  rb_lemon:{name:'ルーム背景・レモンの果樹園', type:'roombg', val:'lemon', img:'rb_lemon', rarity:0, perm:1},
-  rb_curtain:{name:'ルーム背景・星のカーテン', type:'roombg', val:'curtain', img:'rb_curtain', rarity:0, perm:1},
-  rb_sunset:{name:'ルーム背景・夕焼けの海岸', type:'roombg', val:'sunset', img:'rb_sunset', rarity:0, perm:1},
-  rb_cafe:{name:'ルーム背景・夜のカフェテラス', type:'roombg', val:'cafe', img:'rb_cafe', rarity:1, perm:1},
-  rb_lavender:{name:'ルーム背景・ラベンダーの夕べ', type:'roombg', val:'lavender', img:'rb_lavender', rarity:1, perm:1},
-  rb_library:{name:'ルーム背景・古い図書館', type:'roombg', val:'library', img:'rb_library', rarity:1, perm:1},
-  rb_whale:{name:'ルーム背景・ジンベエの水族館', type:'roombg', val:'whale', img:'rb_whale', rarity:1, perm:1},
-  rb_engawa:{name:'ルーム背景・月見の縁側', type:'roombg', val:'engawa', img:'rb_engawa', rarity:1, perm:1},
-  rb_train:{name:'ルーム背景・空飛ぶ夜汽車', type:'roombg', val:'train', img:'rb_train', rarity:2, perm:1},
-  rb_crystal:{name:'ルーム背景・水晶の洞窟', type:'roombg', val:'crystal', img:'rb_crystal', rarity:2, perm:1},
-  rb_green:{name:'ルーム背景・花のガラス温室', type:'roombg', val:'green', img:'rb_green', rarity:2, perm:1},
-  rb_aurora:{name:'ルーム背景・オーロラの山小屋', type:'roombg', val:'aurora', img:'rb_aurora', rarity:2, perm:1},
-  rb_tearoom:{name:'ルーム背景・雲の上のティーサロン', type:'roombg', val:'tearoom', img:'rb_tearoom', rarity:3, perm:1},
-  rb_opera:{name:'ルーム背景・海底のオペラハウス', type:'roombg', val:'opera', img:'rb_opera', rarity:3, perm:1},
-  rb_yozakura:{name:'ルーム背景・夜桜の天守', type:'roombg', val:'yozakura', img:'rb_yozakura', rarity:3, perm:1},
-  rb_galaxy:{name:'ルーム背景・銀河の玉座', type:'roombg', val:'galaxy', img:'rb_galaxy', rarity:4, perm:1},
-  rb_phoenix:{name:'ルーム背景・不死鳥の空中庭園', type:'roombg', val:'phoenix', img:'rb_phoenix', rarity:4, perm:1},
-  rb_unicorn:{name:'ルーム背景・一角獣の月の湖', type:'roombg', val:'unicorn', img:'rb_unicorn', rarity:4, perm:1},
+  rb_rainy:{name:'ルーム背景・雨の窓辺', type:'roombg', val:'rainy', img:'rb_rainy', rarity:0},
+  rb_sheep:{name:'ルーム背景・ひつじ雲の丘', type:'roombg', val:'sheep', img:'rb_sheep', rarity:0},
+  rb_lemon:{name:'ルーム背景・レモンの果樹園', type:'roombg', val:'lemon', img:'rb_lemon', rarity:0},
+  rb_curtain:{name:'ルーム背景・星のカーテン', type:'roombg', val:'curtain', img:'rb_curtain', rarity:0},
+  rb_sunset:{name:'ルーム背景・夕焼けの海岸', type:'roombg', val:'sunset', img:'rb_sunset', rarity:0},
+  rb_cafe:{name:'ルーム背景・夜のカフェテラス', type:'roombg', val:'cafe', img:'rb_cafe', rarity:1},
+  rb_lavender:{name:'ルーム背景・ラベンダーの夕べ', type:'roombg', val:'lavender', img:'rb_lavender', rarity:1},
+  rb_library:{name:'ルーム背景・古い図書館', type:'roombg', val:'library', img:'rb_library', rarity:1},
+  rb_whale:{name:'ルーム背景・ジンベエの水族館', type:'roombg', val:'whale', img:'rb_whale', rarity:1},
+  rb_engawa:{name:'ルーム背景・月見の縁側', type:'roombg', val:'engawa', img:'rb_engawa', rarity:1},
+  rb_train:{name:'ルーム背景・空飛ぶ夜汽車', type:'roombg', val:'train', img:'rb_train', rarity:2},
+  rb_crystal:{name:'ルーム背景・水晶の洞窟', type:'roombg', val:'crystal', img:'rb_crystal', rarity:2},
+  rb_green:{name:'ルーム背景・花のガラス温室', type:'roombg', val:'green', img:'rb_green', rarity:2},
+  rb_aurora:{name:'ルーム背景・オーロラの山小屋', type:'roombg', val:'aurora', img:'rb_aurora', rarity:2},
+  rb_tearoom:{name:'ルーム背景・雲の上のティーサロン', type:'roombg', val:'tearoom', img:'rb_tearoom', rarity:3},
+  rb_opera:{name:'ルーム背景・海底のオペラハウス', type:'roombg', val:'opera', img:'rb_opera', rarity:3},
+  rb_yozakura:{name:'ルーム背景・夜桜の天守', type:'roombg', val:'yozakura', img:'rb_yozakura', rarity:3},
+  rb_galaxy:{name:'ルーム背景・銀河の玉座', type:'roombg', val:'galaxy', img:'rb_galaxy', rarity:4},
+  rb_phoenix:{name:'ルーム背景・不死鳥の空中庭園', type:'roombg', val:'phoenix', img:'rb_phoenix', rarity:4},
+  rb_unicorn:{name:'ルーム背景・一角獣の月の湖', type:'roombg', val:'unicorn', img:'rb_unicorn', rarity:4},
   bg_sakura:{name:'トーク着せ替え・さくら', type:'chatbg', val:'sakura', rarity:0},
   bg_sky:{name:'トーク着せ替え・そら', type:'chatbg', val:'sky', rarity:0},
   bg_mint:{name:'トーク着せ替え・ミント', type:'chatbg', val:'mint', rarity:0},
@@ -7901,8 +7901,8 @@ function reqTyping(box){ const e = document.activeElement; return !!(e && box.co
    - vchat/{rid}/{id} = 部屋のチャット（部屋がからになったら次の人が消す）
    音声は、参加者どうしを直接つなぐ WebRTC。サーバーは合図だけに使う。
    少なくとも片方が席にいる組だけをつなぐ（聞くだけの人どうしはつながない） */
-/* まだ試し中：false のあいだは、管理人（OWNER_CLIENT_ID）だけに見える。全員に公開するときは true にする */
-const VC_OPEN = false;
+/* 全員に公開ずみ（review334）。false にすると、試す人だけに見える */
+const VC_OPEN = true;
 const VC_TEST_CID = ['pmxveh1lqsspf6'], VC_TEST_PID = ['63191'];   /* いっしょに試す人 */
 function vcTester(cid, pid){ return !!cid && (cid === OWNER_CLIENT_ID || VC_TEST_CID.indexOf(cid) >= 0 || VC_TEST_PID.indexOf(String(pid || '')) >= 0); }
 function vcSee(){ return VC_OPEN || vcTester(MP.clientId, typeof M !== 'undefined' && M ? M.pid : ''); }
@@ -7910,7 +7910,26 @@ function vcTab(){ const b = document.querySelector('#tabbar button[data-view="vo
 const VC_COST = 500000, VC_MAX = 12, VC_SEATS = 10, VC_STALE = 75000, VC_BEAT = 25000;
 const VC_ICE = [{urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302']}, {urls: 'stun:stun.cloudflare.com:3478'}];
 const VC = {rid: null, sid: '', me: null, rooms: {}, mem: {}, peers: {}, subs: [], lobby: false, loaded: false, mic: null, ctx: null, chat: [], lines: [], quiet: {}, min: false, joinAt: 0, hm: false, seen: {}, ctlAt: 0, hq: false, view: 'all', lv: {}};
-try{ VC.hq = localStorage.getItem('qk_vc_hq') === '1'; }catch(e){}
+try{ VC.hq = localStorage.getItem('qk_vc_hq') === '1'; VC.mix = localStorage.getItem('qk_vc_mix') === '1'; }catch(e){}
+/* 音の出し方（iPhone）：ルームの外では、ほかのアプリの音を止めない「ambient」にする。
+   ルームの中は、マイクを使う間は通話用、「いっしょに聞く」のときは ambient、ふつうはおまかせ（マナーモードでも声が出る） */
+function audMode(mic){
+  try{ const a = navigator.audioSession; if(!a) return; const t = !VC.rid ? 'ambient' : (mic || VC.mic) ? 'play-and-record' : VC.mix ? 'ambient' : 'auto'; if(a.type !== t) a.type = t; }catch(e){}
+}
+audMode();
+/* 電話やほかのアプリで音が止まったあと、もどってきたら鳴らし直す */
+function audBack(){
+  if(document.hidden) return;
+  try{ if(sfxCtx && sfxCtx.state !== 'running' && sfxCtx.state !== 'closed') sfxCtx.resume().catch(() => {}); }catch(e){}
+  if(VC.rid) vcPlayAll();
+}
+try{ if(navigator.audioSession) navigator.audioSession.addEventListener('statechange', () => { if(navigator.audioSession.state !== 'interrupted') audBack(); }); }catch(e){}
+window.addEventListener('focus', () => setTimeout(audBack, 200));
+function vcSetMix(on){
+  VC.mix = on; try{ localStorage.setItem('qk_vc_mix', on ? '1' : '0'); }catch(e){}
+  if(on && VC.mic && VC.me && VC.me.m) vcMicStop();
+  audMode(); if(VC.rid) vcPlayAll();
+}
 function vcFb(){ return MP.mode === 'fb' ? MP._fb : null; }
 function vcRef(p){ const F = vcFb(); return F.ref(F.db, MP_NS + '/' + p); }
 function vcSet(p, v){ const F = vcFb(); if(!F) return Promise.reject(new Error('off')); try{ return F.set(vcRef(p), v); }catch(e){ return Promise.reject(e); } }
@@ -7929,7 +7948,7 @@ function vcIsMod(cid, rid){ const r = vcRoom(rid); rid = rid || VC.rid; return !
 /* ---- 一覧の購読（ボイスのタブを開いたとき・招待を押したときから） ---- */
 function vcLobby(){
   const F = vcFb(); if(VC.lobby || !F) return; VC.lobby = true;
-  F.onValue(vcRef('vrooms'), s => { VC.rooms = s.val() || {}; VC.loaded = true; vcOnRooms(); }, () => { VC.lobby = false; });
+  F.onValue(vcRef('vrooms'), s => { VC.rooms = s.val() || {}; VC.loaded = true; vcRbSync(); vcOnRooms(); }, () => { VC.lobby = false; });
   F.onValue(vcRef('vmem'), s => { VC.mem = s.val() || {}; vcOnMem(); }, () => {});
 }
 function vcWaitLobby(ms){
@@ -7999,6 +8018,7 @@ async function vcJoin(rid, o){
   const p = await vcMakeThumb();
   Object.assign(VC, {rid: rid, sid: mpChatNewId(), peers: {}, chat: [], lines: [], seen: {}, quiet: {}, hm: false, joinAt: vcNow(), ctlAt: vcNow(), min: false, sigDone: {}});
   const alone = !o.re && !vcMembers(rid).length;
+  audMode();
   VC.me = {sid: VC.sid, p: p, seat: -1, st: 0, m: 1, hm: 0, jt: o.re ? o.re.j : vcNow(), g: o.re ? o.re.g : 0, e: null};
   if(o.re){ VC.joinAt = o.re.j; VC.deaf = !!o.re.d; VC.chatOld = vcNow(); vcWakeTap(); }
   if(alone){ ['vchat/', 'vsig/', 'vctl/'].forEach(k => vcPut(k + rid, null)); }
@@ -8008,7 +8028,7 @@ async function vcJoin(rid, o){
   try{ if(navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { if(VC.rid) VC.wake = w; else w.release(); }, () => {}); }catch(e){}
   if(o.re && o.re.n) vcMinimize(); else vcOpenRoom();
   if(o.re && o.re.s > 0 && rid !== me){ const q = {}; vcMembers(rid).forEach(m => { if(m.cid !== me) q[m.seat] = 1; }); const i = q[o.re.s] ? vcFree() : o.re.s; if(i > 0) vcSit(i, true, o.re.m); }
-  if(rid === me){ if(r.on !== S.profile.name) vcPut('vrooms/' + me + '/on', S.profile.name); const w = {p: p, c: VC.me.c, nc: VC.me.nc, f: VC.me.f}; if(JSON.stringify(Object.assign({}, r.op)) !== JSON.stringify(w)) vcPut('vrooms/' + me + '/op', w); const rb = {}; Object.keys(VC_RB).forEach(k => { if(!VC_RB[k].lv && S.owned['rb_' + k]) rb[k] = 1; }); if(Object.keys(rb).length !== Object.keys(r.rbs || {}).length) vcPut('vrooms/' + me + '/rbs', rb); vcSit(0, true, o.re && o.re.m); }
+  if(rid === me){ if(r.on !== S.profile.name) vcPut('vrooms/' + me + '/on', S.profile.name); const w = {p: p, c: VC.me.c, nc: VC.me.nc, f: VC.me.f}; if(JSON.stringify(Object.assign({}, r.op)) !== JSON.stringify(w)) vcPut('vrooms/' + me + '/op', w); vcRbSync(); vcSit(0, true, o.re && o.re.m); }
   vcKeep();
 }
 function vcSubs(){
@@ -8021,6 +8041,8 @@ function vcSubs(){
 }
 function vcBeat(){
   if(!VC.rid || !VC.me) return; if(MP.banned){ vcLeave(); return; }
+  if(VC.rid === MP.clientId){ sweepDecoExp(); vcRbSync(); }
+  if(VC.bgNow !== vcBgId(vcRoom())){ VC.bgNow = vcBgId(vcRoom()); vcDrawSoon(); }
   vcXpTick(); VC.me.ts = vcNow(); vcPut('vmem/' + VC.rid + '/' + MP.clientId + '/ts', VC.me.ts);
   /* 音声がつながらない相手は、つなぎ直す */
   vcSync();
@@ -8049,6 +8071,7 @@ function vcLeave(msg){
   clearInterval(VC.beat); clearInterval(VC.tick);
   if(F){ const r = vcRef('vmem/' + rid + '/' + me); try{ F.set(r, null); const d = F.onDisconnect(r); if(d.cancel) d.cancel(); }catch(e){} vcPut('vsig/' + rid + '/' + me, null); }
   if(VC.mem[rid]) delete VC.mem[rid][me];
+  setTimeout(audMode, 0);
   try{ if(VC.wake) VC.wake.release(); }catch(e){}
   Object.keys(VC.gone || {}).forEach(c => clearTimeout(VC.gone[c]));
   Object.assign(VC, {gone: {}, rid: null, me: null, peers: {}, wake: null, seen: {}, chat: [], lines: []});
@@ -8068,7 +8091,7 @@ async function vcSit(i, asked, quiet){
   if(r && r.ls && r.ls[i] && !mod && !asked){ toast('この席は閉まっています'); return; }
   if(vcMembers(VC.rid).some(m => m.seat === i && m.cid !== MP.clientId)){ toast('ほかの人が座っています'); return; }
   const was = VC.me.seat; VC.me.seat = i; VC.me.st = vcNow(); vcPush(); vcSync(); vcDraw();
-  vcKeep(); if(was < 0 && quiet) return;   /* 更新の前にマイクを切っていた */
+  vcKeep(); if(was < 0 && (quiet || VC.mix)) return;   /* 更新の前にマイクを切っていた */
   if(was < 0){ const ok = await vcMicStart(); if(VC.me){ VC.me.m = ok && !VC.hm && !vcSM() && VC.me.seat >= 0 ? 0 : 1; vcMicApply(); vcPush(); vcDraw(); } }
 }
 function vcDown(msg){ if(!VC.me || VC.me.seat < 0) return; VC.me.seat = -1; VC.me.st = 0; VC.me.m = 1; vcMicStop(); vcPush(); vcSync(); vcDraw(); if(msg) toast(msg); }
@@ -8081,7 +8104,8 @@ async function vcMicTap(){
   if(VC.me.m && vcSM()){ toast('この席は発言禁止になっています'); return; }
   if(VC.me.m && !VC.mic && !(await vcMicStart())) return;
   if(!VC.me) return;
-  VC.me.m = VC.me.m ? 0 : 1; vcMicApply(); vcPush(); vcDraw();
+  VC.me.m = VC.me.m ? 0 : 1; vcMicApply(); if(VC.mix && VC.me.m) vcMicStop();   /* いっしょに聞くときは、切ったらマイクを手放す */
+  vcPush(); vcDraw();
 }
 function vcAudioOpt(){ return VC.hq ? {echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: {ideal: 2}, sampleRate: {ideal: 48000}} : {echoCancellation: true, noiseSuppression: true, autoGainControl: true, sampleRate: {ideal: 48000}}; }
 async function vcMicStart(){
@@ -8089,16 +8113,17 @@ async function vcMicStart(){
   const rid = VC.rid;
   try{
     if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('none');
+    audMode(true);
     const st = await navigator.mediaDevices.getUserMedia({audio: vcAudioOpt()});
-    if(VC.rid !== rid || !VC.me || VC.me.seat < 0){ st.getTracks().forEach(t => t.stop()); return false; }
+    if(VC.rid !== rid || !VC.me || VC.me.seat < 0){ st.getTracks().forEach(t => t.stop()); audMode(); return false; }
     VC.mic = st; const t = st.getAudioTracks()[0]; t.onended = () => { if(VC.mic === st){ vcMicStop(); if(VC.me){ VC.me.m = 1; vcPush(); vcDraw(); } } };
     VC.micAn = vcAnalyse(st); vcMicApply(); vcSendTracks(); return true;
   }catch(e){
-    toast(e && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'マイクが許可されていません。ブラウザの設定でマイクをオンにしてね' : 'マイクが使えません。SafariかChromeで開いてみてね'); return false;
+    audMode(); toast(e && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'マイクが許可されていません。ブラウザの設定でマイクをオンにしてね' : 'マイクが使えません。SafariかChromeで開いてみてね'); return false;
   }
 }
 function vcMicApply(){ if(VC.mic) VC.mic.getAudioTracks().forEach(t => { t.enabled = !!(VC.me && !VC.me.m && !VC.hm); }); }
-function vcMicStop(){ if(VC.mic){ const s = VC.mic; VC.mic = null; s.getTracks().forEach(t => t.stop()); } VC.micAn = null; vcSendTracks(); }
+function vcMicStop(){ if(VC.mic){ const s = VC.mic; VC.mic = null; s.getTracks().forEach(t => t.stop()); } VC.micAn = null; vcSendTracks(); audMode(); }
 async function vcSetHq(on){
   VC.hq = on; try{ localStorage.setItem('qk_vc_hq', on ? '1' : '0'); }catch(e){}
   if(VC.mic){ vcMicStop(); await vcMicStart(); }
@@ -8282,10 +8307,20 @@ function vcXpAdd(n){
 }
 /* いっしょにいる時間の経験値：1分ごと */
 function vcXpTick(){ const t = Date.now(); if(!VC.xpAt) VC.xpAt = t; if(t - VC.xpAt < 60000) return; VC.xpAt = t; if(vcMembers(VC.rid).length >= 2) vcXpAdd(5); }
-function vcBgId(r){ const b = r && r.bg; return typeof b === 'string' && Object.prototype.hasOwnProperty.call(VC_RB, b) ? b : null; }
+/* ガチャの背景は3日間（review334・本人指示）。rbs＝オーナーが持っている背景の期限、bgx＝管理人が自分の背景を使ったときの期限。切れたら最初からの背景にもどる */
+function vcBgEnd(k, r){ const x = r && r.bgx; return Math.max(+(r && r.rbs && r.rbs[k]) || 0, x && x.k === k ? +x.t || 0 : 0); }
+function vcBgId(r){ const b = r && r.bg; return typeof b === 'string' && Object.prototype.hasOwnProperty.call(VC_RB, b) && (VC_RB[b].lv || vcBgEnd(b, r) > vcNow()) ? b : null; }
+function vcRbs(){ const o = {}; Object.keys(VC_RB).forEach(k => { const t = !VC_RB[k].lv && S.owned['rb_' + k] && S.decoExp && S.decoExp['rb_' + k]; if(t > vcNow()) o[k] = Math.round(t); }); return o; }
+/* 自分のルームに、持っている背景の期限を書いておく（留守のあいだも、ほかの人に正しく見えるように） */
+function vcRbSync(){
+  const me = MP.clientId, r = VC.rooms && VC.rooms[me]; if(!r || !vcFb()) return; const o = vcRbs(), a = r.rbs || {}, ks = Object.keys(o);
+  if(ks.length === Object.keys(a).length && ks.every(k => a[k] === o[k])) return;
+  r.rbs = o; vcPut('vrooms/' + me + '/rbs', o); vcDrawSoon();
+}
 function vcThImg(r){ const b = vcBgId(r); return b ? 'rb/' + b + '.webp' : IMG['felt_' + (VC_TH[(r && r.th) | 0] || VC_TH[0])[1]]; }
 function vcThThumb(r){ const b = vcBgId(r); return b ? IMG['rb_' + b] : vcThImg(r); }
-function vcBgOpen(k, r){ const b = VC_RB[k]; return b.lv ? vcRLv(r) >= b.lv : !!(S.owned['rb_' + k] || (r && r.rbs && r.rbs[k])); }
+function vcBgOpen(k, r){ const b = VC_RB[k]; return b.lv ? vcRLv(r) >= b.lv : !!(S.owned['rb_' + k] || vcBgEnd(k, r) > vcNow()); }
+function vcBgLeft(k, r){ const t = Math.max(vcBgEnd(k, r), S.owned['rb_' + k] && S.decoExp && S.decoExp['rb_' + k] || 0) - vcNow(); return t <= 0 ? '' : t >= 86400000 ? 'あと' + Math.ceil(t / 86400000) + '日' : 'あと' + Math.max(1, Math.ceil(t / 3600000)) + '時間'; }
 function vcLvSheet(){
   const r = vcRoom(); if(!r) return; const v = vcLv(r.xp || 0), nx = Object.keys(VC_RB).filter(k => VC_RB[k].lv).sort((a, b) => VC_RB[a].lv - VC_RB[b].lv);
   vcSheet('ルームレベル', '<div class="vcLvTop"><b>Lv.' + v.l + '</b><div><span class="vcBar"><i style="width:' + (v.n ? Math.round(v.x / v.n * 100) : 100) + '%"></i></span><small>' + (v.n ? 'つぎのレベルまで ' + (v.n - v.x).toLocaleString('ja-JP') : '最高レベルです') + '</small></div></div>' +
@@ -8293,7 +8328,7 @@ function vcLvSheet(){
 }
 function vcBgTile(k, r){
   const b = VC_RB[k], open = vcBgOpen(k, r), on = vcBgId(r) === k;
-  return '<button type="button" class="vcBgT' + (open ? '' : ' lk') + (on ? ' on' : '') + '" data-va="bgv" data-k="' + k + '"><span style="background-image:url(' + IMG['rb_' + k] + ')">' + (open ? '' : vcI(VI.lock, 22)) + '</span><b>' + b.n + '</b><small class="' + (b.lv ? '' : 'rarity r' + b.rar) + '">' + (on ? '使用中' : b.lv ? 'Lv.' + b.lv : RARITY_NAMES[b.rar]) + '</small></button>';
+  return '<button type="button" class="vcBgT' + (open ? '' : ' lk') + (on ? ' on' : '') + '" data-va="bgv" data-k="' + k + '"><span style="background-image:url(' + IMG['rb_' + k] + ')">' + (open ? '' : vcI(VI.lock, 22)) + '</span><b>' + b.n + '</b><small class="' + (b.lv ? '' : 'rarity r' + b.rar) + '">' + (!b.lv && open ? (on ? '使用中 ' : '') + vcBgLeft(k, r) : on ? '使用中' : b.lv ? 'Lv.' + b.lv : RARITY_NAMES[b.rar]) + '</small></button>';
 }
 function vcBgSheet(){
   const r = VC.rooms[vcEd()]; if(!r) return; const ks = Object.keys(VC_RB), cur = vcBgId(r);
@@ -8303,20 +8338,19 @@ function vcBgSheet(){
 }
 function vcBgView(k){
   const r = vcRoom() || VC.rooms[MP.clientId], b = VC_RB[k]; if(!r || !b) return; const open = vcBgOpen(k, r), own = VC.rid ? vcIsMod(MP.clientId) : true;
-  vcSheet(b.n, '<div class="vcBgBig" style="background-image:url(rb/' + k + '.webp),url(' + IMG['rb_' + k] + ')"></div><p class="vrP" style="text-align:center">' + (b.lv ? 'ルームレベル ' + b.lv + ' でもらえる限定の背景' : RARITY_NAMES[b.rar] + '。装飾ガチャで当てると、ずっと使えます') + (b.a ? '<br>粒がゆっくり動く背景です' : '') + '</p>' +
+  vcSheet(b.n, '<div class="vcBgBig" style="background-image:url(rb/' + k + '.webp),url(' + IMG['rb_' + k] + ')"></div><p class="vrP" style="text-align:center">' + (b.lv ? 'ルームレベル ' + b.lv + ' でもらえる限定の背景' : RARITY_NAMES[b.rar] + (open ? '。' + vcBgLeft(k, r) + '使えます' : '。装飾ガチャで当てると、3日間使えます')) + (b.a ? '<br>粒がゆっくり動く背景です' : '') + '</p>' +
     (open && own ? '<button type="button" class="vcGo" data-va="bgset" data-k="' + k + '">この背景にする</button>' : '') + '<button type="button" class="vcRow" style="justify-content:center;text-align:center" data-va="bgs"><span>背景の一覧へ</span></button>');
 }
 function vcBgSet(k, i){
   const me = vcEd(), r = VC.rooms[me]; if(!r || (k && !vcBgOpen(k, r))) return;
-  const p = 'vrooms/' + me; (k ? vcSet(p + '/bg', k) : vcSet(p + '/th', i).then(() => vcSet(p + '/bg', null))).then(() => { if(k) r.bg = k; else { r.bg = null; r.th = i; } vcDraw(); vcSheetClose(); toast('背景を変えました'); }, () => toast('変えられませんでした。もう一度ためしてね'));
+  const p = 'vrooms/' + me; (k ? (!VC_RB[k].lv && !(r.rbs && r.rbs[k] > vcNow()) ? vcSet(p + '/bgx', r.bgx = {k: k, t: Math.round(S.decoExp['rb_' + k] || 0)}) : Promise.resolve()).then(() => vcSet(p + '/bg', k)) : vcSet(p + '/th', i).then(() => vcSet(p + '/bg', null))).then(() => { if(k) r.bg = k; else { r.bg = null; r.th = i; } vcDraw(); vcSheetClose(); toast('背景を変えました'); }, () => toast('変えられませんでした。もう一度ためしてね'));
 }
 /* ガチャの中身。ボイスルームがまだ見えない人には、ルーム背景を出さない */
 function decoPool(rar){ return DECO_POOL[rar].filter(id => DECO[id].type !== 'roombg' || vcSee()); }
-const RB_DUP = [1, 2, 3, 5, 10];
 function showRoombgPreview(id){
   const d = DECO[id]; if(!d || d.type !== 'roombg') return;
   openModal('<h2>ルーム背景</h2><div class="vcBgBig" style="background-image:url(rb/' + d.val + '.webp),url(' + IMG[d.img] + ')"></div><div style="text-align:center;margin-top:10px">' + decoNameHtml(d) + '</div><div class="rarity r' + d.rarity + '" style="text-align:center">' + RARITY_NAMES[d.rarity] + '</div>' +
-    '<p style="text-align:center;margin-top:8px">' + (S.owned[id] ? '持っています。自分のボイスルームの「…」→「背景を変える」で使えます' : '装飾ガチャで当てると、自分のボイスルームでずっと使えます。かぶりは、かけら×' + RB_DUP[d.rarity]) + '</p>');
+    '<p style="text-align:center;margin-top:8px">' + (S.owned[id] ? '持っています（' + decoExpRemainText(id) + '）。自分のボイスルームの「…」→「背景を変える」で使えます' : '装飾ガチャで当てると、自分のボイスルームで3日間使えます。かぶると＋3日') + '</p>');
 }
 /* ---- 動く背景：やわらかい粒だけをゆっくり動かす ---- */
 let vcAmbK = '', vcAmbP = [], vcAmbT = 0;
@@ -8749,6 +8783,7 @@ function vcSeatTap(i){
 }
 function vcMenu(){
   vcSheet('メニュー', '<h4>マイクの音質</h4><div class="vcOpt"><button type="button" data-va="hq" data-v="0" class="' + (VC.hq ? '' : 'on') + '"><b>クリア</b><small>雑音とハウリングをおさえる</small></button><button type="button" data-va="hq" data-v="1" class="' + (VC.hq ? 'on' : '') + '"><b>最高音質</b><small>声や歌をそのまま。イヤホン必須</small></button></div>' +
+    (navigator.audioSession ? '<h4>ほかのアプリの音</h4><div class="vcOpt"><button type="button" data-va="mix" data-v="0" class="' + (VC.mix ? '' : 'on') + '"><b>止める</b><small>ルームの声だけ</small></button><button type="button" data-va="mix" data-v="1" class="' + (VC.mix ? 'on' : '') + '"><b>いっしょに聞く</b><small>消音は切ってね</small></button></div>' : '') +
     vcRow('invite', VI.add, '招待する') + vcRow('lv', VI.crown, 'ルームレベル') + (vcIsMod(MP.clientId) ? vcRow('make', VI.gear, 'ルームの設定（名前・アイコン）') + vcRow('bgs', VI.pic, '背景を変える') + vcRow('lock', VI.lock, '入れる人・暗証番号') : '') + (VC.rid === MP.clientId ? vcRow('mods', VI.shield, '管理人を決める') : '') + vcRow('rules', VI.note, '使う前に知っておくこと') + vcRow('leave', VI.out, '退出する', '', 'red'));
 }
 /* 管理人：オーナーだけが決められる。フレンドなら、部屋にいなくても選べる */
@@ -8909,6 +8944,7 @@ function vcAct(a, b){
   else if(a === 'mod'){ if(VC.rid === me){ vcModSet(c, !vcIsMod(c)); vcSheetClose(); } }
   else if(a === 'mods') vcModSheet(); else if(a === 'modt'){ vcModSet(c, !vcIsMod(c)); vcModSheet(); }
   else if(a === 'lock') vcLockSheet(); else if(a === 'lk2'){ vcLk = d.v; vcLockSync(); } else if(a === 'lksave') vcLockSave();
+  else if(a === 'mix'){ vcSetMix(d.v === '1'); vcMenu(); }
   else if(a === 'hq'){ vcSetHq(d.v === '1'); vcMenu(); }
   else if(a === 'icon') vcPickIcon(); else if(a === 'th'){ vcD.th = +d.i; vcMakeSync(); } else if(a === 'lk'){ vcD.lock = d.v; vcMakeSync(); } else if(a === 'save') vcSaveRoom();
   else if(a === 'ivt'){ vcInv[d.k] = !vcInv[d.k]; b.classList.toggle('on', vcInv[d.k]); } else if(a === 'ivs') vcInviteSend();
@@ -12842,7 +12878,7 @@ function dupShardGain(id){
    期限切れは起動時と画面表示時に整理し、装備中だったものはデフォルトへ戻す。
    review189 の初回読み込みでは、既存の所持品すべてに「その時点＋3日間」の期限を付け直す（S.decoExp3d フラグで1回だけ） */
 const DECO_TERM_MS = 3 * 24 * 60 * 60 * 1000; /* 装飾の期限は3日間（review189・本人決定。当初 review187 では7日間だった） */
-const DECO_EXP_TYPES = {frame:1, cardset:1, chip:1, plate:1, title:1, theme:1, winfx:1, atm:1};
+const DECO_EXP_TYPES = {frame:1, cardset:1, chip:1, plate:1, title:1, theme:1, winfx:1, atm:1, roombg:1};
 function decoExpTarget(id){ const d = DECO[id]; return !!(d && !d.perm && DECO_EXP_TYPES[d.type]); }   /* perm＝ずっと使える（review293） */
 function decoExpRemainText(id){
   const exp = S.decoExp && S.decoExp[id];
@@ -13586,7 +13622,6 @@ function showGachaLog(){
 }
 function giveDeco(id){
   if(S.owned[id]){
-    if(DECO[id].type === 'roombg'){ const n = RB_DUP[DECO[id].rarity]; S.shards += n; toast('かぶり かけら×' + n, 'dup'); return false; }
     /* かぶりの補償は期限＋3日間のみ（review188・本人決定：レア度別かけら補償は廃止）。期限が過ぎていたら今から3日間に数え直す */
     if(decoExpTarget(id)){ if(!S.decoExp || typeof S.decoExp !== 'object') S.decoExp = {}; S.decoExp[id] = Math.max(S.decoExp[id] || 0, ecoNow()) + DECO_TERM_MS; toast('かぶり 期限＋3日間', 'dup'); }
     return false;
@@ -13873,7 +13908,7 @@ function showPrizeDeco(){
   const RATES = DECO_TABLE.filter(e => e[0] !== 'shard'); // 確率は DECO_TABLE（rollBox と共用）から引く
   const SHARD_P = DECO_TABLE[0][1];
   const GROUPS = [['frame','フレーム'],['cardset','カードセット'],['chip','チップ'],['plate','名前プレート'],['title','称号'],['theme','テーブルテーマ'],['winfx','WIN演出'],['atm','ATM'],['roombg','ルーム背景'],['stamp','スタンプ'],['chatbg','着せ替え']];
-  let html = '<h2>装飾ガチャ</h2><p>絵をタップすると大きく見られるよ。装飾は3日間使えて、かぶると＋3日。' + (vcSee() ? 'ルーム背景はずっと使えるよ。' : '') + '10連はレア以上が1つ確定。</p>';
+  let html = '<h2>装飾ガチャ</h2><p>絵をタップすると大きく見られるよ。装飾は3日間使えて、かぶると＋3日。' + '10連はレア以上が1つ確定。</p>';
   const tabs = RATES.slice().reverse().map(([rar, p]) => ['' + rar, RARITY_NAMES[rar], p, 'r' + rar]).concat([['shard', 'かけら', SHARD_P, '']]);
   html += pzTabsHtml('deco', tabs);
   html += pzKindTabsHtml();
@@ -14118,7 +14153,7 @@ let sfxCtx = null;
 function sfxTone(freq, delay, dur, type, gain, slideTo){
   try{
     if(!sfxCtx) sfxCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if(sfxCtx.state === 'suspended') sfxCtx.resume();
+    if(sfxCtx.state !== 'running') sfxCtx.resume().catch(() => {});
     const t0 = sfxCtx.currentTime + delay;
     const o = sfxCtx.createOscillator(), g = sfxCtx.createGain();
     o.type = type; o.frequency.setValueAtTime(freq, t0);
@@ -15735,6 +15770,7 @@ function excExchangeTicketAll(kind){ excDo(kind, Math.floor(S.shards / SHARD_TIC
 function ownedOfType(type){ return Object.keys(DECO).filter(id => DECO[id].type === type && S.owned[id]); }
 function isEquipped(id){
   const d = DECO[id];
+  if(d.type === 'roombg'){ const r = VC.rooms && VC.rooms[MP.clientId]; return !!r && r.bg === d.val; }   /* 自分のルームで使っている背景 */
   if(d.type === 'frame') return S.equip.frame === id;
   if(d.type === 'title') return S.equip.title === d.val;
   if(d.type === 'plate') return S.equip.plate === d.val;
@@ -16354,7 +16390,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '333';
+const APP_VER = '334';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -17536,7 +17572,7 @@ window.__mpLoadFirebase();
 @media (prefers-reduced-motion: reduce){#vcFx .dim,#vcFx .rib,#vcFx .gchip{animation-duration:.4s!important}#vcFx .rib p.mv{animation-duration:4.6s!important}}
 .vcGifts{grid-template-columns:repeat(3,minmax(0,1fr))!important}.vcGFoot{z-index:3}.vcBgT>span{background-position:top center!important}
 .pzItem img.pzRb,.decoItem img.pzRb{width:78px!important;height:104px!important;object-fit:cover!important;border-radius:11px}
-.vcGifts b{white-space:normal!important;line-height:1.25!important;min-height:2.5em;display:flex!important;align-items:center;text-align:center;padding:0 4px;overflow:visible!important}
+.vcBgT b{white-space:normal!important;line-height:1.25!important;overflow:visible!important}.vcGifts b{white-space:normal!important;line-height:1.25!important;min-height:2.5em;display:flex!important;align-items:center;text-align:center;padding:0 4px;overflow:visible!important}
 .reqMeta{font-size:12.5px;color:#a68a54}
 .reqText{margin-top:4px;font-size:15.5px;line-height:1.55;white-space:pre-wrap;word-break:break-word;color:#FFF0D2}
 .reqImg{margin-top:8px}
