@@ -8331,8 +8331,8 @@ function vcXpAdd(n){
 }
 /* いっしょにいる時間の経験値：1分ごと */
 function vcXpTick(){ const t = Date.now(); if(!VC.xpAt) VC.xpAt = t; if(t - VC.xpAt < 60000) return; VC.xpAt = t; if(vcMembers(VC.rid).length >= 2) vcXpAdd(5); }
-/* ガチャの背景は3日間（review334・本人指示）。rbs＝オーナーが持っている背景の期限、bgx＝管理人が自分の背景を使ったときの期限。切れたら最初からの背景にもどる */
-function vcBgEnd(k, r){ const x = r && r.bgx; return Math.max(+(r && r.rbs && r.rbs[k]) || 0, x && x.k === k ? +x.t || 0 : 0); }
+/* ガチャの背景は3日間（review334・本人指示）。使えるのは、オーナーが持っている背景だけ（review341・本人指示）。rbs＝オーナーが持っている背景の期限。切れたら最初からの背景にもどる */
+function vcBgEnd(k, r){ return +(r && r.rbs && r.rbs[k]) || 0; }
 function vcBgId(r){ const b = r && r.bg; return typeof b === 'string' && Object.prototype.hasOwnProperty.call(VC_RB, b) && (VC_RB[b].lv || vcBgEnd(b, r) > vcNow()) ? b : null; }
 function vcRbs(){ const o = {}; Object.keys(VC_RB).forEach(k => { const t = !VC_RB[k].lv && S.owned['rb_' + k] && S.decoExp && S.decoExp['rb_' + k]; if(t > vcNow()) o[k] = Math.round(t); }); return o; }
 /* 自分のルームに、持っている背景の期限を書いておく（留守のあいだも、ほかの人に正しく見えるように） */
@@ -8343,8 +8343,8 @@ function vcRbSync(){
 }
 function vcThImg(r){ const b = vcBgId(r); return b ? 'rb/' + b + '.webp' : IMG['felt_' + (VC_TH[(r && r.th) | 0] || VC_TH[0])[1]]; }
 function vcThThumb(r){ const b = vcBgId(r); return b ? IMG['rb_' + b] : vcThImg(r); }
-function vcBgOpen(k, r){ const b = VC_RB[k]; return b.lv ? vcRLv(r) >= b.lv : !!(S.owned['rb_' + k] || vcBgEnd(k, r) > vcNow()); }
-function vcBgLeft(k, r){ const t = Math.max(vcBgEnd(k, r), S.owned['rb_' + k] && S.decoExp && S.decoExp['rb_' + k] || 0) - vcNow(); return t <= 0 ? '' : t >= 86400000 ? 'あと' + Math.ceil(t / 86400000) + '日' : 'あと' + Math.max(1, Math.ceil(t / 3600000)) + '時間'; }
+function vcBgOpen(k, r){ const b = VC_RB[k]; return b.lv ? vcRLv(r) >= b.lv : vcBgEnd(k, r) > vcNow(); }
+function vcBgLeft(k, r){ const t = vcBgEnd(k, r) - vcNow(); return t <= 0 ? '' : t >= 86400000 ? 'あと' + Math.ceil(t / 86400000) + '日' : 'あと' + Math.max(1, Math.ceil(t / 3600000)) + '時間'; }
 function vcLvSheet(){
   const r = vcRoom(); if(!r) return; const v = vcLv(r.xp || 0), nx = Object.keys(VC_RB).filter(k => VC_RB[k].lv).sort((a, b) => VC_RB[a].lv - VC_RB[b].lv);
   vcSheet('ルームレベル', '<div class="vcLvTop"><b>Lv.' + v.l + '</b><div><span class="vcBar"><i style="width:' + (v.n ? Math.round(v.x / v.n * 100) : 100) + '%"></i></span><small>' + (v.n ? 'つぎのレベルまで ' + (v.n - v.x).toLocaleString('ja-JP') : '最高レベルです') + '</small></div></div>' +
@@ -8355,19 +8355,21 @@ function vcBgTile(k, r){
   return '<button type="button" class="vcBgT' + (open ? '' : ' lk') + (on ? ' on' : '') + '" data-va="bgv" data-k="' + k + '"><span style="background-image:url(' + IMG['rb_' + k] + ')">' + (open ? '' : vcI(VI.lock, 22)) + '</span><b>' + b.n + '</b><small class="' + (b.lv ? '' : 'rarity r' + b.rar) + '">' + (!b.lv && open ? (on ? '使用中 ' : '') + vcBgLeft(k, r) : on ? '使用中' : b.lv ? 'Lv.' + b.lv : RARITY_NAMES[b.rar]) + '</small></button>';
 }
 function vcBgSheet(){
+  if(vcEd() === MP.clientId) vcRbSync();
   const r = VC.rooms[vcEd()]; if(!r) return; const ks = Object.keys(VC_RB), cur = vcBgId(r);
   const gs = ks.filter(k => !VC_RB[k].lv).sort((a, b) => vcBgOpen(b, r) - vcBgOpen(a, r) || VC_RB[b].rar - VC_RB[a].rar);
   vcSheet('背景を変える', '<h4>最初から使える</h4><div class="vcBgs">' + VC_TH.map((t, i) => '<button type="button" class="vcBgT' + (!cur && (r.th | 0) === i ? ' on' : '') + '" data-va="bgb" data-i="' + i + '"><span style="background-image:url(' + IMG['felt_' + t[1]] + ')"></span><b>' + t[0] + '</b>' + (!cur && (r.th | 0) === i ? '<small>使用中</small>' : '') + '</button>').join('') + '</div>' +
-    '<h4>ルームレベルで増える（いま Lv.' + vcRLv(r) + '）</h4><div class="vcBgs">' + ks.filter(k => VC_RB[k].lv).map(k => vcBgTile(k, r)).join('') + '</div><h4>装飾ガチャで当てる</h4><div class="vcBgs">' + gs.map(k => vcBgTile(k, r)).join('') + '</div>');
+    '<h4>ルームレベルで増える（いま Lv.' + vcRLv(r) + '）</h4><div class="vcBgs">' + ks.filter(k => VC_RB[k].lv).map(k => vcBgTile(k, r)).join('') + '</div><h4>' + (VC.rid && VC.rid !== MP.clientId ? 'オーナーが装飾ガチャで当てた背景' : '装飾ガチャで当てる') + '</h4><div class="vcBgs">' + gs.map(k => vcBgTile(k, r)).join('') + '</div>');
 }
 function vcBgView(k){
   const r = vcRoom() || VC.rooms[MP.clientId], b = VC_RB[k]; if(!r || !b) return; const open = vcBgOpen(k, r), own = VC.rid ? vcIsMod(MP.clientId) : true;
-  vcSheet(b.n, '<div class="vcBgBig" style="background-image:url(rb/' + k + '.webp),url(' + IMG['rb_' + k] + ')"></div><p class="vrP" style="text-align:center">' + (b.lv ? 'ルームレベル ' + b.lv + ' でもらえる限定の背景' : RARITY_NAMES[b.rar] + (open ? '。' + vcBgLeft(k, r) + '使えます' : '。装飾ガチャで当てると、3日間使えます')) + (b.a ? '<br>粒がゆっくり動く背景です' : '') + '</p>' +
+  vcSheet(b.n, '<div class="vcBgBig" style="background-image:url(rb/' + k + '.webp),url(' + IMG['rb_' + k] + ')"></div><p class="vrP" style="text-align:center">' + (b.lv ? 'ルームレベル ' + b.lv + ' でもらえる限定の背景' : RARITY_NAMES[b.rar] + (open ? '。' + vcBgLeft(k, r) + '使えます' : (VC.rid && VC.rid !== MP.clientId ? '。オーナーが装飾ガチャで当てると、使えます' : '。装飾ガチャで当てると、3日間使えます'))) + (b.a ? '<br>粒がゆっくり動く背景です' : '') + '</p>' +
     (open && own ? '<button type="button" class="vcGo" data-va="bgset" data-k="' + k + '">この背景にする</button>' : '') + '<button type="button" class="vcRow" style="justify-content:center;text-align:center" data-va="bgs"><span>背景の一覧へ</span></button>');
 }
 function vcBgSet(k, i){
+  if(vcEd() === MP.clientId) vcRbSync();
   const me = vcEd(), r = VC.rooms[me]; if(!r || (k && !vcBgOpen(k, r))) return;
-  const p = 'vrooms/' + me; (k ? (!VC_RB[k].lv && !(r.rbs && r.rbs[k] > vcNow()) ? vcSet(p + '/bgx', r.bgx = {k: k, t: Math.round(S.decoExp['rb_' + k] || 0)}) : Promise.resolve()).then(() => vcSet(p + '/bg', k)) : vcSet(p + '/th', i).then(() => vcSet(p + '/bg', null))).then(() => { if(k) r.bg = k; else { r.bg = null; r.th = i; } vcDraw(); vcSheetClose(); toast('背景を変えました'); }, () => toast('変えられませんでした。もう一度ためしてね'));
+  const p = 'vrooms/' + me; (k ? vcSet(p + '/bg', k) : vcSet(p + '/th', i).then(() => vcSet(p + '/bg', null))).then(() => { if(k) r.bg = k; else { r.bg = null; r.th = i; } vcDraw(); vcSheetClose(); toast('背景を変えました'); }, () => toast('変えられませんでした。もう一度ためしてね'));
 }
 /* ガチャの中身。ボイスルームがまだ見えない人には、ルーム背景を出さない */
 function decoPool(rar){ return DECO_POOL[rar].filter(id => DECO[id].type !== 'roombg' || vcSee()); }
@@ -16588,7 +16590,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '340';
+const APP_VER = '341';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
