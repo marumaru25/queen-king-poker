@@ -7505,6 +7505,7 @@ const SYS_HEADS = {
   gift: '💰 ゴールドの受け取り',
   settle: '🏆 ランキング報酬',
   adopt: '🎉 要望の採用',
+  request: '📮 要望の返事',
   bank: '🏦 ATM',
   salary: '⏰ お給料',
   roulette: '🎡 復活ルーレット'
@@ -7814,6 +7815,43 @@ function spinRoulette(){
   }, dur + 80);
 }
 
+/* ---------- 要望の状態ラベル（review329・本人指示） ----------
+   未読 → 既読 → 受理 → 解決／採用。運営がつけ、送った人にもそのまま見える。
+   - requests/{cid}/{rid} の st（new/read/ok/done/adopt）と stTs に入れる
+   - 運営が要望を開くと、未読は自動で既読になる。ほかは運営がボタンでつける
+   - st の無い前からの要望は、残っている記録から決める：採用の印→採用／報酬だけ送付済み→解決／運営の返信あり→既読 */
+const REQ_ST = {new: '未読', read: '既読', ok: '受理', done: '解決', adopt: '採用'};
+const REQ_ST_NOTE = {new: '運営がまだ見ていないよ', read: '運営が読んだよ', ok: '運営が受けつけたよ。対応を待ってね', done: '対応が終わったよ', adopt: 'あなたの案が採用されたよ'};
+function reqStOf(cid, r, rid){
+  if(r.st && REQ_ST[r.st]) return r.st;
+  if(r.adopted) return 'adopt';
+  if(r.rewardSent) return 'done';
+  return reqRepliesOf(cid, rid).some(m => m.from === 'admin') ? 'read' : 'new';
+}
+function reqStPill(st){ return '<span class="rqPill rq-' + st + '">' + REQ_ST[st] + '</span>'; }
+/* 送った人への新着（受理・解決・採用だけ。既読では知らせない） */
+function reqStNews(rid, r){
+  if(!r || !r.stTs || !M || (r.st !== 'ok' && r.st !== 'done' && r.st !== 'adopt')) return false;
+  return !(M.reqStSeen && M.reqStSeen[rid] === r.st);
+}
+function reqStAnyNews(){ const a = MP._myReqs || {}; return Object.keys(a).some(rid => reqStNews(rid, a[rid])); }
+let reqNewNow = {};
+function reqStMarkSeen(){
+  const a = MP._myReqs || {}; let ch = false;
+  Object.keys(a).forEach(rid => { if(reqStNews(rid, a[rid])){ if(!M.reqStSeen) M.reqStSeen = {}; M.reqStSeen[rid] = a[rid].st; reqNewNow[rid] = a[rid].st; ch = true; } });
+  if(ch){ mpSaveState(); renderTabBadges(); }
+}
+/* システムのお知らせにも1回ずつ残す（採用は、報酬のお知らせが別に届く） */
+function reqStNotify(){
+  const a = MP._myReqs || {}; if(!M || M.profileSetup !== true) return;
+  Object.keys(a).forEach(rid => {
+    const r = a[rid]; if(!r || !reqStNews(rid, r) || r.st === 'adopt') return;
+    const t = String(r.text || '').replace(/\s+/g, ' ').trim(), s = t ? '「' + (t.length > 20 ? t.slice(0, 20) + '…' : t) + '」' : '写真の要望';
+    sysPush('req_' + rid + '_' + r.st, 'request', '要望' + (t ? s : '（写真）') + 'が「' + REQ_ST[r.st] + '」になりました。' + REQ_ST_NOTE[r.st]);
+  });
+}
+/* 返信を書いている途中は、ほかの更新で入力欄を作り直さない */
+function reqTyping(box){ const e = document.activeElement; return !!(e && box.contains(e) && e.classList.contains('reqRepInput')); }
 /* ---------- 要望BOX（プレイヤー側） ---------- */
 function myReqList(){
   const all = MP._myReqs || {}; const arr = [];
@@ -7822,7 +7860,7 @@ function myReqList(){
   return arr;
 }
 function openRequests(){
-  reqOpen = true; editingReqId = null; reqPhotos = [];
+  reqOpen = true; editingReqId = null; reqPhotos = []; reqNewNow = {};
   const ta = $('reqText'); if(ta) ta.value = '';
   renderReqForm(); renderMyReqList();
   const o = $('reqOverlay'); if(o) o.classList.add('open');
@@ -7890,16 +7928,19 @@ function reqDelete(rid){
     toast('削除しました');
   });
 }
-function renderMyReqList(){
+function renderMyReqList(force){
   const box = $('reqList'); if(!box) return;
+  if(!force && reqTyping(box)) return;
+  reqStMarkSeen();
   const arr = myReqList();
   if(!arr.length){ box.innerHTML = '<div class="chatEmpty">まだ要望を送っていません</div>'; return; }
   box.innerHTML = arr.map(r => {
     const unread = reqReplyUnreadForMe(r.rid);
     const threadOpen = !!reqThreadOpen['me:' + r.rid];
-    return '<div class="reqItem' + (r.adopted ? ' adopted' : '') + '">' +
-    '<div class="reqMeta">' + chatDateLabel(r.ts || 0) + ' ' + chatTimeLabel(r.ts || 0) + ((r.upd && r.upd !== r.ts) ? '（編集済み）' : '') + '</div>' +
-    (r.adopted ? '<div style="margin-top:5px"><span class="adoptBadge">🎉 採用されました！報酬 ' + fmt(ADOPT_REWARD) + ' ゴールド</span></div>' : '') +
+    const st = reqStOf(MP.clientId, r, r.rid);
+    return '<div class="rqCard mine rq-' + st + '">' +
+    '<div class="rqLine">' + reqStPill(st) + (reqNewNow[r.rid] ? '<i class="rqNew">NEW</i>' : '') + '<small>' + chatDateLabel(r.ts || 0) + ' ' + chatTimeLabel(r.ts || 0) + ((r.upd && r.upd !== r.ts) ? '（編集済み）' : '') + '</small></div>' +
+    '<div class="rqWhat">' + REQ_ST_NOTE[st] + (r.rewardSent ? '（報酬 ' + fmt(ADOPT_REWARD) + ' ゴールド送付ずみ）' : '') + '</div>' +
     (r.text ? '<div class="reqText">' + mpEsc(String(r.text)) + '</div>' : '') +
     photosHtml(r, 'chatImg reqImg') +
     '<div class="reqBtns"><button type="button" class="frMiniBtn sub" onclick="reqStartEdit(\'' + r.rid + '\')">編集</button>' +
@@ -7972,13 +8013,13 @@ function reqThreadToggleMe(rid){
   const key = 'me:' + rid;
   reqThreadOpen[key] = !reqThreadOpen[key];
   if(reqThreadOpen[key]) reqReplyMarkReadMe(rid);
-  renderMyReqList(); renderTabBadges();
+  renderMyReqList(true); renderTabBadges();
 }
 function reqThreadToggleAdmin(cid, rid){
   const key = 'ad:' + cid + '/' + rid;
   reqThreadOpen[key] = !reqThreadOpen[key];
   if(reqThreadOpen[key]) adminReplyMarkRead(cid, rid);
-  renderAdminReqs(); renderTabBadges();
+  renderAdminReqs(true); renderTabBadges();
 }
 function reqReplySend(side, cid, rid){
   const key = reqThreadKey(side, cid, rid);
@@ -7996,8 +8037,8 @@ function reqReplySend(side, cid, rid){
     if(cid === MP.clientId) MP._myReqReplies = MP._allReqReplies[cid];
   }
   delete reqThreadDraft[key];
-  if(side === 'me'){ reqReplyMarkReadMe(rid); renderMyReqList(); }
-  else { adminReplyMarkRead(cid, rid); renderAdminReqs(); }
+  if(side === 'me'){ reqReplyMarkReadMe(rid); renderMyReqList(true); }
+  else { adminReplyMarkRead(cid, rid); renderAdminReqs(true); }
   toast('返信を送りました');
 }
 
@@ -8031,7 +8072,7 @@ function mpAdminSubscribe(){
    ヘッダーの「‹ 戻る」は一覧では運営ビューを閉じ、個別ページでは一覧へ戻る */
 let adminPage = null;
 const ADMIN_PAGE_TITLES = {official:'公式お知らせ', requests:'届いた要望', restore:'アカウントを戻す', ban:'禁止アカウント（BAN）', warn:'警告の管理'};
-function adminPageOpen(key){ adminPage = key; applyAdminPage(); const p = $('adminPanes'); if(p) p.scrollTop = 0; }
+function adminPageOpen(key){ adminPage = key; if(key === 'requests'){ adminReqTab = ''; adminReqOpenKey = ''; adminReqHold = {}; renderAdminReqs(true); } applyAdminPage(); const p = $('adminPanes'); if(p) p.scrollTop = 0; }
 function adminPageBack(){ adminPage = null; applyAdminPage(); }
 function adminHeadBack(){ if(adminPage) adminPageBack(); else closeAdmin(); }
 function applyAdminPage(){
@@ -8062,9 +8103,9 @@ function renderAdminCounts(){
   const all = MP._allReqs || {}; let rc = 0, unread = false;
   Object.keys(all).forEach(cid => {
     const sub = all[cid] || {};
-    Object.keys(sub).forEach(rid => { const r = sub[rid]; if(r && !mpNameIsMasked(r.name)){ rc++; if(adminReplyUnread(cid, rid) > 0) unread = true; } });
+    Object.keys(sub).forEach(rid => { const r = sub[rid]; if(r && !mpNameIsMasked(r.name)){ if(reqStOf(cid, r, rid) === 'new'){ rc++; unread = true; } if(adminReplyUnread(cid, rid) > 0) unread = true; } });
   });
-  setCnt('adminCntReqs', rc);
+  const rq = $('adminCntReqs'); if(rq) rq.textContent = rc ? '未読 ' + rc + '件' : '';
   const dot = $('adminReqDot'); if(dot) dot.style.display = unread ? '' : 'none';
   setCnt('adminCntBan', Object.keys(adminBanMap || {}).length);
   setCnt('adminCntWarn', Object.keys(adminWarnMap || {}).length);
@@ -8110,38 +8151,66 @@ function renderAdminPosts(){
     '<div class="reqBtns"><button type="button" class="frMiniBtn sub" onclick="adminDeletePost(\'' + m.mid + '\')">削除</button></div></div>'
   ).join('');
 }
-function renderAdminReqs(){
+/* 届いた要望（review329）：状態ごとのタブに分け、押すと開く。開いた未読は既読になる */
+let adminReqTab = '', adminReqOpenKey = '', adminReqHold = {};
+function adminReqRows(){
+  const all = MP._allReqs || {}, arr = [];
+  Object.keys(all).forEach(cid => { const sub = all[cid] || {}; Object.keys(sub).forEach(rid => { const r = sub[rid]; if(r && !mpNameIsMasked(r.name)) arr.push(Object.assign({}, r, {cid: cid, rid: rid, _st: reqStOf(cid, r, rid)})); }); });
+  return arr.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+}
+function adminReqTabGo(t){ adminReqTab = t; adminReqOpenKey = ''; adminReqHold = {}; renderAdminReqs(true); const p = $('adminPanes'); if(p) p.scrollTop = 0; }
+function adminReqToggle(cid, rid){
+  const key = cid + '/' + rid;
+  if(adminReqOpenKey === key){ adminReqOpenKey = ''; renderAdminReqs(true); return; }
+  adminReqOpenKey = key;
+  const r = ((MP._allReqs || {})[cid] || {})[rid];
+  if(r && reqStOf(cid, r, rid) === 'new' && MP.mode !== 'off'){ adminReqHold[key] = adminReqTab; adminReqWrite(cid, rid, {st: 'read', stTs: MP.serverNow()}); }
+  renderAdminReqs(true); renderAdminCounts();
+}
+function adminReqWrite(cid, rid, ch){
+  const r = ((MP._allReqs || {})[cid] || {})[rid]; if(!r) return;
+  const upd = Object.assign({}, r, ch);
+  mpChatWrite(MP_NS + '/requests/' + cid + '/' + rid, upd);
+  if(!MP._allReqs[cid]) MP._allReqs[cid] = {}; MP._allReqs[cid][rid] = upd;
+  if(cid === MP.clientId){ if(!MP._myReqs) MP._myReqs = {}; MP._myReqs[rid] = upd; }
+}
+/* ラベルをつける。採用だけは報酬つき（送るのは1回だけ） */
+function adminReqSet(cid, rid, st){
+  const r = ((MP._allReqs || {})[cid] || {})[rid]; if(!r || !REQ_ST[st]) return;
+  if(MP.mode === 'off'){ toast('接続できていないため変えられません'); return; }
+  if(reqStOf(cid, r, rid) === st) return;
+  if(st === 'adopt'){ adminAdopt(cid, rid, !!r.rewardSent); return; }
+  adminReqHold[cid + '/' + rid] = adminReqTab;
+  adminReqWrite(cid, rid, {st: st, stTs: MP.serverNow(), adopted: false});
+  renderAdminReqs(true); renderAdminCounts(); if(reqOpen) renderMyReqList();
+  toast('「' + REQ_ST[st] + '」にしました');
+}
+function renderAdminReqs(force){
   const box = $('adminReqs'); if(!box) return;
-  const all = MP._allReqs || {}; const arr = [];
-  Object.keys(all).forEach(cid => {
-    const sub = all[cid] || {};
-    Object.keys(sub).forEach(rid => { const r = sub[rid]; if(r) arr.push(Object.assign({cid: cid, rid: rid}, r)); });
-  });
-  arr.sort((a, b) => (b.ts || 0) - (a.ts || 0));
-  /* review215：表示名が除外対象のプレイヤーの要望は運営ビューにも出さない（review220で対象を3名に拡張）。
-     review227：非表示名（運営）も出さない */
-  const disp = arr.filter(r => !mpNameIsMasked(r.name));
-  if(!disp.length){ box.innerHTML = '<div class="chatEmpty">まだ要望は届いていません</div>'; return; }
-  box.innerHTML = disp.map(r => {
-    let btns;
-    if(r.adopted){
-      btns = '<span class="adoptBadge">🎉 採用済み</span>' +
-        (r.rewardSent ? '<span class="reqMeta">報酬送付済み</span>' : '') +
-        '<button type="button" class="frMiniBtn sub" onclick="adminUnadopt(\'' + r.cid + '\',\'' + r.rid + '\')">印を外す</button>';
-    } else if(r.rewardSent){
-      btns = '<span class="reqMeta">報酬は送付済みです（印は外れています）</span>' +
-        '<button type="button" class="frMiniBtn sub" onclick="adminAdopt(\'' + r.cid + '\',\'' + r.rid + '\',true)">印だけ付ける</button>';
-    } else {
-      btns = '<button type="button" class="frMiniBtn" onclick="adminAdopt(\'' + r.cid + '\',\'' + r.rid + '\',false)">採用にする（報酬 ' + fmt(ADOPT_REWARD) + '）</button>';
+  if(!force && reqTyping(box)) return;
+  const rows = adminReqRows(), n = {}; Object.keys(REQ_ST).forEach(k => { n[k] = 0; });
+  const rep = {};
+  rows.forEach(r => { n[r._st]++; if(adminReplyUnread(r.cid, r.rid) > 0) rep[r._st] = true; });
+  if(!adminReqTab) adminReqTab = n.new ? 'new' : (n.read ? 'read' : (n.ok ? 'ok' : 'all'));
+  const tab = (k, name, c) => '<button type="button" class="rqTab rq-' + k + (adminReqTab === k ? ' on' : '') + '" onclick="adminReqTabGo(\'' + k + '\')"><span>' + name + '</span><b>' + c + '</b>' + (k !== 'all' && rep[k] ? '<i class="repNewDot"></i>' : '') + '</button>';
+  let h = '<div class="rqTabs">' + Object.keys(REQ_ST).map(k => tab(k, REQ_ST[k], n[k])).join('') + tab('all', 'すべて', rows.length) + '</div>';
+  const disp = rows.filter(r => adminReqTab === 'all' || r._st === adminReqTab || adminReqHold[r.cid + '/' + r.rid] === adminReqTab);
+  if(!disp.length) h += '<div class="chatEmpty">' + (adminReqTab === 'all' ? 'まだ要望は届いていません' : '「' + REQ_ST[adminReqTab] + '」の要望はありません') + '</div>';
+  h += disp.map(r => {
+    const key = r.cid + '/' + r.rid, open = adminReqOpenKey === key, un = adminReplyUnread(r.cid, r.rid) > 0, a = '\'' + r.cid + '\',\'' + r.rid + '\'', ph = photoListOf(r).length;
+    let c = '<div class="rqCard rq-' + r._st + (open ? ' open' : '') + '"><button type="button" class="rqHead" onclick="adminReqToggle(' + a + ')"><span class="rqLine">' + reqStPill(r._st) + '<b>' + mpEsc(r.name || 'プレイヤー') + '</b><small>' + chatDateLabel(r.ts || 0) + ' ' + chatTimeLabel(r.ts || 0) + '</small></span>' +
+      (open ? '' : '<span class="rqSum">' + (r.text ? mpEsc(String(r.text)) : '（写真だけ）') + '</span>') +
+      '<span class="rqTags">' + (un ? '<em class="new">返信がきています</em>' : '') + (!open && ph ? '<em>写真 ' + ph + '枚</em>' : '') + (r.rewardSent ? '<em class="gold">報酬 送付ずみ</em>' : '') + '</span></button>';
+    if(open){
+      c += (r.text ? '<div class="reqText">' + mpEsc(String(r.text)) + '</div>' : '') + photosHtml(r, 'chatImg reqImg') +
+        '<div class="rqSetT">ラベルをつける</div><div class="rqSet">' + Object.keys(REQ_ST).map(k => '<button type="button" class="rq-' + k + (r._st === k ? ' on' : '') + '" onclick="adminReqSet(' + a + ',\'' + k + '\')">' + REQ_ST[k] + '</button>').join('') + '</div>' +
+        (r.rewardSent ? '' : '<div class="rqNote">「採用」にすると、報酬 ' + fmt(ADOPT_REWARD) + ' ゴールドが送られます</div>') +
+        '<div class="reqBtns"><button type="button" class="frMiniBtn sub" onclick="reqThreadToggleAdmin(' + a + ')">💬 やり取り' + (un ? '<span class="repNewDot"></span>' : '') + '</button></div>' +
+        (reqThreadOpen['ad:' + key] ? reqThreadHtml('ad', r.cid, r.rid) : '');
     }
-    return '<div class="reqItem' + (r.adopted ? ' adopted' : '') + '">' +
-      '<div class="reqMeta">' + mpEsc(r.name || 'プレイヤー') + ' さん ・ ' + chatDateLabel(r.ts || 0) + ' ' + chatTimeLabel(r.ts || 0) + ((r.upd && r.upd !== r.ts) ? '（編集済み）' : '') + '</div>' +
-      (r.text ? '<div class="reqText">' + mpEsc(String(r.text)) + '</div>' : '') +
-      photosHtml(r, 'chatImg reqImg') +
-      '<div class="reqBtns">' + btns +
-      '<button type="button" class="frMiniBtn sub" onclick="reqThreadToggleAdmin(\'' + r.cid + '\',\'' + r.rid + '\')">💬 やり取り' + (adminReplyUnread(r.cid, r.rid) > 0 ? '<span class="repNewDot"></span>' : '') + '</button></div>' +
-      (reqThreadOpen['ad:' + r.cid + '/' + r.rid] ? reqThreadHtml('ad', r.cid, r.rid) : '') + '</div>';
+    return c + '</div>';
   }).join('');
+  box.innerHTML = h;
 }
 /* 採用：印を付け、報酬30,000ゴールドを譲渡と同じ gifts で送る（二重送信・二重受け取り防止つき） */
 function adminAdopt(cid, rid, markOnly){
@@ -8149,7 +8218,8 @@ function adminAdopt(cid, rid, markOnly){
   if(r.rewardSent && !markOnly){ toast('この要望の報酬は送付済みです'); return; }
   const doIt = () => {
     const now = MP.serverNow();
-    const upd = Object.assign({}, r, {adopted: true, adoptedTs: r.adoptedTs || now});
+    const upd = Object.assign({}, r, {adopted: true, adoptedTs: r.adoptedTs || now, st: 'adopt', stTs: now});
+    adminReqHold[cid + '/' + rid] = adminReqTab;
     if(!markOnly){
       upd.rewardSent = true;
       mpGiftWrite(MP_NS + '/gifts/' + cid + '/adopt_' + rid,
@@ -8161,21 +8231,12 @@ function adminAdopt(cid, rid, markOnly){
       if(cid === MP.clientId){ if(!MP._myReqs) MP._myReqs = {}; MP._myReqs[rid] = upd; }
     }
     renderAdmin(); if(reqOpen) renderMyReqList();
-    toast(markOnly ? '印を付けました' : '採用にして報酬を送りました');
+    toast(markOnly ? '「採用」にしました（報酬は送付ずみ）' : '採用にして報酬を送りました');
   };
   if(markOnly) doIt();
   else askConfirm('この要望を採用にして、報酬 ' + fmt(ADOPT_REWARD) + ' ゴールドを送りますか？', doIt);
 }
-function adminUnadopt(cid, rid){
-  const r = ((MP._allReqs || {})[cid] || {})[rid]; if(!r) return;
-  const upd = Object.assign({}, r, {adopted: false}); /* rewardSent は残す（報酬は戻らず、再送もしない） */
-  mpChatWrite(MP_NS + '/requests/' + cid + '/' + rid, upd);
-  if(MP.mode === 'local'){
-    if(MP._allReqs[cid]) MP._allReqs[cid][rid] = upd;
-    if(cid === MP.clientId && MP._myReqs) MP._myReqs[rid] = upd;
-  }
-  renderAdmin(); if(reqOpen) renderMyReqList();
-}
+
 
 
 /* ---------- グループチャット（review158） ---------- */
@@ -8823,6 +8884,7 @@ function mpSocialPump(){
   socialPumpTimer = setTimeout(() => { socialPumpTimer = null; mpSocialProcess(); }, 60);
 }
 function mpSocialProcess(){
+  reqStNotify();
   renderGchatTicker();
   if(gchatOpen) renderGchatMsgs(false);
   if(officialOpen) renderOfficialMsgs();
@@ -13822,10 +13884,10 @@ function renderTabBadges(){
   if(gd) gd.style.display = (S.tickets.gold + S.tickets.deco + S.tickets.prem) > 0 ? 'block' : 'none';
   /* フレンド申請が届いている間は設定タブにも赤い丸を出す（review134。ミッションと同じ流儀） */
   const fd = document.querySelector('#tabbar button[data-view="settings"] .tabDot');
-  if(fd) fd.style.display = (mpFriendPendingCount() > 0 || (typeof reqReplyAnyUnreadForMe === 'function' && reqReplyAnyUnreadForMe() > 0)) ? 'block' : 'none';
+  if(fd) fd.style.display = (mpFriendPendingCount() > 0 || (typeof reqReplyAnyUnreadForMe === 'function' && (reqReplyAnyUnreadForMe() > 0 || reqStAnyNews()))) ? 'block' : 'none';
   /* 要望への運営返信が未読の間は、設定の要望BOX行にも赤い丸を出す（review175） */
   const rqd = $('reqRowDot');
-  if(rqd) rqd.style.display = (typeof reqReplyAnyUnreadForMe === 'function' && reqReplyAnyUnreadForMe() > 0) ? 'block' : 'none';
+  if(rqd) rqd.style.display = (typeof reqReplyAnyUnreadForMe === 'function' && (reqReplyAnyUnreadForMe() > 0 || reqStAnyNews())) ? 'block' : 'none';
   /* フレンドタブの赤バッジ（review158）：未読合計数（申請＋個人＋グループ＋公式＋システム）。
      未読がないときはバッジ自体を出さない */
   const frb = $('friendTabBadge');
@@ -14915,6 +14977,7 @@ function rulePanelsHtml(){
     '<p>渡した・もらった記録は、設定の「譲渡の履歴」と、その相手とのチャットに残ります。</p></div>';
   h += '<div class="rulePanel" data-rpanel="request">' +
     '<h3>要望BOX</h3><p>設定の「要望BOX」から、運営への要望を送れます。写真もつけられます。送ったあとも、編集したり消したりできます。運営から返信が届くこともあり、返事を書いてやり取りできます。</p>' +
+    '<h3>ラベルの見かた</h3><p>送った要望には、運営がラベルをつけます。<br>未読：まだ見ていない<br>既読：読んだ<br>受理：受けつけた<br>解決：対応が終わった<br>採用：案が採用された</p>' +
     '<h3>採用されると</h3><p>要望が採用されると印がついて、30,000ゴールドが届きます（オフラインのときは、次に開いたときに受け取れます）。</p></div>';
   h += '<div class="rulePanel" data-rpanel="rank">' +
     '<h3>ランキング</h3><p>上の「本日」「週間」から見られます。その日の純利益（本日）と、その週の純利益（週間）の順位です。ベットした対局が20回以上になると、のるようになります。</p>' +
@@ -15213,7 +15276,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '328';
+const APP_VER = '329';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -16275,6 +16338,20 @@ window.__mpLoadFirebase();
 .reqItem{padding:10px 2px;border-bottom:1px solid rgba(230,179,77,.35)}
 .reqItem.adopted{background:rgba(255,217,104,.08);border:1px solid rgba(255,217,104,.65);border-radius:12px;
   padding:10px 10px;margin:8px 0}
+/* 要望の状態ラベル（review329） */
+.rq-new{--rq:#e0564f}.rq-read{--rq:#8d8172}.rq-ok{--rq:#3f86c4}.rq-done{--rq:#3f9a6c}.rq-adopt{--rq:#d9a227}.rq-all{--rq:#a8875a}
+.rqTabs{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:2px 0 12px}
+.rqTab{position:relative;display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;font:inherit;font-size:16px;font-weight:bold;color:#f3e2c2;background:rgba(255,255,255,.05);border:1.5px solid var(--rq);border-radius:12px;cursor:pointer;touch-action:manipulation}
+.rqTab b{min-width:20px;font-size:16px;color:#ffe9b0}.rqTab.on{background:var(--rq);color:#fff}.rqTab.on b{color:#fff}.rqTab .repNewDot{position:absolute;top:5px;right:6px;margin:0}
+.rqPill{flex:none;display:inline-block;font-size:14px;font-weight:bold;line-height:1;color:#fff;background:var(--rq);border-radius:999px;padding:5px 11px}.rqPill.rq-adopt,.rqTab.rq-adopt.on,.rqTab.rq-adopt.on b,.rqSet .rq-adopt.on{color:#2a1a08}
+.rqCard{margin:0 0 9px;border:1px solid rgba(230,179,77,.32);border-left:5px solid var(--rq);border-radius:12px;background:rgba(0,0,0,.24);padding:11px 12px}
+.rqHead{display:block;width:100%;padding:0;font:inherit;text-align:left;color:#FFF0D2;background:none;border:0;cursor:pointer;touch-action:manipulation}
+.rqLine{display:flex;align-items:center;gap:8px;min-width:0}.rqLine b{flex:1;min-width:0;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rqLine small{margin-left:auto;flex:none;font-size:13px;color:#c8ab72}
+.rqSum{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:7px;font-size:15.5px;line-height:1.5;word-break:break-word}
+.rqTags{display:flex;gap:6px;flex-wrap:wrap}.rqTags em{margin-top:7px;font-style:normal;font-size:13px;color:#d9c49a;border:1px solid rgba(230,179,77,.4);border-radius:999px;padding:2px 9px}.rqTags em.new{color:#fff;background:#c8323c;border-color:#c8323c}.rqTags em.gold{color:#ffd968}
+.rqSetT{margin-top:13px;font-size:14px;font-weight:bold;color:#FFD968}.rqSet{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:6px}
+.rqSet button{min-height:42px;padding:0;font:inherit;font-size:15px;font-weight:bold;color:#f3e2c2;background:rgba(255,255,255,.05);border:1.5px solid var(--rq);border-radius:10px;cursor:pointer;touch-action:manipulation}.rqSet button.on{background:var(--rq);color:#fff}
+.rqNote,.rqWhat{margin-top:7px;font-size:14px;line-height:1.5;color:#d9c49a}.rqNew{flex:none;font-style:normal;font-size:12px;font-weight:bold;color:#fff;background:#e5323e;border-radius:6px;padding:3px 6px}
 .reqMeta{font-size:12.5px;color:#a68a54}
 .reqText{margin-top:4px;font-size:15.5px;line-height:1.55;white-space:pre-wrap;word-break:break-word;color:#FFF0D2}
 .reqImg{margin-top:8px}
