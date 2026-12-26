@@ -2307,7 +2307,11 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
     </section>
 
     <!-- ================= 貯金箱（review193：下タブから開く画面） ================= -->
+    <section class="view" id="view-game">
+      <div class="vcHd"><h2>ゲーム</h2></div><div id="gmRecent"></div><div id="gmGrid"></div>
+    </section>
     <section class="view" id="view-bank">
+      <button type="button" class="setBackBtn" id="bankBackB" onclick="bankBack()">‹ 設定</button>
       <div id="bankBody"></div>
     </section>
 
@@ -2342,6 +2346,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
         </div>
         <div class="setMenuGroup">
           <button type="button" class="setRow" id="jobRow" style="display:none" onclick="openJob()"><span class="setRowIco">🥂</span><span class="setRowName">バイト</span><span class="setRowDot" id="jobRowDot" style="display:none"></span><span class="setRowChev">›</span></button>
+          <button type="button" class="setRow" onclick="openBank()"><span class="setRowIco">🏧</span><span class="setRowName">ATM</span><span class="setRowChev">›</span></button>
           <button type="button" class="setRow" onclick="openVip()"><span class="setRowIco">💎</span><span class="setRowName">VIP会員</span><span class="setRowDot" id="vipRowDot" style="display:none"></span><span class="setRowChev">›</span></button>
           <button type="button" class="setRow" onclick="setPageOpen('salary')"><span class="setRowIco">⏰</span><span class="setRowName">給料</span><span class="setRowChev">›</span></button>
           <button type="button" class="setRow" onclick="setPageOpen('code')"><span class="setRowIco">🔑</span><span class="setRowName">コード入力</span><span class="setRowChev">›</span></button>
@@ -2716,6 +2721,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
 
   <input type="file" id="chatPhotoFile" accept="image/*" style="display:none" onchange="onChatPhotoPicked(this)">
 
+<div id="gameBox"><div class="gbH"><button type="button" class="setBackBtn" onclick="gameClose()">‹ もどる</button><b id="gameT"></b></div><div id="gameF"></div></div>
   <div id="vcRoom">
     <div id="vcBg"></div><canvas id="vcAmb"></canvas><div id="vcHead"></div><div id="vcNote"></div><div id="vcSeats"></div><div id="vcAud"></div><div id="vcMsgs"></div><button type="button" id="vcNew" data-va="newest">新しいコメント ↓</button>
     <div id="vcBar"><button type="button" id="vcSpk" data-va="spk"></button><button type="button" id="vcMic" data-va="mic"></button>
@@ -2783,7 +2789,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
     <button data-view="main" class="on">メイン</button>
     <button data-view="voice">ボイス</button>
     <button data-view="friend">フレンド<span class="tabBadge" id="friendTabBadge" style="display:none"></span></button>
-    <button data-view="bank">ATM</button>
+    <button data-view="game">ゲーム</button>
     <button data-view="gacha">ガチャ<span class="tabDot"></span></button>
     <button data-view="settings">設定<span class="tabDot"></span></button>
   </nav>
@@ -7897,6 +7903,79 @@ function reqStNotify(){
 }
 /* 返信を書いている途中は、ほかの更新で入力欄を作り直さない */
 function reqTyping(box){ const e = document.activeElement; return !!(e && box.contains(e) && e.classList.contains('reqRepInput')); }
+/* ================= ゲーム（review350・本人指示） =================
+   下のタブ「ゲーム」に、遊べるゲームをカードで並べる。1つのゲーム＝games/ の1ファイルを、画面の中の枠（iframe）で開く。
+   対戦の部屋と通信は gameNet() が受けもち、このゲームのサーバーを使う（MP_NS の下）：
+   - gmr/{ゲーム}/{部屋} = {n, by, ts, max, pv}   - gmm/{ゲーム}/{部屋}/{cid} = いる人（切れたら自動で消える）
+   - gmg/{ゲーム}/{部屋}/{id} = {f, m, ts} やりとり（送った人が15秒で消す） */
+const GAMES = [{id: 'daifugo', n: '大富豪', img: 'gm_daifugo', c: 'linear-gradient(105deg,#ff9a5f,#e8416f)'}];
+const gmN = {};
+function gameNet(g){
+  if(gmN[g]) return gmN[g];
+  let rid = '', cb = null, subs = [], here = {}, gone = {}, face = {}, from = 0, seen = {}, seq = 0;
+  const P = (k, r) => k + '/' + g + (r ? '/' + r : ''), id = () => MP.clientId, nm = () => String(S.profile.name || 'プレイヤー').slice(0, 12), tok = c => 'https://qk.invalid/p/' + c;
+  const emit = (type, data) => { try{ if(cb) cb({type: type, data: data}); }catch(e){} };
+  const put = () => { const F = vcFb(); if(!F || !rid || rid === 'solo') return; const r = vcRef(P('gmm', rid) + '/' + id()); vcMakeThumb().then(p => { if(!rid) return; try{ F.set(r, {n: nm(), c: S.profile.color || '#BC4546', p: p || null, ts: vcNow()}).catch(() => {}); F.onDisconnect(r).remove(); }catch(e){} }); };
+  const onMem = v => {
+    v = v || {}; Object.keys(v).forEach(c => { if(!vcId(c)) return; face[c] = v[c]; if(gone[c]){ clearTimeout(gone[c]); delete gone[c]; } if(c === id() || here[c]) return; here[c] = 1; emit('aitools_game_joinroom', {user_id: c, user_name: v[c].n, portrait: tok(c)}); });
+    /* 電波が一瞬切れただけで「抜けた」ことにしない */
+    Object.keys(here).forEach(c => { if(v[c] || gone[c]) return; const r = rid; gone[c] = setTimeout(() => { delete gone[c]; if(rid !== r) return; delete here[c]; emit('aitools_game_exitroom', {user_id: c}); }, 5000); });
+  };
+  const onMsg = v => { Object.keys(v || {}).sort().forEach(k => { const m = v[k]; if(seen[k] || !m) return; seen[k] = 1; if(m.f !== id() && m.ts >= from) emit('aitools_game_sendmsg', {msg_data: m.m, user_id: m.f}); }); };
+  const enter = r => {
+    rid = r; from = vcNow() - 500; here = {}; seen = {}; const F = vcFb(), add = (q, f) => { subs.push(F.onValue(q, s => { if(rid === r) f(s.val()); }, () => {})); };
+    put(); add(vcRef(P('gmm', r)), onMem); const q = vcRef(P('gmg', r)); add(F.query(q, F.orderByKey(), F.limitToLast(40)), onMsg); let first = true; add(F.ref(F.db, '.info/connected'), on => { if(on && !first) put(); first = false; });
+  };
+  const wipe = r => ['gmr', 'gmm', 'gmg'].forEach(k => vcPut(P(k, r), null));
+  return gmN[g] = {
+    room: () => rid, on: f => { cb = f; }, quiet: () => !!VC.rid,
+    me: () => { const c = id() || 'me'; face[c] = {n: nm(), c: S.profile.color, p: null}; vcMakeThumb().then(p => { face[c].p = p; }); return vcMakeThumb().then(() => ({errno: 0, data: {user_id: c, name: nm(), portrait: tok(c)}})); },
+    photo: c => { const m = face[c] || {}, p = vcPic(m.p); return p || 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80" fill="' + vcCol(m.c) + '"/><text x="40" y="54" font-size="38" font-weight="bold" text-anchor="middle" fill="#fff" font-family="sans-serif">' + mpEsc((String(m.n || 'あ'))[0]) + '</text></svg>'); },
+    list: async () => {
+      if(!vcFb()) return []; const [a, b] = await Promise.all([xferRead(P('gmr')), xferRead(P('gmm'))]), out = [];
+      Object.keys(a || {}).forEach(r => { const q = a[r] || {}, m = Object.keys((b || {})[r] || {}); if(!m.length){ if(vcNow() - (q.ts || 0) > 30000) wipe(r); return; } if(m.indexOf(q.by) < 0) return; out.push({room_id: r, create_time: Math.floor((q.ts || 0) / 1000), gamer_num: m.length, max_players: q.max | 0, priv: !!q.pv}); });
+      return out.sort((x, y) => y.create_time - x.create_time);
+    },
+    create: async o => {
+      gmN[g].exit(); if(o.solo){ rid = 'solo'; return {errno: 0, data: {room_id: 'solo'}}; }
+      if(!vcFb() || !mpCanPublish()) return {errno: 1, errmsg: vcFb() ? '先にプロフィールの名前を決めてね' : 'サーバーにつながっていません'};
+      const r = mpChatNewId(); await vcSet(P('gmr', r), {n: nm(), by: id(), ts: vcNow(), max: o.max_players | 0, pv: o.room_permission ? 1 : 0}); enter(r); return {errno: 0, data: {room_id: r}};
+    },
+    join: async r => {
+      if(!vcFb() || !mpCanPublish()) return {errno: 1, errmsg: vcFb() ? '先にプロフィールの名前を決めてね' : 'サーバーにつながっていません'}; if(!vcId(r)) return {errno: 1, errmsg: 'ルームが見つかりません'};
+      const [q, m] = await Promise.all([xferRead(P('gmr', r)), xferRead(P('gmm', r))]); if(!q || !m) return {errno: 1, errmsg: 'ルームが見つかりません'}; if(Object.keys(m).length >= 12) return {errno: 1, errmsg: '満員です'};
+      gmN[g].exit(); Object.assign(face, m); enter(r); return {errno: 0, data: {user_list: Object.keys(m).map(c => ({user_id: c, name: m[c].n, portrait: tok(c)}))}};
+    },
+    send: t => { if(!rid || rid === 'solo' || !vcFb() || t.length > 200000) return; const ts = vcNow(), p = P('gmg', rid) + '/' + String(ts).padStart(14, '0') + String(++seq % 10000).padStart(4, '0') + id().slice(-6); vcPut(p, {f: id(), m: t, ts: ts}); setTimeout(() => vcPut(p, null), 15000); },
+    exit: () => {
+      const r = rid; rid = ''; subs.forEach(f => { try{ f(); }catch(e){} }); subs = []; const left = Object.keys(here).filter(c => !gone[c]); Object.keys(gone).forEach(c => clearTimeout(gone[c])); gone = {}; here = {}; if(!r || r === 'solo') return;
+      const F = vcFb(), q = vcRef(P('gmm', r) + '/' + id()); try{ F.set(q, null).catch(() => {}); const d = F.onDisconnect(q); if(d.cancel) d.cancel(); }catch(e){} if(!left.length) setTimeout(() => wipe(r), 400);
+    }
+  };
+}
+let gmOpen = '';
+function gmRecent(){ try{ return JSON.parse(localStorage.getItem('qk_gm_recent') || '[]').filter(i => GAMES.some(g => g.id === i)); }catch(e){ return []; } }
+function renderGames(){
+  const rc = gmRecent();
+  $('gmRecent').innerHTML = rc.length ? '<span>最近のプレイ</span>' + rc.map(i => { const g = GAMES.find(x => x.id === i); return '<button type="button" onclick="gameOpen(\'' + g.id + '\')"><img src="rb/' + g.img + '.webp" alt="">' + g.n + '</button>'; }).join('') : '';
+  $('gmGrid').innerHTML = GAMES.map(g => '<button type="button" class="gmC" onclick="gameOpen(\'' + g.id + '\')"><i style="background:' + g.c + '"></i><img src="rb/' + g.img + '.webp" alt=""><b>' + g.n + '</b><small id="gmW_' + g.id + '"></small></button>').join('');
+  if(vcFb()) GAMES.forEach(g => gameNet(g.id).list().then(a => { const n = a.filter(r => !r.priv && Date.now() / 1000 - r.create_time < 3600).length, e = $('gmW_' + g.id); if(e) e.textContent = n ? '募集中 ' + n : ''; }, () => {}));
+}
+function gameOpen(i){
+  const g = GAMES.find(x => x.id === i); if(!g || gmOpen) return; gmOpen = i; sfxRest();
+  try{ localStorage.setItem('qk_gm_recent', JSON.stringify([i].concat(gmRecent().filter(x => x !== i)).slice(0, 6))); }catch(e){}
+  $('gameT').textContent = g.n; const f = document.createElement('iframe'); f.title = g.n; f.setAttribute('allow', 'autoplay; clipboard-write'); f.src = 'games/' + i + '.html?v=' + APP_VER; $('gameF').replaceChildren(f); $('gameBox').classList.add('on');
+}
+function gameClose(ok){
+  if(!gmOpen) return; const n = gameNet(gmOpen);
+  if(n.room() && !ok){ askConfirm(n.room() === 'solo' ? 'ゲームをやめますか？\n途中の対戦は終わります。' : 'ゲームをやめますか？\n部屋から出ます。', () => gameClose(true)); return; }
+  try{ const w = $('gameF').firstChild.contentWindow; if(n.room() && w.leaveRoom) w.leaveRoom(true); }catch(e){}
+  n.exit(); n.on(null); gmOpen = ''; $('gameBox').classList.remove('on'); $('gameF').replaceChildren(); renderGames();
+}
+/* ATMは設定の中（review350） */
+function openBank(){ document.querySelector('#tabbar button[data-view="settings"]').click(); $('view-settings').classList.remove('active'); $('view-bank').classList.add('active'); renderBank(); }
+function bankBack(){ setPageBack(); document.querySelector('#tabbar button[data-view="settings"]').click(); }
+
 /* ================= ボイスルーム（review330・本人指示） =================
    保存場所（どれも MP_NS の下）
    - vrooms/{ownerCid} = {name, icon, th, note, lock:'open'|'friend'|'pass', pw, key（招待カード用）, mods:{cid:1}, ls:{席:1}, ts, on}
@@ -13570,7 +13649,7 @@ function renderVip(){
   openModal(h + '</div>');
 }
 function vipJoin(){
-  if(bankTotal() < VIP_FEE){ closeModal(); document.querySelector('#tabbar button[data-view="bank"]').click(); atmPanelGo('deposit'); return; }
+  if(bankTotal() < VIP_FEE){ closeModal(); openBank(); atmPanelGo('deposit'); return; }
   askConfirm('VIP会員になりますか？\nATMから ' + fmtGold(VIP_FEE) + ' ゴールドを払います。\n1週間ごとに自動で引き落とされます（いつでもやめられます）', () => {
     if(vipActive() || !vipPay()){ renderVip(); return; }
     vipTab = vipRank(); save(); renderBank(); vipWear(true); vipQueue.push({me: true, join: true, r: vipRank(), name: S.profile.name || 'あなた', msg: vipMsg()}); vipNext();
@@ -16406,7 +16485,7 @@ function rulePanelsHtml(){
     '<h3>給料UP</h3><p>プレミアムガチャの「給料UP」が当たると、毎回のお給料がずっと増えます（ウルトラレア：+3,000、レジェンド：+10,000）。増えるのは合計+30,000までです。</p>' +
     '<p>上限になっているときに給料UPが当たると、代わりにゴールド150,000がもらえます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="bank">' +
-    '<h3>ATM</h3><p>下の「ATM」タブで、所持ゴールドの一部をATMに移せます。ATMの中身はベットや買い物には使えません（負けて全部なくなるのを防げます）。</p>' +
+    '<h3>ATM</h3><p>設定の「ATM」で、所持ゴールドの一部をATMに移せます。ATMの中身はベットや買い物には使えません（負けて全部なくなるのを防げます）。</p>' +
     '<h3>レート</h3><p>おろすとき、その日のレートでお金が増えたり減ったりします。レートは毎日変わり、−5.0%〜+5.0%の間です（全員共通です）。マイナスの日は待って、プラスの日におろすこともできます。いつでもおろせます。入れた当日の分にはレートがかかりません（次の日からかかります）。レートで増える額と減る額は、それぞれ1日100,000までです。</p>' +
     '<h3>引き出しと手数料</h3><p>おろす金額は自由に決められます（一部だけおろすこともできます）。引き出しは初回だけ手数料無料で、2回目からは1回につき手数料50,000ゴールドが、おろす額から差し引かれます。自分で入れたお金も自動で入ったお金も、同じ口座からまとめておろします。</p>' +
     '<h3>目標と自動定期預金</h3><p>目標金額を決めると、貯まった割合がバーで見られます。自動定期預金を設定すると、勝った局の純利益から選んだ割合（10%／20%／30%）が自動でATMに入ります。</p>' +
@@ -16733,11 +16812,11 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '349';
+const APP_VER = '350';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
-  return !!((G && !G.settled && G.bets && myBetTotal() > 0) || (gachaAnim && gachaAnim.phase !== 'idle') || !!jobG || !!VC.rid || document.querySelector('#confirmOverlay.open') || (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)));
+  return !!((G && !G.settled && G.bets && myBetTotal() > 0) || (gachaAnim && gachaAnim.phase !== 'idle') || !!jobG || !!VC.rid || !!gmOpen || document.querySelector('#confirmOverlay.open') || (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)));
 }
 function verGo(v){
   /* 読み直しても古いままのとき、くり返さない（1つの版につき2回まで） */
@@ -16825,7 +16904,7 @@ function init(){
     if(b.dataset.view === 'main') renderSalary();
     if(b.dataset.view === 'settings') renderSettings();
     if(b.dataset.view === 'mission') renderMissions();
-    if(b.dataset.view === 'bank') renderBank();
+    if(b.dataset.view === 'game') renderGames();
     if(b.dataset.view === 'voice') enterVoiceView();
     if(b.dataset.view === 'friend') renderFriendView();
     if(b.dataset.view === 'gacha'){ enterGachaView(); }
@@ -17814,6 +17893,18 @@ window.__mpLoadFirebase();
 /* 文字と文字のすき間が全部同じになるように、文字の幅＋同じ余白で並べる */
 #tabbar button[data-view]{flex:1 1 auto;white-space:nowrap;letter-spacing:-.03em}
 #view-voice{padding:0 10px 12px}
+/* ===== ゲームのタブ（review350） ===== */
+#view-game{padding:0 12px 14px}#gmRecent{display:flex;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:none;color:#cdb287;white-space:nowrap}#gmRecent:not(:empty){margin-bottom:12px}
+#gmRecent button{display:flex;align-items:center;gap:7px;flex:none;height:42px;padding:0 13px 0 6px;border:0;border-radius:13px;background:rgba(255,240,210,.09);box-shadow:inset 0 0 0 1px rgba(255,217,140,.22);color:#FFF0D2;font:inherit;font-size:16px}#gmRecent img{width:32px;height:32px;object-fit:contain;border-radius:9px;background:rgba(255,154,95,.35)}
+#gmGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px;padding-top:12px}
+.gmC{position:relative;height:96px;padding:0 0 0 15px;border:0;background:none;font:inherit;color:#fff;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .12s}.gmC:active{transform:scale(.97)}
+.gmC i{position:absolute;inset:0;border-radius:18px 44px 18px 44px;box-shadow:inset 0 0 0 1.5px rgba(255,236,190,.6),inset 0 -18px 26px -14px rgba(90,10,50,.45),0 6px 14px rgba(0,0,0,.38)}
+.gmC img{position:absolute;right:-2px;bottom:0;height:110px;width:54%;object-fit:contain;object-position:right bottom;filter:drop-shadow(0 4px 5px rgba(80,10,40,.4))}
+.gmC b{position:relative;z-index:1;display:block;max-width:60%;font-size:20px;line-height:1.25;letter-spacing:.03em;text-shadow:0 1px 3px rgba(110,16,50,.65)}
+.gmC small{position:absolute;left:10px;top:-9px;padding:2px 10px;border-radius:99px;background:#FFD968;color:#4a240a;font-size:14px;font-weight:bold;box-shadow:0 2px 5px rgba(0,0,0,.3)}.gmC small:empty{display:none}
+#gameBox{position:absolute;inset:0;z-index:52;display:none;flex-direction:column;background:#153818}#gameBox.on{display:flex;animation:viewIn .2s ease-out}#gameF{flex:1;min-height:0}#gameF iframe{display:block;width:100%;height:100%;border:0}
+.gbH{flex:none;display:flex;align-items:center;gap:12px;height:48px;padding:0 10px;background:linear-gradient(#2a1838,#1d1029);box-shadow:0 1px 0 rgba(255,217,104,.45);color:#FFE3A0;font-size:18px}.gbH .setBackBtn{padding:7px 14px;font-size:16px}
+#bankBackB{position:absolute;left:10px;top:10px;z-index:2;padding:7px 14px;font-size:16px}
 .vcHd{display:flex;align-items:center;gap:8px;padding:12px 4px 10px}.vcHd h2{margin:0;font-size:20px;color:#FFE3A0;flex:1}.vcHd span{display:flex;align-items:center;gap:5px;color:#e9ca91}
 .vcEmpty{padding:26px 10px;text-align:center;color:#dcc190}
 [data-va]{-webkit-tap-highlight-color:transparent;cursor:pointer}
