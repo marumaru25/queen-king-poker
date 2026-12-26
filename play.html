@@ -8539,11 +8539,49 @@ function gwRow(x, sent){
 }
 /* 続けて贈った同じギフトは、1行にまとめる */
 function gwList(a, sent){ const o = []; a.forEach(x => { const l = o[o.length - 1]; if(l && l.g === x.g && (sent ? l.c === x.c : l.f === x.f)) l.k++; else o.push(Object.assign({k: 1}, x)); }); return o.map(x => gwRow(x, sent)).join(''); }
+/* ウォールができる前にもらったギフトを、残っている記録からのせる（review339・本人指示）。
+   もらった人の「システム」のお知らせ（key＝vg＋ギフトの番号）と、自分のルームに残っているチャットから読む。
+   vwall/{もらった人}/b/{番号} に置くので、何回動いても二重にならない。名前から相手がわからないときは、名前だけで数える */
+const GW_T0 = Date.parse('2026-12-26T17:42:00+09:00');
+function gwIdT(id){ return parseInt(String(id).slice(1, 9), 36) || 0; }
+function gwFind(n){
+  const c = {}; Object.keys(M.friends || {}).forEach(k => { if(mpRemarkOf(k) === n || friendPlayerInfo(k).name === n) c[k] = 1; });
+  let a = Object.keys(c); if(a.length !== 1){ [MP.rankings, MP.others].forEach(o => Object.keys(o || {}).forEach(k => { if(k !== MP.clientId && o[k] && o[k].name === n) c[k] = 1; })); a = Object.keys(c); }
+  return a.length === 1 && vcId(a[0]) ? a[0] : 'x' + Math.floor(vcGHash(n) * 4294967296).toString(36);
+}
+let gwOldOn = false;
+function gwOnce(p){ return new Promise((ok, ng) => { const F = vcFb(); let off = null, done = false; off = F.onValue(vcRef(p), s => { if(done) return; done = true; ok(s.val()); setTimeout(() => { if(off) off(); }, 0); }, ng); }); }
+async function gwOld(){
+  const F = vcFb(), me = MP.clientId; if(gwOldOn || !F || !me || MP.banned || typeof M === 'undefined' || !M || !tabOwns() || !MP.rankings || !Object.keys(MP.rankings).length) return; gwOldOn = true;
+  try{
+    const d = (await gwOnce('vwall/' + me)) || {}, R = d.r || {}, b = d.b || {}, full = Object.keys(R).length >= 50, now = Date.now();
+    (M.sysMsgs || []).forEach(m => {
+      if(!m || m.kind !== 'gift' || !/^vgm[0-9a-z]+$/.test(m.key || '')) return; const id = m.key.slice(2), t = gwIdT(id), q = /^([\s\S]*?)からの「([^」]+)」で、/.exec(m.text || ''); if(!q) return;
+      if(R[id] || t > now - 600000 || (t >= GW_T0 && full)) return;   /* 新しい版から贈られた分は、もう数えてある */
+      const g = VC_GIFT.findIndex(x => x.n === q[2]); if(g < 0) return;
+      const e = document.createElement('textarea'); e.innerHTML = q[1]; const n = e.value.replace(/さん$/, ''), f = q[1] === '自分' ? me : gwFind(n);
+      if(b[id] && !(/^x/.test(b[id].f) && !/^x/.test(f))) return;
+      vcPut('vwall/' + me + '/b/' + id, {g: g, f: f, n: f === me ? S.profile.name : n.slice(0, 24), ts: m.ts || t});
+    });
+    if(!M.gwOld){
+      const c = (await gwOnce('vchat/' + me)) || {};
+      Object.keys(c).forEach(id => { const m = c[id]; if(m && m.k === 'g' && Number.isInteger(m.g2) && VC_GIFT[m.g2] && vcId(m.f || '') && vcId(m.to || '') && gwIdT(id) < GW_T0) vcPut('vwall/' + m.to + '/b/' + id, {g: m.g2, f: m.f, n: String(m.n || '').slice(0, 24), ts: m.ts || gwIdT(id)}); });
+      M.gwOld = 1; save();
+    }
+  }catch(e){ gwOldOn = false; }
+}
+setInterval(gwOld, 5000);
+function gwMerge(d){
+  const b = d.b || {}; if(!Object.keys(b).length) return d;
+  const o = {g: {}, p: Object.assign({}, d.p), r: Object.assign({}, d.r)}; Object.keys(d.g || {}).forEach(k => { o.g[k] = Object.assign({}, d.g[k]); });
+  Object.keys(b).forEach(id => { const x = b[id]; if(!x || !x.f || (d.r && d.r[id])) return; const k = 'g' + x.g; o.g[k] = o.g[k] || {}; o.g[k][x.f] = (o.g[k][x.f] | 0) + 1; if(!o.p[x.f]) o.p[x.f] = x.n; o.r[id] = x; });
+  return o;
+}
 function gwInRoom(){ return !!(VC.rid && GW.cid && vcMembers(VC.rid).some(m => m.cid === GW.cid)); }
 function openGiftWall(cid){
   if(!cid || !vcId(cid)) return; const F = vcFb(); if(!F){ toast('通信できません。少し待ってからためしてね'); return; }
   gwClose(); GW.cid = cid; GW.d = null; GW.tab = 'wall'; GW.pick = -1; $('gwRoot').classList.add('open'); gwDraw(); $('gwScroll').scrollTop = 0;
-  GW.off = F.onValue(vcRef('vwall/' + cid), s => { if(GW.cid !== cid) return; GW.d = s.val() || {}; gwDraw(); if(cid === MP.clientId){ const r = GW.d.r || {}, k = Object.keys(r).sort((a, b) => r[a].ts - r[b].ts); k.slice(0, Math.max(0, k.length - 50)).forEach(id => vcPut('vwall/' + cid + '/r/' + id, null)); } }, () => { if(GW.cid === cid){ GW.d = {}; gwDraw(); toast('読みこめませんでした'); } });
+  GW.off = F.onValue(vcRef('vwall/' + cid), s => { if(GW.cid !== cid) return; const raw = s.val() || {}; GW.d = gwMerge(raw); gwDraw(); if(cid === MP.clientId){ const r = raw.r || {}, k = Object.keys(r).sort((a, b) => r[a].ts - r[b].ts); k.slice(0, Math.max(0, k.length - 50)).forEach(id => vcPut('vwall/' + cid + '/r/' + id, null)); } }, () => { if(GW.cid === cid){ GW.d = {}; gwDraw(); toast('読みこめませんでした'); } });
 }
 function gwClose(){ if(GW.off){ try{ GW.off(); }catch(e){} GW.off = null; } GW.cid = null; GW.d = null; $('gwRoot').classList.remove('open'); $('gwPop').classList.remove('open'); }
 function gwBack(){ if(GW.tab === 'sent'){ GW.tab = 'wall'; gwDraw(); $('gwScroll').scrollTop = 0; } else gwClose(); }
@@ -16548,7 +16586,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '338';
+const APP_VER = '339';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
