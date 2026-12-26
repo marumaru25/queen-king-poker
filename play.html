@@ -15213,7 +15213,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '327';
+const APP_VER = '328';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -16066,7 +16066,8 @@ window.__mpLoadFirebase();
 .fvChatBtn{position:relative}
 .frUnread{position:absolute;top:-7px;right:-7px;min-width:19px;height:19px;border-radius:999px;background:#e5323e;color:#fff;
   font-size:11.5px;line-height:19px;text-align:center;padding:0 4px;box-sizing:border-box;border:1.5px solid #ffe9ea;box-shadow:0 1px 4px rgba(0,0,0,.45)}
-#chatOverlay{position:absolute;inset:0;background:#140a05;display:none;z-index:54}
+/* 全チャットなど（54）より手前。プロフィールのチャットボタンで、後ろに隠れて見えなかった（review328） */
+#chatOverlay{position:absolute;inset:0;background:#140a05;display:none;z-index:55}
 #chatOverlay.open{display:block}
 #chatPanel{display:flex;flex-direction:column;height:100%;box-sizing:border-box}
 #chatHead{display:flex;align-items:center;gap:10px;padding:10px 12px;background:linear-gradient(180deg,#5a3d22,#3d2716);
