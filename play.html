@@ -3712,7 +3712,7 @@ function load(){
     // 旧版セーブの初期化（この版への移行時のみ。V2 のセーブには触れない）
     OLD_SAVE_KEYS.forEach(k => { try{ localStorage.removeItem(k); }catch(e){} });
     const raw = localStorage.getItem(SAVE_KEY);
-    if(raw){ const p = JSON.parse(raw); const d = defaultState(); S = Object.assign(d, p); S.daily = Object.assign(d.daily, p.daily||{}); S.equip = Object.assign(d.equip, p.equip||{}); S.profile = Object.assign(d.profile, p.profile||{}); S.tickets = Object.assign(d.tickets, p.tickets||{}); delete S.dupes; delete S.dupesInit; delete S.wish;   /* 「今日のほしいもの」廃止（review307） */ S.perm = Object.assign({}, p.perm, {counts: Object.assign({}, (p.perm||{}).counts || {}), claimed: Object.assign({}, (p.perm||{}).claimed || {}), lv: Object.assign({}, (p.perm||{}).lv || {})}); if(S.profile.photo === undefined) S.profile.photo = null; S.handDots = Object.assign(d.handDots, p.handDots||{}); S.handNoShow = Object.assign(d.handNoShow, p.handNoShow||{}); S.holeDots = Object.assign(d.holeDots, p.holeDots||{}); S.holeNoShow = Object.assign(d.holeNoShow, p.holeNoShow||{}); S.winDots = Object.assign(d.winDots, p.winDots||{}); S.winNoShow = Object.assign(d.winNoShow, p.winNoShow||{});
+    if(raw){ const p = JSON.parse(raw); const d = defaultState(); S = Object.assign(d, p); S.daily = Object.assign(d.daily, p.daily||{}); S.equip = Object.assign(d.equip, p.equip||{}); S.profile = Object.assign(d.profile, p.profile||{}); S.tickets = Object.assign(d.tickets, p.tickets||{}); fixCounts(); delete S.dupes; delete S.dupesInit; delete S.wish;   /* 「今日のほしいもの」廃止（review307） */ S.perm = Object.assign({}, p.perm, {counts: Object.assign({}, (p.perm||{}).counts || {}), claimed: Object.assign({}, (p.perm||{}).claimed || {}), lv: Object.assign({}, (p.perm||{}).lv || {})}); if(S.profile.photo === undefined) S.profile.photo = null; S.handDots = Object.assign(d.handDots, p.handDots||{}); S.handNoShow = Object.assign(d.handNoShow, p.handNoShow||{}); S.holeDots = Object.assign(d.holeDots, p.holeDots||{}); S.holeNoShow = Object.assign(d.holeNoShow, p.holeNoShow||{}); S.winDots = Object.assign(d.winDots, p.winDots||{}); S.winNoShow = Object.assign(d.winNoShow, p.winNoShow||{});
     if(!p.handNoShow){ ['hw','tp','tsf','fh'].forEach(z => { const a = S.handDots[z] || []; let c = 0; for(let i = a.length - 1; i >= 0 && !a[i]; i--) c++; S.handNoShow[z] = c; }); } }
     // ボットを現在の形にそろえる（2026-12-16：4人化＋gainTotal追加。旧セーブは5人・gainTotalなし）
     const savedBots = Array.isArray(S.bots) ? S.bots : [];
@@ -14493,6 +14493,7 @@ function renderSettings(){
    1回ずつの交換も従来どおり残してある。 */
 const SHARD_TICKET_COSTS = {gold: 3, prem: 10};
 function renderExchange(){
+  fixCounts();
   renderWants();
   $('excShards').textContent = S.shards;
   const ico = $('excShardIco'); if(ico) ico.src = IMG.shard;
@@ -14541,14 +14542,38 @@ function excAskTicket(kind){
   $('excYes').onclick = () => excExchangeTicket(kind);
   $('excNo').onclick = () => closeModal();
 }
-function excExchangeTicket(kind){
-  const cost = SHARD_TICKET_COSTS[kind]; if(!cost) return;
-  if(S.shards < cost){ toast('かけら不足'); closeModal(); renderExchange(); return; }
-  S.shards -= cost;
-  S.tickets[kind]++;
-  save(); renderTickets(); closeModal(); renderExchange();
-  toast(TICKET_INFO[kind].name + 'と交換しました');
+/* 交換の本体（review327・本人指示「交換しても増えてないのを直して」）
+   - 券・かけらの数がこわれていたら（NaN・文字など）、先に直してから足す
+   - 保存できたかを読み返して確かめ、できていなければ元に戻してかけらを減らさない
+   - 何枚から何枚になったかを画面で見せる */
+function fixCounts(){
+  const n = v => { v = Math.floor(Number(v)); return v > 0 && isFinite(v) ? v : 0; };
+  if(!S.tickets || typeof S.tickets !== 'object') S.tickets = {};
+  ['gold', 'deco', 'prem', 'talk'].forEach(k => { S.tickets[k] = n(S.tickets[k]); });
+  S.shards = n(S.shards);
 }
+function excDo(kind, n){
+  const cost = SHARD_TICKET_COSTS[kind]; if(!cost) return;
+  fixCounts();
+  if(n < 1 || S.shards < cost * n){ toast('かけら不足'); closeModal(); renderExchange(); return; }
+  const t0 = S.tickets[kind], s0 = S.shards;
+  S.shards = s0 - cost * n; S.tickets[kind] = t0 + n;
+  save();
+  let ok = false;
+  try{ const v = JSON.parse(localStorage.getItem(SAVE_KEY)); ok = v.shards === S.shards && v.tickets[kind] === S.tickets[kind]; }catch(e){}
+  if(!ok){
+    S.shards = s0; S.tickets[kind] = t0; save(); renderTickets(); renderExchange();
+    openModal('<div class="shopConfirm"><h2>交換できませんでした</h2><p style="margin-top:12px;line-height:1.7">この端末に保存できませんでした。<br>かけらは減っていません。</p><p style="margin-top:8px;line-height:1.7">スマホの空き容量を増やすか、シークレットモードではないふつうのモードで開いてね。</p>' +
+      '<div class="scBtns"><button class="claimBtn" type="button" onclick="closeModal()">閉じる</button></div></div>');
+    return;
+  }
+  renderTickets(); renderExchange();
+  const info = TICKET_INFO[kind];
+  openModal('<div class="shopConfirm"><h2>交換しました</h2><div style="margin-top:10px"><img src="' + IMG[info.img] + '" alt=""></div><div style="margin-top:8px">' + info.name + ' ×' + n + '</div>' +
+    '<div class="scPrice" id="excDone">所持 ' + t0 + ' 枚 → ' + S.tickets[kind] + ' 枚</div><div class="scAfter">残りのかけら ' + S.shards + ' 個</div>' +
+    '<div class="scBtns"><button class="claimBtn" type="button" onclick="closeModal()">OK</button></div></div>');
+}
+function excExchangeTicket(kind){ excDo(kind, 1); }
 /* 一括交換（review199）：所持かけらで買える最大枚数までまとめて交換する。
    使うかけら数・もらえる枚数・残りかけらを確認ダイアログで見せてから実行する。
    実行時にも最大枚数を再計算するので、端数（余り）だけが手元に残る */
@@ -14569,15 +14594,7 @@ function excAskTicketAll(kind){
   $('excYesAll').onclick = () => excExchangeTicketAll(kind);
   $('excNoAll').onclick = () => closeModal();
 }
-function excExchangeTicketAll(kind){
-  const cost = SHARD_TICKET_COSTS[kind]; if(!cost) return;
-  const n = Math.floor(S.shards / cost);
-  if(n < 1){ toast('かけら不足'); closeModal(); renderExchange(); return; }
-  S.shards -= n * cost;
-  S.tickets[kind] += n;
-  save(); renderTickets(); closeModal(); renderExchange();
-  toast(TICKET_INFO[kind].name + ' ×' + n + ' 枚と交換しました');
-}
+function excExchangeTicketAll(kind){ excDo(kind, Math.floor(S.shards / SHARD_TICKET_COSTS[kind])); }
 function ownedOfType(type){ return Object.keys(DECO).filter(id => DECO[id].type === type && S.owned[id]); }
 function isEquipped(id){
   const d = DECO[id];
@@ -15196,7 +15213,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '326';
+const APP_VER = '327';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
