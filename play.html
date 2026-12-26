@@ -7913,21 +7913,21 @@ const VC_TEST_CID = ['pmxveh1lqsspf6'], VC_TEST_PID = ['63191'];   /* いっし�
 function vcTester(cid, pid){ return !!cid && (cid === OWNER_CLIENT_ID || VC_TEST_CID.indexOf(cid) >= 0 || VC_TEST_PID.indexOf(String(pid || '')) >= 0); }
 function vcSee(){ return VC_OPEN || vcTester(MP.clientId, typeof M !== 'undefined' && M ? M.pid : ''); }
 function vcTab(){ const b = document.querySelector('#tabbar button[data-view="voice"]'), d = vcSee() ? '' : 'none'; if(b && b.style.display !== d) b.style.display = d; }
-const VC_COST = 500000, VC_MAX = 12, VC_SEATS = 10, VC_STALE = 75000, VC_BEAT = 25000;
+const VC_COST = 500000, VC_MAX = 12, VC_SEATS = 10, VC_STALE = 100000, VC_BEAT = 25000;
 const VC_ICE = [{urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302']}, {urls: 'stun:stun.cloudflare.com:3478'}];
 const VC = {rid: null, sid: '', me: null, rooms: {}, mem: {}, peers: {}, subs: [], lobby: false, loaded: false, mic: null, ctx: null, chat: [], lines: [], quiet: {}, min: false, joinAt: 0, hm: false, seen: {}, ctlAt: 0, hq: false, view: 'all', lv: {}};
 try{ VC.hq = localStorage.getItem('qk_vc_hq') === '1'; VC.mix = localStorage.getItem('qk_vc_mix') === '1'; }catch(e){}
 /* 音の出し方（iPhone）：ルームの外では、ほかのアプリの音を止めない「ambient」にする。
    ルームの中は、マイクを使う間は通話用、「いっしょに聞く」のときは ambient、ふつうはおまかせ（マナーモードでも声が出る） */
 function audMode(mic){
-  try{ const a = navigator.audioSession; if(!a) return; const t = !VC.rid ? 'ambient' : (mic || VC.mic) ? 'play-and-record' : VC.mix ? 'ambient' : 'auto'; if(a.type !== t) a.type = t; }catch(e){}
+  try{ const a = navigator.audioSession; if(!a) return; const t = !VC.rid ? 'ambient' : (mic || VC.mic) ? 'play-and-record' : VC.mix ? 'ambient' : 'playback'; if(a.type !== t) a.type = t; }catch(e){}
 }
 audMode();
 /* 電話やほかのアプリで音が止まったあと、もどってきたら鳴らし直す */
 function audBack(){
   if(document.hidden) return;
   try{ if(!VC.rid && sfxCtx && sfxCtx.state !== 'running' && sfxCtx.state !== 'closed') sfxCtx.resume().catch(() => {}); }catch(e){}
-  if(VC.rid) vcPlayAll();
+  if(VC.rid) vcWake();
 }
 try{ if(navigator.audioSession) navigator.audioSession.addEventListener('statechange', () => { if(navigator.audioSession.state !== 'interrupted') audBack(); }); }catch(e){}
 window.addEventListener('focus', () => setTimeout(audBack, 200));
@@ -8050,7 +8050,8 @@ function vcBeat(){
   if(VC.rid === MP.clientId){ sweepDecoExp(); vcRbSync(); }
   if(VC.bgNow !== vcBgId(vcRoom())){ VC.bgNow = vcBgId(vcRoom()); vcDrawSoon(); }
   vcXpTick(); VC.me.ts = vcNow(); vcPut('vmem/' + VC.rid + '/' + MP.clientId + '/ts', VC.me.ts);
-  /* 音声がつながらない相手は、つなぎ直す */
+  /* 音声がつながらない相手は、つなぎ直す（あきらめた相手も、しばらくしたらもう一度） */
+  if(!document.hidden) Object.keys(VC.peers).forEach(c => { const p = VC.peers[c]; if(p.dead && !p.ok){ p.dead = false; p.n = 3; vcRetry(p); } });
   vcSync();
 }
 /* 更新しても部屋にもどる：タブの中にだけ、いた部屋・席・マイクを覚えておく（タブを閉じたら忘れる） */
@@ -8070,10 +8071,10 @@ function vcResume(){
 /* 更新のあとは、画面にさわるまで音が出せないスマホがある。最初にさわった時に鳴らす */
 function vcWakeTap(){ const f = () => { window.removeEventListener('pointerup', f, true); if(VC.rid) vcPlayAll(); }; window.addEventListener('pointerup', f, true); }
 function vcLeave(msg){
-  if(!VC.rid) return;
+  if(!VC.rid) return; clearTimeout(vcWkT); VC.micCut = false;
   const rid = VC.rid, me = MP.clientId, F = vcFb();
   VC.subs.forEach(f => { try{ f(); }catch(e){} }); VC.subs = [];
-  Object.keys(VC.peers).forEach(vcDrop); vcMicStop();
+  Object.keys(VC.peers).forEach(c => { vcSig(VC.peers[c], {k: 'b'}); vcDrop(c); }); vcMicStop();
   clearInterval(VC.beat); clearInterval(VC.tick);
   if(F){ const r = vcRef('vmem/' + rid + '/' + me); try{ F.set(r, null); const d = F.onDisconnect(r); if(d.cancel) d.cancel(); }catch(e){} vcPut('vsig/' + rid + '/' + me, null); }
   if(VC.mem[rid]) delete VC.mem[rid][me];
@@ -8088,7 +8089,7 @@ function vcLeave(msg){
 }
 setTimeout(vcResume, 0);
 window.addEventListener('pagehide', e => { vcKeep(); if(VC.rid && !e.persisted){ try{ vcSet('vmem/' + VC.rid + '/' + MP.clientId, null).catch(() => {}); }catch(x){} } });
-document.addEventListener('visibilitychange', () => { if(document.hidden || !VC.rid) return; vcPush(); vcPlayAll();
+document.addEventListener('visibilitychange', () => { if(document.hidden || !VC.rid) return; vcPush(); vcWake();
   try{ if(navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { VC.wake = w; }, () => {}); }catch(e){} });
 /* ---- 席とマイク ---- */
 async function vcSit(i, asked, quiet){
@@ -8102,10 +8103,10 @@ async function vcSit(i, asked, quiet){
   vcKeep(); if(was < 0 && (quiet || VC.mix)) return;   /* 更新の前にマイクを切っていた */
   if(was < 0){ const ok = await vcMicStart(); if(VC.me){ VC.me.m = ok && !VC.hm && !vcSM() && VC.me.seat >= 0 ? 0 : 1; vcMicApply(); vcPush(); vcDraw(); } }
 }
-function vcDown(msg){ if(!VC.me || VC.me.seat < 0) return; VC.me.seat = -1; VC.me.st = 0; VC.me.m = 1; vcMicStop(); vcPush(); vcSync(); vcDraw(); if(msg) toast(msg); }
+function vcDown(msg){ VC.micCut = false; if(!VC.me || VC.me.seat < 0) return; VC.me.seat = -1; VC.me.st = 0; VC.me.m = 1; vcMicStop(); vcPush(); vcSync(); vcDraw(); if(msg) toast(msg); }
 function vcFree(){ const used = {}, ls = (vcRoom() || {}).ls || {}; vcMembers(VC.rid).forEach(m => { used[m.seat] = 1; }); for(let i = 1; i < VC_SEATS; i++) if(!used[i] && !ls[i]) return i; return 0; }
 async function vcMicTap(){
-  if(!VC.me) return;
+  VC.micCut = false; if(!VC.me) return;
   if(VC.me.seat < 0 && MP.clientId === VC.rid){ vcSit(0); return; }
   if(VC.me.seat < 0){ const f = vcFree(); if(f > 0) vcSit(f); else toast('あいている席がありません'); return; }
   if(VC.hm){ toast('管理人にミュートされています'); return; }
@@ -8124,7 +8125,7 @@ async function vcMicStart(){
     audMode(true);
     const st = await navigator.mediaDevices.getUserMedia({audio: vcAudioOpt()});
     if(VC.rid !== rid || !VC.me || VC.me.seat < 0){ st.getTracks().forEach(t => t.stop()); audMode(); return false; }
-    VC.mic = st; const t = st.getAudioTracks()[0]; t.onended = () => { if(VC.mic === st){ vcMicStop(); if(VC.me){ VC.me.m = 1; vcPush(); vcDraw(); } } };
+    vcMicSet(st); VC.micCut = false;
     vcMicApply(); vcSendTracks(); return true;
   }catch(e){
     audMode(); toast(e && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'マイクが許可されていません。ブラウザの設定でマイクをオンにしてね' : 'マイクが使えません。SafariかChromeで開いてみてね'); return false;
@@ -8167,7 +8168,14 @@ function vcSync(){
   if(!VC.rid || !VC.me) return;
   const ms = vcMembers(VC.rid), want = {};
   ms.forEach(m => { if(m.cid !== MP.clientId && (m.seat >= 0 || VC.me.seat >= 0)) want[m.cid] = m; });
-  Object.keys(VC.peers).forEach(c => { if(!want[c] || want[c].sid !== VC.peers[c].sid) vcDrop(c); });
+  /* 名簿から一時的に消えても（相手の通信が一瞬切れた・自分が別のアプリから戻った直後）、声の線が生きている間は切らない。
+     本当に抜けた人は、相手のほうで線を閉じるので、そのときに切れる */
+  const here = {}; ms.forEach(m => { here[m.cid] = 1; });
+  Object.keys(VC.peers).forEach(c => {
+    const p = VC.peers[c]; if(want[c] && want[c].sid === p.sid){ p.lost = 0; return; }
+    if(!here[c] && p.ok){ p.lost = p.lost || Date.now(); if(Date.now() - p.lost < 90000) return; }
+    vcDrop(c);
+  });
   Object.keys(want).forEach(c => { if(!VC.peers[c] && VC.sid < want[c].sid) vcCall(c, want[c].sid, 0); });
   vcRates();
 }
@@ -8178,7 +8186,7 @@ function vcDrop(c){
 }
 function vcPeer(c, sid, a, n){
   vcDrop(c);
-  const pc = new RTCPeerConnection({iceServers: VC_ICE, bundlePolicy: 'max-bundle'}), p = {cid: c, sid: sid, a: a, n: n, pc: pc, cq: [], out: [], ok: false};
+  const pc = new RTCPeerConnection({iceServers: VC_ICE, bundlePolicy: 'max-bundle'}), p = {cid: c, sid: sid, a: a, n: n, pc: pc, cq: [], out: [], ok: false, t0: Date.now()};
   VC.peers[c] = p;
   pc.onicecandidate = e => { if(!e.candidate) return; p.out.push(e.candidate.toJSON()); if(!p.ct) p.ct = setTimeout(() => { p.ct = 0; if(VC.peers[c] === p) vcSig(p, {k: 'c', d: JSON.stringify(p.out.splice(0))}); }, 120); };
   pc.ontrack = e => {
@@ -8190,6 +8198,7 @@ function vcPeer(c, sid, a, n){
   pc.onconnectionstatechange = () => {
     if(VC.peers[c] !== p) return; const s = pc.connectionState; clearTimeout(p.wd);
     p.ok = s === 'connected'; if(p.ok){ p.n = 0; vcRates(); }
+    if(!p.ok && p.lost && s !== 'connecting' && s !== 'new'){ vcSync(); if(VC.peers[c] !== p) return; }
     if(s === 'failed') vcRetry(p); else if(s === 'disconnected') p.wd = setTimeout(() => vcRetry(p), 6000);
     vcDrawSoon();
   };
@@ -8224,12 +8233,45 @@ async function vcSigOne(m){
     const a = vcSdp(await p.pc.createAnswer()); await p.pc.setLocalDescription(a); vcSig(p, {k: 'a', d: a.sdp}); vcRates(); return;
   }
   if(!p || p.sid !== m.s) return;
+  if(m.k === 'b'){ vcDrop(m.from); vcDrawSoon(); return; }
   if(m.k === 'r'){ if(VC.sid < m.s && !(p.ok && p.pc.connectionState === 'connected' && m.a !== p.a)) vcCall(p.cid, p.sid, p.n + 1); return; }
   if(m.a !== p.a) return;
   if(m.k === 'a'){ if(p.pc.signalingState === 'have-local-offer'){ await p.pc.setRemoteDescription({type: 'answer', sdp: m.d}); await vcFlush(p); } }
   else if(m.k === 'c'){ p.cq = p.cq.concat(JSON.parse(m.d)); if(p.pc.remoteDescription) await vcFlush(p); }
 }
 async function vcFlush(p){ for(const c of p.cq.splice(0)){ try{ await p.pc.addIceCandidate(c); }catch(e){} } }
+/* 別のアプリ・別のページから戻ったとき、電波が戻ったときの点検。動いているものにはさわらない */
+let vcWkT = 0;
+function vcWake(){
+  if(!VC.rid || document.hidden) return; clearTimeout(vcWkT); vcPlayAll();
+  vcWkT = setTimeout(() => {
+    if(!VC.rid || document.hidden) return;
+    Object.keys(VC.peers).forEach(c => {
+      const p = VC.peers[c]; if(p.ok && p.pc.connectionState === 'connected'){ if(p.au && p.au.paused){ const st = p.au.srcObject; p.au.srcObject = null; p.au.srcObject = st; vcPlay(p); } return; }
+      if(Date.now() - (p.t0 || 0) < 4000) return; clearTimeout(p.wd); p.n = 0; p.dead = false; vcRetry(p);
+    });
+    vcSync(); vcMicCheck();
+  }, 1300);
+}
+window.addEventListener('online', vcWake); window.addEventListener('pageshow', vcWake);
+/* スマホに止められたマイクを、もどったときに取り直す。自分でミュートした人・席にいない人のマイクは開かない */
+async function vcMicCheck(){
+  if(!VC.rid || !VC.me || VC.me.seat < 0 || VC.micRe) return;
+  const t = VC.mic && VC.mic.getAudioTracks()[0], bad = VC.mic ? t.readyState === 'ended' || t.muted : VC.micCut; if(!bad) return;
+  const talk = VC.micCut || !VC.me.m; if(!talk){ if(VC.mic && t.readyState === 'ended') vcMicStop(); return; }
+  if(VC.hm || vcSM()){ VC.micCut = false; return; }
+  const rid = VC.rid, old = VC.mic; VC.micRe = true;
+  try{
+    const st = await navigator.mediaDevices.getUserMedia({audio: vcAudioOpt()});
+    if(VC.rid !== rid || !VC.me || VC.me.seat < 0 || VC.hm){ st.getTracks().forEach(x => x.stop()); }
+    else { vcMicSet(st); if(old) old.getTracks().forEach(x => { x.onended = null; x.stop(); }); VC.micCut = false; VC.me.m = 0; audMode(); vcMicApply(); vcPush(); vcDraw(); }
+  }catch(e){ if(VC.rid === rid && VC.me && (!VC.mic || t.readyState === 'ended')){ if(VC.mic) vcMicStop(); VC.micCut = false; VC.me.m = 1; vcPush(); vcDraw(); toast('マイクが止まっています。マイクのボタンを押すと話せるよ'); } }
+  VC.micRe = false;
+}
+function vcMicSet(st){
+  VC.mic = st; const t = st.getAudioTracks()[0];
+  t.onended = () => { if(VC.mic !== st) return; VC.micCut = !!(VC.me && !VC.me.m); vcMicStop(); if(VC.me){ VC.me.m = 1; vcPush(); vcDraw(); } if(VC.micCut) vcWake(); };
+}
 function vcPlay(p){ if(!p.au) return; const q = p.au.play(); if(q && q.catch) q.catch(() => { VC.blocked = true; vcDrawSoon(); }); }
 function vcPlayAll(){ VC.blocked = false; Object.keys(VC.peers).forEach(c => vcPlay(VC.peers[c])); vcDrawSoon(); }
 /* 話している人（声の大きさ 0〜1） */
@@ -8259,7 +8301,7 @@ function vcLevels(){
 function vcCtl(cid, a){ if(!vcIsMod(MP.clientId) || cid === VC.rid) return; vcPut('vctl/' + VC.rid + '/' + cid, {a: a, by: MP.clientId, ts: vcNow()}); }
 function vcOnCtl(v){
   if(!v || !v.a || v.ts <= VC.ctlAt || !vcIsMod(v.by) || VC.rid === MP.clientId) return; VC.ctlAt = v.ts;
-  if(v.a === 'mute'){ VC.hm = true; VC.me.hm = 1; VC.me.m = 1; vcMicApply(); vcPush(); vcDraw(); toast('管理人にミュートされました'); }
+  if(v.a === 'mute'){ VC.hm = true; VC.micCut = false; VC.me.hm = 1; VC.me.m = 1; vcMicApply(); vcPush(); vcDraw(); toast('管理人にミュートされました'); }
   else if(v.a === 'unmute'){ VC.hm = false; VC.me.hm = 0; vcPush(); vcDraw(); toast('ミュートが解除されました。マイクのボタンで話せるよ'); }
   else if(v.a === 'down') vcDown('席から下ろされました');
   else if(v.a === 'kick') vcLeave('ルームから退出になりました');
@@ -14451,10 +14493,10 @@ function gDur(ms){ return REDUCED ? Math.min(ms, 120) : ms; }
 let sfxCtx = null, sfxEnd = 0, sfxT = 0;
 function sfxRest(){ clearTimeout(sfxT); sfxT = setTimeout(() => { if(VC.rid && sfxCtx && sfxCtx.state === 'running') sfxCtx.suspend().catch(() => {}); }, Math.max(0, sfxEnd - Date.now()) + 500); }
 function sfxTone(freq, delay, dur, type, gain, slideTo){
+  if(VC.rid) return;   /* ルームの中では鳴らさない：WebAudioを動かすと、iPhoneで通話の声が途切れる */
   try{
     if(!sfxCtx) sfxCtx = new (window.AudioContext || window.webkitAudioContext)();
     if(sfxCtx.state !== 'running') sfxCtx.resume().catch(() => {});
-    if(VC.rid){ sfxEnd = Math.max(sfxEnd, Date.now() + (delay + dur) * 1000); sfxRest(); }
     const t0 = sfxCtx.currentTime + delay;
     const o = sfxCtx.createOscillator(), g = sfxCtx.createGain();
     o.type = type; o.frequency.setValueAtTime(freq, t0);
@@ -16691,7 +16733,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '348';
+const APP_VER = '349';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
