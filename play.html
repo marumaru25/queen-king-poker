@@ -208,7 +208,7 @@ body.cf-moon .face.front,body.cf-emerald .face.front,body.cf-royal .face.front{t
 .decoItem.titleItem{grid-column:1/-1}
 .decoItem.titleItem .dnN{white-space:nowrap}
 /* ===== 上固定メニュー ===== */
-#topmenu{display:flex;flex:none;gap:6px;padding:2px 6px;background:rgba(0,0,0,.28);z-index:30}
+#topmenu{display:flex;flex:none;gap:6px;padding:2px 6px}
 /* 「トレンド」は4文字で幅が必要。広めに取って隣のボタンとくっついて見えないようにする */
 #topmenu button[data-modal="trend"]{flex-grow:1.6}
 #topmenu button{
@@ -2118,11 +2118,16 @@ function fitApp(){
   appScale = Math.min(p.width / 390, p.height / 720);
   a.style.transform = 'translate(' + (p.width - 390 * appScale) / 2 + 'px,' + (p.height - 720 * appScale) / 2 + 'px) scale(' + appScale + ')';
   document.documentElement.style.setProperty('--appScale', appScale);
+  /* 中央に置いて余った分（画面のはしまで背景を広げるのに使う。必要な分だけ） */
+  a.style.setProperty('--ox', Math.ceil((p.width / appScale - 390) / 2) + 2 + 'px');
+  a.style.setProperty('--oy', Math.ceil((p.height / appScale - 720) / 2) + 80 + 'px');
 }
 fitApp();
 window.addEventListener('resize', fitApp);
 window.addEventListener('orientationchange', () => setTimeout(fitApp, 300));
 window.addEventListener('pageshow', fitApp);
+/* ほかのアプリから戻ったときに、上のタブを1回だけ描き直す（描かれないまま残るのを防ぐ） */
+document.addEventListener('visibilitychange', () => { if(document.hidden) return; fitApp(); const t = document.getElementById('topmenu'); if(t){ t.style.opacity = '.99'; setTimeout(() => { t.style.opacity = ''; }, 120); } });
 document.addEventListener('focusout', () => setTimeout(fitApp, 300));
 </script>
   <nav id="topmenu">
@@ -16638,7 +16643,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '342';
+const APP_VER = '343';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -18268,10 +18273,10 @@ window.__mpLoadFirebase();
 </style>
 <style>
 /* ===== review269：余った部分の見え方 ===== */
-#app::before{content:"";position:absolute;inset:-1200px;background:inherit;z-index:-1;pointer-events:none}
+#app::before{content:"";position:absolute;inset:calc(var(--oy,600px) * -1) calc(var(--ox,600px) * -1);background:inherit;background-size:100% 3120px;background-position:50% 50%;z-index:-1;pointer-events:none}
 #app{isolation:isolate}
-#topmenu{box-shadow:-390px 0 0 rgba(0,0,0,.28),390px 0 0 rgba(0,0,0,.28)}
-#tabbar{box-shadow:-390px 0 0 rgba(24,14,6,.92),390px 0 0 rgba(24,14,6,.92)}
+#topmenu{border:0 solid transparent;border-image:linear-gradient(rgba(0,0,0,.28),rgba(0,0,0,.28)) fill 0/0/0 var(--ox,0px)}
+#tabbar{box-shadow:calc(var(--ox,390px) * -1) 0 0 rgba(24,14,6,.92),var(--ox,390px) 0 0 rgba(24,14,6,.92)}
 #modalOverlay,#cropOverlay,#excOverlay,#reqOverlay{box-shadow:0 0 0 1200px rgba(0,0,0,.65)}
 #passOverlay,#confirmOverlay{box-shadow:0 0 0 1200px rgba(0,0,0,.68)}
 #setupOverlay{box-shadow:0 0 0 1200px rgba(20,10,4,.88)}
