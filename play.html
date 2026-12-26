@@ -8500,10 +8500,8 @@ setInterval(vcGiftIn, 4000);
 /* ================= プレゼントウォール（review337・本人指示） =================
    もらったギフトを人ごとに記録して、カードで飾る。ボイスルームで贈られたものを、自分あても含めて数える。
    vwall/{もらった人}/g/g{番号}/{贈った人}=個数、p/{贈った人}=名前、r/{id}=最近のプレゼント（新しい50件）
-   魅力値＝もらったギフトの値段の合計÷100。レベルと星は、この記録から計算するだけ */
-const GW_STAR = [[1, 10, 30], [1, 5, 15], [1, 3, 8], [1, 2, 5]], GW_MAX = 50;
-function gwNeed(l){ return l < 1 ? 0 : Math.round(Math.pow(l, 2.6)) * 100; }
-function gwLv(x){ let l = 0; while(l < GW_MAX && x >= gwNeed(l + 1)) l++; return {l: l, a: gwNeed(l), b: l < GW_MAX ? gwNeed(l + 1) : 0}; }
+   星は、この記録から計算するだけ（魅力値とレベルは review338・本人指示でなくした） */
+const GW_STAR = [[1, 10, 30], [1, 5, 15], [1, 3, 8], [1, 2, 5]];
 function gwStars(i, n){ return GW_STAR[vcGT(i)].filter(k => n >= k).length; }
 /* 贈ったときに記録する（贈った人の端末が書く） */
 function gwAdd(m, gi, id){
@@ -8521,7 +8519,7 @@ function gwName(c, n){ const w = gwWho(c, n); return c === MP.clientId ? mpEsc(w
 /* ギフトごとの集計。いちばん贈った人は、同じ数なら先に見つかった人 */
 function gwSum(){
   const G = (GW.d && GW.d.g) || {}, L = VC_GO.map(i => { const by = G['g' + i] || {}; let n = 0, top = null; Object.keys(by).forEach(c => { const k = Math.max(0, by[c] | 0); n += k; if(k > 0 && (!top || k > by[top])) top = c; }); return {i: i, n: n, by: by, top: top, st: gwStars(i, n)}; });
-  return {L: L.sort((a, b) => (b.n > 0) - (a.n > 0) || VC_GIFT[b.i].p - VC_GIFT[a.i].p), k: L.filter(x => x.n).length, st: L.reduce((a, x) => a + x.st, 0), xp: Math.floor(L.reduce((a, x) => a + x.n * VC_GIFT[x.i].p, 0) / 100)};
+  return {L: L.sort((a, b) => (b.n > 0) - (a.n > 0) || VC_GIFT[b.i].p - VC_GIFT[a.i].p), k: L.filter(x => x.n).length, st: L.reduce((a, x) => a + x.st, 0)};
 }
 const GW_ST = on => '<svg viewBox="0 0 24 24" class="' + (on ? 'on' : '') + '" aria-hidden="true"><path d="M12 2.6l2.7 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17l-5.6 3.1 1.2-6.4L2.9 9.3l6.4-.8z"/></svg>';
 const gwStarH = n => '<span class="gwSt" role="img" aria-label="星' + n + 'つ">' + [0, 1, 2].map(k => GW_ST(k < n)).join('') + '</span>';
@@ -8550,12 +8548,12 @@ function openGiftWall(cid){
 function gwClose(){ if(GW.off){ try{ GW.off(); }catch(e){} GW.off = null; } GW.cid = null; GW.d = null; $('gwRoot').classList.remove('open'); $('gwPop').classList.remove('open'); }
 function gwBack(){ if(GW.tab === 'sent'){ GW.tab = 'wall'; gwDraw(); $('gwScroll').scrollTop = 0; } else gwClose(); }
 function gwDraw(){
-  if(!GW.cid) return; const me = GW.cid === MP.clientId, w = gwWho(GW.cid), q = gwSum(), v = gwLv(q.xp), nf = n => n.toLocaleString('ja-JP'), sent = GW.tab === 'sent';
+  if(!GW.cid) return; const me = GW.cid === MP.clientId, w = gwWho(GW.cid), q = gwSum(), sent = GW.tab === 'sent';
   $('gwT').textContent = sent ? '贈ったプレゼント' : 'プレゼント';
   if(sent){ const a = (M.gwSent || []).slice().reverse(); vcPutHTML('gwB', '<div class="gwList solo">' + (a.length ? gwList(a, true) : '<p class="gwE">まだ贈っていません。ボイスルームのギフトボタンから贈れます。</p>') + '</div>'); return; }
   let h = '<div class="gwMe">' + vcAva(w, 46, false) + '<b>' + ncSpan(w.nc, gwName(GW.cid)) + '</b>' + (me ? '<button type="button" data-gw="sent">贈呈履歴</button>' : gwInRoom() ? '<button type="button" data-gw="give">ギフトを贈る</button>' : '') + '</div>' +
     '<div class="gwSum"><div class="gwN"><span><b>' + q.k + '</b> / ' + VC_GO.length + '<small>プレゼント</small></span><span><b>' + q.st + '</b> / ' + VC_GO.length * 3 + '<small>星</small></span></div>' +
-    '<p class="gwX"><strong>魅力レベル ' + v.l + '</strong><span><b>' + nf(q.xp) + '</b>' + (v.b ? ' / ' + nf(v.b) : '') + '</span></p><span class="gwBar"><i style="width:' + (v.b ? Math.min(100, (q.xp - v.a) / (v.b - v.a) * 100).toFixed(1) : 100) + '%"></i></span><p class="gwL">' + (v.b ? 'あと <em>' + nf(v.b - q.xp) + '</em> 魅力値でレベルアップ' : '最高レベルです') + '</p></div>' +
+    '</div>' +
     '<div class="gwP"><div class="gwTb" role="tablist"><button type="button" role="tab" aria-selected="' + (GW.tab === 'wall') + '" class="' + (GW.tab === 'wall' ? 'on' : '') + '" data-gw="wall">プレゼントウォール</button><button type="button" role="tab" aria-selected="' + (GW.tab === 'new') + '" class="' + (GW.tab === 'new' ? 'on' : '') + '" data-gw="new">最近のプレゼント</button></div>';
   if(!GW.d) h += '<p class="gwE">読みこんでいます…</p>';
   else if(GW.tab === 'wall') h += '<div class="gwG">' + q.L.map(gwCard).join('') + '</div>';
@@ -8576,7 +8574,7 @@ function gwPick(i){
 }
 function gwHelp(){
   GW.pick = -1; const r = ['5万未満', '5万〜25万未満', '25万〜100万未満', '100万以上'];
-  vcPutHTML('gwPopB', '<div class="gwH"><h3>プレゼントウォール</h3><p>ボイスルームでもらったギフトが、カードになって飾られます。右上のアイコンは、いちばん贈ってくれた人です。</p><h4>星がふえる個数</h4><table>' + r.map((n, t) => '<tr class="t' + t + '"><th><i>' + GW_SUIT[t] + '</i>' + n + '</th>' + GW_STAR[t].map(k => '<td>' + k + '個</td>').join('') + '</tr>').join('') + '</table><h4>魅力値</h4><p>ギフトの値段100ゴールドで1ふえて、たまるとレベルが上がります。</p></div>');
+  vcPutHTML('gwPopB', '<div class="gwH"><h3>プレゼントウォール</h3><p>ボイスルームでもらったギフトが、カードになって飾られます。右上のアイコンは、いちばん贈ってくれた人です。</p><h4>星がふえる個数</h4><table>' + r.map((n, t) => '<tr class="t' + t + '"><th><i>' + GW_SUIT[t] + '</i>' + n + '</th>' + GW_STAR[t].map(k => '<td>' + k + '個</td>').join('') + '</tr>').join('') + '</table></div>');
   $('gwPop').classList.add('open');
 }
 function gwPopClose(){ GW.pick = -1; $('gwPop').classList.remove('open'); $('gwPopB')._h = null; $('gwPopB').innerHTML = ''; }
@@ -16550,7 +16548,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '337';
+const APP_VER = '338';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -17738,9 +17736,9 @@ window.__mpLoadFirebase();
 #gwHd{position:relative;flex:none;display:flex;align-items:center;height:52px;padding:0 8px}#gwHd b{flex:1;text-align:center;font-size:19px;text-shadow:0 1px 6px #000}#gwRoot #gwHd button{width:44px;height:44px;display:grid;place-items:center}
 #gwScroll{position:relative;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
 .gwMe{display:flex;align-items:center;gap:12px;padding:4px 16px 12px}.gwMe>b{flex:1;min-width:0;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 5px #000}#gwRoot .gwMe button{flex:none;height:36px;padding:0 15px;border-radius:18px;background:rgba(20,8,32,.6);box-shadow:inset 0 0 0 1.2px rgba(255,227,160,.6);color:#ffe9b8;font-size:15px}
-.gwSum{position:relative;margin:0 16px;padding:16px 16px 34px;border-radius:14px 14px 0 0;background:linear-gradient(150deg,#6b1f4c,#3a1547 60%,#2b1238);box-shadow:inset 0 0 0 1.2px rgba(255,217,130,.65),inset 0 0 0 5px rgba(0,0,0,.18),inset 0 0 0 5.8px rgba(255,217,130,.28)}
-.gwN{display:flex;gap:26px;color:#d9c0dc;font-size:16px}.gwN b{font-size:25px;color:#fff}.gwN small{display:block;font-size:15px;line-height:1.2;color:#d9c0dc}
-.gwX{display:flex;align-items:baseline;justify-content:space-between;padding-top:14px;font-size:15px;color:#d9c0dc}#gwRoot .gwX{margin-top:0}.gwX b{color:#fff;font-size:17px}.gwX strong{color:#ffe08a;font-size:17px}.gwBar{display:block;height:7px;margin:6px 0 7px;border-radius:4px;background:rgba(0,0,0,.42);overflow:hidden}.gwBar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#d99a3a,#ffe08a)}.gwL{font-size:15px;color:#e6d2e8}.gwL em{color:#ffd968;font-weight:bold}
+.gwSum{position:relative;margin:0 16px;padding:18px 16px 36px;border-radius:14px 14px 0 0;background:linear-gradient(150deg,#6b1f4c,#3a1547 60%,#2b1238);box-shadow:inset 0 0 0 1.2px rgba(255,217,130,.65),inset 0 0 0 5px rgba(0,0,0,.18),inset 0 0 0 5.8px rgba(255,217,130,.28)}
+.gwN{display:grid;grid-template-columns:1fr 1fr;text-align:center;color:#d9c0dc;font-size:16px}.gwN span+span{border-left:1px solid rgba(255,227,160,.3)}.gwN b{font-size:28px;color:#fff}.gwN small{display:block;font-size:15px;line-height:1.2;color:#d9c0dc}
+
 .gwP{position:relative;margin-top:-20px;min-height:60vh;padding:0 14px 30px;border-radius:20px 20px 0 0;background:#1d0e2b;box-shadow:0 -6px 18px rgba(0,0,0,.35)}
 .gwTb{display:flex;gap:26px;padding:0 2px 14px}#gwRoot .gwTb button{position:relative;height:50px;font-size:16px;color:#bda6c6;white-space:nowrap}#gwRoot .gwTb .on{color:#fff;font-weight:bold}.gwTb .on::after{content:"";position:absolute;left:50%;bottom:7px;width:26px;height:3px;margin-left:-13px;border-radius:2px;background:#ffd968}
 .gwG{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px 8px}
