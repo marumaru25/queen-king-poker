@@ -8346,8 +8346,10 @@ function vcRbSync(){
   if(ks.length === Object.keys(a).length && ks.every(k => a[k] === o[k])) return;
   r.rbs = o; vcPut('vrooms/' + me + '/rbs', o); vcDrawSoon();
 }
-function vcThImg(r){ const b = vcBgId(r); return b ? 'rb/' + b + '.webp' : IMG['felt_' + (VC_TH[(r && r.th) | 0] || VC_TH[0])[1]]; }
-function vcThThumb(r){ const b = vcBgId(r); return b ? IMG['rb_' + b] : vcThImg(r); }
+function vcThImg(r){ const b = vcBgId(r); return 'rb/' + (b ? b + (VC_LT.includes(b) ? '_l' : '') : 'th_' + (VC_TH[(r && r.th) | 0] || VC_TH[0])[1]) + '.webp'; }
+/* 夜の絵でとくに暗いものは、明るめの版（_l）を使う */
+const VC_LT = ['jazz', 'library', 'curtain', 'rooftop', 'engawa', 'rainy', 'cafe', 'whale', 'observ'];
+function vcThThumb(r){ const b = vcBgId(r); return b ? IMG['rb_' + b] : IMG['felt_' + (VC_TH[(r && r.th) | 0] || VC_TH[0])[1]]; }
 function vcBgOpen(k, r){ const b = VC_RB[k]; return b.lv ? vcRLv(r) >= b.lv : vcBgEnd(k, r) > vcNow(); }
 function vcBgLeft(k, r){ const t = vcBgEnd(k, r) - vcNow(); return t <= 0 ? '' : t >= 86400000 ? 'あと' + Math.ceil(t / 86400000) + '日' : 'あと' + Math.max(1, Math.ceil(t / 3600000)) + '時間'; }
 function vcLvSheet(){
@@ -8363,7 +8365,7 @@ function vcBgSheet(){
   if(vcEd() === MP.clientId) vcRbSync();
   const r = VC.rooms[vcEd()]; if(!r) return; const ks = Object.keys(VC_RB), cur = vcBgId(r);
   const gs = ks.filter(k => !VC_RB[k].lv).sort((a, b) => vcBgOpen(b, r) - vcBgOpen(a, r) || VC_RB[b].rar - VC_RB[a].rar);
-  vcSheet('背景を変える', '<h4>最初から使える</h4><div class="vcBgs">' + VC_TH.map((t, i) => '<button type="button" class="vcBgT' + (!cur && (r.th | 0) === i ? ' on' : '') + '" data-va="bgb" data-i="' + i + '"><span style="background-image:url(' + IMG['felt_' + t[1]] + ')"></span><b>' + t[0] + '</b>' + (!cur && (r.th | 0) === i ? '<small>使用中</small>' : '') + '</button>').join('') + '</div>' +
+  vcSheet('背景を変える', '<h4>最初から使える</h4><div class="vcBgs">' + VC_TH.map((t, i) => '<button type="button" class="vcBgT' + (!cur && (r.th | 0) === i ? ' on' : '') + '" data-va="bgb" data-i="' + i + '"><span style="background-image:url(rb/th_' + t[1] + '.webp),url(' + IMG['felt_' + t[1]] + ')"></span><b>' + t[0] + '</b>' + (!cur && (r.th | 0) === i ? '<small>使用中</small>' : '') + '</button>').join('') + '</div>' +
     '<h4>ルームレベルで増える（いま Lv.' + vcRLv(r) + '）</h4><div class="vcBgs">' + ks.filter(k => VC_RB[k].lv).map(k => vcBgTile(k, r)).join('') + '</div><h4>' + (VC.rid && VC.rid !== MP.clientId ? 'オーナーが装飾ガチャで当てた背景' : '装飾ガチャで当てる') + '</h4><div class="vcBgs">' + gs.map(k => vcBgTile(k, r)).join('') + '</div>');
 }
 function vcBgView(k){
@@ -8677,10 +8679,10 @@ async function vcFxVid(m, b){
   b.insertBefore(v, b.querySelector('canvas'));
   const ok = await Promise.race([v.play().then(() => true, () => false), new Promise(f => setTimeout(() => f(false), 2500))]);
   if(!ok || !v.isConnected){ kill(); return false; }
-  v.classList.add('on');
+  v.classList.add('on'); const dm = b.querySelector('.dim'); if(dm) dm.classList.add('go');
   await new Promise(done => {
     const t0 = Date.now(), len = (v.duration || 7) * 1000, iv = setInterval(() => {
-      if(v.duration - v.currentTime < .5) v.classList.remove('on');
+      if(v.duration - v.currentTime < .5){ v.classList.remove('on'); if(dm) dm.classList.remove('go'); }
       if(v.ended || !v.isConnected || !VC.rid || VC.min || Date.now() - t0 > len + 1500){ clearInterval(iv); done(); } }, 100);
   });
   kill(); return true;
@@ -8700,7 +8702,7 @@ async function vcFxNext(){
     const bg = b.querySelector('.scb'); if(bg) bg.style.backgroundImage = 'url(rb/sc' + g.s + 'b.webp)';
   }
   const im = await Promise.race([vcGPre(m.g2)._p, new Promise(ok => setTimeout(() => ok(null), 4000))]);
-  const cv = b.querySelector('canvas'); if(!cv) return;
+  const cv = b.querySelector('canvas'); if(!cv) return; const dm = b.querySelector('.dim'); if(dm) dm.classList.add('go');
   const W = b.clientWidth, H = b.clientHeight; cv.width = W * 2; cv.height = H * 2; const x = cv.getContext('2d'), P = [], A = {W: W, H: H, x: x, P: P, im: im, D: g.d, i: m.g2, sc: g.s, bg: b.querySelector('.scb'), st: {}};
   let t0 = 0, last = 0;
   const tick = t => {
@@ -8708,7 +8710,7 @@ async function vcFxNext(){
     if(e >= g.d || !cv.isConnected || !VC.rid || VC.min){ setTimeout(vcFxNext, 120); if(!VC.rid || VC.min) vcFxEnd(); return; }
     x.setTransform(2, 0, 0, 2, 0, 0); x.clearRect(0, 0, W, H); x.globalAlpha = 1;
     try{ if(A.sc !== undefined) fxScene(A, e, dt); else fxRun(A, e, dt); }catch(err){}
-    cv.style.opacity = Math.min(1, (g.d - e) / 450);
+    cv.style.opacity = Math.min(1, (g.d - e) / 450); if(dm && g.d - e < 450) dm.classList.remove('go');
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
@@ -9128,7 +9130,7 @@ function vcMake(){
   if(!mpCanPublish()){ toast('先にプロフィールの名前を決めてね'); return; }
   vcD = {id: id, is: !!r, icon: r ? vcPic(r.icon) : null, th: r ? r.th | 0 : 0, lock: (r && r.lock) || 'open'};
   vcSheet(r ? 'ルームの設定' : '自分のルームを作る', '<div class="vcIcRow"><button type="button" id="vcIcB" data-va="icon"></button><label>ルーム名<input id="vcNm" class="vcInp" maxlength="16" value="' + mpEsc(r ? vcRName(r) : S.profile.name + 'の部屋') + '"></label></div>' +
-    (r ? vcRow('bgs', VI.pic, '背景を変える') : '<h4>背景</h4><div class="vcThs">' + VC_TH.map((t, i) => '<button type="button" data-va="th" data-i="' + i + '" style="background-image:url(' + IMG['felt_' + t[1]] + ')"><b>' + t[0] + '</b></button>').join('') + '</div>') +
+    (r ? vcRow('bgs', VI.pic, '背景を変える') : '<h4>背景</h4><div class="vcThs">' + VC_TH.map((t, i) => '<button type="button" data-va="th" data-i="' + i + '" style="background-image:url(rb/th_' + t[1] + '.webp),url(' + IMG['felt_' + t[1]] + ')"><b>' + t[0] + '</b></button>').join('') + '</div>') +
     '<h4>入れる人</h4><div class="vcSeg l">' + Object.keys(VC_LOCK).map(k => '<button type="button" data-va="lk" data-v="' + k + '">' + VC_LOCK[k] + '</button>').join('') + '</div><input id="vcPwS" class="vcInp c" inputmode="numeric" maxlength="4" placeholder="4けたの番号" value="' + mpEsc((r && r.pw) || '') + '">' +
     '<h4>お知らせ（なくてもOK）</h4><input id="vcNt" class="vcInp" maxlength="60" placeholder="例：歌える人あつまれ" value="' + mpEsc((r && r.note) || '') + '">' +
     '<button type="button" class="vcGo" data-va="save">' + (r ? '保存する' : M.vcOwn ? 'ルームを作る' : fmt(VC_COST) + ' ゴールドで作る') + '</button>');
@@ -16689,7 +16691,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '347';
+const APP_VER = '348';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -17789,7 +17791,7 @@ window.__mpLoadFirebase();
 .vcA{position:relative;display:inline-block;flex:none;width:var(--z);height:var(--z)}.vcF{display:block;width:100%;height:100%;border-radius:50%;overflow:hidden}.vcA .fface{width:100%;height:100%;display:flex;align-items:center;justify-content:center;background-size:cover;background-position:center;color:#fff;font-weight:bold;font-size:calc(var(--z)*.42)}
 .vcMk{display:grid;place-items:center;width:21px;height:21px;border-radius:50%;background:#2fae7b;color:#fff;flex:none}.vcMk.x{background:#7d6a86}.vcMk.e{background:rgba(255,255,255,.16);color:#e3cfee}.vcWho .vcMk{width:19px;height:19px}
 #vcRoom{position:absolute;inset:0;z-index:53;display:none;flex-direction:column;background:#1a0d24;color:#fff;font-size:16px;overflow:hidden}#vcRoom.open{display:flex;animation:viewIn .2s ease-out}
-#vcBg{position:absolute;inset:0;background-size:cover;background-position:center}#vcBg::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(18,8,28,.62),rgba(18,8,28,.42) 40%,rgba(12,5,20,.86))}
+#vcBg{position:absolute;inset:0;background-size:cover;background-position:center}#vcBg::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(18,8,28,.34),rgba(18,8,28,.06) 16%,rgba(18,8,28,.06) 84%,rgba(12,5,20,.36))}
 #vcRoom>*:not(#vcBg):not(#vcFx){position:relative}
 #vcHead{display:flex;align-items:center;gap:8px;padding:10px 10px 6px}#vcHead button{width:38px;height:38px;border-radius:50%;background:rgba(0,0,0,.38);display:grid;place-items:center;flex:none}
 #vcNote button{display:flex;align-items:center;gap:7px;max-width:calc(100% - 20px);margin:0 10px;padding:5px 13px 5px 10px;border-radius:99px;background:rgba(0,0,0,.36);color:#ffe9b8}#vcNote span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#vcNote .vcSnd{margin:0 auto;background:#FFD968;color:#40230a;font-weight:bold;padding:9px 20px}
@@ -17857,6 +17859,10 @@ window.__mpLoadFirebase();
 .vcWal{display:flex;align-items:center;gap:11px;padding:10px 15px;border-radius:16px;background:linear-gradient(100deg,#fff0b8,#f3c254 55%,#d99a2b);color:#4a2807;box-shadow:inset 0 1px 0 #fff8dc,0 3px 10px rgba(0,0,0,.35)}.vcWal img{width:40px;height:40px;object-fit:contain}.vcWal>span{flex:1;min-width:0}.vcWal small{display:block;font-size:13px;font-weight:bold;color:#7a4a10}.vcWal b{display:block;font-size:23px;line-height:1.15;font-variant-numeric:tabular-nums;letter-spacing:-.01em}.vcWal .af{flex:none;text-align:right;padding-left:11px;border-left:1.5px solid rgba(90,50,0,.25)}.vcWal .af b{font-size:17px}.vcWal .ng b,.vcWal .ng small{color:#b3141f}
 #vcSheetB .vcGifts button{position:relative;padding:9px 2px 8px!important}.vcGifts img{width:66px!important;height:66px!important;border-radius:0!important;object-fit:contain!important;margin:0 0 2px!important}.vcGifts b{font-size:14px!important;max-width:100%;overflow:hidden;text-overflow:ellipsis}.vcGifts .t1{background:rgba(96,150,255,.2)!important}.vcGifts .t2{background:rgba(196,106,255,.24)!important}.vcGifts .t3{background:linear-gradient(160deg,rgba(255,206,90,.42),rgba(255,120,90,.2))!important}.vcGifts .po{opacity:.45}.vcGifts .on{opacity:1;box-shadow:0 0 0 2.5px #FFD968}
 .vcGFoot{position:sticky;bottom:-20px;margin:12px -16px -20px;padding:10px 16px 18px;background:#2b1638;box-shadow:0 -10px 16px #2b1638}.vcGFoot p{display:flex;align-items:baseline;gap:8px;margin:0}.vcGFoot p b{font-size:20px;color:#ffe07a}.vcGFoot p small{font-size:14px;color:#e3cfee}.vcGFoot .vcGo{position:static!important;margin-top:9px!important}.vcGFoot .vcGo:disabled{background:#6d5b78!important;color:#e3cfee!important}
+#vcRoom{text-shadow:0 0 2px rgba(20,6,32,.9),0 1px 4px rgba(20,6,32,.85)}#vcRoom .vcLvP,#vcRoom #vcNew,#vcRoom .vcSnd,#vcRoom .vcA{text-shadow:none}
+#vcRoom .vcSeat>b,#vcRoom .vcSeat.no>b{color:#fff;text-shadow:0 0 2px rgba(20,6,32,.95),0 1px 4px rgba(20,6,32,.9)}#vcRoom .vcSeat.no{opacity:1}#vcRoom .vcSeat.no .vcHole{background:rgba(30,14,46,.46)}#vcRoom #vcAud small{color:#fff;padding:2px 10px;border-radius:12px;background:rgba(22,10,34,.4)}
+#vcMsgs p{background:rgba(22,10,34,.56)}#vcMsgs p.s{background:rgba(22,10,34,.4);padding:2px 10px;color:#fff}#vcMsgs .gf>p,#vcMsgs .gf>small{background:rgba(22,10,34,.58)}#vcMsgs p.me{background:none}
+#vcFx.on .dim{animation:none!important}#vcFx .dim{opacity:0;transition:opacity .4s}#vcFx .dim.go{opacity:1}
 #vcFx .gv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .4s}#vcFx .gv.on{opacity:1}
 #vcFx .scb{position:absolute!important;inset:-2px;background-size:cover;background-position:center;opacity:0;-webkit-mask-image:linear-gradient(transparent,#000 13%,#000 84%,transparent);mask-image:linear-gradient(transparent,#000 13%,#000 84%,transparent)}
 #vcFx.on .dim{position:absolute;inset:0;background:radial-gradient(rgba(16,6,34,.45),rgba(8,3,18,.8));animation:viewIn .3s ease-out}#vcFx .dim.lt{background:radial-gradient(rgba(16,6,34,.12),rgba(8,3,18,.45))!important}#vcFx canvas{position:absolute;inset:0;width:100%;height:100%}
