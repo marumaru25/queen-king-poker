@@ -6011,7 +6011,7 @@ function mpGiftRefundDo(gid){
 /* 譲渡できる額（review287・本人指示「1番最初のやり方に戻す」）：持っているゴールドは全部渡せる。
    「勝って増えた分だけ」（review150）と「もらった分は禁止」（review284〜286）はやめた。
    渡せる相手がフレンドだけなのは、そのまま（review186） */
-function mpGiftable(){ return giftNewbie() ? 0 : Math.max(0, S.gold - jobLock()); }   /* バイト代は渡せない（review320） */
+function mpGiftable(){ return giftNewbie() ? 0 : Math.max(0, S.gold); }   /* バイト代も全部渡せる（review368・本人指示でロック解除。review320 の制限は廃止） */
 /* 作ったばかりのアカウントは渡せない（review288・本人指示「作って3日経つか、対局50回以上」）。
    サブ垢を作って、最初のゴールドや給料をすぐ本垢へ送るのを防ぐ。どちらか1つを満たせば渡せる。
    作った日時は端末の時計を変えられても平気なように、サーバーの作成記録 created/{自分} の ts を優先する。
@@ -6151,7 +6151,7 @@ function giftShowStep(step){
   openModal('<h2>ゴールドを渡す</h2>' +
     '<p>相手：<b>' + mpEsc(mpNickName(t.cid, t.name)) + '</b>さん</p>' +
     '<p>あなたの所持ゴールド：<b>' + fmtGold(S.gold) + '</b></p>' +
-    '<p>渡せるのは <b>' + fmtGold(cap) + '</b> まで' + (jobLock() ? '（バイト代 ' + fmtGold(jobLock()) + ' は渡せません）' : '') + '</p>' +
+    '<p>渡せるのは <b>' + fmtGold(cap) + '</b> まで</p>' +
     (giftNewbie() ? '<p class="giftZero">作ったばかりのアカウントは、まだ渡せません</p><p>' + giftNewbieText() + '</p>' : cap < 1 ? '<p class="giftZero">今は渡せるゴールドがありません</p>' : '') +
     '<div class="giftChips">' + [100, 500, 1000, 5000, 10000].map(v =>
       '<button type="button" class="giftChip" onclick="giftSetAmount(' + v + ')"' + (cap < 1 ? ' disabled' : '') + '>' + fmt(v) + '</button>').join('') + '</div>' +
@@ -8639,7 +8639,7 @@ const gmN = {};
 const GMB_CALL = 12000, GMB_HOST = 90000, GMB_OLD = 3 * 3600000, gmbSub = {};
 function gmbMine(){ if(!M.gmBets || typeof M.gmBets !== 'object') M.gmBets = {}; return M.gmBets; }
 function gmbTx(g, id, f){ const F = vcFb(); return F ? F.runTransaction(vcRef('gmb/' + g + '/' + id), c => c == null ? null : f(JSON.parse(JSON.stringify(c))), {applyLocally: false}).then(r => !!r.committed && r.snapshot.val() != null, () => false) : Promise.resolve(false); }
-function gmbNg(s){ return s > Math.max(0, S.gold - jobLock()) ? (s > S.gold ? '所持ゴールドが足りません' : 'バイト代は賭けに使えません') : ''; }
+function gmbNg(s){ return s > S.gold ? '所持ゴールドが足りません' : ''; }   /* バイト代も賭けに使える（review368） */
 /* 並び順（同点は同じ組）と人数から、もらう額を決める。合計は必ず集まった額と同じ */
 function gmbSplit(n, s, groups){
   const alive = groups.reduce((a, g) => a + g.length, 0), pot = n * s, slot = alive < 2 || n < 3 ? [pot] : [pot - s, s], res = {}; let at = 0;
@@ -9474,7 +9474,7 @@ function vcAmbLoop(t){
    還元は1ゴールド〜値段の400%のランダム（review335・本人指示）。100%以上は合わせて3%。平均は約35%なので、ゴールドは増えすぎずに減っていく。
    当たりはギフトの番号（id）から決まるので、どの端末でも同じ金額になり、開き直しても変わらない。
    還元は vgift/{もらう人}/{id} に置き、もらった人の端末が1回だけ受け取る。
-   譲渡と同じ決まり（作りたて・バイト代は渡せない）にあてはまるときは、ほかの人への還元はなし */
+   譲渡と同じ決まり（作りたて）にあてはまるときは、ほかの人への還元はなし */
 /* c＝ジャンル（0かわいい 1ロマンス 2ゴージャス 3ファンタジー 4クール・和風）、t＝チャットに出るひとこと、w＝絵ができるまで出さない、s＝大型シーンの番号 */
 const VC_GIFT = [
   {n: '赤い薔薇', p: 1000, d: 2600, c: 1, t: 'まずは一輪、気持ちをこめて'}, {n: 'キャンディポット', p: 3000, d: 2800, c: 0, t: 'あまいの、おすそわけ'}, {n: 'シャンパン', p: 10000, d: 5600, c: 2, s: 28, t: '今夜に、かんぱい！'},
@@ -9525,20 +9525,18 @@ function vcGiftSheet(cid){
     '<div class="vcTo">' + ms.map(m => '<button type="button" data-va="gto" data-c="' + m.cid + '" class="' + (m.cid === vcGiftTo ? 'on' : '') + '">' + vcAva(m, 40, false) + '<b>' + (m.cid === MP.clientId ? '自分' : vcNm(m)) + '</b></button>').join('') + '</div>' +
     '<div class="vcGC"><button type="button" data-va="gc" data-i="-1" class="' + (vcGCat < 0 ? 'on' : '') + '">すべて</button>' + VC_GCAT.map((c, i) => '<button type="button" data-va="gc" data-i="' + i + '" class="' + (vcGCat === i ? 'on' : '') + '">' + c + '</button>').join('') + '</div>' +
     '<div class="vcGifts">' + VC_GO.filter(i => vcGCat < 0 || VC_GIFT[i].c === vcGCat).map(i => { const x = VC_GIFT[i]; return '<button type="button" data-va="gi" data-i="' + i + '" class="t' + vcGT(i) + (i === vcGiftI ? ' on' : '') + (S.gold < x.p ? ' po' : '') + '">' + (x.s !== undefined ? '<em' + (x.o ? ' class="o"' : '') + '>' + (x.o ? '大型' : 'シーン') + '</em>' : '') + '<img src="' + IMG['vg_' + i] + '" alt=""><b>' + x.n + '</b><small>' + vcShort(x.p) + '</small></button>'; }).join('') + '</div>' +
-    '<div class="vcGFoot"><input id="vcGM" class="vcInp" maxlength="30" placeholder="' + mpEsc(g.t) + '" value="' + mpEsc(vcGMsg) + '" oninput="vcGMsg=this.value" aria-label="いっしょに送るメッセージ"><p><span>' + (me ? '自分' : 'もらう人') + 'への還元</span><b>' + (nr ? 'なし' : '最大 ' + vcShort(g.p * 4) + ' G') + '</b><small>' + (nr ? '始めたばかりの人やバイト代からは、還元がつきません' : '80%でゴールド（1〜値段の400%）、20%で装飾。高いギフトほどレアが出やすい') + '</small></p><button type="button" class="vcGo" data-va="gsend"' + (left < 0 ? ' disabled' : '') + '>' + (left < 0 ? 'ゴールドが足りません' : vcG(g.p) + ' G で贈る') + '</button></div>');
+    '<div class="vcGFoot"><input id="vcGM" class="vcInp" maxlength="30" placeholder="' + mpEsc(g.t) + '" value="' + mpEsc(vcGMsg) + '" oninput="vcGMsg=this.value" aria-label="いっしょに送るメッセージ"><p><span>' + (me ? '自分' : 'もらう人') + 'への還元</span><b>' + (nr ? 'なし' : '最大 ' + vcShort(g.p * 4) + ' G') + '</b><small>' + (nr ? '始めたばかりの人からは、還元がつきません' : '80%でゴールド（1〜値段の400%）、20%で装飾。高いギフトほどレアが出やすい') + '</small></p><button type="button" class="vcGo" data-va="gsend"' + (left < 0 ? ' disabled' : '') + '>' + (left < 0 ? 'ゴールドが足りません' : vcG(g.p) + ' G で贈る') + '</button></div>');
   const t = document.querySelector('#vcSheetB .vcTo'); if(t) t.scrollLeft = sx; document.querySelector('#vcSheetB .vcGC').scrollLeft = cx; $('vcSheetB').scrollTop = sy; vcPre(vcGiftI);
 }
 function vcGiftSend(){
   const gi = vcGiftI, g = VC_GIFT[gi], m = vcMembers(VC.rid).find(x => x.cid === vcGiftTo); if(!m || vcGiftBusy) return;
   if(S.gold < g.p){ toast('ゴールドが足りません'); return; }
-  if(g.p > S.gold - jobLock()){ toast('バイト代はギフトに使えません'); return; }   /* review362 */
   const go = () => { vcSheetClose(); vcGiftDo(gi, m, vcGMsg.trim().slice(0, 30), 1); vcGMsg = ''; };
   if(g.p >= 100000) askConfirm(vcG(g.p) + 'ゴールドを使って「' + g.n + '」を贈りますか？', go); else go();
 }
 function vcGiftDo(gi, m, msg, n){
   const g = VC_GIFT[gi], rid = VC.rid, me = MP.clientId; if(!rid || vcGiftBusy) return;
   if(S.gold < g.p){ toast('ゴールドが足りません'); vcComboEnd(); return; }
-  if(g.p > S.gold - jobLock()){ toast('バイト代はギフトに使えません'); vcComboEnd(); return; }   /* review362 */
   const nr = m.cid !== me && g.p > mpGiftable(), id = mpChatNewId();
   vcGiftBusy = true; S.gold -= g.p; save(); renderGold();
   vcSet('vchat/' + rid + '/' + id, {k: 'g', f: me, n: S.profile.name, nc: myNameColor(), to: m.cid, tn: String(m.n || ''), g2: gi, ms: msg || null, cb: n > 1 ? n : null, nr: nr ? 1 : null, ts: vcNow()})
@@ -12848,7 +12846,6 @@ function placeBet(who, zone, amount){
        （受け取り直後の水準を超えていたら、復活ゴールドの記録を消す） */
     roulAidObserve();
     if(S.gold < amount) return false;
-    if(amount > S.gold - jobLock()) return false;   /* review362：バイト代はベットに使えない */
     S.gold -= amount;
     if(navigator.vibrate){ try{ navigator.vibrate(8); }catch(e){} }   /* review362：ベットが入った手ごたえ */
     G.bets.player[zone] += amount;
@@ -14578,7 +14575,7 @@ function extRenew(id){
    ・働ける人：所持1,000以下 かつ ATM10,000以下（賭けている途中は除く）。1日5回まで
      1回働くと所持が1,000を超えるので、その日の2回目からは「所持＋ATMが50,000以下」なら続けられる
    ・バイト代：うまさで1回3,000〜8,000（1,000きざみ）。5回働いた日はゴールド券1枚
-   ・バイト代は譲渡できない（S.bank.job.lock）。使って減った分だけ、しばりも減る
+   ・バイト代も普通のゴールドと同じように使える（review368・本人指示でロック解除）
    ・働けないときも「れんしゅう」（バイト代なし）で遊べる */
 const JOB_MAX = 5, JOB_MIN = 3000, JOB_GOLD = 1000, JOB_BANK = 10000, JOB_KEEP = 50000, JOB_SEC = 20;
 /* まだ試し中：false のあいだは、管理人（OWNER_CLIENT_ID）だけに見える。全員に公開するときは true にする */
@@ -14600,16 +14597,12 @@ function jobCan(){
   if(!jobSee() || !S || !M || !M.granted || !M.profileSetup || jobPending() || !jobLeft()) return false;
   return (S.gold <= JOB_GOLD && bankTotal() <= JOB_BANK) || (jobData().n > 0 && S.gold + bankTotal() <= JOB_KEEP);
 }
-/* 渡せないバイト代：手元とATMの合計より多くは残らない（使った分だけ減る） */
-function jobLock(){
-  const j = S.bank && S.bank.job; if(!j || !j.lock) return 0;
-  if(!jobPending()) j.lock = Math.min(j.lock, Math.max(0, S.gold) + bankTotal());
-  return Math.min(j.lock, Math.max(0, S.gold));
-}
+/* バイト代の使用ロックは review368 で廃止（バイト代も普通のゴールドと同じように使える）。
+   S.bank.job.lock は旧セーブ互換のためデータに残るだけで、どこからも参照しない */
 function jobDot(){ const w = $('jobRow'); if(w) w.style.display = jobSee() ? '' : 'none'; const d = $('jobRowDot'); if(d) d.style.display = jobCan() ? '' : 'none'; }
 /* ゴールドがなくなったら、1日1回だけ声をかける */
 function jobCheck(){
-  if(!S || !S.bank || !M) return; jobLock(); jobDot();
+  if(!S || !S.bank || !M) return; jobDot();
   if(!(S.gold <= 50) || !jobCan() || jobG || document.hidden) return;
   const j = jobData(); if(j.told === j.day || document.querySelector('#modalOverlay.open, #confirmOverlay.open') || !$('view-main').classList.contains('active')) return;
   j.told = j.day; save(); jobAsk();
@@ -14661,7 +14654,7 @@ function jobEnd(){
   const g = jobG; if(!g || g.done) return; g.done = true; g.over = true;
   const lv = Math.max(0, Math.min(5, JOB_RUN[g.kind].level(g))), wage = JOB_MIN + lv * 1000; let bonus = false, paid = false;
   if(g.pay){   /* review362：始めたときに働けると決めた分は、終わるときに再判定しない（プレイ中のベットで無報酬にならないように） */
-    const j = jobData(); jobLock(); j.n++; S.gold += wage; j.lock += wage; paid = true;
+    const j = jobData(); j.n++; S.gold += wage; paid = true;
     if(j.n >= JOB_MAX){ bonus = true; S.tickets.gold++; }
     save(); renderGold(); renderTickets(); jobDot();
   }
@@ -15857,7 +15850,7 @@ function gachaPrice(box){ return box === 'talk' ? TALK_GOLD_PRICE : DECO_GOLD_PR
 function gachaCanPay(box, count, pay){
   if(box === 'talk' && TALK_GACHA_SOON) return false; /* 停止中はどの支払いでも引けない */
   if(pay === 'ticket') return box !== 'talk' && S.tickets[box] >= count;
-  if(pay === 'gold') return (box === 'deco' || box === 'talk') && (S.gold - jobLock()) >= gachaPrice(box) * count;   /* review362：バイト代はガチャに使えない */
+  if(pay === 'gold') return (box === 'deco' || box === 'talk') && S.gold >= gachaPrice(box) * count;   /* バイト代もガチャに使える（review368） */
   return false;
 }
 function gachaAnyPay(box, count){
@@ -17738,7 +17731,7 @@ function rulePanelsHtml(){
     '<h3>引き出しと手数料</h3><p>おろす金額は自由に決められます（一部だけおろすこともできます）。引き出しは初回だけ手数料無料で、2回目からは1回につき手数料50,000ゴールドが、おろす額から差し引かれます。自分で入れたお金も自動で入ったお金も、同じ口座からまとめておろします。</p>' +
     '<h3>目標と自動定期預金</h3><p>目標金額を決めると、貯まった割合がバーで見られます。自動定期預金を設定すると、勝った局の純利益から選んだ割合（10%／20%／30%）が自動でATMに入ります。</p>' +
     '<h3>自動引き落とし（VIP会員だけ）</h3><p>VIP会員は、つけている装飾を、期限が切れるときに自動で3日のばせます。料金はATMの残高から引かれます（ノーマル3,000／レア6,000／スーパーレア12,000／ウルトラレア25,000／レジェンドレア50,000。3日ごと。VIPのランクが上がると割引になります）。装飾ごとにオン・オフできて、手数料とレートはかかりません。残高が足りないときは引かれず、装飾の期限が切れます。外している装飾からは引かれません。</p>' +
-    (!jobSee() ? '' : '<h3>バイト</h3><p>ゴールドがなくなったら、バイトでかせげます（設定の「バイト」）。働けるのは、所持ゴールドが1,000以下で、ATMの残高が10,000以下のときです。1日5回までで、1回働いた日は、所持とATMの合計が50,000を超えるまで続けて働けます。バイト代は、うまさで1回3,000〜8,000ゴールドです。5回働くとゴールド券1枚がもらえます。バイト代はほかの人に渡せません。ベットやガチャにも使えません。</p>') +
+    (!jobSee() ? '' : '<h3>バイト</h3><p>ゴールドがなくなったら、バイトでかせげます（設定の「バイト」）。働けるのは、所持ゴールドが1,000以下で、ATMの残高が10,000以下のときです。1日5回までで、1回働いた日は、所持とATMの合計が50,000を超えるまで続けて働けます。バイト代は、うまさで1回3,000〜8,000ゴールドです。5回働くとゴールド券1枚がもらえます。バイト代も普通のゴールドと同じように、ベット・ガチャ・譲渡などに使えます。</p>') +
     '<h3>VIP会員</h3><p>1週間100,000ゴールド（ATMの残高から自動で引かれます）。VIPだけのテーブル・フレーム・称号・名前の色・VIPカードが使え、毎週プレミアム券・装飾券・かけらがもらえて、ATMの手数料が無料になります。会員のあいだに遊ぶとVIPポイントが貯まり（ベットした局1pt、デイリーミッション1個5pt、ログイン1日10pt、会員1週100pt）、ポイントと課題の両方をクリアするとランクが上がって、できることが増えます。ランクが上がると、毎週もらえる券も増えます。いつでもやめられて、払った分の期限までは使えます。残高が足りないときは引かれずに終わります。もう一度入ると、同じランク・ポイントの続きから始まります。</p>' +
     '<h3>ATMの見た目</h3><p>ATMの絵は、装飾ガチャで手に入る「ATM」スキンで変えられます。設定の「装飾」から装備できます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="talk">' +
@@ -17754,7 +17747,7 @@ function rulePanelsHtml(){
     '<h3>公式チャット</h3><p>運営からのお知らせ専用です。トーク一覧の一番上にあって、読むだけです（送れるのは運営だけ）。新しいお知らせがあると、バッジで分かります。</p></div>';
   h += '<div class="rulePanel" data-rpanel="gift">' +
     '<h3>ゴールドを渡す</h3><p>渡せるのはフレンドだけです。相手のプロフィール、ランキングの「渡す」、チャットの中から渡せます。相手がオフラインでも大丈夫で、次に開いたときに受け取れます。渡したあとの取り消しはできません。</p>' +
-    '<h3>渡せる額</h3><p>持っているゴールドは全部渡せます。ただし、バイト代の分は渡せません。ATMに入っている分は、おろしてから渡してください。</p><p>作ったばかりのアカウントは渡せません。作ってから3日たつか、ベットした対局が50回以上になると、渡せるようになります。</p>' +
+    '<h3>渡せる額</h3><p>持っているゴールドは全部渡せます（バイト代も含みます）。ATMに入っている分は、おろしてから渡してください。</p><p>作ったばかりのアカウントは渡せません。作ってから3日たつか、ベットした対局が50回以上になると、渡せるようになります。</p>' +
     '<h3>グループで渡す</h3><p>グループチャットでは、フレンドのメンバーに同じ額をまとめて渡せます（人数分のゴールドが必要です）。フレンドでないメンバーには渡せません。</p>' +
     '<p>渡した・もらった記録は、設定の「譲渡の履歴」と、その相手とのチャットに残ります。</p></div>';
   h += '<div class="rulePanel" data-rpanel="request">' +
@@ -18061,7 +18054,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '367';
+const APP_VER = '368';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
