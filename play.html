@@ -4032,7 +4032,6 @@ function mpDeckFor(roundNo){
      M.pendingBets に残り、届いた時点で精算する
    - 未接続のまま遊んでいるときは、端末内の乱数で配る */
 let mpDeals = {};
-const mpDealRecvAt = {};   /* review365：キーを受け取った時刻（自分の共有時計）。締切より大きく早く届いたキーを、その局のベット締切ガードから外すために使う */
 let mpDealDenied = false;
 const mpDealTry = {};
 const mpBootAt = Date.now();
@@ -4046,10 +4045,6 @@ function mpDealValid(n, v){
 function mpDealSet(n, key){
   if(typeof mpDeals[n] === 'number') return;
   mpDeals[n] = key;
-  /* review365：受け取った時刻を自分の共有時計で残す（placeBet の締切前ガード用）。
-     セーブから復元されたキー（mpLoadState の直接代入）はここを通らないため
-     時刻なし＝従来どおりガード対象として扱う */
-  if(mpDealRecvAt[n] === undefined){ try{ mpDealRecvAt[n] = MP.serverNow(); }catch(e){} }
   if(M){
     if(!M.deals || typeof M.deals !== 'object') M.deals = {};
     M.deals[n] = key;
@@ -4091,7 +4086,9 @@ function mpDealRequest(n){
     /* review365：今の局のキーを書くのは、能動推定（mpProbeOffset）で共有時計を
        確かめた端末だけにする。推定が終わる前の粗いオフセット（SDK の
        serverTimeOffset）のまま書くと、時計が進んでいる端末が締切より早く
-       書いてしまい、届いた全端末でベットが締切前に止まってしまう。
+       キーを書いてしまい、カード決定に使うキーが早く決まりすぎる。
+       review366 でベット締切は共通スケジュールだけが決めるようになったため
+       締切への影響はないが、キーの書き込み時刻の健全性のため維持する。
        推定は接続の数秒後に終わり、mpTick がその間も呼び続けるため、
        キーの決定が大きく遅れることはない。過去局の書き込みは従来どおり */
     if(n === mpCurrentRound() && !MP._probed) return;
@@ -12810,17 +12807,12 @@ function placeBet(who, zone, amount){
   if(Date.now() >= G.deadline) return false;
   /* 開始判定（review235）：VSカットインが終わるまでは受け付けない（締切判定と対にする） */
   if(Date.now() < (G.betOpenAt || 0)) return false;
-  /* 配札が決まった後は受け付けない（review267）。
-     review365：ただし、時計が進んでいる端末が締切より大きく早く書いたキーは、
-     ts が書いた側の時計で刻まれるため mpDealValid では見分けがつかず、そのまま
-     ガードに使うと自分の締切前にベットが止まってしまう（本人の実機報告）。
-     自分の共有時計で「締切の3秒前より前に届いた」キーは、その局ではベットを
-     止めず、締切は自分の時計（deadline）で決める。許容範囲内に届いたキーと、
-     受け取り時刻が分からないキー（セーブ復元分）は従来どおりベットを止める */
-  if(!mpDealDenied && mpDealReady(G.roundNo)){
-    const recvAt365 = mpDealRecvAt[G.roundNo];
-    if(recvAt365 === undefined || recvAt365 >= mpBetEndAt(G.roundNo) - 3000) return false;
-  }
+  /* ベットの開始・締切は、共通スケジュール（共有時計＋局番号から決まる
+     フェーズ／deadline／betOpenAt）だけで決める（review366・本人指示
+     「締切は全体同じにしてよ」）。配札キー（review267）の到着・書き込みは
+     締切に一切影響しない：キーはカード決定のためだけに使い、公開は
+     スケジュールどおり締切後に進む。review365 で入れた受け側の到着時刻
+     ガード（届いたキーと自分の時計で締切を決め直す形）は廃止した */
   if(who === 'player'){
     /* 追加ルール（review205）：ベットする直前の所持ゴールドで回復を観測する
        （受け取り直後の水準を超えていたら、復活ゴールドの記録を消す） */
@@ -18039,7 +18031,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '365';
+const APP_VER = '366';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
