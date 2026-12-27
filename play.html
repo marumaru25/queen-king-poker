@@ -2723,7 +2723,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
 
   <input type="file" id="chatPhotoFile" accept="image/*" style="display:none" onchange="onChatPhotoPicked(this)">
 
-<div id="gameBox"><div class="gbH"><button type="button" class="setBackBtn" onclick="gameClose()">‹ もどる</button><b id="gameT"></b><button type="button" id="gmbBtn" style="display:none" onclick="gmbSheet(gmOpen)"></button></div><div id="gameF"></div><div id="gmbSh" onclick="if(event.target===this)gmbSheetClose()"><div><button type="button" id="gmbX" onclick="gmbSheetClose()">閉じる</button><div id="gmbB"></div></div></div></div>
+<div id="gameBox"><div class="gbH"><button type="button" class="setBackBtn" onclick="gameClose()">‹ もどる</button><b id="gameT"></b><button type="button" id="gmIv" onclick="gmInvite()">招待</button><button type="button" id="gmbBtn" style="display:none" onclick="gmbSheet(gmOpen)"></button></div><div id="gameF"></div><div id="gmbSh" onclick="if(event.target===this)gmbSheetClose()"><div><button type="button" id="gmbX" onclick="gmbSheetClose()">閉じる</button><div id="gmbB"></div></div></div></div>
   <div id="vcRoom">
     <div id="vcBg"></div><canvas id="vcAmb"></canvas><div id="vcHead"></div><div id="vcNote"></div><div id="vcSeats"></div><div id="vcAud"></div><div id="vcMsgs"></div><button type="button" id="vcNew" data-va="newest">新しいコメント ↓</button>
     <div id="vcBar"><button type="button" id="vcSpk" data-va="spk"></button><button type="button" id="vcMic" data-va="mic"></button>
@@ -6438,7 +6438,7 @@ function chatItemsFor(cid){
   const msgs = (MP._chatMsgs && MP._chatMsgs[mpChatPairKey(cid)]) || {};
   Object.keys(msgs).forEach(mid => {
     const m = msgs[mid];
-    if(m && m.from && (m.text != null || m.img || m.stamp || m.del)) items.push({kind: 'msg', mid: mid, from: m.from, text: m.text != null ? String(m.text) : null, img: m.img || null, stamp: m.stamp || null, vr: m.vr || null, del: !!m.del, ts: m.ts || 0});
+    if(m && m.from && (m.text != null || m.img || m.stamp || m.del)) items.push({kind: 'msg', mid: mid, from: m.from, text: m.text != null ? String(m.text) : null, img: m.img || null, stamp: m.stamp || null, vr: m.vr || null, gi: m.gi || null, del: !!m.del, ts: m.ts || 0});
   });
   /* 譲渡のシステムメッセージ：自分の譲渡履歴からその相手の分を混ぜる */
   const info = friendPlayerInfo(cid);
@@ -6489,9 +6489,9 @@ function renderChatMsgs(stick){
     } else if(it.from === MP.clientId){
       const peerRead = (MP._peerRead && MP._peerRead[chatOpenCid]) || 0;
       const rd = (it.ts && peerRead >= it.ts) ? '<span class="chatRead">既読</span>' : '';
-      h += '<div class="chatRow me"><div class="chatSide">' + rd + '<div class="chatTime">' + chatTimeLabel(it.ts) + '</div></div><div class="chatBubble me' + ((it.img || it.stamp || it.vr) ? ' media' : '') + '" data-mid="' + it.mid + '">' + chatMsgBody(it) + '</div></div>';
+      h += '<div class="chatRow me"><div class="chatSide">' + rd + '<div class="chatTime">' + chatTimeLabel(it.ts) + '</div></div><div class="chatBubble me' + ((it.img || it.stamp || it.vr || it.gi) ? ' media' : '') + '" data-mid="' + it.mid + '">' + chatMsgBody(it) + '</div></div>';
     } else {
-      h += '<div class="chatRow them">' + peerAva + '<div class="chatBubble them' + ((it.img || it.stamp || it.vr) ? ' media' : '') + '" data-mid="' + it.mid + '">' + chatMsgBody(it) + '</div><div class="chatTime">' + chatTimeLabel(it.ts) + '</div></div>';
+      h += '<div class="chatRow them">' + peerAva + '<div class="chatBubble them' + ((it.img || it.stamp || it.vr || it.gi) ? ' media' : '') + '" data-mid="' + it.mid + '">' + chatMsgBody(it) + '</div><div class="chatTime">' + chatTimeLabel(it.ts) + '</div></div>';
     }
   });
   box.innerHTML = h;
@@ -7278,6 +7278,7 @@ function chatMsgBody(it){
   if(it.img) return '<img class="chatImg" src="' + it.img + '" alt="写真" onclick="openPhotoView(this.src)">';
   if(it.stamp) return stampTileHtml(it.stamp);
   if(it.vr) return vcInvCard(it.vr) || mpEsc(it.text || '');
+  if(it.gi) return gmInvCard(it.gi) || mpEsc(it.text || '');
   return mpEsc(it.text || '');
 }
 /* パネルで表示中のセット（LINEのようにセット単位で切り替える） */
@@ -7453,8 +7454,8 @@ function renderGchatMsgs(stick){
   items.forEach(m => {
     const dl = chatDateLabel(m.ts || 0);
     if(dl !== lastDay){ lastDay = dl; h += '<div class="chatDate"><span>' + dl + '</span></div>'; }
-    const media = (m.img || m.stamp || m.vr) ? ' media' : '';
-    const body = chatMsgBody({img: m.img || null, stamp: m.stamp || null, vr: m.vr || null, text: m.text != null ? String(m.text) : null});
+    const media = (m.img || m.stamp || m.vr || m.gi) ? ' media' : '';
+    const body = chatMsgBody({img: m.img || null, stamp: m.stamp || null, vr: m.vr || null, gi: m.gi || null, text: m.text != null ? String(m.text) : null});
     if(m.kind === 'legend' && !m.del){
       h += '<div class="legendRow" onclick="openProfileByCid(\'' + (/^[\w-]+$/.test(m.from) ? m.from : '') + '\')"><b>' + ncSpan(m.ncolor, mpEsc(mpNickName(m.from, m.name))) + '</b>さんが<br>' + mpEsc(String(m.text || '')) + '</div>';
     } else if(m.del){
@@ -8040,11 +8041,11 @@ function gmbDraw(g){
   const e = $('gmbBtn'); if(!e) return; const n = gmOpen === g && gmN[g], b = n && n.bet; let t = '', c = '';
   if(b && b.in()){ const r = b.rec(), s = b.stake();
     if(b.playing()) t = '賭け中 計' + fmt(Object.keys(r.p).length * r.s);
-    else if(r && r.st === 'call') t = '賭け金を集めています…';
-    else if(r && r.st === 'done') t = '賭けの結果を見る';
+    else if(r && r.st === 'call') t = '集めています…';
+    else if(r && r.st === 'done') t = '賭けの結果';
     else if(!s) t = b.isHost() ? '賭け金を決める' : '賭けなし';
-    else if(b.ok()){ const w = b.who(); t = '賭け ' + fmt(s) + '・OK ' + w.filter(q => q.ok).length + '/' + w.length; }
-    else { t = fmt(s) + ' を賭けて参加'; c = 'go'; } }
+    else if(b.ok()){ const w = b.who(); t = '賭け ' + fmt(s) + '・' + w.filter(q => q.ok).length + '/' + w.length; }
+    else { t = fmt(s) + ' で参加'; c = 'go'; } }
   e.style.display = t ? '' : 'none'; if(e.textContent !== t) e.textContent = t; e.className = c; if($('gmbSh').classList.contains('on')) gmbSheet(g);
 }
 function gmbSheetClose(){ const e = $('gmbSh'); if(e) e.classList.remove('on'); }
@@ -8105,6 +8106,51 @@ function gameNet(g){
       const F = vcFb(), q = vcRef(P('gmm', r) + '/' + id()); try{ F.set(q, null).catch(() => {}); const d = F.onDisconnect(q); if(d.cancel) d.cancel(); }catch(e){} if(!left.length) setTimeout(() => wipe(r), 400);
     }
   };
+}
+/* ================= ゲームへの招待（review358・本人指示） =================
+   トークやグループに招待カードを送る。押すとそのゲームが開いて、同じ部屋に入る。
+   部屋の番号は、大富豪は gameNet、同じ場所（github.io）にあるゲームは画面から読む。別のサイトのゲームは中が見えないので、ゲームを開くだけ */
+function gmDoc(){ try{ const f = $('gameF').firstChild; return f && f.contentDocument && f.contentWindow.location.href !== 'about:blank' ? f.contentDocument : null; }catch(e){ return null; } }
+function gmRoom(){
+  const g = GAMES.find(x => x.id === gmOpen); if(!g) return ''; if(g.net){ const r = gameNet(g.id).room(); return r === 'solo' ? '' : r; }
+  const d = gmDoc(); if(!d) return ''; let t = '';
+  if(g.id === 'giri') t = d.body.classList.contains('onl') ? d.getElementById('rpCode').textContent : '';
+  else if(g.id === 'goal'){ const e = d.getElementById('lbCode'); t = e && e.offsetWidth ? e.textContent : ''; }
+  else if(g.id === 'rojikodo') t = [...d.querySelectorAll('.home-lobby-code .home-code-digit')].map(e => e.textContent).join('');
+  return /^\d{4}$/.test(t = t.trim()) ? t : '';
+}
+function gmInvite(){
+  const g = GAMES.find(x => x.id === gmOpen); if(!g) return; if(vcFb() === null){ toast('接続できていないため送れません'); return; } const r = gmRoom(), far = /^https:/.test(g.url || '');
+  if(!r && !far){ toast('先に部屋を作ってね。待っている画面で「招待」を押すと送れるよ'); return; }
+  vcInvite({g: g.id, r: r, t: g.t});
+}
+function gmInvCard(v){
+  const g = GAMES.find(x => x.id === v.g); if(!g) return ''; const r = vcId(String(v.r || '')) ? v.r : '';
+  return '<button type="button" class="vcInvC" data-va="gjoin" data-g="' + g.id + '" data-r="' + r + '"><img class="gmIvI" src="rb/' + g.img + '.webp" alt="" style="background:linear-gradient(135deg,' + g.c + ')"><span><b>' + g.t + '</b><small>ゲームへの招待</small></span><em>' + (r ? '参加する' : 'ゲームを開く') + '</em></button>';
+}
+function gmJoin(g, r, ok){
+  if(!GAMES.some(x => x.id === g)) return;
+  if(gmOpen){ if(gmOpen === g && r && gmRoom() === r){ closeChat(); closeGroupChat(); return; }
+    if(!ok){ askConfirm('いまのゲームをやめて、招待された部屋に行きますか？' + (gmN[gmOpen] ? '\n' + gmN[gmOpen].bet.warn() : ''), () => gmJoin(g, r, true)); return; } gameClose(true); }
+  closeChat(); closeGroupChat(); if(VC.rid && !VC.min) vcMinimize(); document.querySelector('#tabbar button[data-view="game"]').click(); gameOpen(g); if(r) gmEnter(g, r);
+}
+/* 開いたゲームの準備ができたら、部屋の番号を入れて入る */
+function gmEnter(g, r){
+  const t0 = Date.now(), fr = $('gameF').firstChild; let st = 0, at = 0;
+  const iv = setInterval(() => {
+    if(gmOpen !== g || $('gameF').firstChild !== fr){ clearInterval(iv); return; }
+    if(Date.now() - t0 > 20000){ clearInterval(iv); toast('部屋に入れませんでした。' + (/^\d{4}$/.test(r) ? '部屋番号は ' + r + ' だよ' : 'もう一度カードを押してね')); return; }
+    const d = gmDoc(), w = fr.contentWindow; if(!d || d.readyState !== 'complete') return; const $d = i => d.getElementById(i);
+    const put = (e, v) => { e.value = v; e.dispatchEvent(new w.Event('input', {bubbles: true})); };
+    try{
+      if(g === 'daifugo'){ if(w.eval('me.id') !== MP.clientId || !w.eval('HCrypto.pub||!HCrypto.ok')) return; w.eval('roomCodeMap')[r] = w.generateShortCode(r); w.joinRoom(r, 'player'); }
+      else if(g === 'giri'){   /* 画面が変わった直後のボタンは効かない作りなので、少し待ってから押す */
+        if(gmRoom() === r || /^⚠/.test($d('onMsg').textContent)){ clearInterval(iv); return; } if(!st){ st = 1; at = Date.now() - 1800; $d('goOnline').click(); return; } if(Date.now() - at < 3000) return; at = Date.now(); put($d('onCode'), r); $d('onJoin').click(); return; }
+      else if(g === 'goal'){ d.querySelector('#playSeg [data-m=online]').click(); put($d('inCode'), r); $d('bJoin').click(); }
+      else if(g === 'rojikodo'){ if(!st){ w.TG.UI.show('setup', {mode: 'online'}); st = 1; } const e = d.querySelector('.home-code-input'); if(!e) return; put(e, r); e.parentNode.querySelector('.home-secondary').click(); }
+      clearInterval(iv);
+    }catch(e){}
+  }, 300);
 }
 let gmOpen = '', gmAt = 0;
 function gmRecent(){ try{ return JSON.parse(localStorage.getItem('qk_gm_recent') || '[]').filter(i => GAMES.some(g => g.id === i)); }catch(e){ return []; } }
@@ -9451,15 +9497,16 @@ async function vcSaveRoom(){
 }
 /* ---- 招待 ---- */
 let vcInv = {};
-function vcInvite(){
-  if(!VC.rid) return; vcInv = {};
+let vcInvGm = null;   /* ゲームの招待のとき {g, r} */
+function vcInvite(gm){
+  if(!gm && !VC.rid) return; vcInv = {}; vcInvGm = gm || null;
   const fr = Object.keys((M && M.friends) || {}).map(friendPlayerInfo).filter(i => !mpNameIsMasked(i.name) && (VC_OPEN || vcTester(i.cid, i.pid))).sort((a, b) => (b.online ? 1 : 0) - (a.online ? 1 : 0)), gs = VC_OPEN ? Object.keys(MP._groups || {}) : [];
   const row = (k, id, ic, n, s) => '<button type="button" class="vcIv" data-va="ivt" data-k="' + k + id + '">' + ic + '<span><b>' + n + '</b><small>' + s + '</small></span><i></i></button>';
-  vcSheet('ルームに招待する', (fr.length || gs.length ? '<div class="vcIvs">' + gs.map(g => row('g', g, '<span class="vcGi">' + vcI(VI.people, 20) + '</span>', mpEsc(groupInfo(g).name), 'グループ・' + grpMembers(g).length + '人')).join('') + fr.map(i => row('f', i.cid, vcAva({cid: i.cid, n: i.name, c: i.color, p: i.photo && i.photo.length < 60000 ? i.photo : null}, 40, false), mpEsc(mpNickName(i.cid, i.name)), i.online ? 'オンライン' : 'オフライン')).join('') + '</div><button type="button" class="vcGo" data-va="ivs">招待を送る</button>' : '<p class="vrP">' + (VC_OPEN ? 'フレンドやグループができると、ここから招待を送れます。' : 'いまは試し中なので、招待できるのは、いっしょに試しているフレンドだけです。') + '</p>'));
+  vcSheet(gm ? gm.t + 'に招待する' : 'ルームに招待する', (fr.length || gs.length ? '<div class="vcIvs">' + gs.map(g => row('g', g, '<span class="vcGi">' + vcI(VI.people, 20) + '</span>', mpEsc(groupInfo(g).name), 'グループ・' + grpMembers(g).length + '人')).join('') + fr.map(i => row('f', i.cid, vcAva({cid: i.cid, n: i.name, c: i.color, p: i.photo && i.photo.length < 60000 ? i.photo : null}, 40, false), mpEsc(mpNickName(i.cid, i.name)), i.online ? 'オンライン' : 'オフライン')).join('') + '</div><button type="button" class="vcGo" data-va="ivs">招待を送る</button>' : '<p class="vrP">' + (VC_OPEN ? 'フレンドやグループができると、ここから招待を送れます。' : 'いまは試し中なので、招待できるのは、いっしょに試しているフレンドだけです。') + '</p>'));
 }
 function vcInviteSend(){
-  const ks = Object.keys(vcInv).filter(k => vcInv[k]), r = vcRoom(); if(!ks.length){ toast('送る相手をえらんでね'); return; } if(!r) return;
-  const o = () => ({text: 'ボイスルーム「' + vcRName(r) + '」に招待しました', vr: {r: VC.rid, k: r.key || '', n: vcRName(r)}}), kc = chatOpenCid, kg = grpOpenGid; let n = 0;
+  const ks = Object.keys(vcInv).filter(k => vcInv[k]), r = vcRoom(); if(!ks.length){ toast('送る相手をえらんでね'); return; } const gm = vcInvGm; if(!r && !gm) return;
+  const o = () => gm ? {text: 'ゲーム「' + gm.t + '」に招待しました', gi: {g: gm.g, r: gm.r}} : ({text: 'ボイスルーム「' + vcRName(r) + '」に招待しました', vr: {r: VC.rid, k: r.key || '', n: vcRName(r)}}), kc = chatOpenCid, kg = grpOpenGid; let n = 0;
   ks.forEach(k => { try{ if(k[0] === 'f'){ chatOpenCid = k.slice(1); if(chatSendPayload(o())) n++; } else { grpOpenGid = k.slice(1); if(grpSendPayload(o()) !== false) n++; } }catch(e){} });
   chatOpenCid = kc; grpOpenGid = kg; if(kc) renderChatMsgs(true); if(kg) renderGrpMsgs(true);
   vcSheetClose(); toast(n + '件の招待を送りました');
@@ -9495,7 +9542,7 @@ function vcAct(a, b){
   if(a === 'make') vcMake();
   else if(a === 'view'){ VC.view = d.v; vcDrawList(); }
   else if(a === 'join') vcJoin(d.r);
-  else if(a === 'ijoin') vcJoin(d.r, {key: d.k}).then(() => { if(VC.rid === d.r){ closeChat(); closeGroupChat(); } });
+  else if(a === 'gjoin') gmJoin(d.g, d.r); else if(a === 'ijoin') vcJoin(d.r, {key: d.k}).then(() => { if(VC.rid === d.r){ closeChat(); closeGroupChat(); } });
   else if(a === 'open') vcOpenRoom(); else if(a === 'min') vcMinimize(); else if(a === 'mic'){ vcMicTap(); if(b.closest('#vcSheet')) vcSheetClose(); }
   else if(a === 'leave') askConfirm('ルームから退出しますか？', () => vcLeave());
   else if(a === 'invite') vcInvite(); else if(a === 'menu') vcMenu(); else if(a === 'emos') vcEmoSheet(); else if(a === 'rules') vcRules(); else if(a === 'sound') vcPlayAll();
@@ -10106,8 +10153,8 @@ function renderGrpMsgs(stick){
     if(dl !== lastDay){ lastDay = dl; h += '<div class="chatDate"><span>' + dl + '</span></div>'; }
     if(m.kind === 'sys'){ h += '<div class="chatSys"><span>' + mpEsc(m.text) + '</span></div>'; return; }
     if(m.del){ h += '<div class="chatUnsend"><span>送信を取り消しました</span></div>'; return; }
-    const media = (m.img || m.stamp || m.vr) ? ' media' : '';
-    const body = chatMsgBody({img: m.img || null, stamp: m.stamp || null, vr: m.vr || null, text: m.text != null ? String(m.text) : null});
+    const media = (m.img || m.stamp || m.vr || m.gi) ? ' media' : '';
+    const body = chatMsgBody({img: m.img || null, stamp: m.stamp || null, vr: m.vr || null, gi: m.gi || null, text: m.text != null ? String(m.text) : null});
     if(m.from === MP.clientId){
       const rc = grpReadCount(grpOpenGid, m.ts || 0);
       const read = (memberN > 1 && rc >= memberN - 1) ? '既読' : (rc > 0 ? '既読 ' + rc : '');
@@ -16962,7 +17009,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '357';
+const APP_VER = '358';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -18051,8 +18098,8 @@ window.__mpLoadFirebase();
 .gmC b{position:relative;z-index:1;display:block;max-width:66%;font-size:19px;line-height:1.25;letter-spacing:.03em;text-shadow:0 1px 3px rgba(110,16,50,.65)}
 .gmC.lg{padding-left:12px}.gmC.lg b{max-width:62%;font-size:17px;letter-spacing:0}.gmC.lg img{width:48%;height:92px}.gmC small{position:absolute;left:10px;top:-9px;padding:2px 10px;border-radius:99px;background:#FFD968;color:#4a240a;font-size:14px;font-weight:bold;box-shadow:0 2px 5px rgba(0,0,0,.3)}.gmC small:empty{display:none}
 #gameBox{position:absolute;inset:0;z-index:52;display:none;flex-direction:column;background:#153818}#gameBox.on{display:flex;animation:viewIn .2s ease-out}#gameF{flex:1;min-height:0}#gameF iframe{display:block;width:100%;height:100%;border:0}
-.gbH{flex:none;display:flex;align-items:center;gap:12px;height:48px;padding:0 10px;background:linear-gradient(#2a1838,#1d1029);box-shadow:0 1px 0 rgba(255,217,104,.45);color:#FFE3A0;font-size:18px}.gbH .setBackBtn{padding:7px 14px;font-size:16px}
-#gameT{white-space:nowrap}#gmbBtn{margin-left:auto;min-width:0;font-family:inherit;font-size:14px;font-weight:bold;padding:7px 12px;border-radius:99px;border:1px solid #d8a83a;background:#1a1026;color:#ffe7a8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}#gmbBtn.go{background:linear-gradient(#ffe08a,#e0a52e);color:#3a2205;border-color:#fff0bd}
+.gbH{flex:none;display:flex;align-items:center;gap:8px;height:48px;padding:0 10px;background:linear-gradient(#2a1838,#1d1029);box-shadow:0 1px 0 rgba(255,217,104,.45);color:#FFE3A0;font-size:18px}.gbH .setBackBtn{padding:7px 14px;font-size:16px}
+#gameT{white-space:nowrap}#gmIv{margin-left:auto;flex:none;font-family:inherit;font-size:14px;font-weight:bold;padding:7px 13px;border-radius:99px;border:1px solid #9fe3b8;background:linear-gradient(#4c9473,#2f6b4c);color:#fff;white-space:nowrap;cursor:pointer}.gmIvI{width:46px;height:46px;border-radius:12px;object-fit:cover;display:block}.gbH .setBackBtn{flex:none}#gmbBtn{min-width:0;font-family:inherit;font-size:14px;font-weight:bold;padding:7px 12px;border-radius:99px;border:1px solid #d8a83a;background:#1a1026;color:#ffe7a8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}#gmbBtn.go{background:linear-gradient(#ffe08a,#e0a52e);color:#3a2205;border-color:#fff0bd}
 #gmbSh{position:absolute;inset:48px 0 0;z-index:3;display:none;align-items:flex-end;background:rgba(0,0,0,.55)}#gmbSh.on{display:flex}#gmbSh>div{position:relative;width:100%;max-height:100%;overflow-y:auto;box-sizing:border-box;padding:16px 16px 20px;border-radius:18px 18px 0 0;border-top:2px solid #d8a83a;background:linear-gradient(#3a2550,#1d1029);color:#f3e6ff;font-size:16px;line-height:1.5}
 #gmbX{position:absolute;right:14px;top:14px;font-family:inherit;font-size:16px;font-weight:bold;padding:6px 14px;border-radius:10px;border:1.5px solid #e6b34d;background:#8e2430;color:#fff}
 #gmbB h3{margin:0 90px 8px 0;font-size:19px;line-height:36px;color:#FFE3A0}#gmbB p{margin:6px 0;font-size:14px;color:#d9c9ea}
