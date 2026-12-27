@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=LINE+Seed+JP:wght@400;700;800&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+html,body{height:100%;overflow:hidden;overflow:clip;overscroll-behavior:none}
 /* 長押し選択の禁止（2026-12-18 本人指示、福笑いと同じ）：保存画像など必要な場所以外は
    全画面で文字・要素を長押し選択できないようにする。コード入力欄・名前入力欄など
    入力が必要な場所だけは使えるままにする */
@@ -2115,20 +2115,42 @@ function fitTyping(less){
   if(e && e.tagName === 'IFRAME'){ let d = null; try{ d = e.contentDocument; }catch(x){} if(!d) return less > 120; e = d.activeElement; }   /* 別のサイトのゲームは中が見えないので、減った高さで見分ける */
   return !!(e && /^(INPUT|TEXTAREA)$/.test(e.tagName));
 }
+function pageBg(){ const m = getComputedStyle(document.getElementById('app')).backgroundImage.match(/rgba?\([^)]*\)/g); if(m) document.documentElement.style.backgroundColor = m[m.length - 1]; }
 function fitApp(){
-  const b = document.getElementById('fitProbe').getBoundingClientRect(), a = document.getElementById('app'), v = window.visualViewport, vis = v && Math.abs(v.scale - 1) < .02 ? Math.min(v.height, window.innerHeight) : window.innerHeight, p = {width: b.width, height: vis > 200 ? Math.min(b.height, vis) : b.height};
+  const b = document.getElementById('fitProbe').getBoundingClientRect(), a = document.getElementById('app'), v = window.visualViewport, vis = v && Math.abs(v.scale - 1) < .02 ? Math.min(v.height, window.innerHeight) : window.innerHeight, visW = v && Math.abs(v.scale - 1) < .02 ? v.width : 0, p = {width: visW > 200 ? Math.min(b.width, visW) : b.width, height: vis > 200 ? Math.min(b.height, vis) : b.height};
   /* 文字入力中はキーボードで高さが変わる端末があるので、大きさを変えない（中のゲームで打っている時も。review360） */
   if(fitApp.w === p.width && p.height < fitApp.h && fitTyping(fitApp.h - p.height)) return;
   if(!p.width || !p.height) return;
   fitApp.w = p.width; fitApp.h = p.height;
   appScale = Math.min(p.width / 390, p.height / 720);
   a.style.transform = 'translate(' + (p.width - 390 * appScale) / 2 + 'px,' + (p.height - 720 * appScale) / 2 + 'px) scale(' + appScale + ')';
-  document.documentElement.style.setProperty('--appScale', appScale);
+  document.documentElement.style.setProperty('--appScale', appScale); pageBg();
   /* 中央に置いて余った分（画面のはしまで背景を広げるのに使う。必要な分だけ） */
-  a.style.setProperty('--ox', Math.ceil((p.width / appScale - 390) / 2) + 2 + 'px');
-  a.style.setProperty('--oy', Math.ceil((p.height / appScale - 720) / 2) + 80 + 'px');
+  a.style.setProperty('--ox', Math.max(0, (p.width / appScale - 390) / 2) + 'px');
+  a.style.setProperty('--oy', Math.max(0, (p.height / appScale - 720) / 2) + 'px');
 }
 fitApp();
+/* 画面のずれを直す（review361）：ページは動かさない作りなので、動いていたら元の位置に戻す。文字を打っている間だけは、キーボードに合わせた動きを残す */
+function pageHome(){
+  if(fitTyping(999)) return; const d = document.documentElement, b = document.body;
+  if(window.scrollX || window.scrollY) window.scrollTo(0, 0); [d, b, document.getElementById('app')].forEach(e => { if(e && (e.scrollLeft || e.scrollTop)){ e.scrollLeft = 0; e.scrollTop = 0; } });
+}
+window.addEventListener('scroll', pageHome, {passive: true}); document.addEventListener('scroll', e => { if(e.target === document || e.target === document.body || e.target.id === 'app') pageHome(); }, {passive: true, capture: true});
+['focusout', 'touchend'].forEach(k => document.addEventListener(k, () => setTimeout(pageHome, 350), {passive: true}));
+/* ページのスクロールは禁止（本人指示）。動くのは、チャット欄や一覧など、中に続きがある所だけ。
+   端まで行ったら、その先へ引っぱってもページは動かない。文字を打っている間も同じ */
+(function(){
+  let x = 0, y = 0, sc = [], ok = null;
+  document.addEventListener('touchstart', e => { if(e.touches.length > 1) return; const t = e.touches[0]; x = t.clientX; y = t.clientY; sc = []; ok = null;
+    for(let n = e.target; n && n.nodeType === 1 && n !== document.body; n = n.parentNode){ const v = n.scrollHeight > n.clientHeight + 1, h = n.scrollWidth > n.clientWidth + 1; if(!v && !h) continue; const c = getComputedStyle(n), a = n.tagName === 'TEXTAREA', oy = v && (a || /auto|scroll/.test(c.overflowY)), ox = h && (a || /auto|scroll/.test(c.overflowX)); if(oy || ox) sc.push([n, ox, oy]); } }, {passive: true});
+  document.addEventListener('touchmove', e => {
+    if(e.touches.length > 1 || !e.cancelable || (e.target && /^(range|text|tel|number|search)$/.test(e.target.type || ''))) return;
+    if(!sc.length){ e.preventDefault(); return; }
+    if(ok === null){ const t = e.touches[0], dx = x - t.clientX, dy = y - t.clientY; if(!dx && !dy) return; const side = Math.abs(dx) > Math.abs(dy);
+      ok = sc.some(([n, ox, oy]) => side ? ox && (dx > 0 ? n.scrollLeft < n.scrollWidth - n.clientWidth - 1 : n.scrollLeft > 0) : oy && (dy > 0 ? n.scrollTop < n.scrollHeight - n.clientHeight - 1 : n.scrollTop > 0)); }
+    if(!ok) e.preventDefault();
+  }, {passive: false});
+})();
 window.addEventListener('resize', fitApp);
 if(window.visualViewport) window.visualViewport.addEventListener('resize', fitApp);
 window.addEventListener('orientationchange', () => setTimeout(fitApp, 300));
@@ -16121,6 +16143,7 @@ function applyEquip(){
   document.body.classList.remove('cb-img','chip-silver','chip-img','cf-img');
   if(S.equip.theme && S.equip.theme !== 'default') document.body.classList.add('theme-' + S.equip.theme);
   /* テーブルテーマのフェルト絵（review60）: 装備中テーマの絵を盤面背景にする */
+  setTimeout(pageBg, 0);
   const feltKey = (S.equip.theme && S.equip.theme !== 'default') ? 'felt_' + S.equip.theme : null;
   if(feltKey && IMG[feltKey]) document.body.style.setProperty('--feltimg', 'url("' + IMG[feltKey] + '")');
   else document.body.style.removeProperty('--feltimg');
@@ -17103,7 +17126,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '360';
+const APP_VER = '361';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
