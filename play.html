@@ -12255,7 +12255,7 @@ function mpCreateBackfill(){
 
 /* ================= 救済系の端末単位カウント（review233・本人決定） =================
    本人の言葉：「救済系も端末単位で！」
-   特別コード第1弾（1日10回まで）／特別コード第2弾（30分に1回）／お詫びコード（review369・1人1回）／復活ルーレット
+   特別コード第1弾（1日10回まで）／特別コード第2弾（30分に1回）／お詫びコード（review369・1人1回）／めぐみコード（review370・1人1回）／復活ルーレット
    （クールダウン：破産24時間・大負け12時間、未使用通知の保持を含む）の回数・時刻を、
    端末側セーブ（S.rescue／S.rescue2／M.roul）だけに頼らず、Firebase の
    MP_NS + '/relief/{clientId}' と MP_NS + '/relief_uid/{匿名認証UID}' にも持ち、
@@ -12278,7 +12278,9 @@ function mpReliefNorm(r){
     roulPending: !!r.roulPending,
     roulPendingTs: typeof r.roulPendingTs === 'number' ? r.roulPendingTs : 0,
     owabiUsed: !!r.owabiUsed,
-    owabiAt: typeof r.owabiAt === 'number' ? r.owabiAt : 0
+    owabiAt: typeof r.owabiAt === 'number' ? r.owabiAt : 0,
+    megumiUsed: !!r.megumiUsed,
+    megumiAt: typeof r.megumiAt === 'number' ? r.megumiAt : 0
   };
 }
 /* 2つの記録を「より制限が強い方」に寄せて1つにする（回数・時刻は最大、
@@ -12296,6 +12298,8 @@ function mpReliefMerge(a, b){
   out.roulAid = Math.max(a.roulAid, b.roulAid);
   out.owabiUsed = a.owabiUsed || b.owabiUsed;
   out.owabiAt = Math.max(a.owabiAt, b.owabiAt);
+  out.megumiUsed = a.megumiUsed || b.megumiUsed;
+  out.megumiAt = Math.max(a.megumiAt, b.megumiAt);
   if(a.roulPendingTs === b.roulPendingTs){ out.roulPending = a.roulPending || b.roulPending; out.roulPendingTs = a.roulPendingTs; }
   else if(a.roulPendingTs > b.roulPendingTs){ out.roulPending = a.roulPending; out.roulPendingTs = a.roulPendingTs; }
   else { out.roulPending = b.roulPending; out.roulPendingTs = b.roulPendingTs; }
@@ -12307,6 +12311,7 @@ function mpReliefFromLocal(){
     if(S.rescue){ r.rescueDate = S.rescue.date || ''; r.rescueCount = S.rescue.count || 0; }
     if(S.rescue2 && typeof S.rescue2.last === 'number') r.rescue2Last = S.rescue2.last;
     if(S.usedCodes && S.usedCodes.indexOf('おわび') >= 0) r.owabiUsed = true;
+    if(S.usedCodes && S.usedCodes.indexOf('めぐみのみ') >= 0) r.megumiUsed = true;
   }
   if(typeof M !== 'undefined' && M && M.roul){
     r.roulBrokeAt = M.roul.brokeAt || 0;
@@ -12323,6 +12328,7 @@ function mpReliefApplyLocal(r){
     if(r.rescueDate) S.rescue = {date: r.rescueDate, count: r.rescueCount};
     if(r.rescue2Last > ((S.rescue2 && S.rescue2.last) || 0)) S.rescue2 = {last: r.rescue2Last};
     if(r.owabiUsed && S.usedCodes && S.usedCodes.indexOf('おわび') < 0) S.usedCodes.push('おわび');
+    if(r.megumiUsed && S.usedCodes && S.usedCodes.indexOf('めぐみのみ') < 0) S.usedCodes.push('めぐみのみ');
   }
   if(typeof M !== 'undefined' && M){
     if(!M.roul || typeof M.roul !== 'object') M.roul = {brokeAt: 0, bigAt: 0};
@@ -16941,6 +16947,13 @@ const RESCUE2_INTERVAL_MS = 30 * 60 * 1000;
    再使用できないようにする。隠しコード20個には数えない（公開コードのため） */
 const OWABI_CODE = 'おわび';
 const OWABI_AMOUNT = 100000;
+/* めぐみコード（review370・本人仕様）：プレイヤー全員が使える公開コード。
+   言葉は「めぐみのみ」、500,000ゴールド固定、1人1回だけ。担保は「おわび」と
+   同じ仕組み・同じ強度（端末セーブ S.usedCodes ＋端末単位のサーバー記録
+   relief の megumiUsed）で、サーバー記録のキーは owabiUsed と分ける。
+   隠しコード20個には数えない（公開コードのため） */
+const MEGUMI_CODE = 'めぐみのみ';
+const MEGUMI_AMOUNT = 500000;
 /* 本人専用コード（review256・本人仕様）：コード「2525」で100,000ゴールド。
    本人の clientId で入力したときだけ成功し、何回でも使える
    （回数制限・クールダウン・使用記録はなし）。
@@ -16963,6 +16976,7 @@ function redeemCode(){
   if(jp === RESCUE_CODE){ redeemRescueCode(show, inp); return; }
   if(jp === RESCUE2_CODE){ redeemRescue2Code(show, inp); return; }
   if(jp === OWABI_CODE){ redeemOwabiCode(show, inp); return; }
+  if(jp === MEGUMI_CODE){ redeemMegumiCode(show, inp); return; }
   if(inp.value && adminPassOk(inp.value.trim())){ inp.value = ''; show(''); openAdmin(); return; } /* review268 */
   if(xferNorm(inp.value).length === 12){ const c = xferNorm(inp.value); inp.value = ''; show(''); xferEnter(c); return; }   /* 管理人からもらったコード（review324） */
   const code = (inp.value || '').trim().toUpperCase();
@@ -17097,6 +17111,36 @@ function redeemOwabiCode(show, inp){
     inp.value = '';
     show(fmt(OWABI_AMOUNT) + 'ゴールド もらえた！', '#8effa1');
     toast(fmt(OWABI_AMOUNT) + 'ゴールド もらえた！');
+    renderGold(); save();
+  });
+}
+/* めぐみコードの受け取り（review370）：500,000ゴールド・1人1回だけ。
+   「おわび」（review369）とまったく同じ仕組み・強度。端末セーブ（S.usedCodes）で
+   即時に判定し、端末単位のサーバー記録（relief の megumiUsed）でも
+   トランザクションで確認・記録する。サーバー確認が取れないときは渡さない
+   （特別コードと同じ方針）。記録キーは owabiUsed とは分けてある */
+function redeemMegumiCode(show, inp){
+  if(S.usedCodes.includes(MEGUMI_CODE)){ show('使用済みです', '#ff9d9d'); return; }
+  codeBusy = true;
+  show('確認中…', '');
+  mpReliefUse(cur => {
+    if(cur.megumiUsed) return {ok: false, merged: cur};
+    const next = Object.assign({}, cur); next.megumiUsed = true; next.megumiAt = MP.serverNow();
+    return {ok: true, next: next};
+  }, res => {
+    codeBusy = false;
+    if(res.error){ show('接続を確認しています。少し待ってからもう一度お試しください', '#ff9d9d'); return; }
+    if(!res.ok){
+      /* サーバー側の記録では使用済み：端末側の記録もサーバーに合わせて止める */
+      if(res.merged) mpReliefApplyLocal(res.merged);
+      save();
+      show('使用済みです', '#ff9d9d'); return;
+    }
+    if(!S.usedCodes.includes(MEGUMI_CODE)) S.usedCodes.push(MEGUMI_CODE);
+    S.gold += MEGUMI_AMOUNT;
+    inp.value = '';
+    show(fmt(MEGUMI_AMOUNT) + 'ゴールド もらえた！', '#8effa1');
+    toast(fmt(MEGUMI_AMOUNT) + 'ゴールド もらえた！');
     renderGold(); save();
   });
 }
@@ -18098,7 +18142,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '369';
+const APP_VER = '370';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
