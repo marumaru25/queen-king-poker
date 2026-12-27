@@ -2680,6 +2680,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
           <button type="button" class="setRow" onclick="adminPageOpen('ban')"><span class="setRowIco">🚫</span><span class="setRowName">禁止アカウント（BAN）</span><span class="adminCnt" id="adminCntBan"></span><span class="setRowChev">›</span></button>
           <button type="button" class="setRow" onclick="adminPageOpen('warn')"><span class="setRowIco">⚠️</span><span class="setRowName">警告の管理</span><span class="adminCnt" id="adminCntWarn"></span><span class="setRowChev">›</span></button>
           <button type="button" class="setRow" onclick="adminPageOpen('limdeco')"><span class="setRowIco">🎍</span><span class="setRowName">限定装飾（週替わり）</span><span class="adminCnt" id="adminCntLim"></span><span class="setRowChev">›</span></button>
+          <button type="button" class="setRow" onclick="adminPageOpen('codes')"><span class="setRowIco">🎟️</span><span class="setRowName">コード作成</span><span class="adminCnt" id="adminCntCodes"></span><span class="setRowChev">›</span></button>
         </div>
       </div>
       <div class="setPanes" id="adminPanes" style="display:none">
@@ -2745,6 +2746,23 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
           </div>
           <input type="file" id="limPhotoFile" accept="image/*" style="display:none">
           <p class="adminBanNote">種類が「称号」のときは画像なしで、名前がそのまま称号になります。画像は透過のまま保存されます（最大512px・約115,000文字まで圧縮）。</p>
+        </div>
+        <div class="setPane" data-apane="codes">
+          <p class="adminBanNote">プレゼントコードをここで登録すると、すぐに全員が使えるようになります（公開し直す必要はありません）。回数は「1人1回だけ」か「何回でも使える」から選べます。「1人1回だけ」は端末ごとにサーバーへ記録するので、セーブを消して作り直しても再使用できません。コードを消すと使えなくなります（すでに使った人の記録は残ります）。組み込みのコード（隠しコード・特別コード・おわび・めぐみのみ等）と同じ言葉は登録できません。</p>
+          <h3 class="frSec">新しいコード</h3>
+          <input type="text" id="adminCodeWord" placeholder="コードの言葉（例：ありがとう）" maxlength="50" autocomplete="off">
+          <input type="number" id="adminCodeAmount" placeholder="金額（ゴールド）" min="1" inputmode="numeric" autocomplete="off">
+          <div class="reqFormBtns">
+            <select id="adminCodeOnce" aria-label="使える回数">
+              <option value="once">1人1回だけ</option>
+              <option value="many">何回でも使える</option>
+            </select>
+          </div>
+          <div class="reqFormBtns">
+            <button type="button" class="claimBtn" onclick="adminCodeAdd()">登録する</button>
+          </div>
+          <h3 class="frSec">登録済みのコード</h3>
+          <div id="adminCodeList"></div>
         </div>
       </div>
     </div>
@@ -4577,6 +4595,7 @@ const MP = {
       mpEnsureMyName();
       F.onValue(F.ref(F.db, MP_NS + '/pool'), s => mpPoolOnValue(s.val()));
       try{ mpLimBoot(); }catch(e){}   /* review363：限定装飾の定義（今週・先週・所持分） */
+      try{ mpCodesBoot(); }catch(e){}   /* review371：サーバー登録コードの定義（codes）を購読 */
       MP.publishPresence();
       MP.publishRanking();
       if(!MP._pubTimer) MP._pubTimer = setInterval(() => { MP.publishPresence(); MP.publishRanking(); }, 20000);   /* review362：再接続でタイマーが二重にならないように */
@@ -10738,6 +10757,66 @@ function limAdminDelete(){
   });
 }
 
+/* ---------- サーバー登録コードの運営操作（review371） ---------- */
+let adminCodeKeys = [];
+function mpCodeWrite(key, def){
+  if(MP.mode === 'fb' && MP._fb){ const F = MP._fb; try{ F.set(F.ref(F.db, MP_NS + '/codes/' + key), def); }catch(e){} }
+  else if(MP.mode === 'local'){ if(def) MP._localSend(MP_NS + '/codes/' + key, def, false); else MP._localDel(MP_NS + '/codes/' + key); }
+}
+function adminCodeAdd(){
+  if(MP.mode === 'off'){ toast('接続できていないため登録できません'); return; }
+  const wEl = $('adminCodeWord'), aEl = $('adminCodeAmount'), oEl = $('adminCodeOnce');
+  const word = (wEl ? wEl.value : '').trim().slice(0, 50);
+  const amt = Math.floor(Number(aEl ? aEl.value : 0));
+  if(!word){ toast('コードの言葉を入れてください'); return; }
+  if(!(amt > 0)){ toast('金額を入れてください'); return; }
+  /* 組み込みコードと同じ言葉は登録できない（組み込みが優先されて使えなくなるため） */
+  const mk = mpCodeMatchKey(word);
+  const reserved = [RESCUE_CODE, RESCUE2_CODE, OWABI_CODE, MEGUMI_CODE].map(w => mpCodeMatchKey(w));
+  if(reserved.indexOf(mk) >= 0 || mk === OWNER_CODE || (mk in SECRET_CODES) || adminPassOk(word)){
+    toast('その言葉は、すでに使われているコードと重なります'); return;
+  }
+  const key = mpCodeKey(word);
+  const def = {word: word, amount: amt, once: !(oEl && oEl.value === 'many'), active: true, createdAt: MP.serverNow()};
+  const write = () => {
+    mpCodeWrite(key, def);
+    if(MP.mode === 'fb'){ if(!MP._codeDefs) MP._codeDefs = {}; MP._codeDefs[key] = def; }
+    if(wEl) wEl.value = '';
+    if(aEl) aEl.value = '';
+    renderAdminCodes();
+    toast('コード「' + word + '」を登録しました');
+  };
+  const cur = mpCodeDefsAll()[key];
+  if(cur && cur.active !== false) askConfirm('コード「' + cur.word + '」はすでに登録されています。新しい内容で上書きしますか？', write);
+  else write();
+}
+function adminCodeDel(i){
+  const key = adminCodeKeys[i];
+  if(!key) return;
+  const d = mpCodeDefsAll()[key];
+  askConfirm('コード「' + (d ? d.word : '') + '」を消しますか？（使えなくなります。すでに使った人の記録は残ります）', () => {
+    mpCodeWrite(key, null);
+    if(MP.mode === 'fb' && MP._codeDefs) delete MP._codeDefs[key];
+    renderAdminCodes();
+    toast('コードを消しました');
+  });
+}
+function renderAdminCodes(){
+  const defs = mpCodeDefsAll();
+  const actKeys = Object.keys(defs).filter(k => defs[k] && defs[k].active !== false);
+  const cnt = $('adminCntCodes');
+  if(cnt) cnt.textContent = actKeys.length ? (actKeys.length + '件') : '';
+  if(!adminOpen || adminPage !== 'codes') return;
+  const box = $('adminCodeList'); if(!box) return;
+  adminCodeKeys = actKeys.sort((a, b) => ((defs[b].createdAt || 0) - (defs[a].createdAt || 0)));
+  box.innerHTML = adminCodeKeys.length
+    ? adminCodeKeys.map((k, i) => {
+        const d = defs[k];
+        return '<div class="reqItem"><div class="reqText">「' + mpEsc(d.word) + '」<br>' + fmt(Math.floor(Number(d.amount) || 0)) + 'ゴールド／' + (d.once ? '1人1回だけ' : '何回でも使える') + '</div><div class="reqBtns"><button type="button" class="frMiniBtn sub" onclick="adminCodeDel(' + i + ')">消す</button></div></div>';
+      }).join('')
+    : '<div class="chatEmpty">まだ登録がありません</div>';
+}
+
 /* ---------- 運営ビュー（合言葉） ---------- */
 function openPassGate(){
   const o = $('passOverlay'); if(o) o.classList.add('open');
@@ -10773,8 +10852,8 @@ function mpAdminSubscribe(){
    そのページだけを表示する。設定画面（review168）と同じ作りで、再描画でも状態は保持される。
    ヘッダーの「‹ 戻る」は一覧では運営ビューを閉じ、個別ページでは一覧へ戻る */
 let adminPage = null;
-const ADMIN_PAGE_TITLES = {official:'公式お知らせ', requests:'届いた要望', restore:'アカウントを戻す', ban:'禁止アカウント（BAN）', warn:'警告の管理', limdeco:'限定装飾（週替わり）'};
-function adminPageOpen(key){ adminPage = key; if(key === 'requests'){ adminReqTab = ''; adminReqOpenKey = ''; adminReqHold = {}; renderAdminReqs(true); } if(key === 'limdeco'){ limAdminInit(); } applyAdminPage(); const p = $('adminPanes'); if(p) p.scrollTop = 0; }
+const ADMIN_PAGE_TITLES = {official:'公式お知らせ', requests:'届いた要望', restore:'アカウントを戻す', ban:'禁止アカウント（BAN）', warn:'警告の管理', limdeco:'限定装飾（週替わり）', codes:'コード作成'};
+function adminPageOpen(key){ adminPage = key; if(key === 'requests'){ adminReqTab = ''; adminReqOpenKey = ''; adminReqHold = {}; renderAdminReqs(true); } if(key === 'limdeco'){ limAdminInit(); } if(key === 'codes'){ renderAdminCodes(); } applyAdminPage(); const p = $('adminPanes'); if(p) p.scrollTop = 0; }
 function adminPageBack(){ adminPage = null; applyAdminPage(); }
 function adminHeadBack(){ if(adminPage) adminPageBack(); else closeAdmin(); }
 function applyAdminPage(){
@@ -10796,7 +10875,7 @@ function closeAdmin(){
   adminOpen = false;
   const o = $('adminOverlay'); if(o) o.classList.remove('open');
 }
-function renderAdmin(){ renderAdminForm(); renderAdminPosts(); renderAdminReqs(); renderAdminBan(); renderAdminWarn(); renderAdminCounts(); renderAdminLim(); }
+function renderAdmin(){ renderAdminForm(); renderAdminPosts(); renderAdminReqs(); renderAdminBan(); renderAdminWarn(); renderAdminCounts(); renderAdminLim(); renderAdminCodes(); }
 /* 行一覧の件数と新着ドット（要望は未読返信があるときだけ赤い丸を出す）。
    BAN／警告は非同期読み込みの完了時にも呼ばれる */
 function renderAdminCounts(){
@@ -16977,6 +17056,10 @@ function redeemCode(){
   if(jp === RESCUE2_CODE){ redeemRescue2Code(show, inp); return; }
   if(jp === OWABI_CODE){ redeemOwabiCode(show, inp); return; }
   if(jp === MEGUMI_CODE){ redeemMegumiCode(show, inp); return; }
+  /* サーバー登録コード（review371）：運営ビューから登録されたコード。
+     組み込みコードの照合より後・合言葉より前に置き、組み込みを優先させる */
+  const srvHit = mpCodeFind(jp);
+  if(srvHit){ redeemServerCode(show, inp, srvHit); return; }
   if(inp.value && adminPassOk(inp.value.trim())){ inp.value = ''; show(''); openAdmin(); return; } /* review268 */
   if(xferNorm(inp.value).length === 12){ const c = xferNorm(inp.value); inp.value = ''; show(''); xferEnter(c); return; }   /* 管理人からもらったコード（review324） */
   const code = (inp.value || '').trim().toUpperCase();
@@ -17141,6 +17224,142 @@ function redeemMegumiCode(show, inp){
     inp.value = '';
     show(fmt(MEGUMI_AMOUNT) + 'ゴールド もらえた！', '#8effa1');
     toast(fmt(MEGUMI_AMOUNT) + 'ゴールド もらえた！');
+    renderGold(); save();
+  });
+}
+
+/* ================= サーバー登録コード（review371・本人要望） =================
+   本人の言葉：「簡単にコード入れられるようにプログラムして！」
+   新しいプレゼントコードのたびのコード編集＋版上げ＋公開をやめ、運営ビュー
+   （「🎟️コード作成」）からその場で登録できる仕組み。定義は Firebase の
+   MP_NS + '/codes/{コードキー}' に置き、全端末が購読するので、登録した瞬間から
+   全プレイヤーが使える（再公開は不要）。定義の形式は
+   {word, amount, once, active, createdAt}：
+   word＝コードの言葉、amount＝もらえるゴールド、once＝true で1人1回だけ／
+   false で何回でも、active＝false で無効（運営ビューの「消す」は定義そのものを
+   削除するので、消したコードは使えなくなる）。
+   - 照合は組み込みの日本語コードと同じ流儀（NFKC正規化＋空白をすべて除去）に、
+     英数字だけの言葉は大文字小文字を区別しない、を加えた mpCodeMatchKey で行う。
+     照合順は組み込みコード（特別・おわび・めぐみのみ等）が先で、同じ言葉の
+     サーバー登録コードは組み込みに勝てない（登録時にも衝突を止めている）。
+   - 1人1回の担保は「おわび」と同じ強度：端末セーブ（S.usedCodes）に加え、
+     端末単位の使用記録を MP_NS + '/codeclaims/{コードキー}/{clientId}' と
+     MP_NS + '/codeclaims_uid/{コードキー}/{匿名認証UID}' にトランザクションで
+     残す（コードごとに分けた claims 形式）。作り直しても（端末セーブを消しても）
+     再使用できない。サーバー確認が取れないときは渡さない（特別コードと同じ方針）。
+   - 「何回でも」のコードは使用記録を要求しない。
+   - コードキーは名前キー（mpNameKey）と同じく encodeURIComponent＋'.'回避 */
+function mpCodeMatchKey(w){
+  let s = String(w == null ? '' : w).normalize('NFKC').replace(/[\s　]+/g, '');
+  if(/^[\x00-\x7F]*$/.test(s)) s = s.toUpperCase();
+  return s;
+}
+function mpCodeKey(w){ return encodeURIComponent(mpCodeMatchKey(w)).replace(/\./g, '%2E'); }
+/* 現在の定義一覧を返す（fb＝購読キャッシュ、local＝ストアから都度集める） */
+function mpCodeDefsAll(){
+  if(MP.mode === 'local'){
+    const out = {}, pre = MP_NS + '/codes/';
+    Object.keys(MP._store || {}).forEach(p => {
+      if(p.indexOf(pre) === 0){ const k = p.slice(pre.length); if(k && k.indexOf('/') < 0) out[k] = MP._store[p]; }
+    });
+    return out;
+  }
+  return MP._codeDefs || {};
+}
+/* 入力（NFKC＋空白除去済みの文字列）に対応する有効な定義を探す。無ければ null */
+function mpCodeFind(jp){
+  const mk = mpCodeMatchKey(jp);
+  if(!mk) return null;
+  const defs = mpCodeDefsAll();
+  const keys = Object.keys(defs);
+  for(let i = 0; i < keys.length; i++){
+    const d = defs[keys[i]];
+    if(!d || d.active === false || typeof d.word !== 'string') continue;
+    if(mpCodeMatchKey(d.word) === mk) return {key: keys[i], def: d};
+  }
+  return null;
+}
+/* 定義（codes）の購読：fb 接続のたびに1回だけ張る。全端末が対象 */
+function mpCodesBoot(){
+  if(MP._codeSub) return;
+  if(MP.mode === 'fb' && MP._fb){
+    MP._codeSub = true;
+    const F = MP._fb;
+    try{ F.onValue(F.ref(F.db, MP_NS + '/codes'), s => { MP._codeDefs = s.val() || {}; if(adminOpen) renderAdminCodes(); }); }catch(e){}
+  }
+}
+/* 1人1回コードの使用記録：端末単位で確認・記録する。
+   cb には {ok:true} / {ok:false}（使用済み） / {error:true} のどれかが渡る */
+function mpCodeClaimUse(key, cb){
+  if(MP.mode === 'local'){
+    const p = MP_NS + '/codeclaims/' + key + '/' + MP.clientId;
+    if(MP._store && MP._store[p]){ cb({ok: false}); return; }
+    MP._localSend(p, {cid: MP.clientId, ts: MP.serverNow()}, false);
+    cb({ok: true});
+    return;
+  }
+  if(!(MP.mode === 'fb' && MP._fb)){ cb({error: true}); return; }
+  const F = MP._fb, cid = MP.clientId, uid = MP._fbUid;
+  let settled = false;
+  const failSafe = setTimeout(() => { if(!settled){ settled = true; cb({error: true}); } }, 20000);
+  const done = r => { if(settled) return; settled = true; clearTimeout(failSafe); cb(r); };
+  const claimCid = () => {
+    try{
+      F.runTransaction(F.ref(F.db, MP_NS + '/codeclaims/' + key + '/' + cid), cur => {
+        if(cur) return undefined;   /* 記録あり＝使用済み（コミットしない） */
+        return {cid: cid, ts: MP.serverNow()};
+      }).then(r => {
+        if(r && r.committed){
+          if(!uid){ done({ok: true}); return; }
+          /* UID 側へも同じ記録を残す（すでにあればそのまま） */
+          try{
+            F.runTransaction(F.ref(F.db, MP_NS + '/codeclaims_uid/' + key + '/' + uid), cur => cur || {cid: cid, ts: MP.serverNow()})
+              .then(() => done({ok: true})).catch(() => done({ok: true}));
+          }catch(e){ done({ok: true}); }
+        } else done({ok: false});
+      }).catch(() => done({error: true}));
+    }catch(e){ done({error: true}); }
+  };
+  /* 作り直し対策：UID 側に記録があれば、clientId が変わっていても使用済み */
+  if(uid){
+    try{
+      F.get(F.ref(F.db, MP_NS + '/codeclaims_uid/' + key + '/' + uid))
+        .then(s => { if(s && s.val()) done({ok: false}); else claimCid(); })
+        .catch(() => claimCid());
+    }catch(e){ claimCid(); }
+  } else claimCid();
+}
+/* サーバー登録コードの受け取り：導線・表示は既存コードと同じ */
+function redeemServerCode(show, inp, hit){
+  const def = hit.def;
+  const amt = Math.floor(Number(def.amount) || 0);
+  if(!(amt > 0)){ show('コードが違います', '#ff9d9d'); return; }
+  const word = def.word;
+  if(!def.once){
+    S.gold += amt;
+    inp.value = '';
+    show(fmt(amt) + 'ゴールド もらえた！', '#8effa1');
+    toast(fmt(amt) + 'ゴールド もらえた！');
+    renderGold(); save();
+    return;
+  }
+  if(S.usedCodes.includes(word)){ show('使用済みです', '#ff9d9d'); return; }
+  codeBusy = true;
+  show('確認中…', '');
+  mpCodeClaimUse(hit.key, res => {
+    codeBusy = false;
+    if(res.error){ show('接続を確認しています。少し待ってからもう一度お試しください', '#ff9d9d'); return; }
+    if(!res.ok){
+      /* サーバー側の記録では使用済み：端末側の記録も合わせて止める */
+      if(!S.usedCodes.includes(word)) S.usedCodes.push(word);
+      save();
+      show('使用済みです', '#ff9d9d'); return;
+    }
+    if(!S.usedCodes.includes(word)) S.usedCodes.push(word);
+    S.gold += amt;
+    inp.value = '';
+    show(fmt(amt) + 'ゴールド もらえた！', '#8effa1');
+    toast(fmt(amt) + 'ゴールド もらえた！');
     renderGold(); save();
   });
 }
@@ -17849,7 +18068,7 @@ function rulePanelsHtml(){
   h += '<div class="rulePanel" data-rpanel="code">' +
     '<h3>コード入力</h3><p>設定の「コード入力」からコードを入れると、ゴールドなどがもらえることがあります。</p>' +
     '<p>隠しコードは全部で20個あります。それぞれ、1人1回だけ使えます。</p>' +
-    '<p>お知らせで配布されるコードもあります（それぞれ、1人1回だけ使えます）。</p>' +
+    '<p>お知らせで配布されるコードもあります。1人1回だけ使えるものと、何回でも使えるものがあります。</p>' +
     '<p>ゴールドが50未満になって困ったとき用の、特別な合言葉もあります（1日10回まで）。</p></div>';
   return h;
 }
@@ -18142,7 +18361,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '370';
+const APP_VER = '371';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
