@@ -2111,7 +2111,7 @@ body.mpLive #mpClockVeil{display:none}
    端末の高さ・幅ごとに配置を変える指定は使わない（見た目を直すときは1か所だけ直す） */
 let appScale = 1;
 function fitApp(){
-  const p = document.getElementById('fitProbe').getBoundingClientRect(), a = document.getElementById('app');
+  const b = document.getElementById('fitProbe').getBoundingClientRect(), a = document.getElementById('app'), v = window.visualViewport, vis = v && Math.abs(v.scale - 1) < .02 ? Math.min(v.height, window.innerHeight) : window.innerHeight, p = {width: b.width, height: vis > 200 ? Math.min(b.height, vis) : b.height};
   const e = document.activeElement;
   /* 文字入力中はキーボードで高さが変わる端末があるので、大きさを変えない */
   if(fitApp.w === p.width && e && /^(INPUT|TEXTAREA)$/.test(e.tagName) && p.height < fitApp.h) return;
@@ -2126,6 +2126,7 @@ function fitApp(){
 }
 fitApp();
 window.addEventListener('resize', fitApp);
+if(window.visualViewport) window.visualViewport.addEventListener('resize', fitApp);
 window.addEventListener('orientationchange', () => setTimeout(fitApp, 300));
 window.addEventListener('pageshow', fitApp);
 /* ほかのアプリから戻ったときに、上のタブを1回だけ描き直す（描かれないまま残るのを防ぐ） */
@@ -2722,7 +2723,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
 
   <input type="file" id="chatPhotoFile" accept="image/*" style="display:none" onchange="onChatPhotoPicked(this)">
 
-<div id="gameBox"><div class="gbH"><button type="button" class="setBackBtn" onclick="gameClose()">‹ もどる</button><b id="gameT"></b></div><div id="gameF"></div></div>
+<div id="gameBox"><div class="gbH"><button type="button" class="setBackBtn" onclick="gameClose()">‹ もどる</button><b id="gameT"></b><button type="button" id="gmbBtn" style="display:none" onclick="gmbSheet(gmOpen)"></button></div><div id="gameF"></div><div id="gmbSh" onclick="if(event.target===this)gmbSheetClose()"><div><button type="button" id="gmbX" onclick="gmbSheetClose()">閉じる</button><div id="gmbB"></div></div></div></div>
   <div id="vcRoom">
     <div id="vcBg"></div><canvas id="vcAmb"></canvas><div id="vcHead"></div><div id="vcNote"></div><div id="vcSeats"></div><div id="vcAud"></div><div id="vcMsgs"></div><button type="button" id="vcNew" data-va="newest">新しいコメント ↓</button>
     <div id="vcBar"><button type="button" id="vcSpk" data-va="spk"></button><button type="button" id="vcMic" data-va="mic"></button>
@@ -7564,7 +7565,8 @@ const SYS_HEADS = {
   request: '📮 要望の返事',
   bank: '🏦 ATM',
   salary: '⏰ お給料',
-  roulette: '🎡 復活ルーレット'
+  roulette: '🎡 復活ルーレット',
+  game: '🎲 ゲーム'
 };
 function sysList(){
   const a = (typeof M !== 'undefined' && M && Array.isArray(M.sysMsgs)) ? M.sysMsgs : [];
@@ -7635,7 +7637,7 @@ function renderSysMsgs(){
   box.innerHTML = h;
   box.scrollTop = 0;
 }
-function sysCheck(){ salaryPay(); jobCheck(); if(S && S.owned && S.bank) sweepDecoExp(); mpBanCheckNow(); mpWarnCheckNow(); sysCheckBroke(); try{ mpXmasMaybeShow(); }catch(e){} }
+function sysCheck(){ salaryPay(); gmbSweep(); jobCheck(); if(S && S.owned && S.bank) sweepDecoExp(); mpBanCheckNow(); mpWarnCheckNow(); sysCheckBroke(); try{ mpXmasMaybeShow(); }catch(e){} }
 
 /* ---------- 復活ルーレット（review204・本人指示） ----------
    破産（所持ゴールドが50以下）や大負け（1局の純損失が大きい）のときに、
@@ -7920,30 +7922,171 @@ function gmName(g){
   try{ const v = JSON.parse(localStorage.getItem(k) || (f ? '{}' : '""')); if(f ? v[f] : v) return; if(f) v[f] = n; localStorage.setItem(k, JSON.stringify(f ? v : n)); }catch(e){}
 }
 const gmN = {};
+/* ================= ゲームの賭け（review357・本人指示） =================
+   部屋を作った人が額を決め、全員が同じ額を出す。1位と2位で分ける（1位＝集まった額−賭け金、2位＝賭け金。2人なら1位が全部）。
+   途中で抜けた人は負け。同点は、その順位の分を足して等分する。CPUと観戦の人は入らない。
+   - gmr/{ゲーム}/{部屋}/bet = {s: 額, id: いまの賭けの番号}   - gmm/…/{cid}/b = 参加OKの額
+   - gmb/{ゲーム}/{番号} = {r, s, h: 部屋を作った人, ts, st, p: {cid: {n, ok, left}}, res: {cid: もらう額}, rk: {cid: 順位}}
+     st：call（全員から集めている）→ on（対戦中）→ done（決着）。集まらなければ void（全員に返す）
+   自分が出した分は M.gmBets に残す。アプリが落ちても、次に開いた時に番号の記録を見て、受け取るか返してもらう */
+const GMB_CALL = 12000, GMB_HOST = 90000, GMB_OLD = 3 * 3600000, gmbSub = {};
+function gmbMine(){ if(!M.gmBets || typeof M.gmBets !== 'object') M.gmBets = {}; return M.gmBets; }
+function gmbTx(g, id, f){ const F = vcFb(); return F ? F.runTransaction(vcRef('gmb/' + g + '/' + id), c => c == null ? null : f(JSON.parse(JSON.stringify(c))), {applyLocally: false}).then(r => !!r.committed && r.snapshot.val() != null, () => false) : Promise.resolve(false); }
+function gmbNg(s){ return s > Math.max(0, S.gold - jobLock()) ? (s > S.gold ? '所持ゴールドが足りません' : 'バイト代は賭けに使えません') : ''; }
+/* 並び順（同点は同じ組）と人数から、もらう額を決める。合計は必ず集まった額と同じ */
+function gmbSplit(n, s, groups){
+  const alive = groups.reduce((a, g) => a + g.length, 0), pot = n * s, slot = alive < 2 || n < 3 ? [pot] : [pot - s, s], res = {}; let at = 0;
+  groups.forEach(g => { let sum = 0; for(let i = at; i < at + g.length; i++) sum += slot[i] || 0; at += g.length; const e = Math.floor(sum / g.length); g.forEach((c, i) => { const v = e + (i ? 0 : sum - e * g.length); if(v > 0) res[c] = v; }); });
+  return res;
+}
+/* 部屋を作った人がいなくなった：その人は負け。残った人で等分する */
+function gmbAbort(g, id){
+  return gmbTx(g, id, c => { if(c.st !== 'on') return; const all = Object.keys(c.p || {}), rest = all.filter(k => k !== c.h && !c.p[k].left);
+    c.st = 'done'; c.ab = 1; c.res = null; if(rest.length){ const pot = all.length * c.s, e = Math.floor(pot / rest.length); c.res = {}; rest.forEach((k, i) => { c.res[k] = e + (i ? 0 : pot - e * rest.length); }); } return c; });
+}
+function gmbWatch(g, id){
+  const k = g + '/' + id, F = vcFb(); if(gmbSub[k] || !F) return; let off = null, dead = false; gmbSub[k] = 1;
+  const end = () => { dead = true; delete gmbSub[k]; if(off) off(); };
+  off = F.onValue(vcRef('gmb/' + k), s => {
+    const v = s.val(), b = gmbMine()[id], me = MP.clientId; if(!b){ end(); return; } if(!tabOwns()) return;
+    const t = (GAMES.find(x => x.id === g) || {}).t || 'ゲーム';
+    const fin = (amt, tx) => { delete gmbMine()[id]; S.gold += amt; save(); renderGold(); if(tx){ sysPush('gmb_' + id, 'game', tx); toast(tx); } end(); };
+    if(!v || v.st === 'void') return fin(b.s, v ? t + 'の賭けは中止。' + fmt(b.s) + ' ゴールドが返ってきました' : '');
+    if(v.st === 'done'){
+      const w = Math.max(0, Math.floor(+((v.res || {})[me]) || 0)), r = (v.rk || {})[me];
+      fin(w, w ? t + (r ? 'で' + r + '位！ ' : '：部屋を作った人が抜けました。') + fmt(w) + ' ゴールドを受け取りました' : t + (r ? 'は' + r + '位。' : 'の') + '賭けた ' + fmt(b.s) + ' ゴールドはなくなりました');
+      vcPut('gmb/' + k + '/p/' + me + '/got', 1); if(v.h === me) setTimeout(() => vcPut('gmb/' + k, null), 600000);
+    }
+  }, () => end());
+  if(dead) off();
+}
+/* 前に出したままの分を片づける（起動した時と30秒ごと） */
+function gmbSweep(){
+  if(!M || !vcFb() || !MP.clientId || !tabOwns() || !MP.offsetKnown) return;
+  const all = gmbMine(); Object.keys(all).forEach(id => {
+    const b = all[id], n = gmN[b.g], live = n && n.bet.id() === id, age = vcNow() - b.ts; gmbWatch(b.g, id);
+    if(live) return;
+    if(b.h && age > GMB_CALL) gmbAbort(b.g, id);   /* 自分が作った部屋がもうない */
+    if(age > 60000) gmbTx(b.g, id, c => c.st === 'call' || (c.st === 'on' && vcNow() - c.ts > GMB_OLD) ? Object.assign(c, {st: 'void'}) : undefined);
+  });
+}
+/* 部屋ごとの賭け。x＝{rid, ref, mem, put}（gameNet の中身） */
+function gmbRoom(g, x){
+  let cfg = {s: 0, id: ''}, ok = 0, rec = null, off = null, seen = 0, hostT = 0, paying = '';
+  const me = () => MP.clientId, by = () => cfg.by === me(), on = () => !!(rec && rec.st === 'on'), mineIn = () => !!(rec && rec.p && rec.p[me()]);
+  const draw = () => gmbDraw(g), room = () => { const r = x.rid(); return r && r !== 'solo' ? r : ''; };
+  const drop = () => { if(off) off(); off = null; rec = null; clearTimeout(hostT); hostT = 0; paying = ''; };
+  function onRec(id, v){
+    rec = v; draw(); if(!v || !mineIn()) return;
+    if(v.st === 'call' && !v.p[me()].ok && paying !== id && !gmbMine()[id]){
+      paying = id; const ng = ok === v.s ? gmbNg(v.s) : 'まだ参加していません', p = 'gmb/' + g + '/' + id + '/p/' + me() + '/ok';
+      if(ng || !tabOwns()){ vcPut(p, -1); return; }
+      S.gold -= v.s; gmbMine()[id] = {g: g, s: v.s, ts: vcNow(), h: v.h === me() ? 1 : 0}; save(); renderGold(); gmbWatch(g, id); vcPut(p, 1);
+    }
+    if(v.st !== 'call' && v.st !== 'on' && ok){ ok = 0; x.put(); }
+    api.host();
+  }
+  const api = {
+    id: () => cfg.id, stake: () => room() ? cfg.s : 0, on: () => on() && mineIn() && !rec.p[me()].left, playing: on, isHost: by, ok: () => ok, rec: () => rec, in: room, draw,
+    enter: r => { cfg = {s: 0, id: ''}; ok = 0; seen = 0; return vcRef('gmr/' + g + '/' + r); },
+    cfg: v => {
+      v = v || {}; const b = v.bet || {}, s = Math.max(0, Math.floor(+b.s || 0)), id = vcId(String(b.id || '')) ? b.id : ''; const ch = s !== cfg.s;
+      if(id !== cfg.id){ drop(); if(!id) seen = 0; if(id) off = vcFb().onValue(vcRef('gmb/' + g + '/' + id), q => onRec(id, q.val()), () => {}); }
+      cfg = {s: s, id: id, by: v.by}; if(ch && ok && ok !== s && !on()){ ok = 0; x.put(); }
+      if(s && !by() && !ok && seen !== s && !id){ seen = s; gmbSheet(g); } draw();
+    },
+    set: s => { if(!by() || !room() || on() || (rec && rec.st === 'call')) return false; const ng = s ? gmbNg(s) : ''; if(ng){ toast(ng); return false; } ok = s; x.put(); vcPut('gmr/' + g + '/' + room() + '/bet', s ? {s: s, id: null} : null); return true; },
+    join: v => { const ng = v ? gmbNg(cfg.s) : ''; if(ng){ toast(ng); return false; } if(on() || (rec && rec.st === 'call')) return false; ok = v ? cfg.s : 0; x.put(); draw(); return true; },
+    who: () => { const m = x.mem(); return Object.keys(m).map(c => ({c: c, n: m[c].n, ok: c === me() ? !!ok : !!cfg.s && m[c].b === cfg.s})); },
+    /* 始める：全員から集まったら ok。だれか1人でも出せなければ、全員に返す */
+    start: async ids => {
+      const s = cfg.s, r = room(), m = x.mem(); if(!s || !r) return {ok: 1};
+      if(on() || (rec && rec.st === 'call')) return {msg: '前の賭けがまだ終わっていません。少し待ってね'};
+      if(ids.length < 2) return {msg: '賭けて遊ぶには、CPUのほかに2人以上が必要です'};
+      const no = ids.filter(c => c === me() ? ok !== s : !m[c] || m[c].b !== s); if(no.length) return {msg: 'まだ賭けに参加していない人がいます：' + no.map(c => c === me() ? 'あなた' : (m[c] || {}).n || '？').join('、')};
+      const id = mpChatNewId(), p = {}; ids.forEach(c => { p[c] = {n: String((m[c] || {}).n || S.profile.name || '').slice(0, 12), ok: 0}; });
+      try{ await vcSet('gmb/' + g + '/' + id, {r: r, s: s, h: me(), ts: vcNow(), st: 'call', p: p}); await vcSet('gmr/' + g + '/' + r + '/bet', {s: s, id: id}); }catch(e){ return {msg: 'つながりにくいみたい。もう一度押してね'}; }
+      const t = Date.now(), val = () => Object.values((cfg.id === id && rec && rec.p) || {}).map(q => q.ok);
+      while(Date.now() - t < GMB_CALL && room() === r){ const a = val(); if(a.indexOf(-1) >= 0 || (a.length && a.every(q => q === 1))) break; await new Promise(f => setTimeout(f, 150)); }
+      const good = room() === r && await gmbTx(g, id, c => c.st === 'call' && Object.values(c.p).every(q => q.ok === 1) ? Object.assign(c, {st: 'on', ts: vcNow()}) : undefined);
+      if(good) return {ok: 1};
+      const bad = Object.values((rec && rec.p) || {}).filter(q => q.ok !== 1).map(q => q.n); await gmbTx(g, id, c => c.st === 'call' ? Object.assign(c, {st: 'void'}) : undefined);
+      return {msg: '賭け金が集まらなかったので、全員に返しました' + (bad.length ? '：' + bad.join('、') : '')};
+    },
+    /* 決着（部屋を作った人が送る）。a＝[{id, score}] */
+    end: a => {
+      if(!on() || !by()) return; const id = cfg.id, sc = {}; (a || []).forEach(q => { sc[q.id] = +q.score || 0; });
+      return gmbTx(g, id, c => { if(c.st !== 'on') return; const all = Object.keys(c.p), live = all.filter(k => k in sc && !c.p[k].left).sort((p, q) => sc[q] - sc[p] || (p < q ? -1 : 1)), gs = [];
+        live.forEach(k => { const l = gs[gs.length - 1]; if(l && sc[l[0]] === sc[k]) l.push(k); else gs.push([k]); });
+        c.rk = {}; let n = 1; gs.forEach(q => { q.forEach(k => { c.rk[k] = n; }); n += q.length; }); all.forEach(k => { if(!c.rk[k]) c.rk[k] = all.length; });
+        c.res = gmbSplit(all.length, c.s, gs); c.st = 'done'; return c; });
+    },
+    /* だれかが抜けた（部屋を作った人が受ける）。残りが1人になったら、その人の勝ち */
+    left: c => { if(!on() || !by() || !rec.p[c] || c === me()) return; const id = cfg.id; vcPut('gmb/' + g + '/' + id + '/p/' + c + '/left', 1); const rest = Object.keys(rec.p).filter(k => k !== c && !rec.p[k].left); if(rest.length === 1) api.end([{id: rest[0], score: 0}]); },
+    reset: () => { if(!by() || !room() || !cfg.id || on() || (rec && rec.st === 'call')) return; ok = cfg.s && !gmbNg(cfg.s) ? cfg.s : 0; x.put(); vcPut('gmr/' + g + '/' + room() + '/bet', {s: cfg.s, id: null}); },
+    /* 自分が部屋を出る。対戦中なら負け */
+    exit: () => { if(api.on()){ const id = cfg.id; if(by()) gmbAbort(g, id); else vcPut('gmb/' + g + '/' + id + '/p/' + me() + '/left', 1); const b = gmbMine()[id];
+        if(b && !by()){ delete gmbMine()[id]; save(); sysPush('gmb_' + id, 'game', '途中で抜けたので、賭けた ' + fmt(b.s) + ' ゴールドはなくなりました'); } }
+      else if(rec && rec.st === 'call' && by()) gmbTx(g, cfg.id, c => c.st === 'call' ? Object.assign(c, {st: 'void'}) : undefined);
+      drop(); cfg = {s: 0, id: ''}; ok = 0; gmbSheetClose(); setTimeout(draw, 0); },
+    /* 部屋を作った人がずっといない時は、残った人で分ける */
+    host: () => { const gone = on() && !by() && !x.mem()[rec.h]; if(!gone){ clearTimeout(hostT); hostT = 0; } else if(!hostT){ const id = cfg.id; hostT = setTimeout(() => { hostT = 0; if(cfg.id === id && on() && !x.mem()[rec.h]) gmbAbort(g, id); }, GMB_HOST); } },
+    warn: () => api.on() ? '賭けた ' + fmt(rec.s) + ' ゴールドは負けになります。' : ''
+  };
+  return api;
+}
+/* ---- 画面：上の帯のボタンと、賭けの紙 ---- */
+function gmbDraw(g){
+  const e = $('gmbBtn'); if(!e) return; const n = gmOpen === g && gmN[g], b = n && n.bet; let t = '', c = '';
+  if(b && b.in()){ const r = b.rec(), s = b.stake();
+    if(b.playing()) t = '賭け中 計' + fmt(Object.keys(r.p).length * r.s);
+    else if(r && r.st === 'call') t = '賭け金を集めています…';
+    else if(r && r.st === 'done') t = '賭けの結果を見る';
+    else if(!s) t = b.isHost() ? '賭け金を決める' : '賭けなし';
+    else if(b.ok()){ const w = b.who(); t = '賭け ' + fmt(s) + '・OK ' + w.filter(q => q.ok).length + '/' + w.length; }
+    else { t = fmt(s) + ' を賭けて参加'; c = 'go'; } }
+  e.style.display = t ? '' : 'none'; if(e.textContent !== t) e.textContent = t; e.className = c; if($('gmbSh').classList.contains('on')) gmbSheet(g);
+}
+function gmbSheetClose(){ const e = $('gmbSh'); if(e) e.classList.remove('on'); }
+function gmbPrize(n, s){ return n < 3 ? '<div><span>1位</span><b>' + fmt(n * s) + '</b></div>' : '<div><span>1位</span><b>' + fmt((n - 1) * s) + '</b></div><div><span>2位</span><b>' + fmt(s) + '</b></div>'; }
+function gmbSheet(g){
+  const n = gmN[g], b = n && n.bet, e = $('gmbSh'); if(!b || !b.in()) return; const r = b.rec(), s = b.stake(), old = e.classList.contains('on') && $('gmbIn'); let h = '';
+  const res = r && r.st === 'done', run = b.playing() || (r && r.st === 'call'), w = b.who();
+  if(res){ const ks = Object.keys(r.p).sort((a, c) => ((r.rk || {})[a] || 99) - ((r.rk || {})[c] || 99));
+    h = '<h3>賭けの結果</h3>' + (r.ab ? '<p>部屋を作った人が抜けたので、残った人で分けました。</p>' : '') + '<div class="gmbL">' + ks.map(k => { const v = Math.floor(+((r.res || {})[k]) || 0) - r.s, l = r.p[k].left || (r.ab && k === r.h); return '<div><span>' + (l ? '退室' : r.rk ? r.rk[k] + '位' : '') + '</span><i>' + mpEsc(r.p[k].n) + '</i><b class="' + (v < 0 ? 'ng' : 'up') + '">' + (v > 0 ? '+' : v < 0 ? '−' : '±') + fmt(Math.abs(v)) + '</b></div>'; }).join('') + '</div>'; }
+  else if(run) h = '<h3>賭け中</h3><p>1人 ' + fmt(r.s) + ' ゴールド</p><div class="gmbP">' + gmbPrize(Object.keys(r.p).length, r.s) + '</div><p>途中で抜けると、賭けた分は負けになります。</p>';
+  else { const who = '<div class="gmbL">' + w.map(q => '<div><i>' + mpEsc(q.n) + '</i><b class="' + (q.ok ? 'up' : '') + '">' + (q.ok ? 'OK' : 'まだ') + '</b></div>').join('') + '</div>', note = '<p>全部のラウンドが終わった時の合計点で決まります。同点は分け合います。途中で抜けると負けになります。</p>';
+    if(b.isHost()){ if(old && document.activeElement === old) return;
+      h = '<h3>賭け金を決める</h3><p>全員が同じ額を出します。<br>持っているゴールド ' + fmtGold(S.gold) + '</p><div class="gmbC">' + [0, 1000, 10000, 100000, 1000000].map(v => '<button type="button" class="' + (v === s ? 'on' : '') + '" onclick="gmbSet(\'' + g + '\',' + v + ')">' + (v ? fmt(v) : 'なし') + '</button>').join('') + '</div><div class="gmbI"><input id="gmbIn" type="text" inputmode="numeric" maxlength="19" placeholder="自由に決める" value="' + (old ? mpEsc(old.value) : s ? fmtGold(s) : '') + '" oninput="const v=this.value.replace(/[^0-9]/g,\'\').slice(0,15);this.value=v?fmtGold(+v):\'\'"><button type="button" onclick="gmbSet(\'' + g + '\',+$(\'gmbIn\').value.replace(/[^0-9]/g,\'\'))">決定</button></div>' + (s ? '<div class="gmbP">' + gmbPrize(Math.max(2, w.length), s) + '</div>' + who + note : ''); }
+    else h = !s ? '<h3>賭けなし</h3><p>賭け金は、部屋を作った人が決めます。</p>' : '<h3>この部屋は賭けています</h3><div class="gmbS">' + fmtGold(s) + '<small>ゴールド</small></div><p>持っているゴールド ' + fmtGold(S.gold) + '</p><div class="gmbP">' + gmbPrize(Math.max(2, w.length), s) + '</div>' + who + note + '<button type="button" class="gmbGo' + (b.ok() ? ' sub' : '') + '" onclick="gmbJoin(\'' + g + '\',' + (b.ok() ? 0 : 1) + ')">' + (b.ok() ? '参加をやめる' : fmt(s) + ' を賭けて参加') + '</button>'; }
+  $('gmbB').innerHTML = h; e.classList.add('on');
+}
+function gmbSet(g, v){ if(gmN[g].bet.set(Math.max(0, Math.floor(v || 0)))){ const i = $('gmbIn'); if(i){ i.blur(); i.value = v ? fmtGold(v) : ''; } toast(v ? '賭け金を ' + fmt(v) + ' にしました' : '賭けなしにしました'); } }
+function gmbJoin(g, v){ if(gmN[g].bet.join(!!v) && v) gmbSheetClose(); }
 function gameNet(g){
   if(gmN[g]) return gmN[g];
-  let rid = '', cb = null, subs = [], here = {}, gone = {}, face = {}, from = 0, seen = {}, seq = 0;
+  let rid = '', cb = null, subs = [], here = {}, gone = {}, face = {}, from = 0, seen = {}, seq = 0, mem = {}; const bet = gmbRoom(g, {rid: () => rid, mem: () => mem, put: () => put()});
   const P = (k, r) => k + '/' + g + (r ? '/' + r : ''), id = () => MP.clientId, nm = () => String(S.profile.name || 'プレイヤー').slice(0, 12), tok = c => 'https://qk.invalid/p/' + c;
   const emit = (type, data) => { try{ if(cb) cb({type: type, data: data}); }catch(e){} };
-  const put = () => { const F = vcFb(); if(!F || !rid || rid === 'solo') return; const r = vcRef(P('gmm', rid) + '/' + id()); vcMakeThumb().then(p => { if(!rid) return; try{ F.set(r, {n: nm(), c: S.profile.color || '#BC4546', p: p || null, ts: vcNow()}).catch(() => {}); F.onDisconnect(r).remove(); }catch(e){} }); };
+  const put = () => { const F = vcFb(); if(!F || !rid || rid === 'solo') return; const r = vcRef(P('gmm', rid) + '/' + id()); vcMakeThumb().then(p => { if(!rid) return; try{ F.set(r, {n: nm(), c: S.profile.color || '#BC4546', p: p || null, ts: vcNow(), b: bet.ok() || null}).catch(() => {}); F.onDisconnect(r).remove(); }catch(e){} }); };
   const onMem = v => {
-    v = v || {}; Object.keys(v).forEach(c => { if(!vcId(c)) return; face[c] = v[c]; if(gone[c]){ clearTimeout(gone[c]); delete gone[c]; } if(c === id() || here[c]) return; here[c] = 1; emit('aitools_game_joinroom', {user_id: c, user_name: v[c].n, portrait: tok(c)}); });
+    v = v || {}; mem = v; bet.host(); bet.draw(); Object.keys(v).forEach(c => { if(!vcId(c)) return; face[c] = v[c]; if(gone[c]){ clearTimeout(gone[c]); delete gone[c]; } if(c === id() || here[c]) return; here[c] = 1; emit('aitools_game_joinroom', {user_id: c, user_name: v[c].n, portrait: tok(c)}); });
     /* 電波が一瞬切れただけで「抜けた」ことにしない */
     Object.keys(here).forEach(c => { if(v[c] || gone[c]) return; const r = rid; gone[c] = setTimeout(() => { delete gone[c]; if(rid !== r) return; delete here[c]; emit('aitools_game_exitroom', {user_id: c}); }, 5000); });
   };
   const onMsg = v => { Object.keys(v || {}).sort().forEach(k => { const m = v[k]; if(seen[k] || !m) return; seen[k] = 1; if(m.f !== id() && m.ts >= from) emit('aitools_game_sendmsg', {msg_data: m.m, user_id: m.f}); }); };
   const enter = r => {
     rid = r; from = vcNow() - 500; here = {}; seen = {}; const F = vcFb(), add = (q, f) => { subs.push(F.onValue(q, s => { if(rid === r) f(s.val()); }, () => {})); };
-    put(); add(vcRef(P('gmm', r)), onMem); const q = vcRef(P('gmg', r)); add(F.query(q, F.orderByKey(), F.limitToLast(40)), onMsg); let first = true; add(F.ref(F.db, '.info/connected'), on => { if(on && !first) put(); first = false; });
+    mem = {}; add(bet.enter(r), bet.cfg); put(); add(vcRef(P('gmm', r)), onMem); const q = vcRef(P('gmg', r)); add(F.query(q, F.orderByKey(), F.limitToLast(40)), onMsg); let first = true; add(F.ref(F.db, '.info/connected'), on => { if(on && !first) put(); first = false; });
   };
   const wipe = r => ['gmr', 'gmm', 'gmg'].forEach(k => vcPut(P(k, r), null));
   return gmN[g] = {
-    room: () => rid, on: f => { cb = f; }, quiet: () => !!VC.rid,
+    bet: bet, room: () => rid, on: f => { cb = f; }, quiet: () => !!VC.rid,
     me: () => { const c = id() || 'me'; face[c] = {n: nm(), c: S.profile.color, p: null}; vcMakeThumb().then(p => { face[c].p = p; }); return vcMakeThumb().then(() => ({errno: 0, data: {user_id: c, name: nm(), portrait: tok(c)}})); },
     photo: c => { const m = face[c] || {}, p = vcPic(m.p); return p || 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80" fill="' + vcCol(m.c) + '"/><text x="40" y="54" font-size="38" font-weight="bold" text-anchor="middle" fill="#fff" font-family="sans-serif">' + mpEsc((String(m.n || 'あ'))[0]) + '</text></svg>'); },
     list: async () => {
       if(!vcFb()) return []; const [a, b] = await Promise.all([xferRead(P('gmr')), xferRead(P('gmm'))]), out = [];
-      Object.keys(a || {}).forEach(r => { const q = a[r] || {}, m = Object.keys((b || {})[r] || {}); if(!m.length){ if(vcNow() - (q.ts || 0) > 30000) wipe(r); return; } if(m.indexOf(q.by) < 0) return; out.push({room_id: r, create_time: Math.floor((q.ts || 0) / 1000), gamer_num: m.length, max_players: q.max | 0, priv: !!q.pv}); });
+      Object.keys(a || {}).forEach(r => { const q = a[r] || {}, m = Object.keys((b || {})[r] || {}); if(!m.length){ if(vcNow() - (q.ts || 0) > 30000) wipe(r); return; } if(m.indexOf(q.by) < 0) return; out.push({room_id: r, create_time: Math.floor((q.ts || 0) / 1000), gamer_num: m.length, max_players: q.max | 0, priv: !!q.pv, bet: +((q.bet || {}).s) || 0}); });
       return out.sort((x, y) => y.create_time - x.create_time);
     },
     create: async o => {
@@ -7958,7 +8101,7 @@ function gameNet(g){
     },
     send: t => { if(!rid || rid === 'solo' || !vcFb() || t.length > 200000) return; const ts = vcNow(), p = P('gmg', rid) + '/' + String(ts).padStart(14, '0') + String(++seq % 10000).padStart(4, '0') + id().slice(-6); vcPut(p, {f: id(), m: t, ts: ts}); setTimeout(() => vcPut(p, null), 15000); },
     exit: () => {
-      const r = rid; rid = ''; subs.forEach(f => { try{ f(); }catch(e){} }); subs = []; const left = Object.keys(here).filter(c => !gone[c]); Object.keys(gone).forEach(c => clearTimeout(gone[c])); gone = {}; here = {}; if(!r || r === 'solo') return;
+      bet.exit(); const r = rid; rid = ''; subs.forEach(f => { try{ f(); }catch(e){} }); subs = []; const left = Object.keys(here).filter(c => !gone[c]); Object.keys(gone).forEach(c => clearTimeout(gone[c])); gone = {}; here = {}; if(!r || r === 'solo') return;
       const F = vcFb(), q = vcRef(P('gmm', r) + '/' + id()); try{ F.set(q, null).catch(() => {}); const d = F.onDisconnect(q); if(d.cancel) d.cancel(); }catch(e){} if(!left.length) setTimeout(() => wipe(r), 400);
     }
   };
@@ -7982,8 +8125,8 @@ function gameClose(ok){
   if(!gmOpen) return; const g = GAMES.find(x => x.id === gmOpen);
   if(!g.net){ if(!ok && Date.now() - gmAt > 15000){ askConfirm('ゲームをやめますか？\n途中の対戦は終わることがあります。', () => gameClose(true)); return; } gmOpen = ''; $('gameBox').classList.remove('on'); $('gameF').replaceChildren(); renderGames(); return; }
   const n = gameNet(gmOpen);
-  if(n.room() && !ok){ askConfirm(n.room() === 'solo' ? 'ゲームをやめますか？\n途中の対戦は終わります。' : 'ゲームをやめますか？\n部屋から出ます。', () => gameClose(true)); return; }
-  try{ const w = $('gameF').firstChild.contentWindow; if(n.room() && w.leaveRoom) w.leaveRoom(true); }catch(e){}
+  if(n.room() && !ok){ askConfirm(n.room() === 'solo' ? 'ゲームをやめますか？\n途中の対戦は終わります。' : 'ゲームをやめますか？\n部屋から出ます。' + n.bet.warn(), () => gameClose(true)); return; }
+  try{ const w = $('gameF').firstChild.contentWindow; w.__lv = 1; if(n.room() && w.leaveRoom) w.leaveRoom(true); }catch(e){}
   n.exit(); n.on(null); gmOpen = ''; $('gameBox').classList.remove('on'); $('gameF').replaceChildren(); renderGames();
 }
 /* ATMはメインの右上のボタンから（review354） */
@@ -16819,7 +16962,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '356';
+const APP_VER = '357';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -17909,6 +18052,16 @@ window.__mpLoadFirebase();
 .gmC.lg{padding-left:12px}.gmC.lg b{max-width:62%;font-size:17px;letter-spacing:0}.gmC.lg img{width:48%;height:92px}.gmC small{position:absolute;left:10px;top:-9px;padding:2px 10px;border-radius:99px;background:#FFD968;color:#4a240a;font-size:14px;font-weight:bold;box-shadow:0 2px 5px rgba(0,0,0,.3)}.gmC small:empty{display:none}
 #gameBox{position:absolute;inset:0;z-index:52;display:none;flex-direction:column;background:#153818}#gameBox.on{display:flex;animation:viewIn .2s ease-out}#gameF{flex:1;min-height:0}#gameF iframe{display:block;width:100%;height:100%;border:0}
 .gbH{flex:none;display:flex;align-items:center;gap:12px;height:48px;padding:0 10px;background:linear-gradient(#2a1838,#1d1029);box-shadow:0 1px 0 rgba(255,217,104,.45);color:#FFE3A0;font-size:18px}.gbH .setBackBtn{padding:7px 14px;font-size:16px}
+#gameT{white-space:nowrap}#gmbBtn{margin-left:auto;min-width:0;font-family:inherit;font-size:14px;font-weight:bold;padding:7px 12px;border-radius:99px;border:1px solid #d8a83a;background:#1a1026;color:#ffe7a8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}#gmbBtn.go{background:linear-gradient(#ffe08a,#e0a52e);color:#3a2205;border-color:#fff0bd}
+#gmbSh{position:absolute;inset:48px 0 0;z-index:3;display:none;align-items:flex-end;background:rgba(0,0,0,.55)}#gmbSh.on{display:flex}#gmbSh>div{position:relative;width:100%;max-height:100%;overflow-y:auto;box-sizing:border-box;padding:16px 16px 20px;border-radius:18px 18px 0 0;border-top:2px solid #d8a83a;background:linear-gradient(#3a2550,#1d1029);color:#f3e6ff;font-size:16px;line-height:1.5}
+#gmbX{position:absolute;right:14px;top:14px;font-family:inherit;font-size:16px;font-weight:bold;padding:6px 14px;border-radius:10px;border:1.5px solid #e6b34d;background:#8e2430;color:#fff}
+#gmbB h3{margin:0 90px 8px 0;font-size:19px;line-height:36px;color:#FFE3A0}#gmbB p{margin:6px 0;font-size:14px;color:#d9c9ea}
+.gmbS{font-size:30px;font-weight:bold;color:#FFD968;text-align:center;line-height:1.2}.gmbS small{font-size:14px;margin-left:6px;color:#e8d5ad}
+.gmbC{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:8px 0}.gmbC button,.gmbI button,.gmbGo{font-family:inherit;font-size:16px;font-weight:bold;border-radius:12px;border:1px solid #8d6bb0;background:#2a1a3e;color:#fff;padding:10px 2px;cursor:pointer}.gmbC button.on,.gmbI button,.gmbGo{background:linear-gradient(#ffe08a,#e0a52e);color:#3a2205;border-color:#fff0bd}
+.gmbC button{font-size:14px}.gmbI{display:flex;gap:8px}.gmbI input{flex:1;min-width:0;font-family:inherit;font-size:18px;text-align:right;padding:9px 12px;border-radius:12px;border:1px solid #8d6bb0;background:#140b1e;color:#fff}.gmbI button{padding:10px 20px}
+.gmbP{display:flex;gap:8px;margin:10px 0 6px}.gmbP>div{flex:1;display:flex;justify-content:space-between;align-items:baseline;padding:8px 12px;border-radius:12px;background:rgba(255,217,104,.12);border:1px solid rgba(255,217,104,.4)}.gmbP b{color:#FFD968;font-size:18px}
+.gmbL>div{display:flex;align-items:center;gap:10px;padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.12)}.gmbL i{font-style:normal;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gmbL span{flex:none;width:38px;color:#e8d5ad}.gmbL b.up{color:#7ee2a0}.gmbL b.ng{color:#ff9a9a}
+.gmbGo{display:block;width:100%;padding:13px;margin-top:10px;font-size:18px}.gmbGo.sub{background:#2a1a3e;color:#fff;border-color:#8d6bb0}
 #bankBackB{position:absolute;left:10px;top:10px;z-index:2;padding:7px 14px;font-size:16px}
 .vcHd{display:flex;align-items:center;gap:8px;padding:12px 4px 10px}.vcHd h2{margin:0;font-size:20px;color:#FFE3A0;flex:1}.vcHd span{display:flex;align-items:center;gap:5px;color:#e9ca91}
 .vcEmpty{padding:26px 10px;text-align:center;color:#dcc190}
