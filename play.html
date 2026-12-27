@@ -2110,11 +2110,15 @@ body.mpLive #mpClockVeil{display:none}
    拡大・縮小して中央に置く。余った部分は背景だけを広げる。
    端末の高さ・幅ごとに配置を変える指定は使わない（見た目を直すときは1か所だけ直す） */
 let appScale = 1;
+function fitTyping(less){
+  let e = document.activeElement;
+  if(e && e.tagName === 'IFRAME'){ let d = null; try{ d = e.contentDocument; }catch(x){} if(!d) return less > 120; e = d.activeElement; }   /* 別のサイトのゲームは中が見えないので、減った高さで見分ける */
+  return !!(e && /^(INPUT|TEXTAREA)$/.test(e.tagName));
+}
 function fitApp(){
   const b = document.getElementById('fitProbe').getBoundingClientRect(), a = document.getElementById('app'), v = window.visualViewport, vis = v && Math.abs(v.scale - 1) < .02 ? Math.min(v.height, window.innerHeight) : window.innerHeight, p = {width: b.width, height: vis > 200 ? Math.min(b.height, vis) : b.height};
-  const e = document.activeElement;
-  /* 文字入力中はキーボードで高さが変わる端末があるので、大きさを変えない */
-  if(fitApp.w === p.width && e && /^(INPUT|TEXTAREA)$/.test(e.tagName) && p.height < fitApp.h) return;
+  /* 文字入力中はキーボードで高さが変わる端末があるので、大きさを変えない（中のゲームで打っている時も。review360） */
+  if(fitApp.w === p.width && p.height < fitApp.h && fitTyping(fitApp.h - p.height)) return;
   if(!p.width || !p.height) return;
   fitApp.w = p.width; fitApp.h = p.height;
   appScale = Math.min(p.width / 390, p.height / 720);
@@ -2723,7 +2727,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
 
   <input type="file" id="chatPhotoFile" accept="image/*" style="display:none" onchange="onChatPhotoPicked(this)">
 
-<div id="gameBox"><div class="gbH"><button type="button" class="setBackBtn" onclick="gameClose()">‹ もどる</button><b id="gameT"></b><button type="button" id="gmIv" onclick="gmInvite()">招待</button><button type="button" id="gmbBtn" style="display:none" onclick="gmbSheet(gmOpen)"></button></div><div id="gameF"></div><div id="gmbSh" onclick="if(event.target===this)gmbSheetClose()"><div><button type="button" id="gmbX" onclick="gmbSheetClose()">閉じる</button><div id="gmbB"></div></div></div></div>
+<div id="gameBox"><div class="gbH"><button type="button" class="setBackBtn" onclick="gameClose()">‹ もどる</button><b id="gameT"></b><button type="button" id="gmMn" onclick="gmMin()" aria-label="小さくする"></button><button type="button" id="gmIv" onclick="gmInvite()">招待</button><button type="button" id="gmbBtn" style="display:none" onclick="gmbSheet(gmOpen)"></button></div><div id="gameF"></div><div id="gmbSh" onclick="if(event.target===this)gmbSheetClose()"><div><button type="button" id="gmbX" onclick="gmbSheetClose()">閉じる</button><div id="gmbB"></div></div></div></div>
   <div id="vcRoom">
     <div id="vcBg"></div><canvas id="vcAmb"></canvas><div id="vcHead"></div><div id="vcNote"></div><div id="vcSeats"></div><div id="vcAud"></div><div id="vcMsgs"></div><button type="button" id="vcNew" data-va="newest">新しいコメント ↓</button>
     <div id="vcBar"><button type="button" id="vcSpk" data-va="spk"></button><button type="button" id="vcMic" data-va="mic"></button>
@@ -2733,7 +2737,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
   </div>
   <div id="gwRoot"><div id="gwHd"><button type="button" data-gw="back" aria-label="もどる"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4l-8 8 8 8"/></svg></button><b id="gwT">プレゼント</b><button type="button" data-gw="help" aria-label="せつめい"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.4a2.8 2.8 0 1 1 4 2.6c-.9.5-1.3 1-1.3 2M12 17.2v.1"/></svg></button></div><div id="gwScroll"><div id="gwB"></div></div><div id="gwPop"><div id="gwPopB"></div><button type="button" id="gwPopX" data-gw="close" aria-label="閉じる">×</button></div></div>
   <input type="file" id="vcIconFile" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;left:0;top:0" tabindex="-1" aria-hidden="true">
-  <div id="vcMini"></div>
+  <div id="vcMini"></div><button type="button" id="gmMini"></button>
   <div id="vcSheet"><div id="vcSheetP"><div id="vcSheetH"><b id="vcSheetT"></b><button type="button" onclick="vcSheetClose()">閉じる</button></div><div id="vcSheetB"></div></div></div>
 
   <div id="cropOverlay">
@@ -8112,7 +8116,7 @@ function gmbDraw(g){
     else if(!s) t = b.isHost() ? '賭け金を決める' : '賭けなし';
     else if(b.ok()){ const w = b.who(); t = '賭け ' + fmt(s) + '・' + w.filter(q => q.ok).length + '/' + w.length; }
     else { t = fmt(s) + ' で参加'; c = 'go'; } }
-  e.style.display = t ? '' : 'none'; if(e.textContent !== t) e.textContent = t; e.className = c; if($('gmbSh').classList.contains('on')) gmbSheet(g);
+  e.style.display = t ? '' : 'none'; $('gameT').style.display = t ? 'none' : ''; if(e.textContent !== t) e.textContent = t; e.className = c; if($('gmbSh').classList.contains('on')) gmbSheet(g);
 }
 function gmbSheetClose(){ const e = $('gmbSh'); if(e) e.classList.remove('on'); }
 function gmbPrize(n, s){ return n < 3 ? '<div><span>1位</span><b>' + fmt(n * s) + '</b></div>' : '<div><span>1位</span><b>' + fmt((n - 1) * s) + '</b></div><div><span>2位</span><b>' + fmt(s) + '</b></div>'; }
@@ -8196,7 +8200,7 @@ function gmInvCard(v){
 }
 function gmJoin(g, r, ok){
   if(!GAMES.some(x => x.id === g)) return;
-  if(gmOpen){ if(gmOpen === g && r && gmRoom() === r){ closeChat(); closeGroupChat(); return; }
+  if(gmOpen){ if(gmOpen === g && r && gmRoom() === r){ closeChat(); closeGroupChat(); gmBack(); return; }
     if(!ok){ askConfirm('いまのゲームをやめて、招待された部屋に行きますか？' + (gmN[gmOpen] ? '\n' + gmN[gmOpen].bet.warn() : ''), () => gmJoin(g, r, true)); return; } gameClose(true); }
   closeChat(); closeGroupChat(); if(VC.rid && !VC.min) vcMinimize(); document.querySelector('#tabbar button[data-view="game"]').click(); gameOpen(g); if(r) gmEnter(g, r);
 }
@@ -8218,7 +8222,28 @@ function gmEnter(g, r){
     }catch(e){}
   }, 300);
 }
-let gmOpen = '', gmAt = 0;
+let gmOpen = '', gmAt = 0, gmMinT = null, gmMv = 0, gmPos = {s: 0, y: .17};
+try{ const q = JSON.parse(localStorage.getItem('qk_gm_pos')); if(q && q.y >= 0 && q.y <= 1) gmPos = {s: q.s ? 1 : 0, y: q.y}; }catch(e){}
+function gmMin(){
+  const g = GAMES.find(x => x.id === gmOpen); if(!g) return; gmbSheetClose(); try{ const d = gmDoc(); if(d && d.activeElement) d.activeElement.blur(); }catch(e){} try{ document.activeElement.blur(); }catch(e){}
+  $('gameBox').classList.add('min'); const m = $('gmMini'); m.innerHTML = '<img src="rb/' + g.img + '.webp" alt="" draggable="false" style="background:linear-gradient(135deg,' + g.c + ')"><i>あなたの番</i>'; m.setAttribute('aria-label', g.t + 'に戻る'); m.classList.add('on'); gmPlace();
+  /* 大富豪は、自分の番が来たら知らせる */
+  const turn = () => { let t = false; try{ t = $('gameF').firstChild.contentWindow.myTurnState === true; }catch(e){} m.classList.toggle('turn', t); }; turn(); clearInterval(gmMinT); gmMinT = setInterval(turn, 800);
+}
+function gmBack(){ clearInterval(gmMinT); $('gmMini').classList.remove('on', 'turn'); $('gameBox').classList.remove('min'); }
+function gmPlace(){
+  const e = $('gmMini'), h = e.parentElement.clientHeight, v = $('vcMini'); let y = Math.max(60, Math.min(h - 170, h * gmPos.y));
+  if(v.classList.contains('on') && !!vcPos.s === !!gmPos.s && Math.abs(v.offsetTop - y) < 56) y = v.offsetTop > h / 2 ? v.offsetTop - 60 : v.offsetTop + 60;   /* ボイスのボタンと重ねない */
+  e.style.top = y + 'px'; e.style.left = gmPos.s ? 'auto' : '4px'; e.style.right = gmPos.s ? '4px' : 'auto'; e.classList.toggle('r', !!gmPos.s);
+}
+window.addEventListener('load', () => {
+  const e = $('gmMini'); let d = null;
+  e.addEventListener('pointerdown', v => { const r = e.getBoundingClientRect(); d = {x: v.clientX, y: v.clientY, l: r.left, t: r.top, mv: false}; });
+  window.addEventListener('pointermove', v => { if(!d) return; if(!d.mv && Math.hypot(v.clientX - d.x, v.clientY - d.y) < 8) return; d.mv = true; const q = e.parentElement.getBoundingClientRect(); e.style.right = 'auto'; e.style.left = (d.l + v.clientX - d.x - q.left) / appScale + 'px'; e.style.top = (d.t + v.clientY - d.y - q.top) / appScale + 'px'; });
+  const up = () => { if(d && d.mv){ const q = e.parentElement.getBoundingClientRect(), r = e.getBoundingClientRect(); gmPos = {s: r.left + r.width / 2 > q.left + q.width / 2 ? 1 : 0, y: Math.max(0, Math.min(1, (r.top - q.top) / q.height))}; try{ localStorage.setItem('qk_gm_pos', JSON.stringify(gmPos)); }catch(x){} gmPlace(); gmMv = Date.now(); } d = null; };
+  window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+  e.addEventListener('click', () => { if(Date.now() - gmMv > 300) gmBack(); });
+});
 function gmRecent(){ try{ return JSON.parse(localStorage.getItem('qk_gm_recent') || '[]').filter(i => GAMES.some(g => g.id === i)); }catch(e){ return []; } }
 function renderGames(){
   const rc = gmRecent();
@@ -8227,19 +8252,21 @@ function renderGames(){
   if(vcFb()) GAMES.filter(g => g.net).forEach(g => gameNet(g.id).list().then(a => { const n = a.filter(r => !r.priv && Date.now() / 1000 - r.create_time < 3600).length, e = $('gmW_' + g.id); if(e) e.textContent = n ? '募集中 ' + n : ''; }, () => {}));
 }
 function gameOpen(i){
-  const g = GAMES.find(x => x.id === i); if(!g || gmOpen) return; gmOpen = i; sfxRest();
+  const g = GAMES.find(x => x.id === i); if(!g) return;
+  if(gmOpen){ if(gmOpen === i) gmBack(); else askConfirm('「' + GAMES.find(x => x.id === gmOpen).t + '」をやめて、「' + g.t + '」を開きますか？' + (gmN[gmOpen] ? '\n' + gmN[gmOpen].bet.warn() : ''), () => { gameClose(true); gameOpen(i); }); return; }
+  gmOpen = i; sfxRest();
   try{ localStorage.setItem('qk_gm_recent', JSON.stringify([i].concat(gmRecent().filter(x => x !== i)).slice(0, 6))); }catch(e){}
-  $('gameT').textContent = g.t; gmAt = Date.now(); gmName(g); const f = document.createElement('iframe'); f.title = g.t; f.setAttribute('allow', 'autoplay; clipboard-write'); f.src = g.url || 'games/' + i + '.html?v=' + APP_VER;
+  $('gameT').textContent = g.t; $('gameT').style.display = ''; $('gmbBtn').style.display = 'none'; gmAt = Date.now(); gmName(g); const f = document.createElement('iframe'); f.title = g.t; f.setAttribute('allow', 'autoplay; clipboard-write'); f.src = g.url || 'games/' + i + '.html?v=' + APP_VER;
   /* 通話中は、中のゲームの音を鳴らさない（iPhoneで声が途切れるため。別のサイトのゲームには効かない） */
   f.onload = () => { if(VC.rid) try{ const w = f.contentWindow; w.AudioContext = w.webkitAudioContext = function(){ throw new Error('quiet'); }; }catch(e){} }; $('gameF').replaceChildren(f); $('gameBox').classList.add('on');
 }
 function gameClose(ok){
   if(!gmOpen) return; const g = GAMES.find(x => x.id === gmOpen);
-  if(!g.net){ if(!ok && Date.now() - gmAt > 15000){ askConfirm('ゲームをやめますか？\n途中の対戦は終わることがあります。', () => gameClose(true)); return; } gmOpen = ''; $('gameBox').classList.remove('on'); $('gameF').replaceChildren(); renderGames(); return; }
+  if(!g.net){ if(!ok && Date.now() - gmAt > 15000){ askConfirm('ゲームをやめますか？\n途中の対戦は終わることがあります。', () => gameClose(true)); return; } gmOpen = ''; gmBack(); $('gameBox').classList.remove('on'); $('gameF').replaceChildren(); renderGames(); return; }
   const n = gameNet(gmOpen);
   if(n.room() && !ok){ askConfirm(n.room() === 'solo' ? 'ゲームをやめますか？\n途中の対戦は終わります。' : 'ゲームをやめますか？\n部屋から出ます。' + n.bet.warn(), () => gameClose(true)); return; }
   try{ const w = $('gameF').firstChild.contentWindow; w.__lv = 1; if(n.room() && w.leaveRoom) w.leaveRoom(true); }catch(e){}
-  n.exit(); n.on(null); gmOpen = ''; $('gameBox').classList.remove('on'); $('gameF').replaceChildren(); renderGames();
+  n.exit(); n.on(null); gmOpen = ''; gmBack(); $('gameBox').classList.remove('on'); $('gameF').replaceChildren(); renderGames();
 }
 /* ATMはメインの右上のボタンから（review354） */
 function openBank(){ bankBack(); $('betStartFx').classList.remove('on'); $('view-main').classList.remove('active'); $('view-bank').classList.add('active'); renderBank(); }
@@ -17076,7 +17103,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '359';
+const APP_VER = '360';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -18165,8 +18192,8 @@ window.__mpLoadFirebase();
 .gmC b{position:relative;z-index:1;display:block;max-width:66%;font-size:19px;line-height:1.25;letter-spacing:.03em;text-shadow:0 1px 3px rgba(110,16,50,.65)}
 .gmC.lg{padding-left:12px}.gmC.lg b{max-width:62%;font-size:17px;letter-spacing:0}.gmC.lg img{width:48%;height:92px}.gmC small{position:absolute;left:10px;top:-9px;padding:2px 10px;border-radius:99px;background:#FFD968;color:#4a240a;font-size:14px;font-weight:bold;box-shadow:0 2px 5px rgba(0,0,0,.3)}.gmC small:empty{display:none}
 #gameBox{position:absolute;inset:0;z-index:52;display:none;flex-direction:column;background:#153818}#gameBox.on{display:flex;animation:viewIn .2s ease-out}#gameF{flex:1;min-height:0}#gameF iframe{display:block;width:100%;height:100%;border:0}
-.gbH{flex:none;display:flex;align-items:center;gap:8px;height:48px;padding:0 10px;background:linear-gradient(#2a1838,#1d1029);box-shadow:0 1px 0 rgba(255,217,104,.45);color:#FFE3A0;font-size:18px}.gbH .setBackBtn{padding:7px 14px;font-size:16px}
-#gameT{white-space:nowrap}#gmIv{margin-left:auto;flex:none;font-family:inherit;font-size:14px;font-weight:bold;padding:7px 13px;border-radius:99px;border:1px solid #9fe3b8;background:linear-gradient(#4c9473,#2f6b4c);color:#fff;white-space:nowrap;cursor:pointer}.gmIvI{width:46px;height:46px;border-radius:12px;object-fit:cover;display:block}.gbH .setBackBtn{flex:none}#gmbBtn{min-width:0;font-family:inherit;font-size:14px;font-weight:bold;padding:7px 12px;border-radius:99px;border:1px solid #d8a83a;background:#1a1026;color:#ffe7a8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}#gmbBtn.go{background:linear-gradient(#ffe08a,#e0a52e);color:#3a2205;border-color:#fff0bd}
+.gbH{flex:none;display:flex;align-items:center;gap:7px;height:48px;padding:0 8px;background:linear-gradient(#2a1838,#1d1029);box-shadow:0 1px 0 rgba(255,217,104,.45);color:#FFE3A0;font-size:18px}.gbH .setBackBtn{padding:7px 14px;font-size:16px}
+#gameT{white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}#gameBox.min{visibility:hidden;pointer-events:none;animation:none!important}#gmMn{margin-left:auto;flex:none;position:relative;width:34px;height:34px;padding:0;border-radius:50%;border:1px solid #b394d6;background:#2a1a3e;cursor:pointer}#gmMn::after{content:'';position:absolute;left:9px;right:9px;top:15px;height:3px;border-radius:2px;background:#fff}#gmMini{position:absolute;z-index:56;display:none;width:50px;height:50px;padding:3px;border:0;border-radius:50%;background:rgba(38,18,52,.92);box-shadow:0 0 0 1.5px rgba(255,217,104,.65),0 5px 16px rgba(0,0,0,.5);touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}#gmMini.on{display:block}#gmMini img{display:block;width:44px;height:44px;border-radius:50%;object-fit:cover;pointer-events:none}#gmMini i{display:none;position:absolute;left:0;bottom:-11px;padding:1px 7px;border-radius:99px;background:#e8416f;color:#fff;font:bold 12px/18px inherit;font-family:inherit;font-style:normal;white-space:nowrap}#gmMini.r i{left:auto;right:0}#gmMini.turn i{display:block}#gmMini.turn{box-shadow:0 0 0 3px #ff7aa0,0 0 16px rgba(255,90,140,.9)}#gmIv{flex:none;font-family:inherit;font-size:14px;font-weight:bold;padding:7px 13px;border-radius:99px;padding:7px 11px!important;border:1px solid #9fe3b8;background:linear-gradient(#4c9473,#2f6b4c);color:#fff;white-space:nowrap;cursor:pointer}.gmIvI{width:46px;height:46px;border-radius:12px;object-fit:cover;display:block}.gbH .setBackBtn{flex:none;padding:7px 11px}#gmbBtn{min-width:0;font-family:inherit;font-size:14px;font-weight:bold;padding:7px 9px;border-radius:99px;border:1px solid #d8a83a;background:#1a1026;color:#ffe7a8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}#gmbBtn.go{background:linear-gradient(#ffe08a,#e0a52e);color:#3a2205;border-color:#fff0bd}
 #gmbSh{position:absolute;inset:48px 0 0;z-index:3;display:none;align-items:flex-end;background:rgba(0,0,0,.55)}#gmbSh.on{display:flex}#gmbSh>div{position:relative;width:100%;max-height:100%;overflow-y:auto;box-sizing:border-box;padding:16px 16px 20px;border-radius:18px 18px 0 0;border-top:2px solid #d8a83a;background:linear-gradient(#3a2550,#1d1029);color:#f3e6ff;font-size:16px;line-height:1.5}
 #gmbX{position:absolute;right:14px;top:14px;font-family:inherit;font-size:16px;font-weight:bold;padding:6px 14px;border-radius:10px;border:1.5px solid #e6b34d;background:#8e2430;color:#fff}
 #gmbB h3{margin:0 90px 8px 0;font-size:19px;line-height:36px;color:#FFE3A0}#gmbB p{margin:6px 0;font-size:14px;color:#d9c9ea}
