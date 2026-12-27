@@ -12255,7 +12255,7 @@ function mpCreateBackfill(){
 
 /* ================= 救済系の端末単位カウント（review233・本人決定） =================
    本人の言葉：「救済系も端末単位で！」
-   特別コード第1弾（1日10回まで）／特別コード第2弾（30分に1回）／復活ルーレット
+   特別コード第1弾（1日10回まで）／特別コード第2弾（30分に1回）／お詫びコード（review369・1人1回）／復活ルーレット
    （クールダウン：破産24時間・大負け12時間、未使用通知の保持を含む）の回数・時刻を、
    端末側セーブ（S.rescue／S.rescue2／M.roul）だけに頼らず、Firebase の
    MP_NS + '/relief/{clientId}' と MP_NS + '/relief_uid/{匿名認証UID}' にも持ち、
@@ -12276,7 +12276,9 @@ function mpReliefNorm(r){
     roulBigAt: typeof r.roulBigAt === 'number' ? r.roulBigAt : 0,
     roulAid: typeof r.roulAid === 'number' ? r.roulAid : 0,
     roulPending: !!r.roulPending,
-    roulPendingTs: typeof r.roulPendingTs === 'number' ? r.roulPendingTs : 0
+    roulPendingTs: typeof r.roulPendingTs === 'number' ? r.roulPendingTs : 0,
+    owabiUsed: !!r.owabiUsed,
+    owabiAt: typeof r.owabiAt === 'number' ? r.owabiAt : 0
   };
 }
 /* 2つの記録を「より制限が強い方」に寄せて1つにする（回数・時刻は最大、
@@ -12292,6 +12294,8 @@ function mpReliefMerge(a, b){
   out.roulBrokeAt = Math.max(a.roulBrokeAt, b.roulBrokeAt);
   out.roulBigAt = Math.max(a.roulBigAt, b.roulBigAt);
   out.roulAid = Math.max(a.roulAid, b.roulAid);
+  out.owabiUsed = a.owabiUsed || b.owabiUsed;
+  out.owabiAt = Math.max(a.owabiAt, b.owabiAt);
   if(a.roulPendingTs === b.roulPendingTs){ out.roulPending = a.roulPending || b.roulPending; out.roulPendingTs = a.roulPendingTs; }
   else if(a.roulPendingTs > b.roulPendingTs){ out.roulPending = a.roulPending; out.roulPendingTs = a.roulPendingTs; }
   else { out.roulPending = b.roulPending; out.roulPendingTs = b.roulPendingTs; }
@@ -12302,6 +12306,7 @@ function mpReliefFromLocal(){
   if(typeof S !== 'undefined' && S){
     if(S.rescue){ r.rescueDate = S.rescue.date || ''; r.rescueCount = S.rescue.count || 0; }
     if(S.rescue2 && typeof S.rescue2.last === 'number') r.rescue2Last = S.rescue2.last;
+    if(S.usedCodes && S.usedCodes.indexOf('おわび') >= 0) r.owabiUsed = true;
   }
   if(typeof M !== 'undefined' && M && M.roul){
     r.roulBrokeAt = M.roul.brokeAt || 0;
@@ -12317,6 +12322,7 @@ function mpReliefApplyLocal(r){
   if(typeof S !== 'undefined' && S){
     if(r.rescueDate) S.rescue = {date: r.rescueDate, count: r.rescueCount};
     if(r.rescue2Last > ((S.rescue2 && S.rescue2.last) || 0)) S.rescue2 = {last: r.rescue2Last};
+    if(r.owabiUsed && S.usedCodes && S.usedCodes.indexOf('おわび') < 0) S.usedCodes.push('おわび');
   }
   if(typeof M !== 'undefined' && M){
     if(!M.roul || typeof M.roul !== 'object') M.roul = {brokeAt: 0, bigAt: 0};
@@ -16928,6 +16934,13 @@ const RESCUE2_CODE = 'あにゃさまほんとうにたすけてください';
 const RESCUE2_AMOUNT = 50000;
 const RESCUE2_GOLD_LIMIT = 5000;
 const RESCUE2_INTERVAL_MS = 30 * 60 * 1000;
+/* お詫びコード（review369・本人仕様）：ベット締切バグのお詫びとして、
+   プレイヤー全員が使える公開コード。言葉は「おわび」、100,000ゴールド固定、
+   1人1回だけ。担保は隠しコードの端末セーブ（S.usedCodes）に加えて、特別コードと
+   同じ端末単位のサーバー記録（relief の owabiUsed）でも行い、作り直しても
+   再使用できないようにする。隠しコード20個には数えない（公開コードのため） */
+const OWABI_CODE = 'おわび';
+const OWABI_AMOUNT = 100000;
 /* 本人専用コード（review256・本人仕様）：コード「2525」で100,000ゴールド。
    本人の clientId で入力したときだけ成功し、何回でも使える
    （回数制限・クールダウン・使用記録はなし）。
@@ -16949,6 +16962,7 @@ function redeemCode(){
   const jp = (inp.value || '').normalize('NFKC').replace(/[\s　]+/g, '');
   if(jp === RESCUE_CODE){ redeemRescueCode(show, inp); return; }
   if(jp === RESCUE2_CODE){ redeemRescue2Code(show, inp); return; }
+  if(jp === OWABI_CODE){ redeemOwabiCode(show, inp); return; }
   if(inp.value && adminPassOk(inp.value.trim())){ inp.value = ''; show(''); openAdmin(); return; } /* review268 */
   if(xferNorm(inp.value).length === 12){ const c = xferNorm(inp.value); inp.value = ''; show(''); xferEnter(c); return; }   /* 管理人からもらったコード（review324） */
   const code = (inp.value || '').trim().toUpperCase();
@@ -17054,6 +17068,35 @@ function redeemRescue2Code(show, inp){
     inp.value = '';
     show(fmt(RESCUE2_AMOUNT) + 'ゴールド もらえた！', '#8effa1');
     toast(fmt(RESCUE2_AMOUNT) + 'ゴールド もらえた！');
+    renderGold(); save();
+  });
+}
+/* お詫びコードの受け取り（review369）：100,000ゴールド・1人1回だけ。
+   端末セーブ（S.usedCodes）で即時に判定し、端末単位のサーバー記録（relief の
+   owabiUsed）でもトランザクションで確認・記録する。サーバー確認が取れない
+   ときは渡さない（特別コードと同じ方針） */
+function redeemOwabiCode(show, inp){
+  if(S.usedCodes.includes(OWABI_CODE)){ show('使用済みです', '#ff9d9d'); return; }
+  codeBusy = true;
+  show('確認中…', '');
+  mpReliefUse(cur => {
+    if(cur.owabiUsed) return {ok: false, merged: cur};
+    const next = Object.assign({}, cur); next.owabiUsed = true; next.owabiAt = MP.serverNow();
+    return {ok: true, next: next};
+  }, res => {
+    codeBusy = false;
+    if(res.error){ show('接続を確認しています。少し待ってからもう一度お試しください', '#ff9d9d'); return; }
+    if(!res.ok){
+      /* サーバー側の記録では使用済み：端末側の記録もサーバーに合わせて止める */
+      if(res.merged) mpReliefApplyLocal(res.merged);
+      save();
+      show('使用済みです', '#ff9d9d'); return;
+    }
+    if(!S.usedCodes.includes(OWABI_CODE)) S.usedCodes.push(OWABI_CODE);
+    S.gold += OWABI_AMOUNT;
+    inp.value = '';
+    show(fmt(OWABI_AMOUNT) + 'ゴールド もらえた！', '#8effa1');
+    toast(fmt(OWABI_AMOUNT) + 'ゴールド もらえた！');
     renderGold(); save();
   });
 }
@@ -17762,6 +17805,7 @@ function rulePanelsHtml(){
   h += '<div class="rulePanel" data-rpanel="code">' +
     '<h3>コード入力</h3><p>設定の「コード入力」からコードを入れると、ゴールドなどがもらえることがあります。</p>' +
     '<p>隠しコードは全部で20個あります。それぞれ、1人1回だけ使えます。</p>' +
+    '<p>お知らせで配布されるコードもあります（それぞれ、1人1回だけ使えます）。</p>' +
     '<p>ゴールドが50未満になって困ったとき用の、特別な合言葉もあります（1日10回まで）。</p></div>';
   return h;
 }
@@ -18054,7 +18098,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '368';
+const APP_VER = '369';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
