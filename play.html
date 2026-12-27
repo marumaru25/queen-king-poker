@@ -4069,7 +4069,7 @@ function mpDealApply(){
   G.qHole = [deck[0], deck[1]]; G.kHole = [deck[2], deck[3]];
   G.board = [deck[4], deck[5], deck[6], deck[7], deck[8]];
   G.dealt = true;
-  G.dealLag = Math.max(0, mpRoundOffset() - MP_PH.holesFlip);
+  G.dealLag = 0;   /* review367：公開は共通スケジュールの固定時刻にそろえる。到着の遅れで公開を後ろへずらさない（遅れたら固定時刻に即座に追いつく） */
   renderBattle(false);
 }
 function mpDealDeny(){
@@ -4449,7 +4449,7 @@ const MP = {
   _groups: {}, _gMsgs: {}, _gMeta: {}, _gRead: {}, _gSubs: {}, // グループチャット（review158）
   _freshSave: false, _idRestored: false, _fbUid: null, _restoredPid: null, // フレンド（review134）
   poolVal: null, _poolChain: null, _poolInitTried: false, _poolSaveAt: 0, // 共通プール（review132）
-  _probed: false, _lastProbeAt: 0, _probing: false,
+  _probed: false, _lastProbeAt: 0, _probing: false, offsetCand: null, _offsetSuspect: null, /* review367：オフセット候補／異常値の保留 */
   offsetKnown: false, clockReady: false, storageOk: true, saveLost: false, _visit: null, _fbRetryAt: 0, _watching: false,
   clientId: null, _grantDone: false, _fb: null, _fbRoundOff: null, _ws: null, _store: {},
   banned: false, _banSrvHit: false, _banReason: null, // 禁止（review210）
@@ -4524,7 +4524,7 @@ const MP = {
       MP._fbUid = F.uid || null;
       /* SDK の serverTimeOffset は接続時に1回だけ推定される粗い値なので、
          能動推定（mpProbeOffset）が完了するまでの仮シードとしてだけ使う */
-      F.onValue(F.ref(F.db, '.info/serverTimeOffset'), s => { const v = s.val(); if(typeof v === 'number'){ MP.offsetKnown = true; if(!MP._probed) MP.offset = v; } });
+      F.onValue(F.ref(F.db, '.info/serverTimeOffset'), s => { const v = s.val(); if(typeof v === 'number'){ MP.offsetKnown = true; if(!MP._probed) mpOffsetNote(v); } });
       /* identity の軸は匿名認証の UID（review137）：ident/{UID} の対応表があれば、
          ローカルの clientId と矛盾しても認証側を優先して同じアカウントに戻す。
          購読は identity が確定してから張る */
@@ -4596,7 +4596,7 @@ const MP = {
     ws.onopen = () => { MP.mode = 'local'; MP.publishPresence(); MP.publishRanking(); if(G) MP.attachRound(G.roundNo); try{ mpGrantOnConnect(); }catch(e){} try{ mpCreateOnConnect(); }catch(e){} try{ mpReliefOnConnect(); }catch(e){} try{ mpXmasOnConnect(); }catch(e){} };
     ws.onmessage = (ev) => {
       let m; try{ m = JSON.parse(ev.data); }catch(e){ return; }
-      if(m.t === 'time'){ if(typeof m.s === 'number'){ MP.offset = m.s - Date.now(); MP.offsetKnown = true; } }
+      if(m.t === 'time'){ if(typeof m.s === 'number'){ mpOffsetNote(m.s - Date.now()); } }
       else if(m.t === 'snap'){ MP._store = m.data || {}; MP._localEmit(); }
       else if(m.t === 'set'){ MP._store[m.path] = m.val; MP._localEmit(); }
       else if(m.t === 'del'){ delete MP._store[m.path]; MP._localEmit(); }
@@ -11715,6 +11715,22 @@ function talkTimeLabel(ts){
   return (d.getMonth() + 1) + '/' + d.getDate();
 }
 
+/* オフセットの候補と適用（review367）：推定（SDKシード／能動推定）が新しい値を
+   出しても、局の途中では MP.offset（＝共有時計）へ即座には反映しない。候補は
+   MP.offsetCand に置き、局の組み立て（mpSetupRound）＝局の境目でのみ適用する。
+   再推定のたびに締切が階段状に動くと、ベット中に mpTick が endBetting を
+   発火させて「急にベット終了」になる（366 までの残存経路）。局が始まる前
+   （時計ゲート中）は、候補をそのまま適用してよい */
+function mpOffsetNote(v){
+  if(typeof v !== 'number' || !isFinite(v)) return;
+  MP.offsetCand = Math.round(v);
+  MP.offsetKnown = true;
+  if(!mpStarted) MP.offset = MP.offsetCand;
+}
+function mpOffsetApply(){
+  if(typeof MP.offsetCand === 'number' && isFinite(MP.offsetCand)) MP.offset = MP.offsetCand;
+}
+
 /* サーバー時刻オフセットの能動推定（review109 時間ズレ対策）。
    serverTimestamp の書き込み→読み戻しの往復を複数回測り、往復が最速のサンプルを
    採用することで、通信遅延による推定誤差を最小化する。接続直後・5分ごと・
@@ -11738,7 +11754,7 @@ async function mpProbeOffset(){
   });
   try{
     await new Promise(r => setTimeout(r, 350));
-    let best = null;
+    const samples = [];
     for(let i = 0; i < 5; i++){
       const th = lastVal || 0;
       const t0 = Date.now();
@@ -11748,15 +11764,28 @@ async function mpProbeOffset(){
       if(typeof v === 'number'){
         const rtt = t1 - t0;
         const est = v - (t0 + t1) / 2;
-        if(rtt >= 0 && rtt < 3000 && (!best || rtt < best.rtt)) best = {rtt: rtt, est: est};
+        if(rtt >= 0 && rtt < 3000) samples.push({rtt: rtt, est: est});
       }
       await new Promise(r => setTimeout(r, 120));
     }
-    if(best){
-      MP.offset = Math.round(best.est);
-      MP.offsetKnown = true;
+    if(samples.length){
+      /* 往復が速い上位3サンプルの中央値を採る（review367：最速1サンプルだけだと
+         非対称な遅延の外れ値を拾いやすく、推定が回ごとに大きくぶれた） */
+      samples.sort((a, b) => a.rtt - b.rtt);
+      const fast = samples.slice(0, 3);
+      const ests = fast.map(s => s.est).sort((a, b) => a - b);
+      const est = Math.round(ests.length % 2 ? ests[(ests.length - 1) / 2] : fast[0].est);
+      const wasProbed = MP._probed;
       MP._probed = true;
       MP._lastProbeAt = Date.now();
+      /* 異常値ガード（review367）：既に信頼できる値がある状態で、今の候補から
+         3秒以上外れた推定は1回だけでは採用せず保留にし、次回の推定が近い値で
+         一致したときにだけ採用する。悪い回線で1回だけ大きくずれた推定が、
+         全員の予定をずらしてしまうのを防ぐ */
+      const refOff = (typeof MP.offsetCand === 'number') ? MP.offsetCand : MP.offset;
+      if(!wasProbed || Math.abs(est - refOff) <= 3000){ MP._offsetSuspect = null; mpOffsetNote(est); }
+      else if(typeof MP._offsetSuspect === 'number' && Math.abs(est - MP._offsetSuspect) <= 1500){ MP._offsetSuspect = null; mpOffsetNote(est); }
+      else MP._offsetSuspect = est;
       mpDailySettleCheck();
     }
   }catch(e){}
@@ -12538,16 +12567,16 @@ function mpTick(){
   }
   if(off < MP_PH.betEnd) G.deadline = Date.now() + (MP_PH.betEnd - off) / MP_SPEED;
   if(G.phase === 'bet' && off >= MP_PH.betEnd) endBetting();
-  /* 配札（review267）：締切後に決まる。届くまではめくらず、遅れた分だけ公開を後ろへずらす */
+  /* 配札（review267／review367）：締切後に決まる。届くまではめくらず、届いたら
+     共通スケジュールの固定時刻に合わせて進める（到着の遅れで公開時刻をずらさない） */
   if(!G.dealt && off >= MP_PH.betEnd) mpDealRequest(n);
   if(Date.now() - (MP._catchAt || 0) > 5000){ MP._catchAt = Date.now(); mpCatchUp(); renderDots(); }
-  const lag = G.dealLag || 0;
   if(G.dealt && G.phase !== 'bet' && !G.settled){
-    if(off >= MP_PH.holesFlip + lag) mpEnsureHolesFlipped();
-    if(off >= MP_PH.holeHits + lag) mpRevealHoleHits();
-    if(off >= MP_PH.boardFlip + lag) mpEnsureBoardFlipped();
+    if(off >= MP_PH.holesFlip) mpEnsureHolesFlipped();
+    if(off >= MP_PH.holeHits) mpRevealHoleHits();
+    if(off >= MP_PH.boardFlip) mpEnsureBoardFlipped();
   }
-  if(G.dealt && !G.settled && off >= MP_PH.showdown + lag && G.phase !== 'bet' && (MP.syncedRound === n || MP.mode === 'off')){
+  if(G.dealt && !G.settled && off >= MP_PH.showdown && G.phase !== 'bet' && (MP.syncedRound === n || MP.mode === 'off')){
     mpRevealHoleHits();
     showdown();
   }
@@ -12645,6 +12674,7 @@ function startRound(){ mpSetupRound(mpCurrentRound()); }
    一気に進め、公開済みの分だけを表示する（ベット締切後のベットは受け付けない） */
 function mpSetupRound(n){
   clearTimers();
+  mpOffsetApply();   /* review367：オフセット候補の適用は局の境目だけ（局の途中では共有時計を動かさない） */
   rolloverIfNeeded();
   S.round = n;
   const deck = mpDeckFor(n);
@@ -12905,7 +12935,7 @@ function endBetting(){
   $('timerBar').style.background = '';
   showBanner('選択完了 スタート');
   setPhaseMsg('');
-  const dealOk = () => G && G.dealt !== false && !G.dealLag; /* 配札が遅れた局は mpTick が順にめくる（review267） */
+  const dealOk = () => G && G.dealt !== false; /* 配札がまだの局は、届き次第 mpTick が共通スケジュールの固定時刻どおりに順にめくる（review267／review367） */
   later(()=>{
     if(!dealOk()) return;
     flipHoles();
@@ -18031,7 +18061,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '366';
+const APP_VER = '367';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -18039,7 +18069,9 @@ function verBusy(){
 }
 function verGo(v){
   /* 読み直しても古いままのとき、くり返さない（1つの版につき2回まで） */
-  let n = 0; try{ n = +sessionStorage.getItem('qk_ver_' + v) || 0; if(n >= 2) return; sessionStorage.setItem('qk_ver_' + v, n + 1); }catch(e){ return; }
+  let n = 0;
+  try{ n = +sessionStorage.getItem('qk_ver_' + v) || 0; if(n >= 2) return; sessionStorage.setItem('qk_ver_' + v, n + 1); }
+  catch(e){ n = (verGo._n && verGo._n[v]) || 0; if(n >= 2) return; (verGo._n = verGo._n || {})[v] = n + 1; }   /* review367：保存が使えない環境では画面内カウンタで数え、黙って更新を諦めない */
   try{ save(); }catch(e){}
   const q = new URLSearchParams(location.search); q.set('v', v); if(n) q.set('r', Date.now()); else q.delete('r');
   location.replace('play.html?' + q);
