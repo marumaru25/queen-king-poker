@@ -2148,7 +2148,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
         <div class="row1">
           <div><span id="goldNorm">所持 <span id="goldDisp">5,000</span></span><span id="goldPay" style="display:none"></span></div>
           <div id="timerText">ベット受付中</div>
-          <button id="salaryBtn">給料</button>
+          <button id="salaryBtn" type="button" onclick="openBank()">ATM</button>
         </div>
         <div id="timerWrap">
           <div id="timerBarOuter"><div id="timerBar"></div></div>
@@ -2313,7 +2313,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
       <div class="vcHd"><h2>ゲーム</h2></div><div id="gmRecent"></div><div id="gmGrid"></div>
     </section>
     <section class="view" id="view-bank">
-      <button type="button" class="setBackBtn" id="bankBackB" onclick="bankBack()">‹ 設定</button>
+      <button type="button" class="setBackBtn" id="bankBackB" onclick="bankBack()">‹ もどる</button>
       <div id="bankBody"></div>
     </section>
 
@@ -2348,7 +2348,6 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
         </div>
         <div class="setMenuGroup">
           <button type="button" class="setRow" id="jobRow" style="display:none" onclick="openJob()"><span class="setRowIco">🥂</span><span class="setRowName">バイト</span><span class="setRowDot" id="jobRowDot" style="display:none"></span><span class="setRowChev">›</span></button>
-          <button type="button" class="setRow" onclick="openBank()"><span class="setRowIco">🏧</span><span class="setRowName">ATM</span><span class="setRowChev">›</span></button>
           <button type="button" class="setRow" onclick="openVip()"><span class="setRowIco">💎</span><span class="setRowName">VIP会員</span><span class="setRowDot" id="vipRowDot" style="display:none"></span><span class="setRowChev">›</span></button>
           <button type="button" class="setRow" onclick="setPageOpen('salary')"><span class="setRowIco">⏰</span><span class="setRowName">給料</span><span class="setRowChev">›</span></button>
           <button type="button" class="setRow" onclick="setPageOpen('code')"><span class="setRowIco">🔑</span><span class="setRowName">コード入力</span><span class="setRowChev">›</span></button>
@@ -2432,7 +2431,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
 <div class="setCard">
         <h3>給料</h3>
         <p id="salaryInfo"></p>
-        <p style="margin-top:6px"><button class="claimBtn" id="salaryBtn2">受け取る</button></p>
+        <p style="margin-top:6px">時間になると、自動でATMに入ります。ATMの「給料」ボタンで受け取れます。</p>
       </div>
         </div>
         <div class="setPane" data-pane="code">
@@ -7554,7 +7553,7 @@ function renderOfficialMsgs(){
    対象イベントはすべて「受け取る側の端末が検知して処理する」既存の仕組みに相乗りする：
    - 譲渡の受け取り（mpGiftProcess。kind='gift'／要望採用の報酬も同じ経路で kind='adopt'）
    - 日次TOP3決算の受け取り（mpSettleDailyOnline の finish。kind='settle'）
-   - お給料の受け取り可能（sysCheckSalary。4時間ごとの時給が受け取れるようになった時。kind='salary'）
+   - お給料がATMに入った時（salaryPay。kind='salary'）
    重複防止はイベントごとの一意キー（key）で判定し、同じキーは二度作らない。
    未読は各メッセージの read フラグで数え、システム画面を開くと全部既読になる。
    金額は所持ゴールド残高と同じく全桁（fmtGold）で出す */
@@ -7636,15 +7635,7 @@ function renderSysMsgs(){
   box.innerHTML = h;
   box.scrollTop = 0;
 }
-/* お給料チェック：今の給料サイクル（S.salaryStart）で受け取れるようになったら1回だけ通知する。
-   受け取ると salaryStart が更新されるので、次のサイクルは新しいキーになる */
-function sysCheckSalary(){
-  if(typeof M === 'undefined' || !M || typeof S === 'undefined' || !S) return;
-  if(typeof salaryReady !== 'function' || !salaryReady()) return;
-  sysPush('salary_' + S.salaryStart, 'salary',
-    'お給料 ' + fmtGold(salaryAmount()) + ' ゴールドが受け取れるようになりました');
-}
-function sysCheck(){ jobCheck(); if(S && S.owned && S.bank) sweepDecoExp(); mpBanCheckNow(); mpWarnCheckNow(); sysCheckSalary(); sysCheckBroke(); try{ mpXmasMaybeShow(); }catch(e){} }
+function sysCheck(){ salaryPay(); jobCheck(); if(S && S.owned && S.bank) sweepDecoExp(); mpBanCheckNow(); mpWarnCheckNow(); sysCheckBroke(); try{ mpXmasMaybeShow(); }catch(e){} }
 
 /* ---------- 復活ルーレット（review204・本人指示） ----------
    破産（所持ゴールドが50以下）や大負け（1局の純損失が大きい）のときに、
@@ -7995,9 +7986,9 @@ function gameClose(ok){
   try{ const w = $('gameF').firstChild.contentWindow; if(n.room() && w.leaveRoom) w.leaveRoom(true); }catch(e){}
   n.exit(); n.on(null); gmOpen = ''; $('gameBox').classList.remove('on'); $('gameF').replaceChildren(); renderGames();
 }
-/* ATMは設定の中（review350） */
-function openBank(){ document.querySelector('#tabbar button[data-view="settings"]').click(); $('view-settings').classList.remove('active'); $('view-bank').classList.add('active'); renderBank(); }
-function bankBack(){ setPageBack(); document.querySelector('#tabbar button[data-view="settings"]').click(); }
+/* ATMはメインの右上のボタンから（review354） */
+function openBank(){ bankBack(); $('betStartFx').classList.remove('on'); $('view-main').classList.remove('active'); $('view-bank').classList.add('active'); renderBank(); }
+function bankBack(){ document.querySelector('#tabbar button[data-view="main"]').click(); }
 
 /* ================= ボイスルーム（review330・本人指示） =================
    保存場所（どれも MP_NS の下）
@@ -12779,61 +12770,48 @@ function renderLongBetSw(){
   sw.classList.toggle('on', on);
   sw.setAttribute('aria-checked', on ? 'true' : 'false');
 }
-/* 給料ボタンの文字（review268）：所持ゴールド・残り秒数と並べても1行に収まる
-   いちばん長い候補を選ぶ。残り秒数はいちばん長い表示のときの幅で考える */
-let salaryFitCtx = null, salaryGoldPre = 40;
-function salaryTextW(el, text){
-  if(!salaryFitCtx) salaryFitCtx = document.createElement('canvas').getContext('2d');
-  const cs = getComputedStyle(el);
-  salaryFitCtx.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
-  return salaryFitCtx.measureText(text).width + (parseFloat(cs.letterSpacing) || 0) * text.length;
-}
-function salaryBtnFit(b, list){
-  const row = b.parentElement, gd = $('goldDisp'), gn = $('goldNorm');
-  let pick = list[list.length - 1];
-  if(!row.clientWidth) pick = list[0]; /* メインが開いていない間。開いたときに測り直す */
-  else {
-    if(gn.offsetWidth) salaryGoldPre = Math.max(0, (gn.getBoundingClientRect().width - gd.getBoundingClientRect().width) / appScale);
-    const cs = getComputedStyle(b);
-    const pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 2;
-    const free = row.clientWidth - 12 - 6 - salaryGoldPre - salaryTextW(gd, fmtGold(S.gold)) - salaryTextW($('timerText'), 'ベット あと15秒') - pad - 4;
-    pick = list.find(t => salaryTextW(b, t) <= free) || pick;
-  }
-  if(b.textContent !== pick) b.textContent = pick;
-}
 function renderSalary(){
   renderLongBetSw();
   const ready = salaryReady();
   const timeReady = ecoNow() - S.salaryStart >= SALARY_MS;
   const betRemain = salaryBetRemain();
-  const b = $('salaryBtn');
-  if(b){
-    b.disabled = !ready;
-    const mLeft = Math.max(1, Math.ceil((SALARY_MS - (ecoNow() - S.salaryStart)) / 60000));
-    const wait = 'あと' + (timeReady ? betRemain + '局' : mLeft >= 60 ? Math.round(mLeft / 60) + '時間' : mLeft + '分');
-    salaryBtnFit(b, ready ? ['給料 ' + fmt(salaryAmount()), '給料'] : ['給料 ' + wait, wait, '給料']);
-    b.classList.toggle('ready', ready);
-  }
   const info = $('salaryInfo');
-  if(info){
-    const remain = SALARY_MS - (ecoNow() - S.salaryStart);
-    const remainMin = Math.max(0, Math.ceil(remain / 60000));
-    const salTxt = '給料 ' + fmt(salaryAmount()) + '（UP +' + S.salaryBonus + '）';
-    if(ready) info.textContent = salTxt;
-    else if(timeReady && betRemain > 0) info.textContent = salTxt + ' ・ あと ' + betRemain + '局ベットで受け取り可能';
-    else info.textContent = salTxt + ' ・ あと ' + Math.floor(remainMin / 60) + '時間' + (remainMin % 60) + '分' + (betRemain > 0 ? ' ・ あと ' + betRemain + '局ベットが必要' : '');
-    const b2 = $('salaryBtn2'); if(b2){ b2.disabled = !ready; b2.classList.toggle('ready', ready); }
-  }
+  if(info) info.textContent = '給料 ' + fmt(salaryAmount()) + '（UP +' + S.salaryBonus + '） ・ ' + salaryNextText();
+  const sb = $('bkSal'); if(sb && !(S.bank && S.bank.salBox)) sb.textContent = salaryBtnTx();
+}
+/* 次の給料がいつ入るか */
+function salaryNextText(){
+  const min = Math.ceil((SALARY_MS - (ecoNow() - S.salaryStart)) / 60000), n = salaryBetRemain(), t = [];
+  if(min > 0) t.push((min >= 60 ? Math.floor(min / 60) + '時間' : '') + (min % 60 ? min % 60 + '分' : ''));
+  if(n > 0) t.push(n + '局ベット');
+  return t.length ? '次はあと' + t.join('と') : 'まもなく入ります';
+}
+/* 給料は、時間とベットの条件がそろったら自動でATMに入り、ATMの中の給料ボタンで受け取る（review354・本人指示）。
+   預けたお金とは別（salBox）なので、手数料もレートもかからない。入った時と受け取った時を通帳（sals）に残す */
+function salaryLog(at, amt, out){ S.bank.sals = (S.bank.sals || []).concat({at: at, amt: amt, out: out ? 1 : 0}).slice(-40); }
+function salaryPay(){
+  if(!S || !M || !M.granted || !M.profileSetup || !tabOwns() || !(MP.offsetKnown || MP.mode === 'off') || !salaryReady()) return;
+  if(!S.bank) S.bank = defaultBank();
+  const amt = salaryAmount(), now = ecoNow();
+  S.bank.salBox = (S.bank.salBox || 0) + amt; salaryLog(now, amt);
+  S.salaryStart = now;
+  S.salaryBetBase = S.stats ? (S.stats.rounds || 0) : 0;   /* 次は、ここから5局ベットしてから（review246） */
+  save();
+  sysPush('salin_' + now, 'salary', 'お給料 ' + fmtGold(amt) + ' ゴールドがATMに入りました。ATMの「給料」ボタンで受け取れます');
+  toast('給料 ' + fmt(amt) + ' がATMに入りました');
+  renderSalary(); if($('view-bank').classList.contains('active')) renderBank();
 }
 function claimSalary(){
-  if(!salaryReady()) return;
-  S.gold += salaryAmount();
-  S.salaryStart = ecoNow();
-  /* ベット条件の基準を取り直す（review246）：この受け取り以降に5局ベットするまで次は出ない */
-  S.salaryBetBase = S.stats ? (S.stats.rounds || 0) : 0;
-  toast('給料 +' + fmt(salaryAmount()));
-  renderGold(); save();
+  const amt = (S.bank && S.bank.salBox) || 0; if(!amt || !tabOwns()) return;
+  S.bank.salBox = 0; S.gold += amt; salaryLog(ecoNow(), amt, true);
+  save(); renderGold(); renderBank(); toast('給料 +' + fmt(amt));
 }
+/* ATMの中の給料ボタン。受け取れる時は光る */
+function salaryBtnTx(){
+  const box = (S.bank && S.bank.salBox) || 0, min = Math.max(1, Math.ceil((SALARY_MS - (ecoNow() - S.salaryStart)) / 60000)), n = salaryBetRemain();
+  return box ? '給料 ' + fmt(box) + ' を受け取る' : '給料 あと' + (ecoNow() - S.salaryStart >= SALARY_MS ? n + '局' : min >= 60 ? Math.round(min / 60) + '時間' : min + '分');
+}
+function bkSalBtn(){ return '<button type="button" id="bkSal" class="' + (S.bank.salBox ? 'ready' : '') + '"' + (S.bank.salBox ? '' : ' disabled') + ' onclick="claimSalary()">' + salaryBtnTx() + '</button>'; }
 /* ================= 貯金箱（review193・本人決定：守り貯金箱＋ロック＆ボーナス＋目標＆自動貯金の全部入り） =================
    所持ゴールド（S.gold）とは別枠の金庫。支払いはすべて S.gold からという既存構造のままなので、
    貯金箱の中身はベット・譲渡・福袋・ガチャ等には使えない（負けて全部なくなるのを防ぐ）。
@@ -12858,11 +12836,13 @@ function bankTodayRate(){ const t = bankRateForDate(ecoTodayStr()); return vipRa
 function bankRateLab(){ return vipRank() >= 3 ? 'VIPレート' : '今日のレート'; }   /* プラチナ以上は、きのうと今日のいいほう */
 function bankSign(n, t){ return (n > 0 ? '+' : n < 0 ? '−' : '±') + t; }
 function bankRateText(){ const v = bankTodayRate(); return bankSign(v, Math.abs(v).toFixed(1) + '%'); }
-function defaultBank(){ return {deps: [], goal: 0, autoPct: 0, bonusDate: '', bonusPaid: 0, lossPaid: 0, withdrawCount: 0, ext: {}, debits: [], vip: null, job: null}; }
+function defaultBank(){ return {deps: [], goal: 0, autoPct: 0, bonusDate: '', bonusPaid: 0, lossPaid: 0, withdrawCount: 0, ext: {}, debits: [], vip: null, job: null, sals: [], salBox: 0}; }
 function normBank(o){
   const b = defaultBank();
   if(!o || typeof o !== 'object') return b;
   if(Array.isArray(o.deps)) b.deps = o.deps.filter(d => d && typeof d.amt === 'number' && d.amt > 0 && typeof d.at === 'number').map(d => ({amt: Math.floor(d.amt), at: d.at, auto: !!d.auto}));
+  if(Array.isArray(o.sals)) b.sals = o.sals.filter(d => d && d.amt > 0 && typeof d.at === 'number').map(d => ({at: d.at, amt: Math.floor(d.amt), out: d.out ? 1 : 0})).slice(-40);
+  if(typeof o.salBox === 'number' && o.salBox > 0) b.salBox = Math.floor(o.salBox);
   if(typeof o.goal === 'number' && o.goal > 0) b.goal = Math.floor(o.goal);
   if([0, 10, 20, 30].indexOf(o.autoPct) >= 0) b.autoPct = o.autoPct;
   if(typeof o.bonusDate === 'string') b.bonusDate = o.bonusDate;
@@ -12955,19 +12935,21 @@ function bkTone(el){
   }
   if(best){ el.style.setProperty('--bk-btn', best.c); el.style.setProperty('--bk-on', best.t); }
 }
+/* 通帳の行：預け入れ（今の残り）、給料の出入り、引き落とし */
+function bankBook(){ return S.bank.deps.concat((S.bank.sals || []).map(d => ({at: d.at, amt: d.amt, pay: 1, out: d.out})), S.bank.debits || []).sort((a, b) => b.at - a.at); }
 function renderBank(){
   const el = $('bankBody'); if(!el) return;
   if(!S.bank) S.bank = defaultBank();
-  const total = fmtGold(bankTotal()), can = fmtGold(bankPlanWithdraw(0).total), n = S.bank.deps.length, g = S.bank.goal, extOn = vipActive() ? extList().filter(id => S.bank.ext[id]).length : 0;
+  const total = fmtGold(bankTotal()), can = fmtGold(bankPlanWithdraw(0).total), n = bankBook().length, g = S.bank.goal, extOn = vipActive() ? extList().filter(id => S.bank.ext[id]).length : 0;
   const pct = g > 0 ? Math.min(100, Math.floor(bankTotal() / g * 100)) : 0;
   const kind = atmLcdKind();
   if(kind !== 'default'){
-    el.innerHTML = '<button type="button" class="bkHero" onclick="openAtmPanel()" aria-label="ATMの液晶を開く"><img src="' + IMG[atmEquippedImgKey()] + '" alt="ATM"></button>' + vipPill() + atmLcdHtml(kind) +
+    el.innerHTML = '<button type="button" class="bkHero" onclick="openAtmPanel()" aria-label="ATMの液晶を開く"><img src="' + IMG[atmEquippedImgKey()] + '" alt="ATM"></button>' + vipPill() + bkSalBtn() + atmLcdHtml(kind) +
       '<div class="atmLcdForm bkCon sk tone-' + kind + '" id="bkCon"><div class="bkSub"><div><span>いま全部おろすと</span><b style="font-size:' + bkFs(can, 18, 150) + 'px">' + can + '</b></div><div><span>' + bankRateLab() + '</span><b>' + bankRateText() + '</b></div></div>' +
       '<div class="bkMenu three"><button type="button" class="bkBtn s" onclick="atmPanelGo(\'debit\')"><span>自動引き落とし</span><small>' + (extOn ? extOn + '件' : vipActive() ? 'オフ' : 'VIP限定') + '</small></button><button type="button" class="bkBtn s" onclick="atmPanelGo(\'book\')"><span>通帳</span><small>' + n + '件</small></button><button type="button" class="bkBtn s" onclick="atmPanelGo(\'goal\')"><span>目標</span><small>' + (g > 0 ? (pct >= 100 ? '達成！' : pct + '%') : '決める') + '</small></button></div></div>';
     bkTone($('bkCon')); atmLcdFit(el); return;
   }
-  el.innerHTML = '<button type="button" class="bkHero" onclick="openAtmPanel()" aria-label="ATMの液晶を開く"><img src="' + IMG[atmEquippedImgKey()] + '" alt="ATM"></button>' + vipPill() +
+  el.innerHTML = '<button type="button" class="bkHero" onclick="openAtmPanel()" aria-label="ATMの液晶を開く"><img src="' + IMG[atmEquippedImgKey()] + '" alt="ATM"></button>' + vipPill() + bkSalBtn() +
     '<div class="atmLcdForm bkCon tone-' + atmLcdKind() + '" id="bkCon">' +
     '<div class="bkBal"><span>お預かり残高</span><b style="font-size:' + bkFs(total, 32, 166) + 'px">' + total + '</b><small>ゴールド</small></div>' +
     '<div class="bkSub"><div><span>いま全部おろすと</span><b style="font-size:' + bkFs(can, 18, 150) + 'px">' + can + '</b></div><div><span>' + bankRateLab() + '</span><b>' + bankRateText() + '</b></div></div>' +
@@ -13053,11 +13035,12 @@ function bkRender(){
     return;
   }
   if(m === 'book'){
-    const list = S.bank.deps.concat(S.bank.debits || []).sort((a, b) => b.at - a.at);
-    bkShell('通帳', '<div class="bkBook"><div class="bkBookHd"><span>日付</span><span>金額</span><span>' + bankRateLab() + '</span></div><div class="bkBookBd">' + (list.length ? list.map(d => { if(d.id) return '<div class="bkLn"><span>' + bkDate(d.at) + '</span><b class="ng" style="font-size:17px">−' + fmtGold(d.amt) + '</b><span>' + (d.id === 'vip' ? 'VIP会員' : '装飾の延長') + '<small>' + (d.id === 'vip' ? '自動引き落とし' : decoShortName(DECO[d.id])) + '</small></span></div>';
+    const list = bankBook();
+    bkShell('通帳', '<p class="bkNote">' + (S.bank.salBox ? 'まだ受け取っていない給料 ' + fmt(S.bank.salBox) : '給料 ' + fmt(salaryAmount()) + ' ・ ' + salaryNextText()) + '</p><div class="bkBook"><div class="bkBookHd"><span>日付</span><span>金額</span><span>' + bankRateLab() + '</span></div><div class="bkBookBd">' + (list.length ? list.map(d => { if(d.id) return '<div class="bkLn"><span>' + bkDate(d.at) + '</span><b class="ng" style="font-size:17px">−' + fmtGold(d.amt) + '</b><span>' + (d.id === 'vip' ? 'VIP会員' : '装飾の延長') + '<small>' + (d.id === 'vip' ? '自動引き落とし' : decoShortName(DECO[d.id])) + '</small></span></div>';
+      if(d.pay) return '<div class="bkLn"><span>' + bkDate(d.at) + '</span><b' + (d.out ? ' class="ng"' : '') + ' style="font-size:17px">' + (d.out ? '−' : '+') + fmtGold(d.amt) + '</b><span>給料<small>' + bkDate(d.at, true).split(' ')[1] + (d.out ? ' 受け取り' : ' お振込み') + '</small></span></div>';
       const ok = bankIsRated(d), t = fmtGold(d.amt), v = bankGainOf(d.amt);
       return '<div class="bkLn"><span>' + bkDate(d.at) + (d.auto ? '<small>自動</small>' : '') + '</span><b style="font-size:' + bkFs(t, 17, 130) + 'px">' + t + '</b><span class="' + (ok ? (v < 0 ? 'ng' : 'ok') : '') + '">' + (ok ? bankSign(v, fmt(Math.abs(v))) + '<small>いまおろすと</small>' : 'レートなし<small>明日からつくよ</small>') + '</span></div>'; }).join('')
-      : '<p class="bkEmpty">まだお預け入れがありません。<br>「お預け入れ」から入れると、ここに記帳されます。</p>') + '</div><div class="bkBookFt"><span>お預かり残高</span><b>' + fmtGold(bankTotal()) + '</b></div></div>', 'book');
+      : '<p class="bkEmpty">まだ記録がありません。<br>お預け入れや給料が、ここに記帳されます。</p>') + '</div><div class="bkBookFt"><span>お預かり残高</span><b>' + fmtGold(bankTotal()) + '</b></div></div>', 'book');
     return;
   }
   const last = m === 'goal' ? '' : 'all', keys = ['1', '2', '3', '万', '4', '5', '6', '千', '7', '8', '9', 'b', '0', '00', last, 'c'], nm = {b: '1字消す', c: '訂正', all: '全額', '': '000'};
@@ -16503,12 +16486,12 @@ function rulePanelsHtml(){
     '<h3>ログイン報酬</h3><p>ミッション画面の一番上にあります。7日サイクルで、今日の分をタップして受け取ります（自動ではもらえません）。受け取り忘れた日は、あとから受け取れません。</p>' +
     '<ul><li>1日目：ゴールド券×1</li><li>2日目：ゴールド 2,000</li><li>3日目：装飾券×1</li><li>4日目：ゴールド 3,000</li><li>5日目：かけら×1</li><li>6日目：ゴールド 5,000</li><li>7日目：プレミアム券×1</li></ul></div>';
   h += '<div class="rulePanel" data-rpanel="salary">' +
-    '<h3>お給料</h3><p>4時間ごとに30,000ゴールドが受け取れます。自動では増えないので、メイン画面の「給料」ボタン（設定の「給料」からも）で受け取ってください。</p>' +
-    '<p>給料を受け取ると、次を受け取るまでに5局ベットが必要です（はじめての給料はベットなしで受け取れます）。</p>' +
+    '<h3>お給料</h3><p>4時間ごとに30,000ゴールドが、自動でATMに入ります。メイン画面の右上の「ATM」を開いて、「給料」ボタンを押すと受け取れます。預けたお金とは別なので、手数料もレートもかかりません。入った記録と受け取った記録は、ATMの「通帳」で見られます。</p>' +
+    '<p>給料が入ったあと、次の給料までに5局ベットが必要です（はじめての給料はベットなしで入ります）。</p>' +
     '<h3>給料UP</h3><p>プレミアムガチャの「給料UP」が当たると、毎回のお給料がずっと増えます（ウルトラレア：+3,000、レジェンド：+10,000）。増えるのは合計+30,000までです。</p>' +
     '<p>上限になっているときに給料UPが当たると、代わりにゴールド150,000がもらえます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="bank">' +
-    '<h3>ATM</h3><p>設定の「ATM」で、所持ゴールドの一部をATMに移せます。ATMの中身はベットや買い物には使えません（負けて全部なくなるのを防げます）。</p>' +
+    '<h3>ATM</h3><p>メイン画面の右上の「ATM」で、所持ゴールドの一部をATMに移せます。ATMの中身はベットや買い物には使えません（負けて全部なくなるのを防げます）。</p>' +
     '<h3>レート</h3><p>おろすとき、その日のレートでお金が増えたり減ったりします。レートは毎日変わり、−5.0%〜+5.0%の間です（全員共通です）。マイナスの日は待って、プラスの日におろすこともできます。いつでもおろせます。入れた当日の分にはレートがかかりません（次の日からかかります）。レートで増える額と減る額は、それぞれ1日100,000までです。</p>' +
     '<h3>引き出しと手数料</h3><p>おろす金額は自由に決められます（一部だけおろすこともできます）。引き出しは初回だけ手数料無料で、2回目からは1回につき手数料50,000ゴールドが、おろす額から差し引かれます。自分で入れたお金も自動で入ったお金も、同じ口座からまとめておろします。</p>' +
     '<h3>目標と自動定期預金</h3><p>目標金額を決めると、貯まった割合がバーで見られます。自動定期預金を設定すると、勝った局の純利益から選んだ割合（10%／20%／30%）が自動でATMに入ります。</p>' +
@@ -16835,7 +16818,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '353';
+const APP_VER = '354';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -16962,10 +16945,8 @@ function init(){
   window.addEventListener('pagehide', () => lbPressEnd());
   $('confirmOk').onclick = () => confirmAnswer(true);
   $('confirmCancel').onclick = () => confirmAnswer(false);
-  $('salaryBtn').onclick = claimSalary;
   /* 長押しベットのトグル（review238）：帯のタップ（全チャットを開く）へ伝播させない */
   $('longBetSw').onclick = e => { e.stopPropagation(); S.longBet = !S.longBet; renderLongBetSw(); save(); };
-  $('salaryBtn2').onclick = claimSalary;
   $('codeBtn').onclick = redeemCode;
   $('codeInput').addEventListener('keydown', e => { if(e.key === 'Enter') redeemCode(); });
   /* 日本語フレーズを打つときは、4文字コード用の字間・大文字化スタイルを外して読みやすくする */
@@ -18511,6 +18492,10 @@ window.__mpLoadFirebase();
 .bkHero{flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center;border:0;background:none;padding:6px 0 0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .bkHero img{max-width:100%;max-height:100%;height:100%;object-fit:contain;filter:drop-shadow(0 8px 12px rgba(0,0,0,.45));-webkit-touch-callout:none}
 .bkHero:active img{transform:scale(.985)}
+#bkSal{flex:none;align-self:center;font-family:inherit;font-size:16px;font-weight:bold;line-height:1.2;padding:9px 24px;border-radius:50px;border:1px solid rgba(255,255,255,.4);background:linear-gradient(180deg,#4c9473,#2f6b4c);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 2px 6px rgba(0,0,0,.35);white-space:nowrap;cursor:pointer}
+#bkSal:active{transform:scale(.96)}
+#bkSal:disabled{opacity:.72;color:#f3e6c8;box-shadow:none}
+#bkSal.ready{border-color:#FFD968;box-shadow:0 0 0 2px rgba(255,217,104,.45),0 0 12px rgba(255,217,104,.7)}
 .atmLcdForm.bkCon,.atmLcdForm.bkTx{position:relative;line-height:1.3;font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
 .atmLcdForm.bkCon{flex:none;padding:12px 12px 10px;border-radius:10px;overflow:visible;box-shadow:inset 0 0 0 1.5px var(--lcd-line),0 0 0 5px #15181d,0 0 0 6px #4a4f58,0 6px 14px rgba(0,0,0,.4);margin:0 6px 6px}
 .bkBal,.bkAmt{display:flex;align-items:baseline;gap:6px;white-space:nowrap}
