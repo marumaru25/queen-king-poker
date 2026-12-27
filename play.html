@@ -1009,6 +1009,7 @@ select{font-size:var(--fs-base);font-family:inherit;padding:9px;border-radius:8p
 .pzItem .pzNm{font-size:var(--fs-base);line-height:1.3;margin-top:2px;word-break:break-all}
 .dnT,.dnN{display:block}
 .dnT{font-size:16px;font-weight:normal;opacity:.78}
+.dnLim{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;background:linear-gradient(180deg,#E6B34D,#B8860B);color:#2A1A05;font-size:12px;font-weight:bold;vertical-align:2px}
 .pzItem .pzPc{color:#FFD968;font-weight:bold}
 .pzSwatch{display:block;width:48px;height:48px;margin:0 auto;border-radius:8px;border:1px solid rgba(230,179,77,.4)}
 .pzTile{display:flex;width:48px;height:48px;margin:0 auto;border-radius:8px;border:1px solid rgba(230,179,77,.4);
@@ -2678,6 +2679,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
           <button type="button" class="setRow" onclick="adminPageOpen('restore')"><span class="setRowIco">🔑</span><span class="setRowName">アカウントを戻す</span><span class="adminCnt"></span><span class="setRowChev">›</span></button>
           <button type="button" class="setRow" onclick="adminPageOpen('ban')"><span class="setRowIco">🚫</span><span class="setRowName">禁止アカウント（BAN）</span><span class="adminCnt" id="adminCntBan"></span><span class="setRowChev">›</span></button>
           <button type="button" class="setRow" onclick="adminPageOpen('warn')"><span class="setRowIco">⚠️</span><span class="setRowName">警告の管理</span><span class="adminCnt" id="adminCntWarn"></span><span class="setRowChev">›</span></button>
+          <button type="button" class="setRow" onclick="adminPageOpen('limdeco')"><span class="setRowIco">🎍</span><span class="setRowName">限定装飾（週替わり）</span><span class="adminCnt" id="adminCntLim"></span><span class="setRowChev">›</span></button>
         </div>
       </div>
       <div class="setPanes" id="adminPanes" style="display:none">
@@ -2718,6 +2720,34 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
             <button type="button" class="claimBtn" onclick="adminWarnAdd()">警告を付ける</button>
           </div>
           <div id="adminWarnList"></div>
+        </div>
+        <div class="setPane" data-apane="limdeco">
+          <p class="adminBanNote">週間ランキングのTOP3に配る「その週の限定装飾」を登録します。モチーフ（テーマ）は月ごとですが、中身は週替わりです。1位にはレジェンド級＋ウルトラ級の全部、2位はウルトラ級の中から1つ自分で選び、3位はウルトラ級の中からランダムで1つが届きます。ウルトラ級は複数登録できます。限定装飾は期限なし（ずっと使えます）。登録がない週は装飾を配りません。絵は別で作った画像をそのまま選んでください（自動で小さく圧縮して保存します）。</p>
+          <h3 class="frSec">対象の週</h3>
+          <div class="reqFormBtns">
+            <select id="limWeekSel" aria-label="週"></select>
+            <button type="button" class="claimBtn sub" onclick="limAdminLoadPicked()">読み込む</button>
+          </div>
+          <div id="limRegList"></div>
+          <h3 class="frSec">レジェンド級（1位）</h3>
+          <input type="text" id="limLName" placeholder="名前（例：迎春の鶴）" maxlength="30" autocomplete="off">
+          <select id="limLType" aria-label="レジェンド級の種類"></select>
+          <div id="limLPrev" style="display:none"></div>
+          <div class="reqFormBtns">
+            <button type="button" class="claimBtn sub" onclick="limPickPhoto('L')">📷 画像を選ぶ</button>
+            <button type="button" class="claimBtn sub" onclick="limPhotoDel('L')">画像を消す</button>
+          </div>
+          <h3 class="frSec">ウルトラ級（2位は選択・3位はランダム）</h3>
+          <div id="limUList"></div>
+          <div class="reqFormBtns">
+            <button type="button" class="claimBtn sub" onclick="limUAdd()">＋ ウルトラ級を追加</button>
+          </div>
+          <div class="reqFormBtns">
+            <button type="button" class="claimBtn" onclick="limAdminSave()">この週で保存する</button>
+            <button type="button" class="claimBtn sub" onclick="limAdminDelete()">この週の登録を消す</button>
+          </div>
+          <input type="file" id="limPhotoFile" accept="image/*" style="display:none">
+          <p class="adminBanNote">種類が「称号」のときは画像なしで、名前がそのまま称号になります。画像は透過のまま保存されます（最大512px・約115,000文字まで圧縮）。</p>
         </div>
       </div>
     </div>
@@ -3825,7 +3855,7 @@ function load(){
     delete S.equip.cardback; delete S.equip.cardface;
     const OLD_CARD_IDS = {cardblue:'set_blue',cardrose:'set_rose',cbsakura:'set_sakura',cbclover:'set_clover',cblily:'set_lily',cbspade:'set_spade',cbbutterfly:'set_butterfly',cbmoon:'set_moon',cbcrown:'set_crown',cbaurora:'set_aurora',cbcloud:'set_cloud',cbheart:'set_heart',cbsheep:'set_sheep',cbbear:'set_bear',cbunicorn:'set_unicorn',cbfluffstar:'set_fluffstar',cbpearl:'set_pearl',cbjewelbunny:'set_jewelbunny',cbchandelier:'set_chandelier',cbcastle:'set_castle',cbteacup:'set_teacup',cbmacaron:'set_macaron',cbperfume:'set_perfume',cbparasol:'set_parasol',cbpointe:'set_pointe',cbswan:'set_swan',cbjewelbox:'set_jewelbox',cbharp:'set_harp',cbmirror:'set_mirror',cbwatch:'set_watch',cfsakura:'set_sakura',cfsky:'set_sky',cfmint:'set_mint',cfpeach:'set_peach',cfrose:'set_rose',cflavender:'set_lavender',cfmoon:'set_moon',cfemerald:'set_emerald',cfgold:'set_gold',cfroyal:'set_royal'};
     Object.keys(OLD_CARD_IDS).forEach(oid => { if(S.owned && S.owned[oid]){ S.owned[OLD_CARD_IDS[oid]] = true; delete S.owned[oid]; } });
-    if(S.equip.cardset !== 'default' && !Object.keys(DECO).some(id => DECO[id].type === 'cardset' && DECO[id].val === S.equip.cardset)) S.equip.cardset = 'default';
+    if(S.equip.cardset !== 'default' && String(S.equip.cardset).indexOf('lim') !== 0 && !Object.keys(DECO).some(id => DECO[id].type === 'cardset' && DECO[id].val === S.equip.cardset)) S.equip.cardset = 'default';   /* review363：限定カードセットは定義が後から届くためリセットしない */
     // 隠しコード報酬の使用済みリスト（旧セーブには無いので用意する）
     if(!Array.isArray(S.usedCodes)) S.usedCodes = [];
     // 特別コード（review69）の当日使用回数（旧セーブには無いので用意する）
@@ -4289,6 +4319,12 @@ function mpLoadState(){
      （pendingBonus[局番号]）の未受け取り分。途中で閉じても次回に受け取れる */
   if(!M.pendingSettle || typeof M.pendingSettle !== 'object') M.pendingSettle = null;
   if(!M.pendingBonus || typeof M.pendingBonus !== 'object') M.pendingBonus = {};
+  /* 週間ランキング報酬（review363）：決算待ちの週（頭＋キュー）・受け取り待ち・決算済み記録 */
+  if(!M.weeklySettled || typeof M.weeklySettled !== 'object') M.weeklySettled = {};
+  if(!('weekSettle' in M)) M.weekSettle = null;
+  if(!Array.isArray(M.weekSettleQueue)) M.weekSettleQueue = [];
+  if(!M.pendingWeekSettle || typeof M.pendingWeekSettle !== 'object') M.pendingWeekSettle = null;
+  if(!M.pendingWeekChoice || typeof M.pendingWeekChoice !== 'object') M.pendingWeekChoice = null;   /* 2位の選択権（review363追加訂正） */
   /* 警告（review228）：確認済みの警告の最終日時（lastTs）。これより新しい警告だけモーダルを出す */
   if(typeof M.warnAckedTs !== 'number') M.warnAckedTs = 0;
   if(!('rankSettle' in M)) M.rankSettle = null;
@@ -4534,6 +4570,7 @@ const MP = {
       mpClaimPid();
       mpEnsureMyName();
       F.onValue(F.ref(F.db, MP_NS + '/pool'), s => mpPoolOnValue(s.val()));
+      try{ mpLimBoot(); }catch(e){}   /* review363：限定装飾の定義（今週・先週・所持分） */
       MP.publishPresence();
       MP.publishRanking();
       if(!MP._pubTimer) MP._pubTimer = setInterval(() => { MP.publishPresence(); MP.publishRanking(); }, 20000);   /* review362：再接続でタイマーが二重にならないように */
@@ -4927,6 +4964,15 @@ function mpClaimDone(key, amt){
   const val = {cid: MP.clientId, ts: MP.serverNow(), done: true};
   if(typeof amt === 'number') val.amt = amt;
   if(MP.mode === 'fb' && MP._fb){ const F = MP._fb; try{ const pr = F.set(F.ref(F.db, path), val); if(pr && pr.catch) pr.catch(() => setTimeout(() => { try{ F.set(F.ref(F.db, path), val); }catch(e){} }, 2000)); }catch(e){} }   /* review362：失敗したら1回送り直す */
+  else if(MP.mode === 'local'){ MP._localSend(path, val, false); }
+}
+/* claim の完了記録に「選んだ／当たった装飾ID」を残す版（review363・週間報酬の
+   選択式とランダム抽選の冪等化用）。再処理時は claim の pick を読み直して
+   同じ装飾にそろえる */
+function mpClaimDonePick(key, pick){
+  const path = MP_NS + '/claims/' + key;
+  const val = {cid: MP.clientId, ts: MP.serverNow(), done: true, pick: pick};
+  if(MP.mode === 'fb' && MP._fb){ const F = MP._fb; try{ const pr = F.set(F.ref(F.db, path), val); if(pr && pr.catch) pr.catch(() => setTimeout(() => { try{ F.set(F.ref(F.db, path), val); }catch(e){} }, 2000)); }catch(e){} }
   else if(MP.mode === 'local'){ MP._localSend(path, val, false); }
 }
 function mpClaimRelease(key){
@@ -5426,6 +5472,393 @@ function mpSettleDeliver(){
     });
   });
 }
+/* ================= 週間ランキング報酬（review363・本人決定＋追加訂正） =================
+   週間ランキング（月曜0時〜日曜23:59）を、日次決算（mpSettleDailyOnline）と同じ
+   考え方で週の終わりに決算し、週間純利益の TOP3 に「その週の限定装飾」を配る。
+   - 1位：その週の限定装飾 レジェンド級＋ウルトラ級の全部
+   - 2位：ウルトラ級の中から好きなものを1つ選ぶ（選択式。選ぶまで装飾は渡さず、
+     選択権だけを M.pendingWeekChoice に残す。確定は claims/weekchoice で冪等化し、
+     選んだ装飾を claim の pick に記録する）
+   - 3位：ウルトラ級の中からランダムで1つ（選択画面は出さない。当たった装飾を
+     claims/weeksettle の pick に残し、再処理でも同じ装飾になる）
+   ウルトラ級は週ごとに複数登録できる（limdeco/{週} の U は配列）。
+   限定装飾は期限なし（perm：decoExpTarget の対象外）。定義は Firebase の
+   limdeco/{週キー}（週キー＝rankweekly と同じ、その週の月曜日の日付）に置き、
+   運営ビューから週ごとに登録する。モチーフ（テーマ）は月ごとだが、中身は
+   週替わり。登録がない週は装飾を配らない（決算自体は止めない）。
+   受け取りは日次決算と同じく受け取り待ち（M.pendingWeekSettle）＋共有側の
+   実行権（claims/weeksettle/{週}/{clientId}）で二重配布を防ぐ */
+
+/* 限定装飾のキーは週キー（rankweekly と同じ 'YYYY-MM-DD'＝その週の月曜日）。
+   装飾IDは lim_{週キー}_{級}、画像キーは limimg_{週キー}_{級} */
+function mpLimId(weekKey, grade){ return 'lim_' + weekKey + '_' + grade; }
+function mpLimImgKey(weekKey, grade){ return 'limimg_' + weekKey + '_' + grade; }
+/* その週のウルトラ級の一覧（def.U は配列）。名前・種類がそろったもの
+   だけを返す */
+function mpLimUList(def){
+  if(!def || typeof def !== 'object') return [];
+  const u = def.U;
+  if(!u) return [];
+  const ok = x => x && x.name && x.type && DECO_TYPE_LABELS[x.type];
+  if(Array.isArray(u)) return u.filter(ok);
+  return ok(u) ? [u] : [];
+}
+/* その週のウルトラ級の装飾ID一覧（DECO に登録済みのものだけ） */
+function mpLimUIds(weekKey){
+  const def = (MP._limDefs || {})[weekKey];
+  return mpLimUList(def).map((s2, i) => mpLimId(weekKey, 'U' + (i + 1))).filter(id => !!DECO[id]);
+}
+/* 定義（limdeco/{週}）の1件を DECO へ登録する。種類ごとに既存の命名・装備の
+   仕組み（val の引き方）に合わせる。画像は IMG へ data URI をそのまま置く */
+function mpLimApplyOne(weekKey, gradeKey, src, rarity){
+  const id = mpLimId(weekKey, gradeKey), imgKey = mpLimImgKey(weekKey, gradeKey);
+  const uniq = 'lim' + weekKey.replace(/-/g, '') + gradeKey;
+  const d = {name: '', type: src.type, rarity: rarity, perm: 1, lim: 1, limWeek: weekKey};
+  if(src.img) IMG[imgKey] = src.img;
+  if(src.type === 'title'){ d.name = '称号「' + src.name + '」'; d.val = src.name; }
+  else if(src.type === 'plate'){ d.name = '名前プレート・' + src.name; d.val = src.name; if(src.img) d.img = imgKey; }
+  else if(src.type === 'frame'){ d.name = src.name; if(src.img) d.img = imgKey; }
+  else if(src.type === 'chip'){ d.name = 'チップ・' + src.name; d.val = uniq; if(src.img){ d.img = imgKey; d.imgs = [imgKey, imgKey, imgKey, imgKey, imgKey]; } }
+  else if(src.type === 'cardset'){ d.name = 'カードセット・' + src.name; d.val = uniq; if(src.img) d.back = imgKey; }
+  else if(src.type === 'theme'){ d.name = 'テーブルテーマ・' + src.name; d.val = uniq; if(src.img) IMG['felt_' + uniq] = src.img; }
+  else if(src.type === 'winfx'){ d.name = 'WIN演出・' + src.name; d.val = uniq; if(src.img){ d.icon = imgKey; IMG['fx_ic_' + uniq] = src.img; } }
+  else if(src.type === 'chatbg'){ d.name = 'トーク着せ替え・' + src.name; d.val = uniq; }
+  else if(src.type === 'atm'){ d.name = 'ATM・' + src.name; d.val = uniq; if(src.img) d.img = imgKey; }
+  else if(src.type === 'roombg'){ d.name = 'ルーム背景・' + src.name; d.val = uniq; if(src.img) d.img = imgKey; }
+  else { d.name = src.name; if(src.img) d.img = imgKey; }
+  DECO[id] = d;
+  if(src.type === 'frame' && src.img) mpLimFrameGeom(imgKey, src.img);
+}
+/* 定義（limdeco/{週}）を DECO へ動的登録する（レジェンド級1件＋ウルトラ級は複数可） */
+function mpLimApply(weekKey){
+  const def = (MP._limDefs || {})[weekKey];
+  if(!def || typeof def !== 'object') return;
+  const L = def.L;
+  if(L && L.name && L.type && DECO_TYPE_LABELS[L.type]) mpLimApplyOne(weekKey, 'L', L, 4);
+  mpLimUList(def).forEach((s2, i) => mpLimApplyOne(weekKey, 'U' + (i + 1), s2, 3));
+  /* 定義が届いたら、保留中の受け取り・選択を進める */
+  if(typeof M !== 'undefined' && M && M.pendingWeekSettle && M.pendingWeekSettle.week === weekKey) mpWeekSettleDeliver();
+  if(typeof M !== 'undefined' && M && M.pendingWeekChoice && M.pendingWeekChoice.week === weekKey) mpWeekChoiceMaybeShow();
+  const sv = $('view-settings');
+  if(sv && sv.classList.contains('active') && typeof renderSettings === 'function') renderSettings();
+}
+/* フレーム型の限定装飾は、絵から開口（顔が出る透明部分）を測って
+   FRAME_M／FRAME_MASK を自動で作る。開口は中心からつながる透明部分だけを
+   たどる（隅の透明は開口に含めない）。失敗したら従来どおり素の顔表示に落ちる */
+function mpLimFrameGeom(imgKey, dataUri){
+  if(FRAME_M[imgKey] && FRAME_MASK[imgKey]) return;
+  const img = new Image();
+  img.onload = () => {
+    try{
+      const W = 256, cv = document.createElement('canvas'); cv.width = W; cv.height = W;
+      const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0, W, W);
+      const px = ctx.getImageData(0, 0, W, W).data;
+      const openAt = (x, y) => px[(y * W + x) * 4 + 3] < 128;
+      if(!openAt(W >> 1, W >> 1)) return;
+      const seen = new Uint8Array(W * W), stack = [(W >> 1) * W + (W >> 1)];
+      seen[stack[0]] = 1;
+      let count = 0, minX = W, maxX = 0, minY = W, maxY = 0;
+      while(stack.length){
+        const i = stack.pop(), x = i % W, y = (i / W) | 0;
+        count++;
+        if(x < minX) minX = x; if(x > maxX) maxX = x; if(y < minY) minY = y; if(y > maxY) maxY = y;
+        if(x > 0 && !seen[i - 1] && openAt(x - 1, y)){ seen[i - 1] = 1; stack.push(i - 1); }
+        if(x < W - 1 && !seen[i + 1] && openAt(x + 1, y)){ seen[i + 1] = 1; stack.push(i + 1); }
+        if(y > 0 && !seen[i - W] && openAt(x, y - 1)){ seen[i - W] = 1; stack.push(i - W); }
+        if(y < W - 1 && !seen[i + W] && openAt(x, y + 1)){ seen[i + W] = 1; stack.push(i + W); }
+      }
+      if(!count) return;
+      const eqD = Math.min(0.95, Math.max(0.3, 2 * Math.sqrt(count / (W * W) / Math.PI)));
+      FRAME_M[imgKey] = [((minX + maxX) / 2) / W, ((minY + maxY) / 2) / W, Math.min((maxX - minX + 1) / W, (maxY - minY + 1) / W), Math.round(eqD * 10000) / 10000];
+      const mc = document.createElement('canvas'); mc.width = W; mc.height = W;
+      const mctx = mc.getContext('2d'); const md = mctx.createImageData(W, W);
+      for(let i = 0; i < W * W; i++){ if(seen[i]){ md.data[i * 4] = 255; md.data[i * 4 + 1] = 255; md.data[i * 4 + 2] = 255; md.data[i * 4 + 3] = 255; } }
+      mctx.putImageData(md, 0, 0);
+      FRAME_MASK[imgKey] = mc.toDataURL('image/png');
+      if(typeof renderPlayers === 'function') renderPlayers();
+    }catch(e){}
+  };
+  img.src = dataUri;
+}
+/* 限定装飾の定義（limdeco/{週}）を購読し、届いたら DECO へ反映する。
+   MP._limDefs[週] は undefined＝未到着、null＝登録なし、object＝定義あり */
+function mpLimEnsure(weekKey){
+  if(!weekKey) return;
+  if(!MP._limDefs) MP._limDefs = {};
+  if(!MP._limSub) MP._limSub = {};
+  if(MP.mode === 'fb' && MP._fb){
+    if(MP._limSub[weekKey]) return;
+    MP._limSub[weekKey] = true;
+    const F = MP._fb;
+    try{ F.onValue(F.ref(F.db, MP_NS + '/limdeco/' + weekKey), s => { MP._limDefs[weekKey] = s.val() || null; if(MP._limDefs[weekKey]) mpLimApply(weekKey); if(typeof M !== 'undefined' && M && M.pendingWeekSettle && M.pendingWeekSettle.week === weekKey) mpWeekSettleDeliver(); }); }catch(e){}
+  } else if(MP.mode === 'local'){
+    const v = MP._store[MP_NS + '/limdeco/' + weekKey];
+    if(v !== undefined) MP._limDefs[weekKey] = v;
+    if(MP._limDefs[weekKey]) mpLimApply(weekKey);
+  }
+}
+/* 購読の起点：今週・先週（週の区切りで先週の限定が要ることがある）・
+   持っている限定装飾の週（過去分の名前と絵の表示用。
+   装飾ID lim_{週キー}_{級} の週キーは slice(4, 14)） */
+function mpLimBoot(){
+  mpLimEnsure(mpThisWeekStr());
+  mpLimEnsure(mpWeekStr(MP.serverNow() - 7 * 86400000));
+  if(typeof S !== 'undefined' && S && S.owned) Object.keys(S.owned).forEach(id => { if(id.indexOf('lim_') === 0) mpLimEnsure(id.slice(4, 14)); });
+}
+/* 終わった週を週間決算の待ち行列へ入れる（日次の mpQueueSettle と同じ考え方。
+   2週分たまっても消えないよう、頭＋キューの2段で保持する） */
+function mpWeekQueueSettle(entry){
+  if(!entry || !entry.week || !M) return;
+  if(M.weeklySettled && M.weeklySettled[entry.week]) return;
+  if(M.weekSettle && M.weekSettle.week === entry.week){ M.weekSettle = entry; return; }
+  if(!M.weekSettle){ M.weekSettle = entry; return; }
+  if(!Array.isArray(M.weekSettleQueue)) M.weekSettleQueue = [];
+  if(!M.weekSettleQueue.some(e => e.week === entry.week)) M.weekSettleQueue.push(entry);
+}
+function mpWeekSettleFor(weekKey){
+  if(!M) return null;
+  if(M.weekSettle && M.weekSettle.week === weekKey) return M.weekSettle;
+  return (Array.isArray(M.weekSettleQueue) ? M.weekSettleQueue.find(e => e.week === weekKey) : null) || null;
+}
+function mpWeekClearSettle(weekKey){
+  if(M.weekSettle && M.weekSettle.week === weekKey) M.weekSettle = null;
+  if(Array.isArray(M.weekSettleQueue)) M.weekSettleQueue = M.weekSettleQueue.filter(e => e.week !== weekKey);
+  if(!M.weekSettle && Array.isArray(M.weekSettleQueue) && M.weekSettleQueue.length) M.weekSettle = M.weekSettleQueue.shift();
+}
+/* 指定週の rankweekly スナップショットを1回だけ読む（読めなかったら null） */
+function mpFetchWeekly(weekKey, cb){
+  if(MP.mode === 'fb' && MP._fb){
+    const F = MP._fb;
+    let done = false;
+    const unsub = F.onValue(F.ref(F.db, MP_NS + '/rankweekly/' + weekKey), s => {
+      if(done) return; done = true;
+      try{ unsub(); }catch(e){}
+      cb(s.val() || {});
+    });
+    setTimeout(() => { if(!done){ done = true; try{ unsub(); }catch(e){} cb(null); } }, 8000);
+  } else if(MP.mode === 'local'){
+    const out = {};
+    const pre = MP_NS + '/rankweekly/' + weekKey + '/';
+    Object.keys(MP._store).forEach(p => { if(p.indexOf(pre) === 0) out[p.slice(pre.length)] = MP._store[p]; });
+    cb(out);
+  } else {
+    cb({});
+  }
+}
+/* 決算の前に、その週の自分の最終値をサーバーへ送り直す（日次の mpPublishDailyFinal と同じ） */
+function mpPublishWeeklyFinal(weekKey, profit){
+  if(!MP.clientId || !mpCanPublish()) return;
+  const row = {p: profit || 0, name: (S.profile && S.profile.name) || 'あなた'};
+  if(MP.mode === 'fb' && MP._fb){ const F = MP._fb; try{ F.set(F.ref(F.db, MP_NS + '/rankweekly/' + weekKey + '/' + MP.clientId), row); }catch(e){} }
+  else if(MP.mode === 'local'){ MP._localSend(MP_NS + '/rankweekly/' + weekKey + '/' + MP.clientId, row, false); }
+}
+let mpWeekSettling = false;
+let mpWeekSettlingAt = 0;
+/* 週間ランキングの決算：全端末が同じ rankweekly スナップショットから同じ順位を
+   計算し、自分が TOP3 に入っていたら自分の分だけ受け取る（日次決算と同じ考え方。
+   原資はプールではなく限定装飾なので、プールは動かさない） */
+function mpSettleWeeklyOnline(weekKey){
+  if(mpWeekSettling || !M) return;
+  mpWeekSettling = true; mpWeekSettlingAt = Date.now();
+  setTimeout(() => { if(mpWeekSettling && Date.now() - mpWeekSettlingAt >= 90000) mpWeekSettling = false; }, 95000);   /* 決算が固まったままにならない安全弁（日次と同じ） */
+  mpFetchWeekly(weekKey, snap => {
+    if(snap === null){ mpWeekSettling = false; return; } // 読めなかったので決算済みにせず、次回また試す
+    const all = Object.keys(snap).map(cid => ({cid: cid, profit: (snap[cid] && snap[cid].p) || 0, name: (snap[cid] && snap[cid].name) || ''}));
+    /* 自分の最終値は、手元の確定値（weekSettle）で上書きしてから順位を決める（日次と同じ） */
+    const myRow = mpWeekSettleFor(weekKey);
+    if(myRow && MP.clientId){
+      const selfRow = all.find(r => r.cid === MP.clientId);
+      if(selfRow) selfRow.profit = myRow.profit;
+      else all.push({cid: MP.clientId, profit: myRow.profit, name: (S.profile && S.profile.name) || 'あなた'});
+    }
+    /* 日次決算と同じ条件：純利益プラス・除外名でない・対局数20回以上。
+       対局数がまだ分からないときは決算せずに次回また試す（日次と同じ） */
+    if(all.length && !Object.keys(MP.rankings || {}).length){ mpWeekSettling = false; return; }
+    const enough = cid => { const n = mpRankRounds(cid); return n !== null && n >= RANK_MIN_ROUNDS; };
+    const rows = all.filter(r => r.profit > 0 && !mpNameIsExcluded(r.name) && enough(r.cid))
+      .sort((a, b) => (b.profit - a.profit) || (a.cid < b.cid ? -1 : (a.cid > b.cid ? 1 : 0))).slice(0, 3);
+    let myRank = 0;
+    rows.forEach((r, i) => { if(r.cid === MP.clientId) myRank = i + 1; });
+    if(myRank > 0){
+      if(!M.pendingWeekSettle || M.pendingWeekSettle.week !== weekKey){
+        M.pendingWeekSettle = {week: weekKey, rank: myRank, top: rows.map(r => r.cid)};
+        save();
+      }
+      mpWeekSettling = false;
+      mpWeekSettleDeliver();
+    } else {
+      if(!M.weeklySettled) M.weeklySettled = {};
+      M.weeklySettled[weekKey] = {rank: 0, top: rows.map(r => r.cid)};
+      mpWeekClearSettle(weekKey);
+      save();
+      mpWeekSettling = false;
+    }
+  });
+}
+/* 週間TOP3賞の受け取り：
+   - 1位：claims/weeksettle の実行権を確保してから、レジェンド級＋ウルトラ級全部を付与
+   - 2位：装飾は渡さず「選択権」（M.pendingWeekChoice）だけを記録する。
+     本人が選択画面で1つ選んだときに claims/weekchoice で冪等に付与する
+   - 3位：ウルトラ級からランダムで1つ。当たった装飾は claims の pick に残し、
+     再処理（別タブ・再起動）でも同じ装飾になる
+   その週の定義がまだ届いていなければ届くまで保留し、登録なしと確定したら
+   装飾なしで決算を完了する（順位の通知だけ出す） */
+function mpWeekSettleDeliver(){
+  if(!M || MP.banned) return;
+  const p = M.pendingWeekSettle;
+  if(!p || !p.week) return;
+  if(M.weeklySettled && M.weeklySettled[p.week]){ M.pendingWeekSettle = null; mpWeekClearSettle(p.week); mpSaveState(); return; }
+  mpLimEnsure(p.week);
+  const defState = (MP._limDefs || {})[p.week];
+  if(defState === undefined) return;   /* 未到着：届いたとき・次回チェックで進める */
+  const key = 'weeksettle/' + p.week + '/' + MP.clientId;
+  const finishRank = (gotIds, note) => {
+    if(!M.weeklySettled) M.weeklySettled = {};
+    M.weeklySettled[p.week] = {rank: p.rank, top: p.top || []};
+    mpWeekClearSettle(p.week);
+    M.pendingWeekSettle = null;
+    const names = gotIds.map(id => DECO[id] ? decoShortName(DECO[id]) : '').filter(Boolean);
+    if(names.length){
+      toast('週間ランキング' + p.rank + '位！限定装飾をもらいました');
+      sysPush('weeksettle_' + p.week, 'settle', '先週の週間ランキングで ' + p.rank + '位になりました！限定装飾「' + names.join('」「') + '」' + note + '（期限なし・ずっと使えます）');
+    } else {
+      sysPush('weeksettle_' + p.week, 'settle', '先週の週間ランキングで ' + p.rank + '位になりました！');
+    }
+    save();
+    mpWeekSettling = false;
+  };
+  /* 2位：選択式。装飾はまだ渡さず、選択権だけを残す */
+  if(p.rank === 2){
+    const uIds = mpLimUIds(p.week);
+    if(!M.weeklySettled) M.weeklySettled = {};
+    if(uIds.length){
+      M.weeklySettled[p.week] = {rank: 2, top: p.top || [], choice: 'pending'};
+      M.pendingWeekChoice = {week: p.week};
+      mpWeekClearSettle(p.week);
+      M.pendingWeekSettle = null;
+      sysPush('weeksettle_' + p.week, 'settle', '先週の週間ランキングで 2位になりました！その週の限定装飾（ウルトラ級）の中から、好きなものを1つ選べます', {weekChoice: p.week});
+      toast('週間ランキング2位！限定装飾を1つ選べます');
+      save();
+      mpWeekChoiceMaybeShow();
+    } else {
+      M.weeklySettled[p.week] = {rank: 2, top: p.top || [], choice: 'none'};
+      mpWeekClearSettle(p.week);
+      M.pendingWeekSettle = null;
+      sysPush('weeksettle_' + p.week, 'settle', '先週の週間ランキングで 2位になりました！');
+      save();
+    }
+    return;
+  }
+  if(mpWeekSettling) return;
+  mpWeekSettling = true; mpWeekSettlingAt = Date.now();
+  const grantIds = (ids, note) => { ids.forEach(id => { if(DECO[id]) giveDeco(id); }); finishRank(ids, note); };
+  /* 3位：ランダムで1つ。当選は claims の pick に残して冪等にする */
+  if(p.rank === 3){
+    const uIds = mpLimUIds(p.week);
+    if(!uIds.length){
+      mpClaimOnce(key, st => { if(st === 'busy'){ mpWeekSettling = false; return; } if(st !== 'done') mpClaimDone(key, 0); grantIds([], 'を受け取りました'); });
+      return;
+    }
+    mpClaimRead(MP_NS + '/claims/' + key, cur => {
+      if(cur && cur.done && cur.pick && DECO[cur.pick]){ grantIds([cur.pick], 'がランダムで当たりました'); return; }
+      mpClaimOnce(key, st => {
+        if(st === 'busy'){ mpWeekSettling = false; return; }
+        if(st === 'done'){
+          /* 別タブが先に抽選まで終えた：記録された当選にそろえる */
+          mpClaimRead(MP_NS + '/claims/' + key, cur2 => {
+            grantIds([cur2 && cur2.pick && DECO[cur2.pick] ? cur2.pick : uIds[0]], 'がランダムで当たりました');
+          });
+          return;
+        }
+        const pick = uIds[Math.floor(Math.random() * uIds.length)];
+        mpClaimDonePick(key, pick);
+        grantIds([pick], 'がランダムで当たりました');
+      });
+    });
+    return;
+  }
+  /* 1位：レジェンド級＋ウルトラ級全部 */
+  mpClaimOnce(key, st => {
+    if(st === 'busy'){ mpWeekSettling = false; return; }
+    const ids = [];
+    const lId = mpLimId(p.week, 'L');
+    if(defState && defState.L && defState.L.name && DECO[lId]) ids.push(lId);
+    mpLimUIds(p.week).forEach(id => ids.push(id));
+    if(st !== 'done') mpClaimDone(key, 0);
+    grantIds(ids, 'を受け取りました');
+  });
+}
+/* 2位の選択画面：選択権（M.pendingWeekChoice）がある間だけ開ける。
+   確定は claims/weekchoice/{週}/{clientId} で冪等にし、選んだ装飾を pick に
+   残す（別タブで先に選ばれていたら、その選択にそろえる）。選び直しは不可 */
+let weekChoiceBusy = false;
+function mpWeekChoiceMaybeShow(){
+  if(!M || MP.banned || !M.pendingWeekChoice) return;
+  if(M.profileSetup !== true) return;
+  const c = M.pendingWeekChoice;
+  if(MP._weekChoiceShownFor === c.week) return;   /* 自動表示は1セッションに1回だけ（残りはシステムメッセージから開く） */
+  if(!mpLimUIds(c.week).length) return;   /* 定義が届いたら mpLimApply から呼ばれる */
+  const mo = $('modalOverlay');
+  if(mo && mo.classList.contains('open')) return;   /* 他の画面が開いている間は後回し */
+  MP._weekChoiceShownFor = c.week;
+  mpWeekChoiceOpen();
+}
+function mpWeekChoiceOpen(){
+  const c = M && M.pendingWeekChoice;
+  if(!c){ toast('選べる報酬はありません'); return; }
+  mpLimEnsure(c.week);
+  const ids = mpLimUIds(c.week);
+  if(!ids.length){ toast('限定装飾の情報を読み込み中です。少し待ってから開き直してください'); return; }
+  let h = '<h2>週間ランキング2位の報酬</h2><p>その週の限定装飾（ウルトラ級）の中から、好きなものを1つ選んでください。選んだら変えられません。</p><div class="wcGrid">';
+  ids.forEach(id => { const d = DECO[id]; if(d) h += '<button type="button" class="wcItem" onclick="mpWeekChoicePick(\'' + id + '\')"><span class="wcThumb">' + pzDecoThumb(d) + '</span><span class="wcName">' + decoNameHtml(d) + '</span></button>'; });
+  h += '</div><p>閉じても大丈夫です。システムメッセージからいつでも開けます。</p>';
+  openModal(h);
+}
+function mpWeekChoicePick(id){
+  const c = M && M.pendingWeekChoice;
+  if(!c || weekChoiceBusy) return;
+  if(mpLimUIds(c.week).indexOf(id) < 0) return;
+  weekChoiceBusy = true;
+  const key = 'weekchoice/' + c.week + '/' + MP.clientId;
+  mpClaimOnce(key, st => {
+    if(st === 'busy'){ weekChoiceBusy = false; toast('処理中です。少し待ってから選び直してください'); return; }
+    if(st === 'done'){
+      mpClaimRead(MP_NS + '/claims/' + key, cur => {
+        weekChoiceBusy = false;
+        mpWeekChoiceApply((cur && cur.pick) || id, c);
+      });
+      return;
+    }
+    mpClaimDonePick(key, id);
+    weekChoiceBusy = false;
+    mpWeekChoiceApply(id, c);
+  });
+}
+function mpWeekChoiceApply(id, c){
+  if(DECO[id]) giveDeco(id);
+  if(!M.weeklySettled) M.weeklySettled = {};
+  const prev = M.weeklySettled[c.week] || {};
+  M.weeklySettled[c.week] = {rank: 2, top: prev.top || [], choice: 'done', chosen: id};
+  M.pendingWeekChoice = null;
+  try{ closeModal(); }catch(e){}
+  const nm = DECO[id] ? decoShortName(DECO[id]) : '';
+  toast('限定装飾「' + nm + '」を受け取りました');
+  sysPush('weekchoice_' + c.week, 'settle', '週間ランキング2位の報酬で、限定装飾「' + nm + '」を選びました（期限なし・ずっと使えます）');
+  save();
+}
+/* 週間決算の定期チェック（mpDailySettleCheck から呼ばれる） */
+function mpWeeklySettleCheck(){
+  if(!M || !MP.offsetKnown) return;
+  mpLimBoot();
+  if(M.pendingWeekSettle && !(M.weeklySettled && M.weeklySettled[M.pendingWeekSettle.week])){ mpWeekSettleDeliver(); return; }
+  if(M.pendingWeekChoice) mpWeekChoiceMaybeShow();
+  if(M.weekSettle && !(M.weeklySettled && M.weeklySettled[M.weekSettle.week]) && !mpWeekSettling){
+    const wk = M.weekSettle.week;
+    if(M._weekPrepFor !== wk){ M._weekPrepFor = wk; mpPublishWeeklyFinal(wk, M.weekSettle.profit); setTimeout(() => { try{ mpWeeklySettleCheck(); }catch(e){} }, 1600); }
+    else mpSettleWeeklyOnline(wk);
+  }
+}
+
 /* 日付の区切りチェック：サーバー日が変わっていたら、前日分を決算し当日分を始める。
    起動時・30秒ごと・能動推定の完了時・ローカル日次処理から呼ばれる */
 function mpDailySettleCheck(){
@@ -5448,6 +5881,8 @@ function mpDailySettleCheck(){
   }
   /* review249：週が変わっていたら週間集計も 0 に戻して公開し直す */
   const wkNow = mpThisWeekStr();
+  /* review363：リセットで週間純利益が消える前に、終わった週を週間決算の待ち行列へ入れる */
+  if(M.rankWeek && M.rankWeek !== wkNow) mpWeekQueueSettle({week: M.rankWeek, profit: M.rankWeekProfit || 0});
   if(M.rankWeek !== wkNow){
     M.rankWeek = wkNow; M.rankWeekProfit = 0;
     mpSaveState();
@@ -5461,6 +5896,7 @@ function mpDailySettleCheck(){
   mpBonusSweep();
   /* システムメッセージの定期チェック（review200）：貯金箱の成熟・お給料の受け取り可能を検知する */
   sysCheck();
+  mpWeeklySettleCheck();   /* review363：週間ランキング報酬の決算・受け取り */
 }
 
 /* ================= ゴールド譲渡（review120） =================
@@ -7862,7 +8298,12 @@ function renderSysMsgs(){
     const dl = chatDateLabel(m.ts || 0);
     if(dl !== lastDay){ lastDay = dl; h += '<div class="chatDate"><span>' + dl + '</span></div>'; }
     let act = '';
-    if(m.kind === 'roulette'){
+    if(m.weekChoice){
+      act = (typeof M !== 'undefined' && M && M.pendingWeekChoice && M.pendingWeekChoice.week === m.weekChoice)
+        ? '<button type="button" class="sysRouletteBtn" onclick="closeSys();mpWeekChoiceOpen()">🎁 限定装飾を選ぶ</button>'
+        : '<div class="sysUsed">✅ 選択済み</div>';
+    }
+    else if(m.kind === 'roulette'){
       act = m.rUsed
         ? '<div class="sysUsed">✅ 使用済み（+' + fmtGold(m.rPrize || 0) + ' ゴールド）</div>'
         : '<button type="button" class="sysRouletteBtn" onclick="openRoulette(\'' + m.key + '\')">🎡 復活ルーレットを回す</button>' +
@@ -10034,6 +10475,209 @@ function reqReplySend(side, cid, rid){
   toast('返信を送りました');
 }
 
+/* ---------- 運営ビュー：限定装飾（週替わり）の管理（review363） ---------- */
+let limAdminWeek = '';   /* 編集中の週キー 'YYYY-MM-DD'（その週の月曜日） */
+let limAdminImg = {L: null};   /* 編集中のレジェンド級の画像（data URI） */
+let limAdminU = [];   /* 編集中のウルトラ級（複数可）：[{name, type, img}] */
+let limPhotoGrade = 'L';   /* 画像の取り込み先：'L' または 'U'＋番号 */
+const LIM_TYPE_OPTIONS = [['frame','フレーム'],['cardset','カードセット'],['chip','チップ'],['plate','名前プレート'],['title','称号'],['theme','テーブルテーマ'],['winfx','WIN演出'],['chatbg','トーク着せ替え'],['atm','ATM'],['roombg','ルーム背景']];
+function limNextWeekStr(){ return mpWeekStr(Date.now() + 7 * 86400000); }   /* 来週の週キー（初期表示） */
+function limWeekLabel(weekKey){
+  const p = String(weekKey || '').split('-').map(Number);
+  if(p.length !== 3 || !p[0]) return String(weekKey || '');
+  const sun = new Date(Date.UTC(p[0], p[1] - 1, p[2] + 6));
+  return p[0] + '年 ' + p[1] + '/' + p[2] + '〜' + (sun.getUTCMonth() + 1) + '/' + sun.getUTCDate() + ' の週';
+}
+function limAdminInit(){
+  if(!limAdminWeek) limAdminWeek = limNextWeekStr();
+  const ws = $('limWeekSel');
+  if(ws && !ws.options.length){
+    let html = '';
+    for(let i = -3; i <= 8; i++){
+      const wk = mpWeekStr(Date.now() + i * 7 * 86400000);
+      html += '<option value="' + wk + '">' + limWeekLabel(wk) + '</option>';
+    }
+    ws.innerHTML = html;
+    const opts = LIM_TYPE_OPTIONS.map(([v, l]) => '<option value="' + v + '">' + l + '</option>').join('');
+    const t1 = $('limLType'); if(t1) t1.innerHTML = opts;
+    const fi = $('limPhotoFile');
+    if(fi && !fi._limBound){ fi._limBound = true; fi.addEventListener('change', limOnPhotoPicked); }
+  }
+  limAdminLoad(limAdminWeek);
+}
+function limAdminLoadPicked(){
+  const ws = $('limWeekSel');
+  if(ws && ws.value) limAdminLoad(ws.value);
+}
+function limAdminLoad(weekKey){
+  limAdminWeek = weekKey;
+  const ws = $('limWeekSel');
+  if(ws){
+    if(!Array.prototype.some.call(ws.options, o => o.value === weekKey)){
+      const op = document.createElement('option');
+      op.value = weekKey; op.textContent = limWeekLabel(weekKey);
+      ws.appendChild(op);
+    }
+    ws.value = weekKey;
+  }
+  const def = (MP._allLimDefs || {})[weekKey] || (MP._limDefs || {})[weekKey] || {};
+  const sL = def.L || {};
+  const nmL = $('limLName'); if(nmL) nmL.value = sL.name || '';
+  const tpL = $('limLType'); if(tpL) tpL.value = sL.type || 'frame';
+  limAdminImg.L = sL.img || null;
+  limAdminU = mpLimUList(def).map(s2 => ({name: s2.name || '', type: s2.type || 'frame', img: s2.img || null}));
+  if(!limAdminU.length) limAdminU = [{name: '', type: 'frame', img: null}];
+  renderAdminLim();
+}
+function renderAdminLim(){
+  const cnt = $('adminCntLim');
+  if(cnt) cnt.textContent = MP._allLimDefs && Object.keys(MP._allLimDefs).length ? (Object.keys(MP._allLimDefs).length + '件') : '';
+  if(!adminOpen || adminPage !== 'limdeco') return;
+  const pvL = $('limLPrev');
+  if(pvL){
+    if(limAdminImg.L){ pvL.innerHTML = '<span class="prevCell"><img src="' + limAdminImg.L + '" alt=""></span>'; pvL.style.display = ''; }
+    else { pvL.innerHTML = ''; pvL.style.display = 'none'; }
+  }
+  limURender();
+  const box = $('limRegList'); if(!box) return;
+  const all = MP._allLimDefs || {};
+  const weeks = Object.keys(all).sort();
+  box.innerHTML = '<h3 class="frSec">登録済みの週</h3>' + (weeks.length
+    ? weeks.map(m => {
+        const d = all[m] || {};
+        const parts = [];
+        if(d.L && d.L.name) parts.push('レジェンド級「' + mpEsc(d.L.name) + '」');
+        mpLimUList(d).forEach(s2 => parts.push('ウルトラ級「' + mpEsc(s2.name) + '」'));
+        return '<div class="reqItem"><div class="reqText">' + limWeekLabel(m) + '：' + (parts.length ? parts.join('／') : '（名前なし）') + '</div><div class="reqBtns"><button type="button" class="frMiniBtn sub" onclick="limAdminLoad(\'' + m + '\')">編集する</button></div></div>';
+      }).join('')
+    : '<div class="chatEmpty">まだ登録がありません</div>');
+}
+function limUSyncFromDom(){
+  limAdminU.forEach((u, i) => {
+    const nm = $('limUName' + i); if(nm) u.name = nm.value;
+    const tp = $('limUType' + i); if(tp) u.type = tp.value;
+  });
+}
+function limURender(){
+  const box = $('limUList'); if(!box) return;
+  const opts = sel => LIM_TYPE_OPTIONS.map(([v, l]) => '<option value="' + v + '"' + (v === sel ? ' selected' : '') + '>' + l + '</option>').join('');
+  box.innerHTML = limAdminU.map((u, i) =>
+    '<div class="limURow">' +
+    '<input type="text" id="limUName' + i + '" placeholder="名前（例：迎春の亀）" maxlength="30" autocomplete="off" value="' + mpEsc(u.name || '') + '" oninput="limAdminU[' + i + '].name=this.value">' +
+    '<select id="limUType' + i + '" aria-label="ウルトラ級の種類" onchange="limAdminU[' + i + '].type=this.value">' + opts(u.type || 'frame') + '</select>' +
+    (u.img ? '<div><span class="prevCell"><img src="' + u.img + '" alt=""></span></div>' : '') +
+    '<div class="reqFormBtns">' +
+    '<button type="button" class="claimBtn sub" onclick="limPickPhoto(\'U' + i + '\')">📷 画像を選ぶ</button>' +
+    '<button type="button" class="claimBtn sub" onclick="limPhotoDel(\'U' + i + '\')">画像を消す</button>' +
+    (limAdminU.length > 1 ? '<button type="button" class="claimBtn sub" onclick="limUDel(' + i + ')">この装飾を消す</button>' : '') +
+    '</div></div>'
+  ).join('');
+}
+function limUAdd(){ limUSyncFromDom(); limAdminU.push({name: '', type: 'frame', img: null}); limURender(); }
+function limUDel(i){ limUSyncFromDom(); limAdminU.splice(i, 1); if(!limAdminU.length) limAdminU = [{name: '', type: 'frame', img: null}]; limURender(); }
+function limPickPhoto(grade){
+  limPhotoGrade = grade;
+  const inp = $('limPhotoFile'); if(!inp) return;
+  inp.value = ''; inp.click();
+}
+function limPhotoDel(grade){
+  if(grade === 'L'){ limAdminImg.L = null; renderAdminLim(); }
+  else { const u = limAdminU[Number(grade.slice(1))]; if(u) u.img = null; limURender(); }
+}
+function limOnPhotoPicked(){
+  const inp = $('limPhotoFile');
+  const file = inp && inp.files && inp.files[0];
+  if(!file) return;
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    try{
+      const maxSide = 512;
+      const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+      const cv = document.createElement('canvas');
+      cv.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      cv.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      const enc = encodeDecoPhoto(cv);
+      if(limPhotoGrade === 'L'){ limAdminImg.L = enc; }
+      else { const u = limAdminU[Number(limPhotoGrade.slice(1))]; if(u) u.img = enc; limURender(); }
+      URL.revokeObjectURL(url);
+      renderAdminLim();
+      toast('画像を取り込みました');
+    }catch(e){ URL.revokeObjectURL(url); toast('画像を読み込めませんでした'); }
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); toast('画像を読み込めませんでした'); };
+  img.src = url;
+}
+/* 装飾画像のエンコード：透過を保つため WebP（非対応なら PNG）で、
+   アイコン写真と同じ上限（115,000文字）に収まるまで品質→解像度を落とす */
+function encodeDecoPhoto(srcCanvas){
+  const LIMIT = 115000;
+  let cv = srcCanvas;
+  const qualities = [0.9, 0.8, 0.7, 0.6, 0.5, 0.4];
+  for(;;){
+    for(let i = 0; i < qualities.length; i++){
+      const url = cv.toDataURL('image/webp', qualities[i]);
+      if(url.indexOf('data:image/webp') === 0 && url.length <= LIMIT) return url;
+    }
+    const purl = cv.toDataURL('image/png');
+    if(purl.length <= LIMIT) return purl;
+    if(Math.max(cv.width, cv.height) <= 128) return purl;
+    const nw = Math.max(64, Math.round(cv.width * 0.8)), nh = Math.max(64, Math.round(cv.height * 0.8));
+    const nc = document.createElement('canvas'); nc.width = nw; nc.height = nh;
+    nc.getContext('2d').drawImage(srcCanvas, 0, 0, nw, nh);
+    cv = nc;
+  }
+}
+function mpLimWrite(weekKey, def){
+  if(MP.mode === 'fb' && MP._fb){ const F = MP._fb; try{ F.set(F.ref(F.db, MP_NS + '/limdeco/' + weekKey), def); }catch(e){} }
+  else if(MP.mode === 'local'){ if(def) MP._localSend(MP_NS + '/limdeco/' + weekKey, def, false); else MP._localDel(MP_NS + '/limdeco/' + weekKey); }
+}
+function limAdminSave(){
+  if(MP.mode === 'off'){ toast('接続できていないため保存できません'); return; }
+  const week = limAdminWeek || limNextWeekStr();
+  const readL = () => {
+    const nm = (($('limLName') && $('limLName').value) || '').trim();
+    const tp = ($('limLType') && $('limLType').value) || 'frame';
+    if(!nm) return null;
+    const o = {name: nm.slice(0, 30), type: tp};
+    if(limAdminImg.L && tp !== 'title') o.img = limAdminImg.L;
+    return o;
+  };
+  limUSyncFromDom();
+  const def = {};
+  const L = readL();
+  if(L) def.L = L;
+  const us = limAdminU.map(u => {
+    const nm = String(u.name || '').trim();
+    if(!nm) return null;
+    const o = {name: nm.slice(0, 30), type: u.type || 'frame'};
+    if(u.img && o.type !== 'title') o.img = u.img;
+    return o;
+  }).filter(Boolean);
+  if(us.length) def.U = us;
+  if(!Object.keys(def).length){ toast('名前を入れてください（消すときは「この週の登録を消す」）'); return; }
+  mpLimWrite(week, def);
+  if(!MP._allLimDefs) MP._allLimDefs = {};
+  MP._allLimDefs[week] = def;
+  if(!MP._limDefs) MP._limDefs = {};
+  MP._limDefs[week] = def;
+  mpLimApply(week);
+  renderAdminLim();
+  toast(limWeekLabel(week) + 'の限定装飾を保存しました');
+}
+function limAdminDelete(){
+  if(MP.mode === 'off'){ toast('接続できていないため保存できません'); return; }
+  const week = limAdminWeek || limNextWeekStr();
+  askConfirm(limWeekLabel(week) + 'の限定装飾の登録を消しますか？（すでに配った分は消えません）', () => {
+    mpLimWrite(week, null);
+    if(MP._allLimDefs) delete MP._allLimDefs[week];
+    if(MP._limDefs) MP._limDefs[week] = null;
+    limAdminLoad(week);
+    toast('登録を消しました');
+  });
+}
+
 /* ---------- 運営ビュー（合言葉） ---------- */
 function openPassGate(){
   const o = $('passOverlay'); if(o) o.classList.add('open');
@@ -10057,14 +10701,20 @@ function mpAdminSubscribe(){
     const F2 = MP._fb;
     try{ F2.onValue(F2.ref(F2.db, MP_NS + '/reqreplies'), s => { MP._allReqReplies = s.val() || {}; if(adminOpen) renderAdmin(); }); }catch(e){}
   }
+  /* 限定装飾（review363）：登録済みの全週分を運営ビュー用に購読し、自端末の DECO へも反映する */
+  if(MP.mode === 'fb' && MP._fb && !MP._adminLimSub){
+    MP._adminLimSub = true;
+    const F3 = MP._fb;
+    try{ F3.onValue(F3.ref(F3.db, MP_NS + '/limdeco'), s => { MP._allLimDefs = s.val() || {}; if(!MP._limDefs) MP._limDefs = {}; Object.keys(MP._allLimDefs).forEach(m => { MP._limDefs[m] = MP._allLimDefs[m]; mpLimApply(m); }); if(adminOpen) renderAdminLim(); }); }catch(e){}
+  }
 }
 /* 運営ビューの一覧→個別ページ方式（review250）：開いたときは項目の行一覧だけを見せ、
    行タップでその項目専用のページを開く。adminPage が null のとき一覧、キーが入っているときは
    そのページだけを表示する。設定画面（review168）と同じ作りで、再描画でも状態は保持される。
    ヘッダーの「‹ 戻る」は一覧では運営ビューを閉じ、個別ページでは一覧へ戻る */
 let adminPage = null;
-const ADMIN_PAGE_TITLES = {official:'公式お知らせ', requests:'届いた要望', restore:'アカウントを戻す', ban:'禁止アカウント（BAN）', warn:'警告の管理'};
-function adminPageOpen(key){ adminPage = key; if(key === 'requests'){ adminReqTab = ''; adminReqOpenKey = ''; adminReqHold = {}; renderAdminReqs(true); } applyAdminPage(); const p = $('adminPanes'); if(p) p.scrollTop = 0; }
+const ADMIN_PAGE_TITLES = {official:'公式お知らせ', requests:'届いた要望', restore:'アカウントを戻す', ban:'禁止アカウント（BAN）', warn:'警告の管理', limdeco:'限定装飾（週替わり）'};
+function adminPageOpen(key){ adminPage = key; if(key === 'requests'){ adminReqTab = ''; adminReqOpenKey = ''; adminReqHold = {}; renderAdminReqs(true); } if(key === 'limdeco'){ limAdminInit(); } applyAdminPage(); const p = $('adminPanes'); if(p) p.scrollTop = 0; }
 function adminPageBack(){ adminPage = null; applyAdminPage(); }
 function adminHeadBack(){ if(adminPage) adminPageBack(); else closeAdmin(); }
 function applyAdminPage(){
@@ -10086,7 +10736,7 @@ function closeAdmin(){
   adminOpen = false;
   const o = $('adminOverlay'); if(o) o.classList.remove('open');
 }
-function renderAdmin(){ renderAdminForm(); renderAdminPosts(); renderAdminReqs(); renderAdminBan(); renderAdminWarn(); renderAdminCounts(); }
+function renderAdmin(){ renderAdminForm(); renderAdminPosts(); renderAdminReqs(); renderAdminBan(); renderAdminWarn(); renderAdminCounts(); renderAdminLim(); }
 /* 行一覧の件数と新着ドット（要望は未読返信があるときだけ赤い丸を出す）。
    BAN／警告は非同期読み込みの完了時にも呼ばれる */
 function renderAdminCounts(){
@@ -14695,7 +15345,7 @@ function decoShortName(d){
   return i >= 0 ? d.name.slice(i + 1) : d.name;
 }
 function decoNameHtml(d){
-  return '<span class="dnT">' + (DECO_TYPE_LABELS[d.type] || '') + '</span><span class="dnN">' + decoShortName(d) + '</span>';
+  return '<span class="dnT">' + (DECO_TYPE_LABELS[d.type] || '') + '</span><span class="dnN">' + decoShortName(d) + '</span>' + (d.lim ? '<span class="dnLim">限定</span>' : '');
 }
 function decoImg(d){
   if(!d) return null;
@@ -17008,7 +17658,8 @@ function rulePanelsHtml(){
   h += '<div class="rulePanel" data-rpanel="rank">' +
     '<h3>ランキング</h3><p>上の「本日」「週間」から見られます。その日の純利益（本日）と、その週の純利益（週間）の順位です。ベットした対局が20回以上になると、のるようになります。</p>' +
     '<ul><li>本日は上位20人、週間は上位50人まで表示</li><li>自分の順位がその外のときは、一番下に自分の行が出ます</li><li>週間は1週間（月曜0時〜日曜23:59）ごとにリセットされます</li></ul>' +
-    '<p>名前をタップすると、その人のプロフィールが見られます。本日のTOP3は、毎日24時にBONUSの山分けと券がもらえます（くわしくはBONUSのタブへ）。</p></div>';
+    '<p>名前をタップすると、その人のプロフィールが見られます。本日のTOP3は、毎日24時にBONUSの山分けと券がもらえます（くわしくはBONUSのタブへ）。</p>' +
+    '<h3>週間ランキング報酬（限定装飾）</h3><p>週間ランキングのTOP3には、その週の限定装飾がもらえます（毎週月曜0時に、前の週の分が決算されます）。</p><ul><li>1位：限定装飾のレジェンド級＋ウルトラ級（全部）</li><li>2位：限定装飾のウルトラ級の中から、好きなものを1つ選べます</li><li>3位：限定装飾のウルトラ級の中から、ランダムで1つ</li></ul><p>限定装飾は週ごとに変わります（モチーフは月替わり）。期限なしで、ずっと使えます。ガチャからは出ません。</p></div>';
   h += '<div class="rulePanel" data-rpanel="code">' +
     '<h3>コード入力</h3><p>設定の「コード入力」からコードを入れると、ゴールドなどがもらえることがあります。</p>' +
     '<p>隠しコードは全部で20個あります。それぞれ、1人1回だけ使えます。</p>' +
@@ -17304,7 +17955,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '362';
+const APP_VER = '363';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -18304,6 +18955,13 @@ window.__mpLoadFirebase();
   padding:10px 18px;border-radius:999px;border:1px solid rgba(255,240,210,.75);cursor:pointer;
   background:linear-gradient(180deg,#F5C542,#dfa91f)}
 .sysUsed{margin-top:7px;font-size:13.5px;color:#A9CFF5;font-weight:bold}
+/* 週間ランキング2位の選択画面（review363追加訂正） */
+.wcGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.wcItem{font-family:inherit;background:rgba(255,240,210,.06);border:1.5px solid rgba(230,179,77,.55);border-radius:14px;padding:12px 8px;cursor:pointer;color:#FFF0D2;display:flex;flex-direction:column;align-items:center;gap:8px}
+.wcItem:active{background:rgba(230,179,77,.25)}
+.wcThumb{display:flex;align-items:center;justify-content:center;min-height:64px}
+.wcThumb img{max-width:84px;max-height:84px}
+.wcName{font-size:14px;font-weight:bold;text-align:center}
 .sysRouletteNote{margin-top:6px;font-size:12px;color:#8fa8c4}
 /* 復活ルーレット（review204）：カジノの世界観に合わせた金のルーレット */
 #rouletteOverlay{position:absolute;inset:0;background:rgba(10,5,2,.9);display:none;z-index:58;
