@@ -16819,7 +16819,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '355';
+const APP_VER = '356';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -18728,3 +18728,37 @@ body.theme-vip1,.themeSw.tv-vip1{--th-bar:linear-gradient(90deg,#20252d,#525c6b,
 #view-gacha .gMachine{width:234px}
 #view-gacha .gPullBtn i{right:4px;padding:0 6px}
 </style>
+<style>
+/* ===== review356：下の段（フォーカード等）が切れないようにする ===== */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}   /* 端末の「文字を大きく」で盤面の文字だけふくらむのを防ぐ */
+#lowerZones.bfit .zl,#lowerZones.bfit .zmult,#lowerZones.bfit .noshow,#lowerZones.bfit h3,#lowerZones.bfit .mine,#lowerZones.bfit .tot{font-size:calc(var(--fs-base)*var(--bf))!important}
+#lowerZones.bfit .zl .b{font-size:calc(11px*var(--bf))!important}
+</style>
+<script>
+/* 1) 画面はいつも幅390の1つの配置なので、cqw を知らない古い端末では px に直す（1cqw＝3.9px） */
+(function(){
+  if(window.CSS && CSS.supports && CSS.supports('width', '1cqw')) return;
+  document.querySelectorAll('style').forEach(e => { const t = e.textContent; if(t.indexOf('cqw') < 0) return;
+    e.textContent = t.replace(/[^{}]*\{[^{}]*cqw[^{}]*\}/g, m => /\.fib|\.fstage/.test(m) ? m : m.replace(/(\d*\.?\d+)cqw/g, (_, n) => +(n * 3.9).toFixed(3) + 'px')); });
+})();
+/* 2) アプリ内のブラウザなどで、文字だけが大きく（小さく）される端末では、その分を割りもどす */
+(function(){
+  const p = document.createElement('div'); p.style.cssText = 'position:absolute;visibility:hidden;font-size:100px;width:1em;height:0'; document.body.appendChild(p);
+  const z = parseFloat(getComputedStyle(p).width) / 100; p.remove();
+  if(!(z > .5 && z < 4) || Math.abs(z - 1) < .02) return;
+  const walk = rs => { for(const r of rs){ if(r.style && r.style.fontSize){ const v = r.style.fontSize; if(/px|cqw|rem|var\(/.test(v)) r.style.setProperty('font-size', 'calc((' + v + ') / ' + z + ')', r.style.getPropertyPriority('font-size')); } if(r.cssRules) walk(r.cssRules); } };
+  for(const sh of document.styleSheets){ try{ walk(sh.cssRules); }catch(e){} }
+})();
+/* 3) それでも下の段が入りきらない時は、入る所まで下の段の文字を小さくする（ふだんは何もしない） */
+(function(){
+  const box = document.getElementById('lowerZones'), gs = [...box.querySelectorAll('.hgrid')]; let w = 0, h = 0;
+  const over = () => gs.some(g => g.scrollHeight - g.clientHeight > 2);
+  function fit(){
+    if(!box.offsetHeight) return; box.classList.remove('bfit');
+    for(let f = .96; f > .6 && over(); f -= .04){ box.style.setProperty('--bf', f.toFixed(2)); box.classList.add('bfit'); }
+  }
+  window.boardFit = fit; fit(); [600, 2500].forEach(t => setTimeout(fit, t));
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+  if(window.ResizeObserver) new ResizeObserver(() => { if(box.offsetWidth === w && box.offsetHeight === h) return; w = box.offsetWidth; h = box.offsetHeight; fit(); }).observe(box);
+})();
+</script>
