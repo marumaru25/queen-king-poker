@@ -2431,7 +2431,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
 <div class="setCard">
         <h3>給料</h3>
         <p id="salaryInfo"></p>
-        <p style="margin-top:6px">時間になると、自動でATMに入ります。ATMの「給料」ボタンで受け取れます。</p>
+        <p style="margin-top:6px">時間になると、自動でATMに入ります。ATMの「給料」ボタンで受け取ると、次の4時間が始まります。</p>
       </div>
         </div>
         <div class="setPane" data-pane="code">
@@ -12763,7 +12763,7 @@ function salaryBetRemain(){
   const done = Math.max(0, cur - S.salaryBetBase);
   return Math.max(0, SALARY_BET_ROUNDS - done);
 }
-function salaryReady(){ return ecoNow() - S.salaryStart >= SALARY_MS && salaryBetRemain() <= 0; }
+function salaryReady(){ return !(S.bank && S.bank.salBox) && ecoNow() - S.salaryStart >= SALARY_MS && salaryBetRemain() <= 0; }
 function renderLongBetSw(){
   const sw = $('longBetSw'); if(!sw) return;
   const on = !!(typeof S !== 'undefined' && S && S.longBet);
@@ -12781,6 +12781,7 @@ function renderSalary(){
 }
 /* 次の給料がいつ入るか */
 function salaryNextText(){
+  if(S.bank && S.bank.salBox) return 'ATMに届いています';
   const min = Math.ceil((SALARY_MS - (ecoNow() - S.salaryStart)) / 60000), n = salaryBetRemain(), t = [];
   if(min > 0) t.push((min >= 60 ? Math.floor(min / 60) + '時間' : '') + (min % 60 ? min % 60 + '分' : ''));
   if(n > 0) t.push(n + '局ベット');
@@ -12793,17 +12794,17 @@ function salaryPay(){
   if(!S || !M || !M.granted || !M.profileSetup || !tabOwns() || !(MP.offsetKnown || MP.mode === 'off') || !salaryReady()) return;
   if(!S.bank) S.bank = defaultBank();
   const amt = salaryAmount(), now = ecoNow();
-  S.bank.salBox = (S.bank.salBox || 0) + amt; salaryLog(now, amt);
-  S.salaryStart = now;
-  S.salaryBetBase = S.stats ? (S.stats.rounds || 0) : 0;   /* 次は、ここから5局ベットしてから（review246） */
+  S.bank.salBox = amt; salaryLog(now, amt);
   save();
-  sysPush('salin_' + now, 'salary', 'お給料 ' + fmtGold(amt) + ' ゴールドがATMに入りました。ATMの「給料」ボタンで受け取れます');
+  sysPush('salin_' + now, 'salary', 'お給料 ' + fmtGold(amt) + ' ゴールドがATMに入りました。ATMの「給料」ボタンで受け取ると、次の4時間が始まります');
   toast('給料 ' + fmt(amt) + ' がATMに入りました');
   renderSalary(); if($('view-bank').classList.contains('active')) renderBank();
 }
 function claimSalary(){
   const amt = (S.bank && S.bank.salBox) || 0; if(!amt || !tabOwns()) return;
   S.bank.salBox = 0; S.gold += amt; salaryLog(ecoNow(), amt, true);
+  /* 次の4時間と5局は、受け取った時から数える。受け取るまでは次の給料は進まない（review355・本人指示） */
+  S.salaryStart = ecoNow(); S.salaryBetBase = S.stats ? (S.stats.rounds || 0) : 0;
   save(); renderGold(); renderBank(); toast('給料 +' + fmt(amt));
 }
 /* ATMの中の給料ボタン。受け取れる時は光る */
@@ -16486,8 +16487,8 @@ function rulePanelsHtml(){
     '<h3>ログイン報酬</h3><p>ミッション画面の一番上にあります。7日サイクルで、今日の分をタップして受け取ります（自動ではもらえません）。受け取り忘れた日は、あとから受け取れません。</p>' +
     '<ul><li>1日目：ゴールド券×1</li><li>2日目：ゴールド 2,000</li><li>3日目：装飾券×1</li><li>4日目：ゴールド 3,000</li><li>5日目：かけら×1</li><li>6日目：ゴールド 5,000</li><li>7日目：プレミアム券×1</li></ul></div>';
   h += '<div class="rulePanel" data-rpanel="salary">' +
-    '<h3>お給料</h3><p>4時間ごとに30,000ゴールドが、自動でATMに入ります。メイン画面の右上の「ATM」を開いて、「給料」ボタンを押すと受け取れます。預けたお金とは別なので、手数料もレートもかかりません。入った記録と受け取った記録は、ATMの「通帳」で見られます。</p>' +
-    '<p>給料が入ったあと、次の給料までに5局ベットが必要です（はじめての給料はベットなしで入ります）。</p>' +
+    '<h3>お給料</h3><p>4時間ごとに30,000ゴールドが、自動でATMに入ります。メイン画面の右上の「ATM」を開いて、「給料」ボタンを押すと受け取れます。次の4時間は、受け取った時から始まります（受け取るまで、次の給料は進みません）。預けたお金とは別なので、手数料もレートもかかりません。入った記録と受け取った記録は、ATMの「通帳」で見られます。</p>' +
+    '<p>給料を受け取ったあと、次の給料までに5局ベットが必要です（はじめての給料はベットなしで入ります）。</p>' +
     '<h3>給料UP</h3><p>プレミアムガチャの「給料UP」が当たると、毎回のお給料がずっと増えます（ウルトラレア：+3,000、レジェンド：+10,000）。増えるのは合計+30,000までです。</p>' +
     '<p>上限になっているときに給料UPが当たると、代わりにゴールド150,000がもらえます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="bank">' +
@@ -16818,7 +16819,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '354';
+const APP_VER = '355';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
