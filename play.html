@@ -4297,6 +4297,63 @@ function mpSaveState(){
   catch(e){ MP.storageOk = false; mpShowStorageNotice(); }
 }
 
+/* ================= 通信量を減らす（review359） =================
+   アイコン写真を、みんなの記録（presence・ranking）から外して別の場所に置く。
+   - pich/{cid} = 写真の印（変わったら変わる。全員分を見張るが、とても小さい）
+   - pict/{cid} = 小さい写真（一覧やトーク用）   - picf/{cid} = 大きい写真（プロフィールを開いた時だけ読む）
+   - gimg/{mid} = 全チャの写真（表示する時だけ読む）
+   読んだ写真はスマホの中（IndexedDB）に覚えて、印が変わるまで読み直さない */
+const PIC = {h: null, m: {}, q: {}, run: 0, ready: false, db: null, src: undefined, busy: false, tm: null};
+(function(){
+  const go = () => { PIC.ready = true; picPump(); };
+  try{
+    const q = indexedDB.open('qk_pic', 1); q.onupgradeneeded = () => q.result.createObjectStore('p');
+    q.onerror = go; q.onsuccess = () => { try{
+      PIC.db = q.result; const old = Date.now() - 30 * 86400000, st = PIC.db.transaction('p', 'readwrite').objectStore('p'), c = st.openCursor();
+      c.onsuccess = () => { const k = c.result; if(!k){ go(); picDraw(); return; } const v = k.value; if(!v || !(v.t > old)) k.delete(); else if(!PIC.m[k.key]) PIC.m[k.key] = v; k.continue(); }; c.onerror = go;
+    }catch(e){ go(); } };
+  }catch(e){ go(); }
+  setTimeout(() => { if(!PIC.ready) go(); }, 4000);
+})();
+function picKeep(path, v, p){ const o = {v: v, p: p, t: Date.now()}; PIC.m[path] = o; try{ if(PIC.db && p) PIC.db.transaction('p', 'readwrite').objectStore('p').put(o, path); }catch(e){} }
+/* 覚えていればすぐ返す。なければ読みに行き、届いたら描き直す */
+function picGet(path, v){ const c = PIC.m[path]; if(c && c.v === v) return c.p; if(!PIC.q[path]){ PIC.q[path] = {v: v}; setTimeout(picPump, 0); } return c ? c.p : null; }
+function picPump(){
+  if(!PIC.ready || typeof MP === 'undefined' || MP.mode !== 'fb') return;
+  for(const path of Object.keys(PIC.q)){ if(PIC.run >= 6) return; const q = PIC.q[path]; if(q.on) continue; q.on = 1; PIC.run++;
+    xferRead(path).then(p => { picKeep(path, q.v, typeof p === 'string' && /^data:image\//.test(p) ? p : null); delete PIC.q[path]; picDraw(); }, () => { setTimeout(() => { delete PIC.q[path]; }, 30000); }).then(() => { PIC.run--; picPump(); }); }
+}
+function picDraw(){
+  if(PIC.tm) return; PIC.tm = setTimeout(() => { PIC.tm = null; if(typeof S === 'undefined' || !S) return;
+    try{ renderPlayers(); mpRankingsUpdated(); if(friendModalOpen) refreshFriendModal(); const v = $('view-friend'); if(v && v.classList.contains('active')) renderFriendView(true); if(gchatOpen) renderGchatMsgs(false); if(chatOpenCid) renderChatMsgs(false); if(grpOpenGid) renderGrpMsgs(false); }catch(e){} }, 350);
+}
+/* みんなの記録に「写真」を足す。読むのは、画面で使われた時だけ */
+function picHyd(o){
+  o = o || {}; Object.keys(o).forEach(cid => { const e = o[cid]; if(!e || typeof e !== 'object' || e.photo) return;
+    Object.defineProperty(e, 'photo', {configurable: true, enumerable: true, get(){ const h = PIC.h && PIC.h[cid]; if(h) return picGet('pict/' + cid, h); const c = PIC.h ? null : PIC.m['pict/' + cid]; return c ? c.p : null; }, set(v){ Object.defineProperty(e, 'photo', {value: v, writable: true, enumerable: true, configurable: true}); }}); });
+  return o;
+}
+function picFull(cid){ const h = PIC.h && PIC.h[cid], k = 'picf/' + cid, c = PIC.m[k]; if(!h) return Promise.resolve(null); if(c && c.v === h) return Promise.resolve(c.p); return xferRead(k).then(p => { p = typeof p === 'string' && /^data:image\//.test(p) ? p : null; if(p) picKeep(k, h, p); return p; }, () => null); }
+function picSmall(src, n){ return new Promise(ok => { const i = new Image(); i.onload = () => { try{ const c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 0, n, n); ok(c.toDataURL('image/jpeg', .82)); }catch(e){ ok(null); } }; i.onerror = () => ok(null); i.src = src; }); }
+function picHash(p){ return p ? mpHash(p).toString(36) + p.length.toString(36) : ''; }
+/* 自分の写真を置く。変わった時だけ */
+async function picPublish(){
+  const src = (S.profile.photo && S.profile.photo.length <= 120000) ? S.profile.photo : null, me = MP.clientId;
+  if(MP.mode !== 'fb' || !PIC.h || PIC.busy || PIC.src === src) return; const h = picHash(src);
+  if((PIC.h[me] || '') === h){ PIC.src = src; return; }
+  PIC.busy = true;
+  try{ const t = src ? await picSmall(src, 160) : null; if(!src || t){ await vcSet('picf/' + me, src); await vcSet('pict/' + me, t); await vcSet('pich/' + me, h || null); PIC.src = src; } }catch(e){}
+  PIC.busy = false;
+}
+/* 前に送った時から変わった項目だけを送る。has＝サーバーに自分の記録があるか（なければ全部送る） */
+const PUB = {};
+function pubDelta(path, obj, has, tsv){
+  const F = MP._fb, ref = F.ref(F.db, MP_NS + '/' + path), now = {}, old = PUB[path]; Object.keys(obj).forEach(k => { if(k !== 'ts' && obj[k] != null) now[k] = JSON.stringify(obj[k]); });
+  const fail = e => { delete PUB[path]; throw e; };
+  if(!old || !has || !F.update){ PUB[path] = {k: now, at: Date.now()}; const o = {}; Object.keys(now).forEach(k => { o[k] = obj[k]; }); o.ts = tsv; return F.set(ref, o).catch(fail); }
+  const d = {}; Object.keys(now).forEach(k => { if(old.k[k] !== now[k]) d[k] = obj[k]; }); Object.keys(old.k).forEach(k => { if(!(k in now)) d[k] = null; });
+  return {d: d, send: () => { d.ts = tsv; PUB[path] = {k: now, at: Date.now()}; return F.update(ref, d).catch(fail); }, at: old.at};
+}
 /* ---- 同期トランスポート（Firebase / 検証用ローカル中継 / オフライン） ---- */
 const MP = {
   mode: 'off', offset: 0, granted: false, others: {}, rankings: {}, bettors: {}, syncedRound: 0,
@@ -4326,7 +4383,7 @@ const MP = {
     const frameImg = (S.equip.frame && DECO[S.equip.frame]) ? DECO[S.equip.frame].img : null;
     /* 写真は保存時点で上限以下へ正規化される（encodeIconPhoto／normalizeProfilePhoto、
        review125）。この上限判定は旧セーブ等の保険として残す */
-    const photo = (S.profile.photo && S.profile.photo.length <= 120000) ? S.profile.photo : null;
+    const photo = MP.mode === 'fb' ? undefined : ((S.profile.photo && S.profile.photo.length <= 120000) ? S.profile.photo : null);   /* サーバーには picPublish で別に置く（review359） */
     return { name: S.profile.name || 'あなた', color: S.profile.color || '#BC4546', photo: photo, ncolor: (S.profile && ncValid(S.profile.nameColor)) || null,
       pid: (M && M.pid) || null, // フレンド検索用プレイヤーID（review134）
       frame: frameImg, title: S.equip.title || null, plate: S.equip.plate || null,
@@ -4342,9 +4399,10 @@ const MP = {
       const F = MP._fb;
       try{
         const r = F.ref(F.db, MP_NS + '/presence/' + MP.clientId);
-        payload.ts = F.serverTimestamp();
+        const ts = F.serverTimestamp(), mine = (MP.others || {})[MP.clientId]; picPublish();
         /* サーバーがVIPの項目を受けつけないときは、その項目なしで送り直す（ほかの人から見えなくならないように） */
-        F.set(r, payload).catch(() => { if(payload.vip && !MP._noVip){ MP._noVip = true; MP.publishPresence(); } });
+        const q = pubDelta('presence/' + MP.clientId, payload, !!(mine && mine.name), ts);
+        (q.send ? q.send() : q).catch(() => { if(payload.vip && !MP._noVip){ MP._noVip = true; MP.publishPresence(); } });
         F.onDisconnect(r).remove();
       }catch(e){}
     } else if(MP.mode === 'local'){
@@ -4413,8 +4471,9 @@ const MP = {
       wantSubscribe(F);
       mpGiftOutboxFlush();
       hqSweep();
-      F.onValue(F.ref(F.db, MP_NS + '/presence'), s => { MP.others = s.val() || {}; vipWatch(); renderPlayers(); if(friendModalOpen) refreshFriendModal(); mpChatPump(); });
-      F.onValue(F.ref(F.db, MP_NS + '/ranking'), s => { MP.rankings = s.val() || {}; mpRankingsUpdated(); renderPlayers(); if(friendModalOpen) refreshFriendModal(); });
+      F.onValue(F.ref(F.db, MP_NS + '/pich'), s => { PIC.h = s.val() || {}; picDraw(); if(mpCanPublish()) picPublish(); }, () => {});
+      F.onValue(F.ref(F.db, MP_NS + '/presence'), s => { MP.others = picHyd(s.val()); vipWatch(); renderPlayers(); if(friendModalOpen) refreshFriendModal(); mpChatPump(); });
+      F.onValue(F.ref(F.db, MP_NS + '/ranking'), s => { MP.rankings = picHyd(s.val()); mpRankingsUpdated(); renderPlayers(); if(friendModalOpen) refreshFriendModal(); });
       try{ F.onValue(F.ref(F.db, MP_NS + '/created/' + MP.clientId), s => { MP._createdRec = s.val() || null; }); }catch(e){}   /* 作った日時（review288） */
       F.onValue(F.ref(F.db, MP_NS + '/gifts/' + MP.clientId), s => { MP._giftInbox = s.val() || {}; mpGiftPump(); });
       F.onValue(F.ref(F.db, MP_NS + '/giftack/' + MP.clientId), s => { MP._giftAcks = s.val() || {}; mpGiftPump(); });
@@ -4438,7 +4497,7 @@ const MP = {
       try{ F.onDisconnect(F.ref(F.db, MP_NS + '/timeprobe/' + MP.clientId)).remove(); }catch(e){}
       mpProbeOffset();
       setInterval(() => mpProbeOffset(), 300000);
-      F.onValue(F.ref(F.db, '.info/connected'), s => { if(s.val() === true && Date.now() - (MP._lastProbeAt || 0) > 60000) mpProbeOffset(); });
+      let conN = 0; F.onValue(F.ref(F.db, '.info/connected'), s => { if(s.val() === true){ picPump(); if(conN++){ Object.keys(PUB).forEach(k => delete PUB[k]); MP.publishPresence(); MP.publishRanking(); } } if(s.val() === true && Date.now() - (MP._lastProbeAt || 0) > 60000) mpProbeOffset(); });
     }catch(e){ MP.mode = 'off'; MP._fb = null;
       setTimeout(() => { if(MP.mode !== 'fb' && window.__mpFb) MP.fbConnect(); }, 20000); }
   },
@@ -5023,7 +5082,8 @@ MP.publishRanking = function(){
   const payload = mpRankPayload();
   if(MP.mode === 'fb' && MP._fb){
     const F = MP._fb;
-    try{ F.set(F.ref(F.db, MP_NS + '/ranking/' + MP.clientId), payload); }catch(e){}
+    try{ const mine = (MP.rankings || {})[MP.clientId], q = pubDelta('ranking/' + MP.clientId, payload, !!(mine && mine.name), payload.ts);
+      if(q.send){ if(!Object.keys(q.d).length && Date.now() - q.at < 300000) return; q.send().catch(() => {}); } else q.catch(() => {}); }catch(e){}   /* 変わっていなければ送らない（5分に1回だけ時刻を更新） */
     if(M.rankDay){ try{ F.set(F.ref(F.db, MP_NS + '/rankdaily/' + M.rankDay + '/' + MP.clientId), {p: M.rankDayProfit || 0, name: payload.name}); }catch(e){} }
     try{ F.set(F.ref(F.db, MP_NS + '/rankweekly/' + payload.week + '/' + MP.clientId), {p: payload.weekProfit || 0, name: payload.name}); }catch(e){}
   } else if(MP.mode === 'local'){
@@ -6566,7 +6626,7 @@ function mpBanDeleteServer(){
   if(MP.mode === 'fb' && MP._fb){
     const F = MP._fb;
     try{ F.set(F.ref(F.db, MP_NS + '/ranking/' + cid), null); }catch(e){}
-    try{ F.set(F.ref(F.db, MP_NS + '/presence/' + cid), null); }catch(e){}
+    try{ F.set(F.ref(F.db, MP_NS + '/presence/' + cid), null); ['pich', 'pict', 'picf'].forEach(k => F.set(F.ref(F.db, MP_NS + '/' + k + '/' + cid), null)); }catch(e){}
     /* rankdaily は全日付分から自分の分を消す（1回だけ読み取って該当日を削除） */
     try{
       const ref = F.ref(F.db, MP_NS + '/rankdaily');
@@ -6654,7 +6714,7 @@ async function deleteAccountGo(){
   del('rankweekly/' + mpThisWeekStr() + '/' + cid);
   del('timeprobe/' + cid);
   if(VC.rid) vcLeave();
-  ['vrooms/', 'vmem/', 'vchat/', 'vctl/', 'vsig/', 'vban/', 'vgift/', 'vwall/'].forEach(k => del(k + cid));
+  ['pich/', 'pict/', 'picf/', 'vrooms/', 'vmem/', 'vchat/', 'vctl/', 'vsig/', 'vban/', 'vgift/', 'vwall/'].forEach(k => del(k + cid));
   Object.keys(Object.assign({}, M.friends, MP._friendsSrv)).forEach(f => { del('friends/' + f + '/' + cid); });
   Object.keys(M.friendOut || {}).forEach(f => del('freq/' + f + '/' + cid));
   Object.keys(MP._gMeta || {}).forEach(g => { if(MP._groups && MP._groups[g]) del('groups/' + g + '/members/' + cid); });
@@ -6851,6 +6911,7 @@ async function adminResFind(){
   try{
     const cid = await xferRead('pids/' + pid), r = typeof cid === 'string' ? await xferRead('ranking/' + cid) : null;
     if(!r){ box.innerHTML = '<div class="chatEmpty">このIDの記録は見つかりません</div>'; return; }
+    if(!r.photo) r.photo = await picFull(cid);
     adminResRow = {cid: cid, pid: pid, r: r};
     const row = (a, b) => '<div class="arRow"><span>' + a + '</span><b>' + b + '</b></div>';
     box.innerHTML = '<div class="reqItem"><div class="arName">' + mpEsc(r.name) + '</div>' + row('最後の記録', chatDateLabel(r.ts) + ' ' + chatTimeLabel(r.ts)) + row('対局', fmtGold(r.rounds || 0) + '局') + row('最高所持', fmtGold(r.maxGold || 0)) + row('通算の純利益', (r.total > 0 ? '+' : '') + fmtGold(r.total || 0)) +
@@ -7340,7 +7401,7 @@ function gchatLineText(m){
   if(!m) return '全チャット：まだメッセージがありません';
   const who = mpNickName(m.from, m.name || 'プレイヤー'); /* review262 */
   if(m.del) return who + '：送信を取り消しました';
-  if(m.img) return who + '：📷 写真';
+  if(m.img || m.imgr) return who + '：📷 写真';
   if(m.stamp) return who + '：スタンプ「' + stampPhrase(m.stamp) + '」';
   return who + '：' + String(m.text || '');
 }
@@ -7363,7 +7424,7 @@ function gchatPrune(){
   const msgs = MP._gchat || {}; const keys = Object.keys(msgs);
   if(keys.length <= 300) return;
   const arr = keys.map(k => [k, msgs[k].ts || 0]).sort((a, b) => a[1] - b[1]);
-  arr.slice(0, Math.min(80, arr.length - 250)).forEach(([k]) => { mpGiftDelete(MP_NS + '/gchat/' + k); delete MP._gchat[k]; });
+  arr.slice(0, Math.min(80, arr.length - 250)).forEach(([k]) => { mpGiftDelete(MP_NS + '/gchat/' + k); if(msgs[k].imgr) mpGiftDelete(MP_NS + '/gimg/' + k); delete MP._gchat[k]; });
 }
 /* 新規アカウントの全チャット制限（review190）：アカウント作成から30分は全チャットへ投稿できない。
    読むのは自由で、個人チャット・グループチャット・公式チャットは対象外。
@@ -7390,13 +7451,14 @@ function renderGchatLock(){
   if(gchatLockTimer){ clearInterval(gchatLockTimer); gchatLockTimer = null; }
   if(left > 0 && gchatOpen) gchatLockTimer = setInterval(renderGchatLock, 15000);
 }
+let gchatLastMid = '';
 function gchatSendPayload(payload){
   if(gchatNewbieLeftMs() > 0){ toast(gchatNewbieNote()); return false; }
   if(MP.mode === 'off'){ toast('接続できていないため送れません'); return false; }
   const ts = MP.serverNow();
   const mid = mpChatNewId();
   const msg = Object.assign({from: MP.clientId, name: (S.profile && S.profile.name) || 'プレイヤー', ncolor: (typeof myNameColor === 'function') ? myNameColor() : null, ts: ts}, payload);
-  mpChatWrite(MP_NS + '/gchat/' + mid, msg);
+  gchatLastMid = mid; mpChatWrite(MP_NS + '/gchat/' + mid, msg);
   if(!MP._gchat) MP._gchat = {};
   MP._gchat[mid] = msg;
   gchatPrune();
@@ -7409,7 +7471,11 @@ function gchatSend(){
   const text = (inp.value || '').trim(); if(!text) return;
   if(gchatSendPayload({text: text})) inp.value = '';
 }
-function gchatSendPhoto(url){ return gchatSendPayload({img: url}); }
+function gchatSendPhoto(url){
+  if(MP.mode !== 'fb') return gchatSendPayload({img: url});
+  const ok = gchatSendPayload({imgr: 1}); if(!ok) return ok;
+  picKeep('gimg/' + gchatLastMid, '1', url); mpChatWrite(MP_NS + '/gimg/' + gchatLastMid, url); if(gchatOpen) renderGchatMsgs(true); return ok;
+}
 function gchatSendStamp(id){ gchatSendPayload({stamp: id}); }
 /* レジェンドが出たら、全チャットに流す（review293・本人指示）。結果が見えてから送る（開ける前にバレないように）。
    古い版の画面でも、ふつうの発言として読める */
@@ -7454,8 +7520,8 @@ function renderGchatMsgs(stick){
   items.forEach(m => {
     const dl = chatDateLabel(m.ts || 0);
     if(dl !== lastDay){ lastDay = dl; h += '<div class="chatDate"><span>' + dl + '</span></div>'; }
-    const media = (m.img || m.stamp || m.vr || m.gi) ? ' media' : '';
-    const body = chatMsgBody({img: m.img || null, stamp: m.stamp || null, vr: m.vr || null, gi: m.gi || null, text: m.text != null ? String(m.text) : null});
+    const gimg = m.img || (m.imgr && !m.del ? picGet('gimg/' + m.mid, '1') : null), media = (gimg || m.stamp || m.vr || m.gi) ? ' media' : '';
+    const body = m.imgr && !gimg ? '📷 写真を読みこみ中…' : chatMsgBody({img: gimg, stamp: m.stamp || null, vr: m.vr || null, gi: m.gi || null, text: m.text != null ? String(m.text) : null});
     if(m.kind === 'legend' && !m.del){
       h += '<div class="legendRow" onclick="openProfileByCid(\'' + (/^[\w-]+$/.test(m.from) ? m.from : '') + '\')"><b>' + ncSpan(m.ncolor, mpEsc(mpNickName(m.from, m.name))) + '</b>さんが<br>' + mpEsc(String(m.text || '')) + '</div>';
     } else if(m.del){
@@ -10295,7 +10361,7 @@ function msgDoUnsend(kind, mid){
     }
     renderChatMsgs(false);
   } else if(kind === 'global'){
-    hqDrop(m);
+    hqDrop(m); if(m.imgr) mpGiftDelete(MP_NS + '/gimg/' + mid);
     const upd = {from: m.from, name: m.name, ncolor: m.ncolor || null, ts: ts, del: true};
     mpChatWrite(MP_NS + '/gchat/' + mid, upd);
     if(!MP._gchat) MP._gchat = {};
@@ -12742,6 +12808,7 @@ function showPlayerProfile(who){
   profileOpenWho = who;
   modalBackSave();
   openModal(html);
+  if(targetCid) picFull(targetCid).then(p => { if(!p || profileOpenWho !== who) return; const e = document.querySelector('#modalBody .fpAva .fface, #modalBody .fpAva .pfBig'); if(e){ e.style.background = ''; e.style.backgroundImage = 'url(' + p + ')'; e.textContent = ''; } });
   /* フレームの絵がアイコン枠より大きくはみ出す分だけ上下に余白を確保する
      （フレームプレビューと同じ処理。名前や統計に絵が被らないように） */
   const pfAva = document.querySelector('.fpAva');
@@ -17009,7 +17076,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '358';
+const APP_VER = '359';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -17770,7 +17837,7 @@ window.__mpLoadFirebase = async () => {
     const auth = authM.initializeAuth(app, { persistence: [authM.indexedDBLocalPersistence, authM.browserLocalPersistence, authM.inMemoryPersistence] });
     const cred = await authM.signInAnonymously(auth);
     const db = dbM.getDatabase(app);
-    window.__mpFb = { db: db, uid: cred.user.uid, ref: dbM.ref, set: dbM.set, onValue: dbM.onValue, onDisconnect: dbM.onDisconnect, serverTimestamp: dbM.serverTimestamp, runTransaction: dbM.runTransaction, query: dbM.query, orderByKey: dbM.orderByKey, limitToLast: dbM.limitToLast, increment: dbM.increment };
+    window.__mpFb = { db: db, uid: cred.user.uid, ref: dbM.ref, set: dbM.set, onValue: dbM.onValue, onDisconnect: dbM.onDisconnect, serverTimestamp: dbM.serverTimestamp, runTransaction: dbM.runTransaction, query: dbM.query, orderByKey: dbM.orderByKey, limitToLast: dbM.limitToLast, update: dbM.update, increment: dbM.increment };
   } catch(e) {
     console.warn('MP Firebase init failed', e);
     window.__mpFb = null;
