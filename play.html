@@ -2748,14 +2748,27 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
           <p class="adminBanNote">種類が「称号」のときは画像なしで、名前がそのまま称号になります。画像は透過のまま保存されます（最大512px・約115,000文字まで圧縮）。</p>
         </div>
         <div class="setPane" data-apane="codes">
-          <p class="adminBanNote">プレゼントコードをここで登録すると、すぐに全員が使えるようになります（公開し直す必要はありません）。回数は「1人1回だけ」か「何回でも使える」から選べます。「1人1回だけ」は端末ごとにサーバーへ記録するので、セーブを消して作り直しても再使用できません。コードを消すと使えなくなります（すでに使った人の記録は残ります）。組み込みのコード（隠しコード・特別コード・おわび・めぐみのみ等）と同じ言葉は登録できません。</p>
+          <p class="adminBanNote">プレゼントコードをここで登録すると、すぐに全員が使えるようになります（公開し直す必要はありません）。回数は1人あたりの上限を数字で決められます（無制限も選べます）。間隔を決めると「○分に1回」「○時間に1回」のように、間を空けないと使えなくなります。回数と間隔は組み合わせられます。使用記録は端末ごとにサーバーへ残るので、セーブを消して作り直しても回数・間隔はごまかせません。一覧の「一時停止」で一時的に使えなくでき、「再開」でまた使えるようになります（定義も使用記録もそのまま残ります）。コードを消すと使えなくなります（すでに使った人の記録は残ります）。組み込みのコード（隠しコード・特別コード・おわび・めぐみのみ等）と同じ言葉は登録できません。</p>
           <h3 class="frSec">新しいコード</h3>
-          <input type="text" id="adminCodeWord" placeholder="コードの言葉（例：ありがとう）" maxlength="50" autocomplete="off">
-          <input type="number" id="adminCodeAmount" placeholder="金額（ゴールド）" min="1" inputmode="numeric" autocomplete="off">
-          <div class="reqFormBtns">
-            <select id="adminCodeOnce" aria-label="使える回数">
-              <option value="once">1人1回だけ</option>
-              <option value="many">何回でも使える</option>
+          <label class="adminCodeLbl" for="adminCodeWord">コードの言葉</label>
+          <input type="text" id="adminCodeWord" placeholder="例：ありがとう" maxlength="50" autocomplete="off">
+          <label class="adminCodeLbl" for="adminCodeAmount">金額（ゴールド）</label>
+          <input type="text" id="adminCodeAmount" placeholder="例：100,000" inputmode="numeric" autocomplete="off" oninput="adminCodeAmountFmt(this)">
+          <label class="adminCodeLbl">1人あたりの回数</label>
+          <div class="adminCodeRow">
+            <input type="number" class="adminNumInput" id="adminCodeLimit" placeholder="回数（例：3）" min="1" inputmode="numeric" autocomplete="off">
+            <select id="adminCodeLimitMode" aria-label="回数の決め方">
+              <option value="num">回まで使える</option>
+              <option value="inf">無制限</option>
+            </select>
+          </div>
+          <label class="adminCodeLbl">使える間隔</label>
+          <div class="adminCodeRow">
+            <input type="number" class="adminNumInput" id="adminCodeIvNum" placeholder="間隔（例：30）" min="1" inputmode="numeric" autocomplete="off">
+            <select id="adminCodeIvUnit" aria-label="間隔の単位">
+              <option value="none">間隔なし</option>
+              <option value="min">分に1回</option>
+              <option value="hour">時間に1回</option>
             </select>
           </div>
           <div class="reqFormBtns">
@@ -3769,6 +3782,7 @@ function defaultState(){
     daily: {date: todayStr(), profits: {player:0, bot0:0, bot1:0, bot2:0, bot3:0}, missions: {}, winStreak: 0, betTotal: 0, winZoneHits: 0, betRounds: 0, tieHits: 0, aaHits: 0, fourHits: 0},
     perm: {counts: {}, claimed: {}},   // 常設ミッションの累計カウントと受取済み
     usedCodes: [],            // 隠しコード報酬で使用済みのコード（同じコードは1回だけ使える）
+    codeUse: {},              // サーバー登録コードの使用記録（review372：{コードキー:{c:使った回数, l:最終使用時刻}}）
     rescue: {date: todayStr(), count: 0},  // 特別コード（あにゃさま〜・review69）の当日使用回数。日付が変われば0に戻る
     rescue2: {last: 0},       // 特別コード第2弾（あにゃさまほんとうに〜・review184）の最終使用時刻（ミリ秒）。30分に1回だけ使える
     longBet: false,           // 長押しベット（review238）のオンオフ。全チャット帯右端のトグルで切り替える
@@ -3873,6 +3887,8 @@ function load(){
     if(S.equip.cardset !== 'default' && String(S.equip.cardset).indexOf('lim') !== 0 && !Object.keys(DECO).some(id => DECO[id].type === 'cardset' && DECO[id].val === S.equip.cardset)) S.equip.cardset = 'default';   /* review363：限定カードセットは定義が後から届くためリセットしない */
     // 隠しコード報酬の使用済みリスト（旧セーブには無いので用意する）
     if(!Array.isArray(S.usedCodes)) S.usedCodes = [];
+    // サーバー登録コードの使用記録（review372。旧セーブには無いので用意する）
+    if(!S.codeUse || typeof S.codeUse !== 'object' || Array.isArray(S.codeUse)) S.codeUse = {};
     // 特別コード（review69）の当日使用回数（旧セーブには無いので用意する）
     if(!S.rescue || typeof S.rescue !== 'object' || typeof S.rescue.count !== 'number' || typeof S.rescue.date !== 'string') S.rescue = {date: ecoTodayStr(), count: 0};
     // 特別コード第2弾（review184）の最終使用時刻（旧セーブには無いので用意する）
@@ -10763,13 +10779,40 @@ function mpCodeWrite(key, def){
   if(MP.mode === 'fb' && MP._fb){ const F = MP._fb; try{ F.set(F.ref(F.db, MP_NS + '/codes/' + key), def); }catch(e){} }
   else if(MP.mode === 'local'){ if(def) MP._localSend(MP_NS + '/codes/' + key, def, false); else MP._localDel(MP_NS + '/codes/' + key); }
 }
+/* 金額欄のカンマ整形（review372）：入力中に3桁区切りで表示する。
+   読むときは数字だけを取り出すので、カンマが入っていても正しく保存される */
+function adminCodeAmountFmt(el){
+  if(!el) return;
+  const digits = String(el.value || '').replace(/[^0-9]/g, '').slice(0, 12);
+  el.value = digits ? Number(digits).toLocaleString('ja-JP') : '';
+}
+function adminCodeAmountVal(){
+  const el = $('adminCodeAmount');
+  const digits = String(el ? el.value : '').replace(/[^0-9]/g, '');
+  return digits ? Math.floor(Number(digits)) : 0;
+}
 function adminCodeAdd(){
   if(MP.mode === 'off'){ toast('接続できていないため登録できません'); return; }
-  const wEl = $('adminCodeWord'), aEl = $('adminCodeAmount'), oEl = $('adminCodeOnce');
+  const wEl = $('adminCodeWord');
   const word = (wEl ? wEl.value : '').trim().slice(0, 50);
-  const amt = Math.floor(Number(aEl ? aEl.value : 0));
+  const amt = adminCodeAmountVal();
   if(!word){ toast('コードの言葉を入れてください'); return; }
   if(!(amt > 0)){ toast('金額を入れてください'); return; }
+  /* 回数（review372）：無制限か、1人あたりの上限回数。数字が空欄なら1回 */
+  const lmEl = $('adminCodeLimitMode'), lnEl = $('adminCodeLimit');
+  let limit = 0;
+  if(!(lmEl && lmEl.value === 'inf')){
+    const n = Math.floor(Number(lnEl ? lnEl.value : ''));
+    limit = n > 0 ? Math.min(n, 999999) : 1;
+  }
+  /* 間隔（review372）：なし／○分に1回／○時間に1回。回数と組み合わせられる */
+  const iuEl = $('adminCodeIvUnit'), inEl = $('adminCodeIvNum');
+  let intervalMin = 0;
+  if(iuEl && iuEl.value !== 'none'){
+    const n = Math.floor(Number(inEl ? inEl.value : ''));
+    if(!(n > 0)){ toast('間隔の数字を入れてください'); return; }
+    intervalMin = Math.min(iuEl.value === 'hour' ? n * 60 : n, 525600);
+  }
   /* 組み込みコードと同じ言葉は登録できない（組み込みが優先されて使えなくなるため） */
   const mk = mpCodeMatchKey(word);
   const reserved = [RESCUE_CODE, RESCUE2_CODE, OWABI_CODE, MEGUMI_CODE].map(w => mpCodeMatchKey(w));
@@ -10777,17 +10820,18 @@ function adminCodeAdd(){
     toast('その言葉は、すでに使われているコードと重なります'); return;
   }
   const key = mpCodeKey(word);
-  const def = {word: word, amount: amt, once: !(oEl && oEl.value === 'many'), active: true, createdAt: MP.serverNow()};
+  /* once は review371 以前のクライアント向けの互換用（limit===1 のときだけ true で書く） */
+  const def = {word: word, amount: amt, limit: limit, intervalMin: intervalMin, once: limit === 1, active: true, createdAt: MP.serverNow()};
   const write = () => {
     mpCodeWrite(key, def);
     if(MP.mode === 'fb'){ if(!MP._codeDefs) MP._codeDefs = {}; MP._codeDefs[key] = def; }
     if(wEl) wEl.value = '';
-    if(aEl) aEl.value = '';
+    const aEl = $('adminCodeAmount'); if(aEl) aEl.value = '';
     renderAdminCodes();
     toast('コード「' + word + '」を登録しました');
   };
   const cur = mpCodeDefsAll()[key];
-  if(cur && cur.active !== false) askConfirm('コード「' + cur.word + '」はすでに登録されています。新しい内容で上書きしますか？', write);
+  if(cur) askConfirm('コード「' + cur.word + '」はすでに登録されています。新しい内容で上書きしますか？', write);
   else write();
 }
 function adminCodeDel(i){
@@ -10801,18 +10845,33 @@ function adminCodeDel(i){
     toast('コードを消しました');
   });
 }
+/* 一時停止／再開（review372）：定義の active だけを切り替える。
+   定義も使用記録もそのまま残るので、再開すれば回数・間隔の記録を引き継いで使える */
+function adminCodeToggle(i){
+  const key = adminCodeKeys[i];
+  if(!key) return;
+  const d = mpCodeDefsAll()[key];
+  if(!d) return;
+  const next = Object.assign({}, d, {active: d.active === false ? true : false});
+  mpCodeWrite(key, next);
+  if(MP.mode === 'fb'){ if(!MP._codeDefs) MP._codeDefs = {}; MP._codeDefs[key] = next; }
+  renderAdminCodes();
+  toast(next.active ? 'コード「' + d.word + '」を再開しました' : 'コード「' + d.word + '」を一時停止しました');
+}
 function renderAdminCodes(){
   const defs = mpCodeDefsAll();
-  const actKeys = Object.keys(defs).filter(k => defs[k] && defs[k].active !== false);
+  const allKeys = Object.keys(defs).filter(k => defs[k] && typeof defs[k].word === 'string');
   const cnt = $('adminCntCodes');
-  if(cnt) cnt.textContent = actKeys.length ? (actKeys.length + '件') : '';
+  if(cnt) cnt.textContent = allKeys.length ? (allKeys.length + '件') : '';
   if(!adminOpen || adminPage !== 'codes') return;
   const box = $('adminCodeList'); if(!box) return;
-  adminCodeKeys = actKeys.sort((a, b) => ((defs[b].createdAt || 0) - (defs[a].createdAt || 0)));
+  adminCodeKeys = allKeys.sort((a, b) => ((defs[b].createdAt || 0) - (defs[a].createdAt || 0)));
   box.innerHTML = adminCodeKeys.length
     ? adminCodeKeys.map((k, i) => {
         const d = defs[k];
-        return '<div class="reqItem"><div class="reqText">「' + mpEsc(d.word) + '」<br>' + fmt(Math.floor(Number(d.amount) || 0)) + 'ゴールド／' + (d.once ? '1人1回だけ' : '何回でも使える') + '</div><div class="reqBtns"><button type="button" class="frMiniBtn sub" onclick="adminCodeDel(' + i + ')">消す</button></div></div>';
+        const iv = mpCodeIntervalMin(d);
+        const off = d.active === false;
+        return '<div class="reqItem"><div class="reqText">「' + mpEsc(d.word) + '」' + (off ? ' <span class="adoptBadge">停止中</span>' : '') + '<br>' + fmt(Math.floor(Number(d.amount) || 0)) + 'ゴールド／' + mpCodeLimitText(d) + (iv > 0 ? '／' + mpCodeIvText(iv) + 'に1回' : '') + '</div><div class="reqBtns"><button type="button" class="frMiniBtn sub" onclick="adminCodeToggle(' + i + ')">' + (off ? '再開' : '一時停止') + '</button><button type="button" class="frMiniBtn sub" onclick="adminCodeDel(' + i + ')">消す</button></div></div>';
       }).join('')
     : '<div class="chatEmpty">まだ登録がありません</div>';
 }
@@ -17228,26 +17287,33 @@ function redeemMegumiCode(show, inp){
   });
 }
 
-/* ================= サーバー登録コード（review371・本人要望） =================
+/* ================= サーバー登録コード（review371・本人要望／review372で拡張） =================
    本人の言葉：「簡単にコード入れられるようにプログラムして！」
    新しいプレゼントコードのたびのコード編集＋版上げ＋公開をやめ、運営ビュー
    （「🎟️コード作成」）からその場で登録できる仕組み。定義は Firebase の
    MP_NS + '/codes/{コードキー}' に置き、全端末が購読するので、登録した瞬間から
-   全プレイヤーが使える（再公開は不要）。定義の形式は
-   {word, amount, once, active, createdAt}：
-   word＝コードの言葉、amount＝もらえるゴールド、once＝true で1人1回だけ／
-   false で何回でも、active＝false で無効（運営ビューの「消す」は定義そのものを
-   削除するので、消したコードは使えなくなる）。
+   全プレイヤーが使える（再公開は不要）。
+   - 定義の形式（review372）：{word, amount, limit, intervalMin, once, active, createdAt}
+     word＝コードの言葉、amount＝もらえるゴールド、limit＝1人あたりの上限回数
+     （0＝無制限。数字で自由に決められる）、intervalMin＝使える間隔（分。0＝間隔
+     なし。「30分に1回」「1時間に1回」のように決められ、回数と組み合わせられる）、
+     once＝review371 以前のクライアント向けの互換用（limit===1 のときだけ true で
+     書く）、active＝false で一時停止（定義も使用記録も残り、再開すればそのまま
+     使える。運営ビューの「消す」は定義そのものを削除する）、createdAt＝登録時刻。
+     review371 形式 {word, amount, once, active, createdAt} も互換で読む
+     （once:true → 上限1回、once:false → 無制限）。
    - 照合は組み込みの日本語コードと同じ流儀（NFKC正規化＋空白をすべて除去）に、
      英数字だけの言葉は大文字小文字を区別しない、を加えた mpCodeMatchKey で行う。
      照合順は組み込みコード（特別・おわび・めぐみのみ等）が先で、同じ言葉の
      サーバー登録コードは組み込みに勝てない（登録時にも衝突を止めている）。
-   - 1人1回の担保は「おわび」と同じ強度：端末セーブ（S.usedCodes）に加え、
-     端末単位の使用記録を MP_NS + '/codeclaims/{コードキー}/{clientId}' と
+   - 回数・間隔の担保は「おわび」と同じ強度：端末セーブ（S.usedCodes／S.codeUse）に
+     加え、端末単位の使用記録を MP_NS + '/codeclaims/{コードキー}/{clientId}' と
      MP_NS + '/codeclaims_uid/{コードキー}/{匿名認証UID}' にトランザクションで
-     残す（コードごとに分けた claims 形式）。作り直しても（端末セーブを消しても）
-     再使用できない。サーバー確認が取れないときは渡さない（特別コードと同じ方針）。
-   - 「何回でも」のコードは使用記録を要求しない。
+     残す（コードごとに分けた claims 形式。記録は {cid, count, last, ts} で、
+     旧形式 {cid, ts} は count=1・last=ts として読む）。判定はサーバー時刻
+     （MP.serverNow）基準。作り直しても（端末セーブを消しても）回数・間隔は
+     ごまかせない。サーバー確認が取れないときは渡さない（特別コードと同じ方針）。
+   - 上限も間隔も無いコード（無制限・間隔なし）は使用記録を要求しない。
    - コードキーは名前キー（mpNameKey）と同じく encodeURIComponent＋'.'回避 */
 function mpCodeMatchKey(w){
   let s = String(w == null ? '' : w).normalize('NFKC').replace(/[\s　]+/g, '');
@@ -17288,14 +17354,86 @@ function mpCodesBoot(){
     try{ F.onValue(F.ref(F.db, MP_NS + '/codes'), s => { MP._codeDefs = s.val() || {}; if(adminOpen) renderAdminCodes(); }); }catch(e){}
   }
 }
-/* 1人1回コードの使用記録：端末単位で確認・記録する。
-   cb には {ok:true} / {ok:false}（使用済み） / {error:true} のどれかが渡る */
-function mpCodeClaimUse(key, cb){
+/* 定義から「1人あたりの上限回数」を取り出す（review372）。
+   新形式 limit（数値）を優先し、0＝無制限。review371 形式の once も互換で読む
+   （once:true → 1回、once:false → 無制限） */
+function mpCodeLimit(def){
+  if(!def) return 0;
+  if(def.limit != null && def.limit !== '' && isFinite(Number(def.limit))){
+    const n = Math.floor(Number(def.limit));
+    return n > 0 ? n : 0;
+  }
+  return def.once ? 1 : 0;
+}
+/* 定義から「使える間隔（分）」を取り出す。0＝間隔なし */
+function mpCodeIntervalMin(def){
+  if(!def) return 0;
+  const v = Math.floor(Number(def.intervalMin) || 0);
+  return v > 0 ? v : 0;
+}
+/* 間隔（分）の表示：30→「30分」、60→「1時間」、90→「1時間30分」 */
+function mpCodeIvText(min){
+  min = Math.max(1, Math.floor(Number(min) || 0));
+  const h = Math.floor(min / 60), m = min % 60;
+  if(h && m) return h + '時間' + m + '分';
+  if(h) return h + '時間';
+  return m + '分';
+}
+/* 残り時間（ミリ秒）の表示：分へ切り上げ、1時間以上は時間＋分で出す */
+function mpCodeRemainText(ms){
+  return mpCodeIvText(Math.max(1, Math.ceil((Number(ms) || 0) / 60000)));
+}
+/* 回数制限の表示：1→「1人1回だけ」、n→「1人n回まで」、0→「無制限」 */
+function mpCodeLimitText(def){
+  const l = mpCodeLimit(def);
+  if(l === 1) return '1人1回だけ';
+  if(l > 0) return '1人' + l + '回まで';
+  return '無制限';
+}
+/* 端末セーブ側の使用記録（S.codeUse[コードキー]＝{c:回数, l:最終使用時刻}）。
+   旧形式（S.usedCodes に言葉があるだけ）も「1回使用済み」として読む */
+function mpCodeLocalRec(word){
+  const u = (S.codeUse && typeof S.codeUse === 'object') ? S.codeUse[mpCodeKey(word)] : null;
+  if(u && typeof u === 'object') return {count: Math.max(0, Math.floor(Number(u.c) || 0)), last: Math.max(0, Number(u.l) || 0)};
+  if(S.usedCodes && S.usedCodes.includes(word)) return {count: 1, last: 0};
+  return {count: 0, last: 0};
+}
+/* 端末セーブ側の使用記録を、サーバーで分かった最新状態（回数・最終時刻）に合わせる */
+function mpCodeLocalSync(word, count, last, limit){
+  if(!S.codeUse || typeof S.codeUse !== 'object' || Array.isArray(S.codeUse)) S.codeUse = {};
+  const cur = mpCodeLocalRec(word);
+  const c = Math.max(cur.count, Math.floor(Number(count) || 0));
+  const l = Math.max(cur.last, Number(last) || 0);
+  S.codeUse[mpCodeKey(word)] = {c: c, l: l};
+  if(limit > 0 && c >= limit && S.usedCodes && !S.usedCodes.includes(word)) S.usedCodes.push(word);
+}
+/* 回数・間隔つきコードの使用記録：端末単位で確認・記録する（review372）。
+   codeclaims/{キー}/{clientId} と codeclaims_uid/{キー}/{UID} に
+   {cid, count, last, ts} を残す（count＝使った回数、last＝最終使用時刻。
+   旧形式 {cid, ts} は count=1・last=ts として読む）。clientId 側と UID 側の
+   両方の記録を判定に入れるので、作り直しても回数・間隔は引き継がれる。
+   判定はサーバー時刻（MP.serverNow）基準。
+   cb には {ok:true, count, last} / {ok:false, reason:'limit'|'interval', count, last, remainMs} /
+   {error:true} のどれかが渡る */
+function mpCodeClaimUse(key, limit, ivMin, cb){
+  const ivMs = ivMin > 0 ? ivMin * 60000 : 0;
+  const norm = rec => (rec && typeof rec === 'object')
+    ? {count: (typeof rec.count === 'number' && isFinite(rec.count)) ? Math.max(0, Math.floor(rec.count)) : 1,
+       last: (typeof rec.last === 'number' && isFinite(rec.last)) ? rec.last : (Number(rec.ts) || 0)}
+    : {count: 0, last: 0};
+  const judge = (cidRec, uidRec) => {
+    const now = MP.serverNow();
+    const count = Math.max(cidRec.count, uidRec.count);
+    const last = Math.max(cidRec.last, uidRec.last);
+    if(limit > 0 && count >= limit) return {ok: false, reason: 'limit', count: count, last: last};
+    if(ivMs > 0 && last > 0 && now - last < ivMs) return {ok: false, reason: 'interval', count: count, last: last, remainMs: ivMs - (now - last)};
+    return {ok: true, count: count + 1, last: now};
+  };
   if(MP.mode === 'local'){
     const p = MP_NS + '/codeclaims/' + key + '/' + MP.clientId;
-    if(MP._store && MP._store[p]){ cb({ok: false}); return; }
-    MP._localSend(p, {cid: MP.clientId, ts: MP.serverNow()}, false);
-    cb({ok: true});
+    const r = judge(norm(MP._store && MP._store[p]), {count: 0, last: 0});
+    if(r.ok) MP._localSend(p, {cid: MP.clientId, count: r.count, last: r.last, ts: r.last}, false);
+    cb(r);
     return;
   }
   if(!(MP.mode === 'fb' && MP._fb)){ cb({error: true}); return; }
@@ -17303,64 +17441,79 @@ function mpCodeClaimUse(key, cb){
   let settled = false;
   const failSafe = setTimeout(() => { if(!settled){ settled = true; cb({error: true}); } }, 20000);
   const done = r => { if(settled) return; settled = true; clearTimeout(failSafe); cb(r); };
-  const claimCid = () => {
+  const start = uidRec => {
+    let decision = null;
     try{
       F.runTransaction(F.ref(F.db, MP_NS + '/codeclaims/' + key + '/' + cid), cur => {
-        if(cur) return undefined;   /* 記録あり＝使用済み（コミットしない） */
-        return {cid: cid, ts: MP.serverNow()};
+        decision = judge(norm(cur), uidRec);
+        if(!decision.ok) return undefined;   /* 上限・間隔に引っかかる間はコミットしない */
+        return {cid: cid, count: decision.count, last: decision.last, ts: decision.last};
       }).then(r => {
-        if(r && r.committed){
-          if(!uid){ done({ok: true}); return; }
-          /* UID 側へも同じ記録を残す（すでにあればそのまま） */
+        if(r && r.committed && decision && decision.ok){
+          if(!uid){ done(decision); return; }
+          /* UID 側へも回数・最終時刻を残す（既存分と比べて大きい方を残す） */
           try{
-            F.runTransaction(F.ref(F.db, MP_NS + '/codeclaims_uid/' + key + '/' + uid), cur => cur || {cid: cid, ts: MP.serverNow()})
-              .then(() => done({ok: true})).catch(() => done({ok: true}));
-          }catch(e){ done({ok: true}); }
-        } else done({ok: false});
+            F.runTransaction(F.ref(F.db, MP_NS + '/codeclaims_uid/' + key + '/' + uid), cur => {
+              const n = norm(cur);
+              const c2 = Math.max(n.count, decision.count), l2 = Math.max(n.last, decision.last);
+              return {cid: cid, count: c2, last: l2, ts: l2};
+            }).then(() => done(decision)).catch(() => done(decision));
+          }catch(e){ done(decision); }
+        } else if(decision && !decision.ok) done(decision);
+        else done({error: true});
       }).catch(() => done({error: true}));
     }catch(e){ done({error: true}); }
   };
-  /* 作り直し対策：UID 側に記録があれば、clientId が変わっていても使用済み */
+  /* 作り直し対策：UID 側の記録も判定に入れる（clientId が変わっても引き継ぐ） */
   if(uid){
     try{
       F.get(F.ref(F.db, MP_NS + '/codeclaims_uid/' + key + '/' + uid))
-        .then(s => { if(s && s.val()) done({ok: false}); else claimCid(); })
-        .catch(() => claimCid());
-    }catch(e){ claimCid(); }
-  } else claimCid();
+        .then(s => start(norm(s && s.val())))
+        .catch(() => start({count: 0, last: 0}));
+    }catch(e){ start({count: 0, last: 0}); }
+  } else start({count: 0, last: 0});
 }
-/* サーバー登録コードの受け取り：導線・表示は既存コードと同じ */
+/* サーバー登録コードの受け取り：導線・表示は既存コードと同じ。
+   review372 で回数（1人あたりの上限）と間隔（○分／○時間に1回）に対応 */
 function redeemServerCode(show, inp, hit){
   const def = hit.def;
   const amt = Math.floor(Number(def.amount) || 0);
   if(!(amt > 0)){ show('コードが違います', '#ff9d9d'); return; }
   const word = def.word;
-  if(!def.once){
+  const limit = mpCodeLimit(def), ivMin = mpCodeIntervalMin(def);
+  const grant = () => {
     S.gold += amt;
     inp.value = '';
     show(fmt(amt) + 'ゴールド もらえた！', '#8effa1');
     toast(fmt(amt) + 'ゴールド もらえた！');
     renderGold(); save();
-    return;
+  };
+  /* 上限も間隔も無いコードは、使用記録なしでその場で渡す */
+  if(limit === 0 && ivMin === 0){ grant(); return; }
+  /* 端末セーブで分かる分は先に止める（最終判定はサーバー側の記録） */
+  const loc = mpCodeLocalRec(word);
+  if(limit > 0 && loc.count >= limit){
+    if(S.usedCodes && !S.usedCodes.includes(word)){ S.usedCodes.push(word); save(); }
+    show('使用済みです', '#ff9d9d'); return;
   }
-  if(S.usedCodes.includes(word)){ show('使用済みです', '#ff9d9d'); return; }
+  if(ivMin > 0 && loc.last > 0){
+    const remain = ivMin * 60000 - (ecoNow() - loc.last);
+    if(remain > 0){ show('このコードは' + mpCodeIvText(ivMin) + 'に1回だけ使えます（あと' + mpCodeRemainText(remain) + '待ってね）', '#ff9d9d'); return; }
+  }
   codeBusy = true;
   show('確認中…', '');
-  mpCodeClaimUse(hit.key, res => {
+  mpCodeClaimUse(hit.key, limit, ivMin, res => {
     codeBusy = false;
     if(res.error){ show('接続を確認しています。少し待ってからもう一度お試しください', '#ff9d9d'); return; }
+    /* サーバーで分かった使用状況を端末セーブにも合わせておく */
+    mpCodeLocalSync(word, res.count, res.last, limit);
     if(!res.ok){
-      /* サーバー側の記録では使用済み：端末側の記録も合わせて止める */
-      if(!S.usedCodes.includes(word)) S.usedCodes.push(word);
       save();
-      show('使用済みです', '#ff9d9d'); return;
+      if(res.reason === 'interval') show('このコードは' + mpCodeIvText(ivMin) + 'に1回だけ使えます（あと' + mpCodeRemainText(res.remainMs || 0) + '待ってね）', '#ff9d9d');
+      else show('使用済みです', '#ff9d9d');
+      return;
     }
-    if(!S.usedCodes.includes(word)) S.usedCodes.push(word);
-    S.gold += amt;
-    inp.value = '';
-    show(fmt(amt) + 'ゴールド もらえた！', '#8effa1');
-    toast(fmt(amt) + 'ゴールド もらえた！');
-    renderGold(); save();
+    grant();
   });
 }
 
@@ -18068,7 +18221,7 @@ function rulePanelsHtml(){
   h += '<div class="rulePanel" data-rpanel="code">' +
     '<h3>コード入力</h3><p>設定の「コード入力」からコードを入れると、ゴールドなどがもらえることがあります。</p>' +
     '<p>隠しコードは全部で20個あります。それぞれ、1人1回だけ使えます。</p>' +
-    '<p>お知らせで配布されるコードもあります。1人1回だけ使えるものと、何回でも使えるものがあります。</p>' +
+    '<p>お知らせで配布されるコードもあります。1人1回だけ使えるものと、何回でも使えるものがあります。コードによって、使える回数や間隔が決まっているものもあります。</p>' +
     '<p>ゴールドが50未満になって困ったとき用の、特別な合言葉もあります（1日10回まで）。</p></div>';
   return h;
 }
@@ -18361,7 +18514,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '371';
+const APP_VER = '372';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -19628,6 +19781,12 @@ window.__mpLoadFirebase();
 #adminTitle{color:#FFF3C4;font-size:17px;font-weight:bold}
 #adminMenu{padding:0 14px 24px}
 #adminPanes{padding:6px 14px 24px}
+/* コード作成フォーム（review372：金額欄を大きく＋カンマ表示、回数・間隔の入力行） */
+#adminCodeAmount{font-size:26px;font-weight:bold;text-align:right;padding:14px 12px;letter-spacing:.5px}
+.adminCodeLbl{display:block;font-size:14px;font-weight:bold;color:#cbb98a;margin:14px 0 5px;text-align:left}
+.adminCodeRow{display:flex;gap:8px}
+.adminCodeRow>*{flex:1;min-width:0;width:auto}
+.adminNumInput{font-size:var(--fs-base);font-family:inherit;padding:9px;border-radius:8px;border:2px solid #a97e3f;background:#FFF8E7;color:#222;box-sizing:border-box}
 .adminCnt{flex:none;color:#c8ab72;font-size:14px;font-weight:bold}
 /* 合言葉 */
 #passOverlay{position:absolute;inset:0;background:rgba(0,0,0,.68);display:none;z-index:59;
