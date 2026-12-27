@@ -2722,7 +2722,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
           <div id="adminWarnList"></div>
         </div>
         <div class="setPane" data-apane="limdeco">
-          <p class="adminBanNote">週間ランキングのTOP3に配る「その週の限定装飾」を登録します。モチーフ（テーマ）は月ごとですが、中身は週替わりです。1位にはレジェンド級＋ウルトラ級の全部、2位はウルトラ級の中から1つ自分で選び、3位はウルトラ級の中からランダムで1つが届きます。ウルトラ級は複数登録できます。限定装飾は期限なし（ずっと使えます）。登録がない週は装飾を配りません。絵は別で作った画像をそのまま選んでください（自動で小さく圧縮して保存します）。</p>
+          <p class="adminBanNote">週間ランキングのTOP3に配る「その週の限定装飾」を登録します。モチーフ（テーマ）は月ごとですが、中身は週替わりです。1位にはレジェンド級＋ウルトラ級の全部、2位はウルトラ級の中から1つ自分で選び、3位はウルトラ級の中からランダムで1つが届きます。レジェンド級・ウルトラ級とも複数登録できます。同じモチーフのフレーム・カード・テーマ・名前プレートなどをセットで登録してください。限定装飾は期限なし（ずっと使えます）。登録がない週は装飾を配りません。絵は別で作った画像をそのまま選んでください（自動で小さく圧縮して保存します）。</p>
           <h3 class="frSec">対象の週</h3>
           <div class="reqFormBtns">
             <select id="limWeekSel" aria-label="週"></select>
@@ -2730,12 +2730,9 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
           </div>
           <div id="limRegList"></div>
           <h3 class="frSec">レジェンド級（1位）</h3>
-          <input type="text" id="limLName" placeholder="名前（例：迎春の鶴）" maxlength="30" autocomplete="off">
-          <select id="limLType" aria-label="レジェンド級の種類"></select>
-          <div id="limLPrev" style="display:none"></div>
+          <div id="limLList"></div>
           <div class="reqFormBtns">
-            <button type="button" class="claimBtn sub" onclick="limPickPhoto('L')">📷 画像を選ぶ</button>
-            <button type="button" class="claimBtn sub" onclick="limPhotoDel('L')">画像を消す</button>
+            <button type="button" class="claimBtn sub" onclick="limLAdd()">＋ レジェンド級を追加</button>
           </div>
           <h3 class="frSec">ウルトラ級（2位は選択・3位はランダム）</h3>
           <div id="limUList"></div>
@@ -5481,7 +5478,9 @@ function mpSettleDeliver(){
      選んだ装飾を claim の pick に記録する）
    - 3位：ウルトラ級の中からランダムで1つ（選択画面は出さない。当たった装飾を
      claims/weeksettle の pick に残し、再処理でも同じ装飾になる）
-   ウルトラ級は週ごとに複数登録できる（limdeco/{週} の U は配列）。
+   レジェンド級・ウルトラ級とも週ごとに複数登録できる（limdeco/{週} の
+   L／U は配列。旧形式の単体オブジェクトも読み側で1件として扱う）。限定装飾は
+   同じモチーフのフレーム／カードセット／テーマ／名前プレートなどのセット。
    限定装飾は期限なし（perm：decoExpTarget の対象外）。定義は Firebase の
    limdeco/{週キー}（週キー＝rankweekly と同じ、その週の月曜日の日付）に置き、
    運営ビューから週ごとに登録する。モチーフ（テーマ）は月ごとだが、中身は
@@ -5503,6 +5502,21 @@ function mpLimUList(def){
   if(Array.isArray(u)) return u.filter(ok);
   return ok(u) ? [u] : [];
 }
+/* その週のレジェンド級の一覧（def.L は配列。旧形式の単体オブジェクトも
+   1件として扱う）。名前・種類がそろったものだけを返す */
+function mpLimLList(def){
+  if(!def || typeof def !== 'object') return [];
+  const l = def.L;
+  if(!l) return [];
+  const ok = x => x && x.name && x.type && DECO_TYPE_LABELS[x.type];
+  if(Array.isArray(l)) return l.filter(ok);
+  return ok(l) ? [l] : [];
+}
+/* その週のレジェンド級の装飾ID一覧（DECO に登録済みのものだけ） */
+function mpLimLIds(weekKey){
+  const def = (MP._limDefs || {})[weekKey];
+  return mpLimLList(def).map((s2, i) => mpLimId(weekKey, 'L' + (i + 1))).filter(id => !!DECO[id]);
+}
 /* その週のウルトラ級の装飾ID一覧（DECO に登録済みのものだけ） */
 function mpLimUIds(weekKey){
   const def = (MP._limDefs || {})[weekKey];
@@ -5519,7 +5533,10 @@ function mpLimApplyOne(weekKey, gradeKey, src, rarity){
   else if(src.type === 'plate'){ d.name = '名前プレート・' + src.name; d.val = src.name; if(src.img) d.img = imgKey; }
   else if(src.type === 'frame'){ d.name = src.name; if(src.img) d.img = imgKey; }
   else if(src.type === 'chip'){ d.name = 'チップ・' + src.name; d.val = uniq; if(src.img){ d.img = imgKey; d.imgs = [imgKey, imgKey, imgKey, imgKey, imgKey]; } }
-  else if(src.type === 'cardset'){ d.name = 'カードセット・' + src.name; d.val = uniq; if(src.img) d.back = imgKey; }
+  else if(src.type === 'cardset'){ d.name = 'カードセット・' + src.name; d.val = uniq; if(src.img) d.back = imgKey;
+    /* 表面（src.face）が登録されていれば通常セットと同じく face＋色指定を持たせる。
+       色は明るい地の表面で数字・マークが読める濃色（通常セットの標準値にそろえた） */
+    if(src.face){ const faceKey = imgKey + 'f'; IMG[faceKey] = src.face; d.face = faceKey; d.fc = '#43303a'; d.fr = '#c2264a'; d.fb = '#C9A227'; } }
   else if(src.type === 'theme'){ d.name = 'テーブルテーマ・' + src.name; d.val = uniq; if(src.img) IMG['felt_' + uniq] = src.img; }
   else if(src.type === 'winfx'){ d.name = 'WIN演出・' + src.name; d.val = uniq; if(src.img){ d.icon = imgKey; IMG['fx_ic_' + uniq] = src.img; } }
   else if(src.type === 'chatbg'){ d.name = 'トーク着せ替え・' + src.name; d.val = uniq; }
@@ -5529,13 +5546,16 @@ function mpLimApplyOne(weekKey, gradeKey, src, rarity){
   DECO[id] = d;
   if(src.type === 'frame' && src.img) mpLimFrameGeom(imgKey, src.img);
 }
-/* 定義（limdeco/{週}）を DECO へ動的登録する（レジェンド級1件＋ウルトラ級は複数可） */
+/* 定義（limdeco/{週}）を DECO へ動的登録する（レジェンド級・ウルトラ級とも複数可） */
 function mpLimApply(weekKey){
   const def = (MP._limDefs || {})[weekKey];
   if(!def || typeof def !== 'object') return;
-  const L = def.L;
-  if(L && L.name && L.type && DECO_TYPE_LABELS[L.type]) mpLimApplyOne(weekKey, 'L', L, 4);
+  mpLimLList(def).forEach((s2, i) => mpLimApplyOne(weekKey, 'L' + (i + 1), s2, 4));
   mpLimUList(def).forEach((s2, i) => mpLimApplyOne(weekKey, 'U' + (i + 1), s2, 3));
+  /* 定義は非同期で届くため、起動時の applyEquip では盤面背景（--feltimg）等が
+     付けられないことがある。登録できた時点で装備の見た目を付け直し、
+     既存テーマ（最初から絵が入っている）と同じ出方にそろえる（review363） */
+  if(typeof applyEquip === 'function'){ try{ applyEquip(); }catch(e){} }
   /* 定義が届いたら、保留中の受け取り・選択を進める */
   if(typeof M !== 'undefined' && M && M.pendingWeekSettle && M.pendingWeekSettle.week === weekKey) mpWeekSettleDeliver();
   if(typeof M !== 'undefined' && M && M.pendingWeekChoice && M.pendingWeekChoice.week === weekKey) mpWeekChoiceMaybeShow();
@@ -5781,8 +5801,7 @@ function mpWeekSettleDeliver(){
   mpClaimOnce(key, st => {
     if(st === 'busy'){ mpWeekSettling = false; return; }
     const ids = [];
-    const lId = mpLimId(p.week, 'L');
-    if(defState && defState.L && defState.L.name && DECO[lId]) ids.push(lId);
+    mpLimLIds(p.week).forEach(id => ids.push(id));
     mpLimUIds(p.week).forEach(id => ids.push(id));
     if(st !== 'done') mpClaimDone(key, 0);
     grantIds(ids, 'を受け取りました');
@@ -10477,9 +10496,9 @@ function reqReplySend(side, cid, rid){
 
 /* ---------- 運営ビュー：限定装飾（週替わり）の管理（review363） ---------- */
 let limAdminWeek = '';   /* 編集中の週キー 'YYYY-MM-DD'（その週の月曜日） */
-let limAdminImg = {L: null};   /* 編集中のレジェンド級の画像（data URI） */
-let limAdminU = [];   /* 編集中のウルトラ級（複数可）：[{name, type, img}] */
-let limPhotoGrade = 'L';   /* 画像の取り込み先：'L' または 'U'＋番号 */
+let limAdminL = [];   /* 編集中のレジェンド級（複数可）：[{name, type, img, face}]（face はカードセットの表面画像） */
+let limAdminU = [];   /* 編集中のウルトラ級（複数可）：[{name, type, img, face}]（face はカードセットの表面画像） */
+let limPhotoGrade = 'L0';   /* 画像の取り込み先：'L'＋番号 または 'U'＋番号。末尾に 'F' が付くとカードセットの表面 */
 const LIM_TYPE_OPTIONS = [['frame','フレーム'],['cardset','カードセット'],['chip','チップ'],['plate','名前プレート'],['title','称号'],['theme','テーブルテーマ'],['winfx','WIN演出'],['chatbg','トーク着せ替え'],['atm','ATM'],['roombg','ルーム背景']];
 function limNextWeekStr(){ return mpWeekStr(Date.now() + 7 * 86400000); }   /* 来週の週キー（初期表示） */
 function limWeekLabel(weekKey){
@@ -10498,8 +10517,6 @@ function limAdminInit(){
       html += '<option value="' + wk + '">' + limWeekLabel(wk) + '</option>';
     }
     ws.innerHTML = html;
-    const opts = LIM_TYPE_OPTIONS.map(([v, l]) => '<option value="' + v + '">' + l + '</option>').join('');
-    const t1 = $('limLType'); if(t1) t1.innerHTML = opts;
     const fi = $('limPhotoFile');
     if(fi && !fi._limBound){ fi._limBound = true; fi.addEventListener('change', limOnPhotoPicked); }
   }
@@ -10521,23 +10538,17 @@ function limAdminLoad(weekKey){
     ws.value = weekKey;
   }
   const def = (MP._allLimDefs || {})[weekKey] || (MP._limDefs || {})[weekKey] || {};
-  const sL = def.L || {};
-  const nmL = $('limLName'); if(nmL) nmL.value = sL.name || '';
-  const tpL = $('limLType'); if(tpL) tpL.value = sL.type || 'frame';
-  limAdminImg.L = sL.img || null;
-  limAdminU = mpLimUList(def).map(s2 => ({name: s2.name || '', type: s2.type || 'frame', img: s2.img || null}));
-  if(!limAdminU.length) limAdminU = [{name: '', type: 'frame', img: null}];
+  limAdminL = mpLimLList(def).map(s2 => ({name: s2.name || '', type: s2.type || 'frame', img: s2.img || null, face: s2.face || null}));
+  if(!limAdminL.length) limAdminL = [{name: '', type: 'frame', img: null, face: null}];
+  limAdminU = mpLimUList(def).map(s2 => ({name: s2.name || '', type: s2.type || 'frame', img: s2.img || null, face: s2.face || null}));
+  if(!limAdminU.length) limAdminU = [{name: '', type: 'frame', img: null, face: null}];
   renderAdminLim();
 }
 function renderAdminLim(){
   const cnt = $('adminCntLim');
   if(cnt) cnt.textContent = MP._allLimDefs && Object.keys(MP._allLimDefs).length ? (Object.keys(MP._allLimDefs).length + '件') : '';
   if(!adminOpen || adminPage !== 'limdeco') return;
-  const pvL = $('limLPrev');
-  if(pvL){
-    if(limAdminImg.L){ pvL.innerHTML = '<span class="prevCell"><img src="' + limAdminImg.L + '" alt=""></span>'; pvL.style.display = ''; }
-    else { pvL.innerHTML = ''; pvL.style.display = 'none'; }
-  }
+  limLRender();
   limURender();
   const box = $('limRegList'); if(!box) return;
   const all = MP._allLimDefs || {};
@@ -10546,12 +10557,42 @@ function renderAdminLim(){
     ? weeks.map(m => {
         const d = all[m] || {};
         const parts = [];
-        if(d.L && d.L.name) parts.push('レジェンド級「' + mpEsc(d.L.name) + '」');
+        mpLimLList(d).forEach(s2 => parts.push('レジェンド級「' + mpEsc(s2.name) + '」'));
         mpLimUList(d).forEach(s2 => parts.push('ウルトラ級「' + mpEsc(s2.name) + '」'));
         return '<div class="reqItem"><div class="reqText">' + limWeekLabel(m) + '：' + (parts.length ? parts.join('／') : '（名前なし）') + '</div><div class="reqBtns"><button type="button" class="frMiniBtn sub" onclick="limAdminLoad(\'' + m + '\')">編集する</button></div></div>';
       }).join('')
     : '<div class="chatEmpty">まだ登録がありません</div>');
 }
+function limLSyncFromDom(){
+  limAdminL.forEach((u, i) => {
+    const nm = $('limLName' + i); if(nm) u.name = nm.value;
+    const tp = $('limLType' + i); if(tp) u.type = tp.value;
+  });
+}
+function limLRender(){
+  const box = $('limLList'); if(!box) return;
+  const opts = sel => LIM_TYPE_OPTIONS.map(([v, l]) => '<option value="' + v + '"' + (v === sel ? ' selected' : '') + '>' + l + '</option>').join('');
+  box.innerHTML = limAdminL.map((u, i) =>
+    '<div class="limURow">' +
+    '<input type="text" id="limLName' + i + '" placeholder="名前（例：迎春の鶴）" maxlength="30" autocomplete="off" value="' + mpEsc(u.name || '') + '" oninput="limAdminL[' + i + '].name=this.value">' +
+    '<select id="limLType' + i + '" aria-label="レジェンド級の種類" onchange="limAdminL[' + i + '].type=this.value; limLRender()">' + opts(u.type || 'frame') + '</select>' +
+    (u.img ? '<div>' + (u.type === 'cardset' ? '<span style="font-size:12px;opacity:.75;margin-right:6px">裏面</span>' : '') + '<span class="prevCell"><img src="' + u.img + '" alt=""></span></div>' : '') +
+    '<div class="reqFormBtns">' +
+    '<button type="button" class="claimBtn sub" onclick="limPickPhoto(\'L' + i + '\')">' + (u.type === 'cardset' ? '📷 裏面の画像を選ぶ' : '📷 画像を選ぶ') + '</button>' +
+    '<button type="button" class="claimBtn sub" onclick="limPhotoDel(\'L' + i + '\')">' + (u.type === 'cardset' ? '裏面の画像を消す' : '画像を消す') + '</button>' +
+    (limAdminL.length > 1 ? '<button type="button" class="claimBtn sub" onclick="limLDel(' + i + ')">この装飾を消す</button>' : '') +
+    '</div>' +
+    (u.type === 'cardset' ?
+      (u.face ? '<div><span style="font-size:12px;opacity:.75;margin-right:6px">表面</span><span class="prevCell"><img src="' + u.face + '" alt=""></span></div>' : '') +
+      '<div class="reqFormBtns">' +
+      '<button type="button" class="claimBtn sub" onclick="limPickPhoto(\'L' + i + 'F\')">📷 表面の画像を選ぶ</button>' +
+      '<button type="button" class="claimBtn sub" onclick="limPhotoDel(\'L' + i + 'F\')">表面の画像を消す</button>' +
+      '</div>' : '') +
+    '</div>'
+  ).join('');
+}
+function limLAdd(){ limLSyncFromDom(); limAdminL.push({name: '', type: 'frame', img: null, face: null}); limLRender(); }
+function limLDel(i){ limLSyncFromDom(); limAdminL.splice(i, 1); if(!limAdminL.length) limAdminL = [{name: '', type: 'frame', img: null, face: null}]; limLRender(); }
 function limUSyncFromDom(){
   limAdminU.forEach((u, i) => {
     const nm = $('limUName' + i); if(nm) u.name = nm.value;
@@ -10564,25 +10605,35 @@ function limURender(){
   box.innerHTML = limAdminU.map((u, i) =>
     '<div class="limURow">' +
     '<input type="text" id="limUName' + i + '" placeholder="名前（例：迎春の亀）" maxlength="30" autocomplete="off" value="' + mpEsc(u.name || '') + '" oninput="limAdminU[' + i + '].name=this.value">' +
-    '<select id="limUType' + i + '" aria-label="ウルトラ級の種類" onchange="limAdminU[' + i + '].type=this.value">' + opts(u.type || 'frame') + '</select>' +
-    (u.img ? '<div><span class="prevCell"><img src="' + u.img + '" alt=""></span></div>' : '') +
+    '<select id="limUType' + i + '" aria-label="ウルトラ級の種類" onchange="limAdminU[' + i + '].type=this.value; limURender()">' + opts(u.type || 'frame') + '</select>' +
+    (u.img ? '<div>' + (u.type === 'cardset' ? '<span style="font-size:12px;opacity:.75;margin-right:6px">裏面</span>' : '') + '<span class="prevCell"><img src="' + u.img + '" alt=""></span></div>' : '') +
     '<div class="reqFormBtns">' +
-    '<button type="button" class="claimBtn sub" onclick="limPickPhoto(\'U' + i + '\')">📷 画像を選ぶ</button>' +
-    '<button type="button" class="claimBtn sub" onclick="limPhotoDel(\'U' + i + '\')">画像を消す</button>' +
+    '<button type="button" class="claimBtn sub" onclick="limPickPhoto(\'U' + i + '\')">' + (u.type === 'cardset' ? '📷 裏面の画像を選ぶ' : '📷 画像を選ぶ') + '</button>' +
+    '<button type="button" class="claimBtn sub" onclick="limPhotoDel(\'U' + i + '\')">' + (u.type === 'cardset' ? '裏面の画像を消す' : '画像を消す') + '</button>' +
     (limAdminU.length > 1 ? '<button type="button" class="claimBtn sub" onclick="limUDel(' + i + ')">この装飾を消す</button>' : '') +
-    '</div></div>'
+    '</div>' +
+    (u.type === 'cardset' ?
+      (u.face ? '<div><span style="font-size:12px;opacity:.75;margin-right:6px">表面</span><span class="prevCell"><img src="' + u.face + '" alt=""></span></div>' : '') +
+      '<div class="reqFormBtns">' +
+      '<button type="button" class="claimBtn sub" onclick="limPickPhoto(\'U' + i + 'F\')">📷 表面の画像を選ぶ</button>' +
+      '<button type="button" class="claimBtn sub" onclick="limPhotoDel(\'U' + i + 'F\')">表面の画像を消す</button>' +
+      '</div>' : '') +
+    '</div>'
   ).join('');
 }
-function limUAdd(){ limUSyncFromDom(); limAdminU.push({name: '', type: 'frame', img: null}); limURender(); }
-function limUDel(i){ limUSyncFromDom(); limAdminU.splice(i, 1); if(!limAdminU.length) limAdminU = [{name: '', type: 'frame', img: null}]; limURender(); }
+function limUAdd(){ limUSyncFromDom(); limAdminU.push({name: '', type: 'frame', img: null, face: null}); limURender(); }
+function limUDel(i){ limUSyncFromDom(); limAdminU.splice(i, 1); if(!limAdminU.length) limAdminU = [{name: '', type: 'frame', img: null, face: null}]; limURender(); }
 function limPickPhoto(grade){
   limPhotoGrade = grade;
   const inp = $('limPhotoFile'); if(!inp) return;
   inp.value = ''; inp.click();
 }
 function limPhotoDel(grade){
-  if(grade === 'L'){ limAdminImg.L = null; renderAdminLim(); }
-  else { const u = limAdminU[Number(grade.slice(1))]; if(u) u.img = null; limURender(); }
+  const isL = grade.charAt(0) === 'L';
+  const isFace = /F$/.test(grade);
+  const u = (isL ? limAdminL : limAdminU)[Number(grade.slice(1).replace(/F$/, ''))];
+  if(u){ if(isFace) u.face = null; else u.img = null; }
+  if(isL) limLRender(); else limURender();
 }
 function limOnPhotoPicked(){
   const inp = $('limPhotoFile');
@@ -10599,8 +10650,9 @@ function limOnPhotoPicked(){
       cv.height = Math.max(1, Math.round(img.naturalHeight * scale));
       cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
       const enc = encodeDecoPhoto(cv);
-      if(limPhotoGrade === 'L'){ limAdminImg.L = enc; }
-      else { const u = limAdminU[Number(limPhotoGrade.slice(1))]; if(u) u.img = enc; limURender(); }
+      const tgt = (limPhotoGrade.charAt(0) === 'L' ? limAdminL : limAdminU)[Number(limPhotoGrade.slice(1).replace(/F$/, ''))];
+      if(tgt){ if(/F$/.test(limPhotoGrade)) tgt.face = enc; else tgt.img = enc; }
+      limLRender(); limURender();
       URL.revokeObjectURL(url);
       renderAdminLim();
       toast('画像を取り込みました');
@@ -10636,23 +10688,24 @@ function mpLimWrite(weekKey, def){
 function limAdminSave(){
   if(MP.mode === 'off'){ toast('接続できていないため保存できません'); return; }
   const week = limAdminWeek || limNextWeekStr();
-  const readL = () => {
-    const nm = (($('limLName') && $('limLName').value) || '').trim();
-    const tp = ($('limLType') && $('limLType').value) || 'frame';
-    if(!nm) return null;
-    const o = {name: nm.slice(0, 30), type: tp};
-    if(limAdminImg.L && tp !== 'title') o.img = limAdminImg.L;
-    return o;
-  };
+  limLSyncFromDom();
   limUSyncFromDom();
   const def = {};
-  const L = readL();
-  if(L) def.L = L;
+  const ls = limAdminL.map(u => {
+    const nm = String(u.name || '').trim();
+    if(!nm) return null;
+    const o = {name: nm.slice(0, 30), type: u.type || 'frame'};
+    if(u.img && o.type !== 'title') o.img = u.img;
+    if(u.face && o.type === 'cardset') o.face = u.face;
+    return o;
+  }).filter(Boolean);
+  if(ls.length) def.L = ls;
   const us = limAdminU.map(u => {
     const nm = String(u.name || '').trim();
     if(!nm) return null;
     const o = {name: nm.slice(0, 30), type: u.type || 'frame'};
     if(u.img && o.type !== 'title') o.img = u.img;
+    if(u.face && o.type === 'cardset') o.face = u.face;
     return o;
   }).filter(Boolean);
   if(us.length) def.U = us;
@@ -14934,7 +14987,16 @@ function sweepDecoExp(){
       const cur = S.equip[slot];
       if(cur === defs[slot] || cur === null || cur === undefined || cur === '' || cur === 'default') return;
       const still = Object.keys(DECO).some(id => S.owned[id] && DECO[id].type === slot && (slot === 'frame' ? id === cur : DECO[id].val === cur));
-      if(!still) S.equip[slot] = defs[slot];
+      /* 限定装飾は定義（limdeco）が非同期で届くため、届くまでは DECO に無い。
+         「所持に無い」と誤判定して装備を外さないよう、装備中のものが
+         定義待ちの限定装飾そのものなら、まだ所持しているとみなす（review363）。
+         装飾ID lim_{週キー}_{級} から装備値（lim＋週キー＋級）を復元して照合する */
+      const limStill = Object.keys(S.owned || {}).some(id => {
+        if(id.indexOf('lim_') !== 0 || DECO[id]) return false;
+        if(slot === 'frame') return id === cur;
+        return ('lim' + id.slice(4, 14).replace(/-/g, '') + id.slice(15)) === cur;
+      });
+      if(!still && !limStill) S.equip[slot] = defs[slot];
     });
     if(typeof applyEquip === 'function') applyEquip();
     save();
@@ -17659,7 +17721,7 @@ function rulePanelsHtml(){
     '<h3>ランキング</h3><p>上の「本日」「週間」から見られます。その日の純利益（本日）と、その週の純利益（週間）の順位です。ベットした対局が20回以上になると、のるようになります。</p>' +
     '<ul><li>本日は上位20人、週間は上位50人まで表示</li><li>自分の順位がその外のときは、一番下に自分の行が出ます</li><li>週間は1週間（月曜0時〜日曜23:59）ごとにリセットされます</li></ul>' +
     '<p>名前をタップすると、その人のプロフィールが見られます。本日のTOP3は、毎日24時にBONUSの山分けと券がもらえます（くわしくはBONUSのタブへ）。</p>' +
-    '<h3>週間ランキング報酬（限定装飾）</h3><p>週間ランキングのTOP3には、その週の限定装飾がもらえます（毎週月曜0時に、前の週の分が決算されます）。</p><ul><li>1位：限定装飾のレジェンド級＋ウルトラ級（全部）</li><li>2位：限定装飾のウルトラ級の中から、好きなものを1つ選べます</li><li>3位：限定装飾のウルトラ級の中から、ランダムで1つ</li></ul><p>限定装飾は週ごとに変わります（モチーフは月替わり）。期限なしで、ずっと使えます。ガチャからは出ません。</p></div>';
+    '<h3>週間ランキング報酬（限定装飾）</h3><p>週間ランキングのTOP3には、その週の限定装飾がもらえます（毎週月曜0時に、前の週の分が決算されます）。</p><ul><li>1位：限定装飾のレジェンド級＋ウルトラ級（全部）</li><li>2位：限定装飾のウルトラ級の中から、好きなものを1つ選べます</li><li>3位：限定装飾のウルトラ級の中から、ランダムで1つ</li></ul><p>限定装飾は週ごとに変わります（モチーフは月替わり）。限定装飾は、フレーム・カード・テーマ・名前プレートなど、同じモチーフのセットです。期限なしで、ずっと使えます。ガチャからは出ません。</p></div>';
   h += '<div class="rulePanel" data-rpanel="code">' +
     '<h3>コード入力</h3><p>設定の「コード入力」からコードを入れると、ゴールドなどがもらえることがあります。</p>' +
     '<p>隠しコードは全部で20個あります。それぞれ、1人1回だけ使えます。</p>' +
