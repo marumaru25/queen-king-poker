@@ -2559,7 +2559,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
       <div id="chatMenu" class="chatMenu" style="display:none"></div>
       <div id="chatInputRow">
         <button class="chatToolBtn plusBtn" type="button" onclick="toggleChatMenu('friend')" title="メニュー">＋</button>
-        <input type="text" id="chatInput" maxlength="500" placeholder="メッセージを入力" autocomplete="off">
+        <textarea id="chatInput" rows="1" maxlength="500" placeholder="メッセージを入力" autocomplete="off" enterkeyhint="send"></textarea>
         <button class="chatToolBtn stampBtn" type="button" onclick="toggleStampPanel('friend')" title="スタンプ">😊</button>
         <button id="chatSend" type="button">送信</button>
       </div>
@@ -2579,7 +2579,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
       <div id="gchatLockNote" style="display:none"></div>
       <div id="gchatInputRow">
         <button class="chatToolBtn plusBtn" type="button" onclick="toggleChatMenu('global')" title="メニュー">＋</button>
-        <input type="text" id="gchatInput" maxlength="500" placeholder="みんなにメッセージ" autocomplete="off">
+        <textarea id="gchatInput" rows="1" maxlength="500" placeholder="みんなにメッセージ" autocomplete="off" enterkeyhint="send"></textarea>
         <button class="chatToolBtn stampBtn" type="button" onclick="toggleStampPanel('global')" title="スタンプ">😊</button>
         <button id="gchatSend" type="button" onclick="gchatSend()">送信</button>
       </div>
@@ -2597,7 +2597,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
       <div id="grpMenu" class="chatMenu" style="display:none"></div>
       <div id="grpInputRow">
         <button class="chatToolBtn plusBtn" type="button" onclick="toggleChatMenu('group')" title="メニュー">＋</button>
-        <input type="text" id="grpInput" maxlength="500" placeholder="メッセージを入力" autocomplete="off">
+        <textarea id="grpInput" rows="1" maxlength="500" placeholder="メッセージを入力" autocomplete="off" enterkeyhint="send"></textarea>
         <button class="chatToolBtn stampBtn" type="button" onclick="toggleStampPanel('group')" title="スタンプ">😊</button>
         <button id="grpSend" type="button" onclick="grpSend()">送信</button>
       </div>
@@ -7202,7 +7202,7 @@ function chatSend(){
   const inp = $('chatInput'); if(!inp || !chatOpenCid) return;
   const text = (inp.value || '').trim();
   if(!text) return;
-  if(chatSendPayload({text: text})) inp.value = '';
+  if(chatSendPayload({text: text})){ inp.value = ''; chatInGrow(inp); }
 }
 /* テキスト・写真・スタンプ共通の送信処理（review158で写真・スタンプを追加） */
 function chatSendPayload(payload){
@@ -8443,7 +8443,7 @@ function gchatSendPayload(payload){
 function gchatSend(){
   const inp = $('gchatInput'); if(!inp) return;
   const text = (inp.value || '').trim(); if(!text) return;
-  if(gchatSendPayload({text: text})) inp.value = '';
+  if(gchatSendPayload({text: text})){ inp.value = ''; chatInGrow(inp); }
 }
 function gchatSendPhoto(url){
   if(MP.mode !== 'fb') return gchatSendPayload({img: url});
@@ -11922,7 +11922,7 @@ function grpSendPayload(payload){
 function grpSend(){
   const inp = $('grpInput'); if(!inp) return;
   const text = (inp.value || '').trim(); if(!text) return;
-  if(grpSendPayload({text: text})) inp.value = '';
+  if(grpSendPayload({text: text})){ inp.value = ''; chatInGrow(inp); }
 }
 function grpSendPhoto(url){ return grpSendPayload({img: url}); }
 function grpSendStamp(id){ grpSendPayload({stamp: id}); }
@@ -12349,9 +12349,26 @@ function mpSocialProcess(){
 /* 入力欄の Enter 送信（全チャット・合言葉） */
 (function(){
   const gi = $('gchatInput');
-  if(gi) gi.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); gchatSend(); } });
+  if(gi) gi.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); gchatSend(); } });
   const pi = $('passInput');
   if(pi) pi.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); passSubmit(); } });
+})();
+
+/* チャット入力欄の自動伸縮（review380）：textarea 化した3つの入力欄を、書いた行数に
+   合わせて下へ伸ばす（LINE方式）。136px（約5行）を超えたら欄内スクロール。
+   送信で空になったら chatInGrow が1行の高さに戻す */
+function chatInGrow(el){
+  if(!el || el.tagName !== 'TEXTAREA') return;
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight + 2, 136) + 'px';
+}
+(function(){
+  ['chatInput', 'gchatInput', 'grpInput'].forEach(id => {
+    const el = $(id); if(!el) return;
+    el.addEventListener('input', () => chatInGrow(el));
+    el.addEventListener('focus', () => chatInGrow(el));
+    chatInGrow(el);
+  });
 })();
 
 function renderFriendView(force){
@@ -19202,7 +19219,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '379';
+const APP_VER = '380';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -19275,7 +19292,7 @@ function init(){
   const excOv = $('excOverlay'); if(excOv) excOv.addEventListener('click', e => { if(e.target === excOv) closeExchange(); });
   const chBk = $('chatBack'); if(chBk) chBk.onclick = () => closeChat();
   const chSd = $('chatSend'); if(chSd) chSd.onclick = () => chatSend();
-  const chIn = $('chatInput'); if(chIn) chIn.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); chatSend(); } });
+  const chIn = $('chatInput'); if(chIn) chIn.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); chatSend(); } });
   const chHd = $('chatHeadMain'); if(chHd) chHd.onclick = () => {
     if(!chatOpenCid) return;
     const who = friendProfileWho(friendPlayerInfo(chatOpenCid));
@@ -20067,14 +20084,14 @@ window.__mpLoadFirebase();
 #chatHeadMain{display:flex;align-items:center;gap:10px;flex:1;min-width:0;cursor:pointer}
 #chatPeerName{font-weight:bold;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #chatPeerSub{font-size:12.5px;margin-top:1px}
-#chatMsgs{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:14px 12px 10px;-webkit-overflow-scrolling:touch}
+#chatMsgs{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:14px 10px 10px;-webkit-overflow-scrolling:touch}
 .chatEmpty{text-align:center;color:#a68a54;line-height:1.7;margin-top:34px;font-size:15px}
 .chatDate{text-align:center;margin:14px 0 10px}
 .chatDate span{display:inline-block;font-size:12.5px;color:#E9CA91;background:rgba(255,240,210,.10);
   border:1px solid rgba(230,179,77,.4);border-radius:999px;padding:3px 14px}
 .chatRow{display:flex;align-items:flex-end;gap:6px;margin-top:8px}
 .chatRow.me{justify-content:flex-end}
-.chatBubble{max-width:72%;padding:9px 13px;font-size:16px;line-height:1.5;word-break:break-word;white-space:pre-wrap;
+.chatBubble{max-width:288px;max-width:74cqw;padding:9px 11px;font-size:16px;line-height:1.5;word-break:break-word;white-space:pre-wrap;
   box-shadow:0 1px 3px rgba(0,0,0,.35)}
 .chatBubble.me{background:linear-gradient(180deg,#F5C542,#dfa91f);color:#3A2410;border-radius:16px 16px 4px 16px}
 .chatBubble.them{background:rgba(255,246,223,.96);color:#3A2410;border-radius:16px 16px 16px 4px}
@@ -20082,10 +20099,11 @@ window.__mpLoadFirebase();
 .chatSys{text-align:center;margin:12px 0 4px}
 .chatSys span{display:inline-block;max-width:88%;font-size:13px;line-height:1.55;color:#FFD968;
   background:rgba(230,179,77,.12);border:1px solid rgba(230,179,77,.55);border-radius:12px;padding:6px 14px}
-#chatInputRow{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));flex:none;
+#chatInputRow{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));flex:none;align-items:flex-end;
   background:linear-gradient(180deg,#4a3220,#3d2716);border-top:1px solid rgba(230,179,77,.5)}
-#chatInput{flex:1;min-width:0;font-family:inherit;font-size:16px;padding:11px 13px;border-radius:999px;
-  border:1px solid rgba(230,179,77,.55);background:rgba(0,0,0,.35);color:#FFF0D2;box-sizing:border-box}
+#chatInput{flex:1;min-width:0;font-family:inherit;font-size:16px;line-height:1.4;padding:11px 13px;border-radius:24px;
+  border:1px solid rgba(230,179,77,.55);background:rgba(0,0,0,.35);color:#FFF0D2;box-sizing:border-box;
+  resize:none;overflow-y:auto;max-height:136px;outline:none;-webkit-appearance:none;margin:0}
 #chatSend{font-family:inherit;font-size:15.5px;font-weight:bold;padding:11px 20px;border-radius:999px;flex:none;cursor:pointer;
   border:1px solid rgba(255,255,255,.4);background:linear-gradient(180deg,#cf4450,#a02c38);color:#fff}
 #chatSend:active{transform:scale(.96)}
@@ -20119,12 +20137,13 @@ window.__mpLoadFirebase();
 #gchatSub,#officialSub,#sysSub{color:#c8ab72;font-size:12px;margin-top:1px}
 #gPresenceBtn{margin-left:auto;flex:none;font-family:inherit;font-size:12.5px;font-weight:bold;color:#E9CA91;
   padding:7px 11px;border-radius:999px;border:1px solid rgba(230,179,77,.55);background:rgba(0,0,0,.35);cursor:pointer}
-#gchatMsgs,#officialMsgs,#sysMsgs{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:14px 12px 10px;
+#gchatMsgs,#officialMsgs,#sysMsgs{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:14px 10px 10px;
   -webkit-overflow-scrolling:touch}
 #gchatInputRow{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));flex:none;
-  background:linear-gradient(180deg,#3d2716,#2a1a0c);border-top:2px solid rgba(230,179,77,.55);align-items:center}
-#gchatInput{flex:1;min-width:0;font-family:inherit;font-size:16px;padding:11px 13px;border-radius:999px;
-  border:1px solid rgba(230,179,77,.5);background:rgba(0,0,0,.35);color:#FFF0D2;outline:none}
+  background:linear-gradient(180deg,#3d2716,#2a1a0c);border-top:2px solid rgba(230,179,77,.55);align-items:flex-end}
+#gchatInput{flex:1;min-width:0;font-family:inherit;font-size:16px;line-height:1.4;padding:11px 13px;border-radius:24px;
+  border:1px solid rgba(230,179,77,.5);background:rgba(0,0,0,.35);color:#FFF0D2;outline:none;
+  resize:none;overflow-y:auto;max-height:136px;-webkit-appearance:none;margin:0}
 #gchatSend{font-family:inherit;font-size:15.5px;font-weight:bold;padding:11px 20px;border-radius:999px;flex:none;cursor:pointer;
   border:1px solid rgba(255,240,210,.75);color:#2a1a08;background:linear-gradient(180deg,#F5C542,#dfa91f)}
 #gchatLockNote{flex:none;padding:9px 14px;font-size:13.5px;line-height:1.5;color:#FFE9B8;text-align:center;
@@ -20540,12 +20559,13 @@ window.__mpLoadFirebase();
   background:linear-gradient(180deg,#4a3018,#33200e);border-bottom:2px solid rgba(230,179,77,.55)}
 #grpTitle{color:#FFF3C4;font-size:17px;font-weight:bold}
 #grpSub{color:#c8ab72;font-size:12px;margin-top:1px}
-#grpMsgs{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:14px 12px 10px;
+#grpMsgs{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:14px 10px 10px;
   -webkit-overflow-scrolling:touch}
 #grpInputRow{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));flex:none;
-  background:linear-gradient(180deg,#3d2716,#2a1a0c);border-top:2px solid rgba(230,179,77,.55);align-items:center}
-#grpInput{flex:1;min-width:0;font-family:inherit;font-size:16px;padding:11px 13px;border-radius:999px;
-  border:1px solid rgba(230,179,77,.5);background:rgba(0,0,0,.35);color:#FFF0D2;outline:none}
+  background:linear-gradient(180deg,#3d2716,#2a1a0c);border-top:2px solid rgba(230,179,77,.55);align-items:flex-end}
+#grpInput{flex:1;min-width:0;font-family:inherit;font-size:16px;line-height:1.4;padding:11px 13px;border-radius:24px;
+  border:1px solid rgba(230,179,77,.5);background:rgba(0,0,0,.35);color:#FFF0D2;outline:none;
+  resize:none;overflow-y:auto;max-height:136px;-webkit-appearance:none;margin:0}
 #grpSend{font-family:inherit;font-size:15.5px;font-weight:bold;padding:11px 20px;border-radius:999px;flex:none;cursor:pointer;
   border:1px solid rgba(255,240,210,.75);color:#2a1a08;background:linear-gradient(180deg,#F5C542,#dfa91f)}
 #grpInputRow .chatToolBtn{margin:0}
