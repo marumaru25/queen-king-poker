@@ -4365,6 +4365,7 @@ function mpLoadState(){
   if(!Array.isArray(M.weekSettleQueue)) M.weekSettleQueue = [];
   if(!M.pendingWeekSettle || typeof M.pendingWeekSettle !== 'object') M.pendingWeekSettle = null;
   if(!M.pendingWeekChoice || typeof M.pendingWeekChoice !== 'object') M.pendingWeekChoice = null;   /* 2位の選択権（review363追加訂正） */
+  if(!M.rewardPopupSeen || typeof M.rewardPopupSeen !== 'object') M.rewardPopupSeen = {};   /* review373：週間報酬ポップアップの表示済みの印（週キー） */
   /* 警告（review228）：確認済みの警告の最終日時（lastTs）。これより新しい警告だけモーダルを出す */
   if(typeof M.warnAckedTs !== 'number') M.warnAckedTs = 0;
   if(!('rankSettle' in M)) M.rankSettle = null;
@@ -5605,6 +5606,7 @@ function mpLimApply(weekKey){
   if(typeof M !== 'undefined' && M && M.pendingWeekChoice && M.pendingWeekChoice.week === weekKey) mpWeekChoiceMaybeShow();
   const sv = $('view-settings');
   if(sv && sv.classList.contains('active') && typeof renderSettings === 'function') renderSettings();
+  if(typeof mpWeekRewardCatchup === 'function') mpWeekRewardCatchup();   /* review373：定義がそろったら受け取り済みの人向けポップアップを出す */
 }
 /* フレーム型の限定装飾は、絵から開口（顔が出る透明部分）を測って
    FRAME_M／FRAME_MASK を自動で作る。開口は中心からつながる透明部分だけを
@@ -5781,10 +5783,13 @@ function mpWeekSettleDeliver(){
     M.weeklySettled[p.week] = {rank: p.rank, top: p.top || []};
     mpWeekClearSettle(p.week);
     M.pendingWeekSettle = null;
-    const names = gotIds.map(id => DECO[id] ? decoShortName(DECO[id]) : '').filter(Boolean);
-    if(names.length){
+    const gotOk = gotIds.filter(id => !!DECO[id]);
+    if(gotOk.length){
       toast('週間ランキング' + p.rank + '位！限定装飾をもらいました');
-      sysPush('weeksettle_' + p.week, 'settle', '先週の週間ランキングで ' + p.rank + '位になりました！限定装飾「' + names.join('」「') + '」' + note + '（期限なし・ずっと使えます）');
+      /* review373：何をもらったか分かるよう、種類＋名前を級ごとに分けて改行で全部書く */
+      const lead = (note === 'random') ? 'ランダムで当たった限定装飾はこちらです（期限なし・ずっと使えます）' : 'もらった限定装飾はこちらです（期限なし・ずっと使えます）';
+      sysPush('weeksettle_' + p.week, 'settle', '先週の週間ランキングで ' + p.rank + '位になりました！\n' + lead + '\n' + mpWeekRewardText(gotOk));
+      mpWeekRewardShow(p.rank, gotOk, note, p.week);
     } else {
       sysPush('weeksettle_' + p.week, 'settle', '先週の週間ランキングで ' + p.rank + '位になりました！');
     }
@@ -5820,23 +5825,23 @@ function mpWeekSettleDeliver(){
   if(p.rank === 3){
     const uIds = mpLimUIds(p.week);
     if(!uIds.length){
-      mpClaimOnce(key, st => { if(st === 'busy'){ mpWeekSettling = false; return; } if(st !== 'done') mpClaimDone(key, 0); grantIds([], 'を受け取りました'); });
+      mpClaimOnce(key, st => { if(st === 'busy'){ mpWeekSettling = false; return; } if(st !== 'done') mpClaimDone(key, 0); grantIds([], 'all'); });
       return;
     }
     mpClaimRead(MP_NS + '/claims/' + key, cur => {
-      if(cur && cur.done && cur.pick && DECO[cur.pick]){ grantIds([cur.pick], 'がランダムで当たりました'); return; }
+      if(cur && cur.done && cur.pick && DECO[cur.pick]){ grantIds([cur.pick], 'random'); return; }
       mpClaimOnce(key, st => {
         if(st === 'busy'){ mpWeekSettling = false; return; }
         if(st === 'done'){
           /* 別タブが先に抽選まで終えた：記録された当選にそろえる */
           mpClaimRead(MP_NS + '/claims/' + key, cur2 => {
-            grantIds([cur2 && cur2.pick && DECO[cur2.pick] ? cur2.pick : uIds[0]], 'がランダムで当たりました');
+            grantIds([cur2 && cur2.pick && DECO[cur2.pick] ? cur2.pick : uIds[0]], 'random');
           });
           return;
         }
         const pick = uIds[Math.floor(Math.random() * uIds.length)];
         mpClaimDonePick(key, pick);
-        grantIds([pick], 'がランダムで当たりました');
+        grantIds([pick], 'random');
       });
     });
     return;
@@ -5848,9 +5853,109 @@ function mpWeekSettleDeliver(){
     mpLimLIds(p.week).forEach(id => ids.push(id));
     mpLimUIds(p.week).forEach(id => ids.push(id));
     if(st !== 'done') mpClaimDone(key, 0);
-    grantIds(ids, 'を受け取りました');
+    grantIds(ids, 'all');
   });
 }
+/* ============ review373：週間報酬の「何をもらったか」を分かるようにする ============
+   - システムメッセージには種類＋名前を級ごとに分けて改行で全部書く（後から見返せる）
+   - 受け取り直後には画像つきポップアップを出し、アイテムごとにその場で
+     「つける／つけない」を選べる（ガチャ結果の「その場で装着」と同じ流儀。
+     装備処理は equipDeco に任せる） */
+/* 装飾1件の表記：種類＋「名前」（例：フレーム「迎春ゴールド」） */
+function mpLimItemLabel(d){
+  if(!d) return '';
+  if(d.type === 'title') return '称号「' + (d.val || decoShortName(d).replace(/^「|」$/g, '')) + '」';
+  return (DECO_TYPE_LABELS[d.type] || '') + '「' + decoShortName(d) + '」';
+}
+/* もらった装飾の一覧テキスト（レジェンド級／ウルトラ級に分けて改行で列挙） */
+function mpWeekRewardText(ids){
+  const L = [], U = [], other = [];
+  (ids || []).forEach(id => {
+    const d = DECO[id]; if(!d) return;
+    const line = '・' + mpLimItemLabel(d);
+    if(d.rarity === 4) L.push(line); else if(d.rarity === 3) U.push(line); else other.push(line);
+  });
+  const parts = [];
+  if(L.length) parts.push('【レジェンド級】\n' + L.join('\n'));
+  if(U.length) parts.push('【ウルトラ級】\n' + U.join('\n'));
+  if(other.length) parts.push(other.join('\n'));
+  return parts.join('\n');
+}
+/* 受け取りポップアップ：画像＋種類・名前＋アイテムごとの「つける／つけない」。
+   他の画面が開いている間・セットアップ前は出さない（中身はシステムメッセージに残る） */
+function mpWeekRewardShow(rank, ids, mode, weekKey){
+  ids = (ids || []).filter(id => !!DECO[id]);
+  if(!ids.length) return;
+  if(typeof M === 'undefined' || !M || M.profileSetup !== true) return;
+  const mo = $('modalOverlay');
+  if(mo && mo.classList.contains('open')) return;
+  let sub = 'もらった限定装飾です。その場で装着するかどうか選べます（期限なし・ずっと使えます）';
+  if(mode === 'random') sub = 'ランダムで当たった限定装飾です。その場で装着するかどうか選べます（期限なし・ずっと使えます）';
+  if(mode === 'choice') sub = '選んだ限定装飾です。その場で装着するかどうか選べます（期限なし・ずっと使えます）';
+  if(mode === 'past') sub = 'これは前に受け取った限定装飾です。その場で装着するかどうか選べます（期限なし・ずっと使えます）';
+  let h = '<h2>週間ランキング' + rank + '位の報酬</h2><p>' + sub + '</p><div class="wcGrid">';
+  ids.forEach(id => { h += '<div class="wcItem wrItem" id="wr_' + id + '">' + mpWeekRewardCell(id) + '</div>'; });
+  h += '</div>';
+  openModal(h);
+  /* 実際に開いたときだけ表示済みの印を付ける（他の画面と重なって出せなかった
+     ときは、受け取り済みの人向けの出し直しで改めて出す） */
+  if(weekKey && typeof M !== 'undefined' && M){
+    if(!M.rewardPopupSeen || typeof M.rewardPopupSeen !== 'object') M.rewardPopupSeen = {};
+    if(!M.rewardPopupSeen[weekKey]){ M.rewardPopupSeen[weekKey] = 1; save(); }
+  }
+}
+function mpWeekRewardCell(id){
+  const d = DECO[id]; if(!d) return '';
+  const head = '<span class="wcThumb">' + pzDecoThumb(d) + '</span><span class="wcName">' + decoNameHtml(d) + '</span>';
+  if(isEquipped(id)) return head + '<span class="wrBtns"><span class="grEquipOn">装着中</span></span>';
+  return head + '<span class="wrBtns"><button type="button" class="grEquipBtn" onclick="mpWeekRewardEquip(\'' + id + '\')">装着する</button>' +
+    '<button type="button" class="wrOffBtn" onclick="mpWeekRewardSkip(\'' + id + '\')">装着しない</button></span>';
+}
+function mpWeekRewardEquip(id){
+  equipDeco(id);
+  const el = document.getElementById('wr_' + id);
+  if(el) el.innerHTML = mpWeekRewardCell(id);
+}
+function mpWeekRewardSkip(id){
+  const el = document.getElementById('wr_' + id);
+  if(!el || !DECO[id]) return;
+  el.innerHTML = '<span class="wcThumb">' + pzDecoThumb(DECO[id]) + '</span><span class="wcName">' + decoNameHtml(DECO[id]) + '</span>' +
+    '<span class="wrBtns"><span class="wrKept">所持に入りました</span></span>';
+}
+
+/* review373：373より前に受け取り済みの人にも、次に開いたときに1回だけ
+   「これを受け取ったよ」ポップアップを出す。もらった物は端末の記録
+   （M.weeklySettled の順位・2位の chosen、所持中の限定装飾、その週の定義）
+   から復元し、復元できなければ出さない。1回の起動で出すのは1週分まで
+   （残りは次の起動で）。表示済みの印は M.rewardPopupSeen（端末セーブ） */
+function mpWeekRewardCatchup(){
+  if(typeof M === 'undefined' || !M || M.profileSetup !== true || MP.banned) return;
+  if(MP._rewardCatchupShown) return;
+  if(M.pendingWeekSettle || M.pendingWeekChoice) return;   /* 通常の受け取り・選択が優先 */
+  if(!M.weeklySettled || typeof M.weeklySettled !== 'object') return;
+  if(!M.rewardPopupSeen || typeof M.rewardPopupSeen !== 'object') M.rewardPopupSeen = {};
+  const weeks = Object.keys(M.weeklySettled)
+    .filter(w => { const s = M.weeklySettled[w]; return s && s.rank >= 1 && s.rank <= 3 && !M.rewardPopupSeen[w]; })
+    .sort().reverse();   /* 新しい週から */
+  for(const w of weeks){
+    const s = M.weeklySettled[w];
+    let ids = [];
+    if(s.rank === 2){
+      if(s.choice !== 'done' || !s.chosen) continue;
+      ids = [s.chosen];
+    } else if(s.rank === 1){
+      ids = mpLimLIds(w).concat(mpLimUIds(w));
+    } else {
+      ids = mpLimUIds(w);
+    }
+    ids = ids.filter(id => DECO[id] && typeof S !== 'undefined' && S && S.owned && S.owned[id]);
+    if(!ids.length) continue;   /* 定義未到着・復元できない：印を付けず、またの機会に */
+    MP._rewardCatchupShown = true;
+    mpWeekRewardShow(s.rank, ids, 'past', w);
+    return;
+  }
+}
+
 /* 2位の選択画面：選択権（M.pendingWeekChoice）がある間だけ開ける。
    確定は claims/weekchoice/{週}/{clientId} で冪等にし、選んだ装飾を pick に
    残す（別タブで先に選ばれていたら、その選択にそろえる）。選び直しは不可 */
@@ -5904,10 +6009,11 @@ function mpWeekChoiceApply(id, c){
   M.weeklySettled[c.week] = {rank: 2, top: prev.top || [], choice: 'done', chosen: id};
   M.pendingWeekChoice = null;
   try{ closeModal(); }catch(e){}
-  const nm = DECO[id] ? decoShortName(DECO[id]) : '';
-  toast('限定装飾「' + nm + '」を受け取りました');
-  sysPush('weekchoice_' + c.week, 'settle', '週間ランキング2位の報酬で、限定装飾「' + nm + '」を選びました（期限なし・ずっと使えます）');
+  const nm = DECO[id] ? mpLimItemLabel(DECO[id]) : '';
+  toast('限定装飾 ' + nm + ' を受け取りました');
+  sysPush('weekchoice_' + c.week, 'settle', '週間ランキング2位の報酬で、限定装飾 ' + nm + ' を選びました（期限なし・ずっと使えます）');
   save();
+  mpWeekRewardShow(2, [id], 'choice', c.week);
 }
 /* 週間決算の定期チェック（mpDailySettleCheck から呼ばれる） */
 function mpWeeklySettleCheck(){
@@ -5915,6 +6021,7 @@ function mpWeeklySettleCheck(){
   mpLimBoot();
   if(M.pendingWeekSettle && !(M.weeklySettled && M.weeklySettled[M.pendingWeekSettle.week])){ mpWeekSettleDeliver(); return; }
   if(M.pendingWeekChoice) mpWeekChoiceMaybeShow();
+  mpWeekRewardCatchup();   /* review373：受け取り済みの人向けポップアップ（1回だけ） */
   if(M.weekSettle && !(M.weeklySettled && M.weeklySettled[M.weekSettle.week]) && !mpWeekSettling){
     const wk = M.weekSettle.week;
     if(M._weekPrepFor !== wk){ M._weekPrepFor = wk; mpPublishWeeklyFinal(wk, M.weekSettle.profit); setTimeout(() => { try{ mpWeeklySettleCheck(); }catch(e){} }, 1600); }
@@ -14405,7 +14512,7 @@ function bkRender(){
     const vip = vipActive(), ids = vip ? extList() : [], sum = ids.reduce((a, id) => a + (S.bank.ext[id] ? extPrice(id) : 0), 0);
     bkShell('自動引き落とし', '<p class="bkNote">' + (vip ? 'つけている装飾の期限が切れるとき、残高から払って3日のばします。' : 'VIP会員になると、つけている装飾を期限が切れるときに自動で3日のばせます。') + '</p><div class="bkExt">' + vipDebitRow() + (ids.length ? ids.map(id => { const on = !!S.bank.ext[id], d = DECO[id];
       return '<button type="button" class="bkExtRow' + (on ? ' on' : '') + '" role="switch" aria-checked="' + on + '" onclick="extToggle(\'' + id + '\')"><span class="bkExtTh">' + pzDecoThumb(d) + '</span><span class="bkExtNm"><b>' + decoShortName(d) + '</b><small>' + RARITY_NAMES[d.rarity] + ' ' + decoExpRemainText(id) + '</small></span><span class="bkExtPr">' + fmtGold(extPrice(id)) + '</span><i class="bkSw"></i></button>'; }).join('')
-      : !vip ? '' : '<p class="bkEmpty">期限のある装飾をつけていません。<br>設定の「装飾」でつけると、ここに出ます。</p>') + '</div>' + bkRows([['お預かり残高', fmtGold(bankTotal())], vip && ['装飾の延長（3日ごと）', fmtGold(sum), 'sum']]), 'debit');
+      : !vip ? '' : '<p class="bkEmpty">期限のある装飾を装着していません。<br>設定の「装飾」で装着すると、ここに出ます。</p>') + '</div>' + bkRows([['お預かり残高', fmtGold(bankTotal())], vip && ['装飾の延長（3日ごと）', fmtGold(sum), 'sum']]), 'debit');
     return;
   }
   if(m === 'book'){
@@ -15016,7 +15123,7 @@ function renderVip(){
   if(q && !(v && rk >= t)) h += '<div class="vipReq"><b>' + VIP_NAMES[t] + 'の条件</b>' + [['pts', q.pts, 'pt']].concat(q.t).map(x => { const c = x[0] === 'pts' ? pts : v ? v.c[x[0]] : 0, ok = c >= x[1]; return '<span class="' + (ok ? 'ok' : '') + '">' + (ok ? '✓ ' : '') + (x[0] === 'pts' ? fmtGold(x[1]) + 'pt' : x[0] === 'st' ? x[2] : x[2] + ' ' + Math.min(c, x[1]) + '/' + x[1]) + '</span>'; }).join('') + '</div>';
   if(act){
     if(r >= 2) h += '<div class="vipSay"><span>ひとこと</span><button type="button" onclick="vipSay()">' + mpEsc(vipMsg()) + '　›</button>' + (r >= 4 ? '<button type="button" class="ch" onclick="vipChamp()">' + (vipChampLeft() ? bkDate(vipData().champ + VIP_WEEK) + 'から' : 'シャンパン') + '</button>' : '') + '</div>';
-    h += '<div class="vipBtns"><button type="button" class="vipMain" onclick="vipWear()">' + VIP_NAMES[r] + 'をまとめてつける</button></div><p class="vipNote">' + (v.auto ? '次は ' + bkDate(v.until) + ' に ' + fmtGold(VIP_FEE) : bkDate(v.until) + 'まで使えるよ') + '　<button type="button" onclick="vipAuto()">' + (v.auto ? '自動をやめる' : '自動でのばす') + '</button></p>';
+    h += '<div class="vipBtns"><button type="button" class="vipMain" onclick="vipWear()">' + VIP_NAMES[r] + 'をまとめて装着する</button></div><p class="vipNote">' + (v.auto ? '次は ' + bkDate(v.until) + ' に ' + fmtGold(VIP_FEE) : bkDate(v.until) + 'まで使えるよ') + '　<button type="button" onclick="vipAuto()">' + (v.auto ? '自動をやめる' : '自動でのばす') + '</button></p>';
   } else {
     h += '<div class="vipBtns"><button type="button" class="vipMain" onclick="vipJoin()">' + (bal < VIP_FEE ? 'ATMにお金を入れる' : (v ? 'もう一度入る' : 'VIP会員になる')) + '</button></div><p class="vipNote">1週間 ' + fmtGold(VIP_FEE) + ' ゴールド（ATMから自動）<br>ATMの残高 ' + fmtGold(bal) + (bal < VIP_FEE ? '　あと ' + fmtGold(VIP_FEE - bal) + ' で入れるよ' : '　いつでもやめられるよ') + '</p>';
   }
@@ -15260,7 +15367,7 @@ function sellQty(id){
   const set = v => { v = Math.max(0, Math.min(max, v)); if(v) sellSel[id] = v; else delete sellSel[id]; $('slQr').value = v; $('slQn').textContent = v; $('slQm').disabled = v <= 0; $('slQp').disabled = v >= max; sellPaint(); return v; };
   box.innerHTML = '<div class="slQh"><b>' + decoShortName(DECO[id]) + '</b><button type="button" id="slQd">決定</button></div>' +
     '<div class="slQb"><button type="button" id="slQm" aria-label="1個へらす">−</button><input type="range" id="slQr" min="0" max="' + max + '" step="1" aria-label="個数"><button type="button" id="slQp" aria-label="1個ふやす">＋</button><span><b id="slQn"></b> / ' + max + '個</span></div>' +
-    (eq ? '<small>装備中なので、1個は残るよ</small>' : max < sellMax(id) ? '<small>今日の上限まで（持っているのは' + sellMax(id) + '個）</small>' : '');
+    (eq ? '<small>装着中なので、1個は残るよ</small>' : max < sellMax(id) ? '<small>今日の上限まで（持っているのは' + sellMax(id) + '個）</small>' : '');
   box.classList.add('open');
   $('slQm').onclick = () => set((sellSel[id] || 0) - 1); $('slQp').onclick = () => set((sellSel[id] || 0) + 1);
   $('slQr').oninput = e => set(Number(e.target.value)); $('slQd').onclick = sellQtyClose;
@@ -15363,7 +15470,7 @@ function wantState(id){
 function wantCan(){ return wantOnline() && wantList().some(id => wantState(id) === 'ok'); }
 function renderWants(){
   const box = $('wantBox'); if(!box) return;
-  const lab = {done: '👑 先着ゲット', no: '持ってない', use: '装備中'}, on = wantOnline();
+  const lab = {done: '👑 先着ゲット', no: '持ってない', use: '装着中'}, on = wantOnline();
   box.innerHTML = '<div class="wtHead"><b>今日のほしいもの競走</b><span>かけら<b>' + WANT_X + '倍</b></span></div><p class="wtNote"><b>全員で早い者勝ち！</b>お題ごとに先着1名だよ。</p><div class="wtGrid">' + wantList().map(id => {
     const st = wantState(id), d = DECO[id];
     return '<div class="wtItem ' + st + '"><small>' + (DECO_TYPE_LABELS[d.type] || '') + '</small><div class="wtTh">' + pzDecoThumb(d) + '</div><b class="wtNm">' + decoShortName(d) + '</b>' +
@@ -16574,8 +16681,8 @@ function showGachaSingle(res){
         : '<button class="grEquipBtn" type="button" onclick="useChatBg(\'' + res.decoId + '\');showGachaSingle(lastGachaSingle)">着せ替えに使う</button>') + '</div>';
     } else {
       html += '<div class="grEquipWrap">' + (isEquipped(res.decoId)
-        ? '<span class="grEquipOn">装備中</span>'
-        : '<button class="grEquipBtn" type="button" onclick="equipFromGSingle(\'' + res.decoId + '\')">装備する</button>') + '</div>';
+        ? '<span class="grEquipOn">装着中</span>'
+        : '<button class="grEquipBtn" type="button" onclick="equipFromGSingle(\'' + res.decoId + '\')">装着する</button>') + '</div>';
     }
   }
   html += grBtnsHtml();
@@ -16657,8 +16764,8 @@ function gachaCellTap(i){
         : '<button class="grEquipBtn" type="button" onclick="useChatBg(\'' + r.decoId + '\');gachaCellTap(gDetailIdx)">着せ替えに使う</button>') + '</div>';
     } else {
       html += '<div class="grEquipWrap">' + (isEquipped(r.decoId)
-        ? '<span class="grEquipOn">装備中</span>'
-        : '<button class="grEquipBtn" type="button" onclick="equipFromGDetail(\'' + r.decoId + '\')">装備する</button>') + '</div>';
+        ? '<span class="grEquipOn">装着中</span>'
+        : '<button class="grEquipBtn" type="button" onclick="equipFromGDetail(\'' + r.decoId + '\')">装着する</button>') + '</div>';
     }
   }
   if(lastGachaResults && lastGachaResults.length > 1){
@@ -17744,7 +17851,7 @@ function renderSettings(){
         : (d.type === 'theme' && IMG['felt_' + d.val] ? '<img class="feltSetImg" src="' + IMG['felt_' + d.val] + '" alt="">' : ''));
       let inner = thumbHtml +
         '<div>' + decoNameHtml(d) + '</div><div class="rarity r' + d.rarity + '">' + RARITY_NAMES[d.rarity] + '</div>';
-      if(isEquipped(id)) inner += '<div class="eq">装備中</div>';
+      if(isEquipped(id)) inner += '<div class="eq">装着中</div>';
       /* 装飾の期限（review187）：対象の装飾には残り時間を表示する */
       if(DECO_EXP_TYPES[type]){ const rt = DECO[id].vip ? 'VIPのあいだ' : DECO[id].perm ? 'ずっと' : decoExpRemainText(id); if(rt) inner += '<div class="decoExpRemain">' + rt + '</div>'; }
       if(ATM_SKIN_PANELS[id]) inner += '<div class="decoPanelNote">専用パネル付き</div>';
@@ -17919,8 +18026,8 @@ function showFramePreview(id){
   let html = '<h2>フレーム プレビュー</h2><div class="framePrev"><div class="fpAva">' + ava + '</div>' +
     '<div class="fpName">' + decoNameHtml(d) + '</div><div class="rarity r' + d.rarity + '">' + RARITY_NAMES[d.rarity] + '</div>';
   if(owned){
-    html += isEquipped(id) ? '<div style="color:#8effa1;font-weight:bold;margin-top:8px">装備中</div>'
-      : '<p style="margin-top:8px"><button class="claimBtn" onclick="equipFrameFromPreview(\'' + id + '\')">装備する</button></p>';
+    html += isEquipped(id) ? '<div style="color:#8effa1;font-weight:bold;margin-top:8px">装着中</div>'
+      : '<p style="margin-top:8px"><button class="claimBtn" onclick="equipFrameFromPreview(\'' + id + '\')">装着する</button></p>';
   } else {
     html += '<p style="margin-top:8px">未所持（ガチャで入手できます）</p>';
   }
@@ -17966,8 +18073,8 @@ function showChipPreview(id){
   let html = '<h2>チップ プレビュー</h2><div class="framePrev"><div class="chipPrev">' + chipsHtml + '</div>' +
     '<div class="fpName">' + decoNameHtml(d) + '</div><div class="rarity r' + d.rarity + '">' + RARITY_NAMES[d.rarity] + '</div>';
   if(owned){
-    html += isEquipped(id) ? '<div style="color:#8effa1;font-weight:bold;margin-top:8px">装備中</div>'
-      : '<p style="margin-top:8px"><button class="claimBtn" onclick="equipChipFromPreview(\'' + id + '\')">装備する</button></p>';
+    html += isEquipped(id) ? '<div style="color:#8effa1;font-weight:bold;margin-top:8px">装着中</div>'
+      : '<p style="margin-top:8px"><button class="claimBtn" onclick="equipChipFromPreview(\'' + id + '\')">装着する</button></p>';
   } else {
     html += '<p style="margin-top:8px">未所持（ガチャで入手できます）</p>';
   }
@@ -17985,8 +18092,8 @@ function decoPrevFoot(id, resetFn, isDef){
   const d = DECO[id], owned = !!S.owned[id];
   let html = '<div class="fpName">' + decoNameHtml(d) + '</div><div class="rarity r' + d.rarity + '">' + RARITY_NAMES[d.rarity] + '</div>';
   if(owned){
-    html += isEquipped(id) ? '<div style="color:#8effa1;font-weight:bold;margin-top:8px">装備中</div>'
-      : '<p style="margin-top:8px"><button class="claimBtn" onclick="equipFromPreview(\'' + id + '\')">装備する</button></p>';
+    html += isEquipped(id) ? '<div style="color:#8effa1;font-weight:bold;margin-top:8px">装着中</div>'
+      : '<p style="margin-top:8px"><button class="claimBtn" onclick="equipFromPreview(\'' + id + '\')">装着する</button></p>';
   } else html += '<p style="margin-top:8px">未所持（ガチャで入手できます）</p>';
   if(resetFn && !isDef) html += '<p style="margin-top:8px"><button class="claimBtn" onclick="' + resetFn + '()">デフォルトに戻す</button></p>';
   return html + '</div>';
@@ -18023,7 +18130,7 @@ function resetTheme(){ S.equip.theme = 'default'; applyEquip(); renderSettings()
 /* ATMスキンのプレビュー（review229）：装備するとATM画面の絵が変わる。デフォルトは「質素」（全員所持・期限なし） */
 function showAtmPreview(id){
   const d = DECO[id]; if(!d || d.type !== 'atm') return;
-  const stage = '<div class="atmPrevStage"><img class="atmPrevImg" src="' + IMG[d.img] + '" alt=""></div>' + (ATM_SKIN_PANELS[id] ? '<p class="atmPrevNote">専用デザインの液晶パネル付き（装備すると、ATMの操作パネルも このスキン専用の見た目になります）</p>' : '');
+  const stage = '<div class="atmPrevStage"><img class="atmPrevImg" src="' + IMG[d.img] + '" alt=""></div>' + (ATM_SKIN_PANELS[id] ? '<p class="atmPrevNote">専用デザインの液晶パネル付き（装着すると、ATMの操作パネルも このスキン専用の見た目になります）</p>' : '');
   openModal('<h2>ATM プレビュー</h2><div class="framePrev">' + stage + decoPrevFoot(id, 'resetAtm', !S.equip.atm || S.equip.atm === 'default'));
 }
 function resetAtm(){ S.equip.atm = 'default'; renderSettings(); renderBank(); save(); closeModal(); }
@@ -18174,7 +18281,7 @@ function rulePanelsHtml(){
     '<h3>出る割合</h3><p>装飾ガチャは、かけら60%／ノーマル22%／レア11%／スーパーレア5%／ウルトラレア1.5%／レジェンド0.5%。ゴールドガチャの「かけら」は30%、プレミアムガチャは、かけら（3個）35%／レア40%／スーパーレア18%／ウルトラレア5.5%／レジェンド1.5%です。10連は、装飾ガチャがレア以上、プレミアムガチャがスーパーレア以上を1つ確定で引けます。詳しくは各ガチャの「中身」から見られます。</p>' +
     '<h3>かけら</h3><p>かけらは、デイリーミッション、ガチャ、ログイン報酬でもらえます。かぶった装飾は、期限が3日間延びます。いらない装飾は「かけら交換」でかけらに替えられます。何個もあるもの（1個＝期限3日分）は、長押しすると個数が増えます。替えた分は使えなくなります（ノーマル・レア1個、スーパーレア2個、ウルトラレア3個、レジェンド5個。1日' + SELL_DAY + '個まで）。「今日のほしいもの競走」に出ている装飾なら、お題ごとに先着1名だけ、' + WANT_X + '倍のかけらになります。かけらは「かけら交換」で券に交換できます（3個→ゴールド券、10個→プレミアム券）。</p>' +
     '<h3>10連</h3><p>どのガチャも10連ができます（装飾は券10枚、または30,000ゴールド）。装飾ガチャの10連は、1枠だけレア以上が確定します。10回ぶんなくても2回以上引けるときは、ボタンが「すべて引く」に変わります（確定枠は10連だけです）。</p>' +
-    '<h3>装飾の期限</h3><p>装飾には3日間の期限があります。期限が来ると手元からなくなります（装備中だった場合は、自動で元に戻ります）。同じ装飾がかぶると、期限が3日間延びます。</p></div>';
+    '<h3>装飾の期限</h3><p>装飾には3日間の期限があります。期限が来ると手元からなくなります（装着中だった場合は、自動で元に戻ります）。同じ装飾がかぶると、期限が3日間延びます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="mission">' +
     '<h3>ミッション</h3><p>デイリーは毎日20枚（固定8種＋ランダム3種＋かけら9種）で、毎日0時にリセットされます。常設は11種のくり返し式で、達成するたびに目標が上がって、何度でももらえます。かけらはデイリーだけで、1日最大22個もらえます。</p><p>達成したら「受け取る」ボタンで報酬がもらえます。報酬はゴールドや、装飾券・プレミアム券などです。</p>' +
     '<h3>ログイン報酬</h3><p>ミッション画面の一番上にあります。7日サイクルで、今日の分をタップして受け取ります（自動ではもらえません）。受け取り忘れた日は、あとから受け取れません。</p>' +
@@ -18192,7 +18299,7 @@ function rulePanelsHtml(){
     '<h3>自動引き落とし（VIP会員だけ）</h3><p>VIP会員は、つけている装飾を、期限が切れるときに自動で3日のばせます。料金はATMの残高から引かれます（ノーマル3,000／レア6,000／スーパーレア12,000／ウルトラレア25,000／レジェンドレア50,000。3日ごと。VIPのランクが上がると割引になります）。装飾ごとにオン・オフできて、手数料とレートはかかりません。残高が足りないときは引かれず、装飾の期限が切れます。外している装飾からは引かれません。</p>' +
     (!jobSee() ? '' : '<h3>バイト</h3><p>ゴールドがなくなったら、バイトでかせげます（設定の「バイト」）。働けるのは、所持ゴールドが1,000以下で、ATMの残高が10,000以下のときです。1日5回までで、1回働いた日は、所持とATMの合計が50,000を超えるまで続けて働けます。バイト代は、うまさで1回3,000〜8,000ゴールドです。5回働くとゴールド券1枚がもらえます。バイト代も普通のゴールドと同じように、ベット・ガチャ・譲渡などに使えます。</p>') +
     '<h3>VIP会員</h3><p>1週間100,000ゴールド（ATMの残高から自動で引かれます）。VIPだけのテーブル・フレーム・称号・名前の色・VIPカードが使え、毎週プレミアム券・装飾券・かけらがもらえて、ATMの手数料が無料になります。会員のあいだに遊ぶとVIPポイントが貯まり（ベットした局1pt、デイリーミッション1個5pt、ログイン1日10pt、会員1週100pt）、ポイントと課題の両方をクリアするとランクが上がって、できることが増えます。ランクが上がると、毎週もらえる券も増えます。いつでもやめられて、払った分の期限までは使えます。残高が足りないときは引かれずに終わります。もう一度入ると、同じランク・ポイントの続きから始まります。</p>' +
-    '<h3>ATMの見た目</h3><p>ATMの絵は、装飾ガチャで手に入る「ATM」スキンで変えられます。設定の「装飾」から装備できます。</p></div>';
+    '<h3>ATMの見た目</h3><p>ATMの絵は、装飾ガチャで手に入る「ATM」スキンで変えられます。設定の「装飾」から装着できます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="talk">' +
     '<h3>フレンド</h3><p>申請して、相手が承認するとフレンドになります。探し方は、名前の一部で検索するか、5桁のID（完全一致）で検索。自分のIDは設定の「フレンド」で見られます。</p>' +
     '<h3>トーク</h3><p>フレンドタブがトーク一覧です。相手をタップするとチャットが開いて、文字・写真・スタンプが送れます。写真は写真のマーク、スタンプはスタンプのマークから送ります。</p>' +
@@ -18217,7 +18324,7 @@ function rulePanelsHtml(){
     '<h3>ランキング</h3><p>上の「本日」「週間」から見られます。その日の純利益（本日）と、その週の純利益（週間）の順位です。ベットした対局が20回以上になると、のるようになります。</p>' +
     '<ul><li>本日は上位20人、週間は上位50人まで表示</li><li>自分の順位がその外のときは、一番下に自分の行が出ます</li><li>週間は1週間（月曜0時〜日曜23:59）ごとにリセットされます</li></ul>' +
     '<p>名前をタップすると、その人のプロフィールが見られます。本日のTOP3は、毎日24時にBONUSの山分けと券がもらえます（くわしくはBONUSのタブへ）。</p>' +
-    '<h3>週間ランキング報酬（限定装飾）</h3><p>週間ランキングのTOP3には、その週の限定装飾がもらえます（毎週月曜0時に、前の週の分が決算されます）。</p><ul><li>1位：限定装飾のレジェンド級＋ウルトラ級（全部）</li><li>2位：限定装飾のウルトラ級の中から、好きなものを1つ選べます</li><li>3位：限定装飾のウルトラ級の中から、ランダムで1つ</li></ul><p>限定装飾は週ごとに変わります（モチーフは月替わり）。限定装飾は、フレーム・カード・テーマ・名前プレートなど、同じモチーフのセットです。期限なしで、ずっと使えます。ガチャからは出ません。</p></div>';
+    '<h3>週間ランキング報酬（限定装飾）</h3><p>週間ランキングのTOP3には、その週の限定装飾がもらえます（毎週月曜0時に、前の週の分が決算されます）。</p><ul><li>1位：限定装飾のレジェンド級＋ウルトラ級（全部）</li><li>2位：限定装飾のウルトラ級の中から、好きなものを1つ選べます</li><li>3位：限定装飾のウルトラ級の中から、ランダムで1つ</li></ul><p>限定装飾は週ごとに変わります（モチーフは月替わり）。限定装飾は、フレーム・カード・テーマ・名前プレートなど、同じモチーフのセットです。期限なしで、ずっと使えます。ガチャからは出ません。もらった装飾は、受け取り時の画面と、フレンドタブのシステムメッセージで、種類と名前を確認できます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="code">' +
     '<h3>コード入力</h3><p>設定の「コード入力」からコードを入れると、ゴールドなどがもらえることがあります。</p>' +
     '<p>隠しコードは全部で20個あります。それぞれ、1人1回だけ使えます。</p>' +
@@ -18514,7 +18621,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '372';
+const APP_VER = '373';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -19523,6 +19630,13 @@ window.__mpLoadFirebase();
 .wcThumb{display:flex;align-items:center;justify-content:center;min-height:64px}
 .wcThumb img{max-width:84px;max-height:84px}
 .wcName{font-size:14px;font-weight:bold;text-align:center}
+.wrItem{cursor:default}
+.wrBtns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.wrBtns .grEquipBtn{padding:9px 18px;font-size:15px}
+.wrBtns .grEquipOn{padding:9px 0}
+.wrOffBtn{font-family:inherit;font-size:15px;font-weight:bold;padding:9px 18px;border-radius:12px;cursor:pointer;color:#FFF0D2;background:rgba(255,240,210,.08);border:1px solid rgba(255,240,210,.4)}
+.wrOffBtn:active{background:rgba(230,179,77,.25)}
+.wrKept{display:inline-block;font-size:14px;color:#ffe9b0;opacity:.85;padding:9px 0}
 .sysRouletteNote{margin-top:6px;font-size:12px;color:#8fa8c4}
 /* 復活ルーレット（review204）：カジノの世界観に合わせた金のルーレット */
 #rouletteOverlay{position:absolute;inset:0;background:rgba(10,5,2,.9);display:none;z-index:58;
