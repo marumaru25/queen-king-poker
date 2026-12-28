@@ -1053,12 +1053,21 @@ select{font-size:var(--fs-base);font-family:inherit;padding:9px;border-radius:8p
 #cropHint{font-size:var(--fs-base);line-height:1.5;margin-top:8px;color:#E9CA91}
 #cropBtns{display:flex;gap:10px;margin-top:12px}
 #cropBtns .claimBtn{flex:1;padding:12px 0}
-table.rank{width:100%;border-collapse:collapse;font-size:var(--fs-base)}
-table.rank td,table.rank th{padding:6px 4px;border-bottom:1px solid rgba(230,179,77,.4);text-align:left}
+/* review382：ランキングのモーダルだけ左右の余白を狭くして表の幅を確保する
+   （名前8文字＋「...」と44pxのフレームスロットを両方収めるため） */
+#modalPanel:has(table.rank){padding-left:8px;padding-right:8px}
+table.rank{width:100%;border-collapse:collapse;font-size:var(--fs-base);table-layout:fixed;letter-spacing:0}
+table.rank td,table.rank th{padding:6px 2px;border-bottom:1px solid rgba(230,179,77,.4);text-align:left;white-space:nowrap;overflow:hidden}
 table.rank .num{text-align:right}
-.rkNameCell{display:flex;align-items:center;gap:7px}
+.rkNameCell{display:flex;align-items:center;gap:5px;min-width:0}
 .rkNameCell.rkTap{cursor:pointer}/* review145：ランキングの名前セルはタップでプロフィール */
-.rkAva{position:relative;display:inline-block;width:34px;height:34px;flex:none}
+/* review382：名前は折り返さず1行。9文字以上は rankNameCut で先頭8文字＋「...」にし、
+   それでも収まらない幅では CSS の省略記号で切る */
+.rkNameTxt{display:block;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* review382：フレーム全体が収まる固定スロット（44px）。rankAvaHTML が開口比に
+   合わせて顔の大きさを調整し、フレーム絵がこの枠と行の高さをはみ出さない */
+.rkAva{position:relative;display:flex;align-items:center;justify-content:center;width:44px;height:44px;flex:none}
+.rkAvaIn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
 .rkAva .face0{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:bold;color:#fff}
 table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;padding:2px 4px;letter-spacing:.3em}
 .histItem{display:flex;justify-content:space-between;padding:7px 2px;border-bottom:1px solid rgba(230,179,77,.35);font-size:var(--fs-base)}
@@ -18913,7 +18922,7 @@ function rulePanelsHtml(){
     '<p>全チャットの中の「かけている人」ボタンで、今ベットしている人の一覧も見られます。</p>' +
     '<h3>公式チャット</h3><p>運営からのお知らせ専用です。トーク一覧の一番上にあって、読むだけです（送れるのは運営だけ）。新しいお知らせがあると、バッジで分かります。</p></div>';
   h += '<div class="rulePanel" data-rpanel="gift">' +
-    '<h3>ゴールドを渡す</h3><p>渡せるのはフレンドだけです。相手のプロフィール、ランキングの「渡す」、チャットの中から渡せます。相手がオフラインでも大丈夫で、次に開いたときに受け取れます。渡したあとの取り消しはできません。</p>' +
+    '<h3>ゴールドを渡す</h3><p>渡せるのはフレンドだけです。相手のプロフィールや、チャットの中から渡せます。相手がオフラインでも大丈夫で、次に開いたときに受け取れます。渡したあとの取り消しはできません。</p>' +
     '<h3>渡せる額</h3><p>持っているゴールドは全部渡せます（バイト代も含みます）。ATMに入っている分は、おろしてから渡してください。</p><p>作ったばかりのアカウントは渡せません。作ってから3日たつか、ベットした対局が50回以上になると、渡せるようになります。</p>' +
     '<h3>グループで渡す</h3><p>グループチャットでは、フレンドのメンバーに同じ額をまとめて渡せます（人数分のゴールドが必要です）。フレンドでないメンバーには渡せません。</p>' +
     '<p>渡した・もらった記録は、設定の「譲渡の履歴」と、その相手とのチャットに残ります。</p></div>';
@@ -19089,7 +19098,14 @@ function rankAvaHTML(r){
   const letter = (mpNickName(r.cid, r.name) || 'あ')[0]; /* review262 */
   if(r.frame){
     const st = frameStageHTML(r.frame, frameFaceHTML(r.photo || null, r.color || '#888', letter));
-    if(st) return '<span class="rkAva">' + st + '</span>';
+    if(st){
+      /* review382：フレーム全体が44pxの固定スロットに収まるよう、顔の大きさを
+         開口比（FRAME_M の4番目＝eqD）に合わせて調整する。ステージの一辺は
+         「顔の大きさ÷eqD」なので、顔＝44×eqD にするとステージが44pxになる */
+      const g = FRAME_M[r.frame];
+      const a = g ? Math.max(10, Math.round(44 * g[3] * 10) / 10) : 34;
+      return '<span class="rkAva"><span class="rkAvaIn" style="width:' + a + 'px;height:' + a + 'px">' + st + '</span></span>';
+    }
   }
   return '<span class="rkAva"><span class="face0" style="' + (r.photo ? 'background-image:url(' + r.photo + ');background-size:cover;background-position:center' : 'background:' + (r.color || '#888')) + '">' + (r.photo ? '' : letter) + '</span></span>';
 }
@@ -19103,6 +19119,15 @@ function openRankProfile(cid, isMe){
   modalBackSave();
   rankModalKind = null; // ランキングモーダルの自動更新に上書きされないように（openGiftModal と同じ作法）
   showPlayerProfile(who);
+}
+/* ランキング表示専用の名前切り捨て（review382 本人指示）：8文字まで表示し、
+   9文字以上は先頭8文字＋「...」。文字数はコードポイント単位で数え、絵文字を
+   割らない。切り捨てるのはランキングの表示だけで、プロフィール等は
+   従来どおりフルネームのまま */
+function rankNameCut(name){
+  const s = String(name == null ? '' : name);
+  const cps = [...s];
+  return cps.length > 8 ? cps.slice(0, 8).join('') + '...' : s;
 }
 function rankRows(rows, allRows, kind){
   /* ランキング表（review117）：行は mpRankRows が共有データから作る。
@@ -19129,14 +19154,14 @@ function rankRows(rows, allRows, kind){
       top3.forEach((r, i) => { shareMap[r.cid] = (fl[i] / 10).toFixed(1) + '%'; });
     }
   }
-  let html = '<table class="rank"><tr><th>順位</th><th>名前</th><th style="text-align:right">純利益</th>' + (showShare ? '<th style="text-align:right">山分け%</th>' : '') + '<th></th></tr>';
+  /* review382 本人指示：列幅は固定レイアウト（colgroup）で全行そろえる。
+     「渡す」ボタンはランキングの行から無くした（プロフィールから渡せるため）。
+     空いた幅は名前と純利益の列に回る */
+  let html = '<table class="rank"><colgroup><col style="width:39px"><col><col style="width:69px">' + (showShare ? '<col style="width:68px">' : '') + '</colgroup><tr><th>順位</th><th>名前</th><th class="num">純利益</th>' + (showShare ? '<th class="num">山分け%</th>' : '') + '</tr>';
   rows.forEach((r, i) => {
     const share = showShare ? (shareMap[r.cid] || '—') : '';
-    /* 譲渡（review120）：自分の行以外に「渡す」ボタンを出し、その行の本人へ渡せるようにする。
-       review186 本人指示：譲渡はフレンドのみ。フレンドでない行にはボタンを出さない */
-    const giftCell = (r.me || !mpIsFriend(r.cid)) ? '<td></td>' : '<td><button type="button" class="giftRowBtn" onclick="openGiftModal(\'' + r.cid + '\')">渡す</button></td>';
-    if(r.outOfRange) html += '<tr class="rkSep"><td colspan="' + (showShare ? 5 : 4) + '">・・・</td></tr>';
-    html += '<tr' + (r.me ? ' style="color:#FFD968;font-weight:bold"' : '') + '><td>' + (r.rank || (i+1)) + '位</td><td><span class="rkNameCell rkTap" onclick="openRankProfile(\'' + r.cid + '\',' + (r.me ? 1 : 0) + ')">' + rankAvaHTML(r) + '<span>' + ncSpan(r.ncolor, mpEsc(mpNickName(r.cid, r.name))) + '</span></span></td><td class="num">' + fmt(r.profit) + '</td>' + (showShare ? '<td class="num">' + share + '</td>' : '') + giftCell + '</tr>';
+    if(r.outOfRange) html += '<tr class="rkSep"><td colspan="' + (showShare ? 4 : 3) + '">・・・</td></tr>';
+    html += '<tr' + (r.me ? ' style="color:#FFD968;font-weight:bold"' : '') + '><td>' + (r.rank || (i+1)) + '位</td><td><span class="rkNameCell rkTap" onclick="openRankProfile(\'' + r.cid + '\',' + (r.me ? 1 : 0) + ')">' + rankAvaHTML(r) + '<span class="rkNameTxt">' + ncSpan(r.ncolor, mpEsc(rankNameCut(mpNickName(r.cid, r.name)))) + '</span></span></td><td class="num">' + fmt(r.profit) + '</td>' + (showShare ? '<td class="num">' + share + '</td>' : '') + '</tr>';
   });
   return html + '</table>';
 }
@@ -19222,7 +19247,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '381';
+const APP_VER = '382';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -19569,7 +19594,6 @@ document.addEventListener('DOMContentLoaded', init);
 .giftBtns{display:flex;gap:10px;margin-top:14px}
 .giftBtns .claimBtn{flex:1}
 .giftBtns .claimBtn.sub{background:linear-gradient(180deg,#6b5a41,#4a3a26)}
-.giftRowBtn{font-family:inherit;font-size:14px;font-weight:bold;padding:5px 12px;border-radius:50px;border:1px solid rgba(255,255,255,.4);background:linear-gradient(180deg,#4c9473,#2f6b4c);color:#fff;cursor:pointer;white-space:nowrap}
 </style>
 
 <!-- ===== 写真の編集画面（review271） ===== -->
