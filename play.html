@@ -12360,7 +12360,10 @@ function mpSocialProcess(){
 function chatInGrow(el){
   if(!el || el.tagName !== 'TEXTAREA') return;
   el.style.height = 'auto';
-  el.style.height = Math.min(el.scrollHeight + 2, 136) + 'px';
+  /* 下限は1行分の border-box 高さ 46px（line-height 22.4 + padding 22 + border 2）。
+     非表示（display:none）の画面で呼ばれると scrollHeight が 0 になり高さが
+     2px に潰れ、開いた直後に文字が切れるため、下限で守る（review381） */
+  el.style.height = Math.max(46, Math.min(el.scrollHeight + 2, 136)) + 'px';
 }
 (function(){
   ['chatInput', 'gchatInput', 'grpInput'].forEach(id => {
@@ -19219,7 +19222,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '380';
+const APP_VER = '381';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -20103,7 +20106,7 @@ window.__mpLoadFirebase();
   background:linear-gradient(180deg,#4a3220,#3d2716);border-top:1px solid rgba(230,179,77,.5)}
 #chatInput{flex:1;min-width:0;font-family:inherit;font-size:16px;line-height:1.4;padding:11px 13px;border-radius:24px;
   border:1px solid rgba(230,179,77,.55);background:rgba(0,0,0,.35);color:#FFF0D2;box-sizing:border-box;
-  resize:none;overflow-y:auto;max-height:136px;outline:none;-webkit-appearance:none;margin:0}
+  resize:none;overflow-y:auto;min-height:46px;max-height:136px;outline:none;-webkit-appearance:none;margin:0}
 #chatSend{font-family:inherit;font-size:15.5px;font-weight:bold;padding:11px 20px;border-radius:999px;flex:none;cursor:pointer;
   border:1px solid rgba(255,255,255,.4);background:linear-gradient(180deg,#cf4450,#a02c38);color:#fff}
 #chatSend:active{transform:scale(.96)}
@@ -20143,7 +20146,7 @@ window.__mpLoadFirebase();
   background:linear-gradient(180deg,#3d2716,#2a1a0c);border-top:2px solid rgba(230,179,77,.55);align-items:flex-end}
 #gchatInput{flex:1;min-width:0;font-family:inherit;font-size:16px;line-height:1.4;padding:11px 13px;border-radius:24px;
   border:1px solid rgba(230,179,77,.5);background:rgba(0,0,0,.35);color:#FFF0D2;outline:none;
-  resize:none;overflow-y:auto;max-height:136px;-webkit-appearance:none;margin:0}
+  resize:none;overflow-y:auto;min-height:46px;max-height:136px;-webkit-appearance:none;margin:0}
 #gchatSend{font-family:inherit;font-size:15.5px;font-weight:bold;padding:11px 20px;border-radius:999px;flex:none;cursor:pointer;
   border:1px solid rgba(255,240,210,.75);color:#2a1a08;background:linear-gradient(180deg,#F5C542,#dfa91f)}
 #gchatLockNote{flex:none;padding:9px 14px;font-size:13.5px;line-height:1.5;color:#FFE9B8;text-align:center;
@@ -20565,7 +20568,7 @@ window.__mpLoadFirebase();
   background:linear-gradient(180deg,#3d2716,#2a1a0c);border-top:2px solid rgba(230,179,77,.55);align-items:flex-end}
 #grpInput{flex:1;min-width:0;font-family:inherit;font-size:16px;line-height:1.4;padding:11px 13px;border-radius:24px;
   border:1px solid rgba(230,179,77,.5);background:rgba(0,0,0,.35);color:#FFF0D2;outline:none;
-  resize:none;overflow-y:auto;max-height:136px;-webkit-appearance:none;margin:0}
+  resize:none;overflow-y:auto;min-height:46px;max-height:136px;-webkit-appearance:none;margin:0}
 #grpSend{font-family:inherit;font-size:15.5px;font-weight:bold;padding:11px 20px;border-radius:999px;flex:none;cursor:pointer;
   border:1px solid rgba(255,240,210,.75);color:#2a1a08;background:linear-gradient(180deg,#F5C542,#dfa91f)}
 #grpInputRow .chatToolBtn{margin:0}
