@@ -2748,7 +2748,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
           <p class="adminBanNote">種類が「称号」のときは画像なしで、名前がそのまま称号になります。画像は透過のまま保存されます（最大512px・約115,000文字まで圧縮）。</p>
         </div>
         <div class="setPane" data-apane="codes">
-          <p class="adminBanNote">プレゼントコードをここで登録すると、すぐに全員が使えるようになります（公開し直す必要はありません）。回数は1人あたりの上限を数字で決められます（無制限も選べます）。間隔を決めると「○分に1回」「○時間に1回」のように、間を空けないと使えなくなります。回数と間隔は組み合わせられます。使用記録は端末ごとにサーバーへ残るので、セーブを消して作り直しても回数・間隔はごまかせません。一覧の「一時停止」で一時的に使えなくでき、「再開」でまた使えるようになります（定義も使用記録もそのまま残ります）。コードを消すと使えなくなります（すでに使った人の記録は残ります）。組み込みのコード（隠しコード・特別コード・おわび・めぐみのみ等）と同じ言葉は登録できません。</p>
+          <p class="adminBanNote">プレゼントコードをここで登録すると、すぐに全員が使えるようになります（公開し直す必要はありません）。回数は1人あたりの上限を数字で決められます（無制限も選べます）。間隔を決めると「○分に1回」「○時間に1回」のように、間を空けないと使えなくなります。回数と間隔は組み合わせられます。使用記録は端末ごとにサーバーへ残るので、セーブを消して作り直しても回数・間隔はごまかせません。一覧の「一時停止」で一時的に使えなくでき、「再開」でまた使えるようになります（定義も使用記録もそのまま残ります）。コードを消すと使えなくなります（すでに使った人の記録は残ります）。登録済みのコードは、一覧の「編集」から言葉以外の内容（金額・回数・間隔）をあとから変更できます（変更はすぐに全員へ反映されます）。組み込みのコード（隠しコード・特別コード・おわび・めぐみのみ等）と同じ言葉は登録できません。</p>
           <h3 class="frSec">新しいコード</h3>
           <label class="adminCodeLbl" for="adminCodeWord">コードの言葉</label>
           <input type="text" id="adminCodeWord" placeholder="例：ありがとう" maxlength="50" autocomplete="off">
@@ -2775,6 +2775,34 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
             <button type="button" class="claimBtn" onclick="adminCodeAdd()">登録する</button>
           </div>
           <h3 class="frSec">登録済みのコード</h3>
+          <div id="adminCodeEditBox" style="display:none">
+            <h3 class="frSec">コードを編集</h3>
+            <label class="adminCodeLbl">コードの言葉（変更できません）</label>
+            <div class="adminCodeEditWord" id="adminCodeEditWord"></div>
+            <label class="adminCodeLbl" for="adminCodeEditAmount">金額（ゴールド）</label>
+            <input type="text" id="adminCodeEditAmount" placeholder="例：100,000" inputmode="numeric" autocomplete="off" oninput="adminCodeAmountFmt(this)">
+            <label class="adminCodeLbl">1人あたりの回数</label>
+            <div class="adminCodeRow">
+              <input type="number" class="adminNumInput" id="adminCodeEditLimit" placeholder="回数（例：3）" min="1" inputmode="numeric" autocomplete="off">
+              <select id="adminCodeEditLimitMode" aria-label="回数の決め方">
+                <option value="num">回まで使える</option>
+                <option value="inf">無制限</option>
+              </select>
+            </div>
+            <label class="adminCodeLbl">使える間隔</label>
+            <div class="adminCodeRow">
+              <input type="number" class="adminNumInput" id="adminCodeEditIvNum" placeholder="間隔（例：30）" min="1" inputmode="numeric" autocomplete="off">
+              <select id="adminCodeEditIvUnit" aria-label="間隔の単位">
+                <option value="none">間隔なし</option>
+                <option value="min">分に1回</option>
+                <option value="hour">時間に1回</option>
+              </select>
+            </div>
+            <div class="reqFormBtns">
+              <button type="button" class="claimBtn" onclick="adminCodeEditSave()">変更を保存する</button>
+              <button type="button" class="claimBtn sub" onclick="adminCodeEditCancel()">やめる</button>
+            </div>
+          </div>
           <div id="adminCodeList"></div>
         </div>
       </div>
@@ -10882,6 +10910,8 @@ function limAdminDelete(){
 
 /* ---------- サーバー登録コードの運営操作（review371） ---------- */
 let adminCodeKeys = [];
+/* 編集中のサーバー登録コードのキー（review376）。言葉はキーから決まるので変えない */
+let adminCodeEditKey = null;
 function mpCodeWrite(key, def){
   if(MP.mode === 'fb' && MP._fb){ const F = MP._fb; try{ F.set(F.ref(F.db, MP_NS + '/codes/' + key), def); }catch(e){} }
   else if(MP.mode === 'local'){ if(def) MP._localSend(MP_NS + '/codes/' + key, def, false); else MP._localDel(MP_NS + '/codes/' + key); }
@@ -10965,6 +10995,77 @@ function adminCodeToggle(i){
   renderAdminCodes();
   toast(next.active ? 'コード「' + d.word + '」を再開しました' : 'コード「' + d.word + '」を一時停止しました');
 }
+/* 登録済みコードの編集（review376）：新規登録と同じ項目を、現在の値で埋めて出す。
+   変えられるのは金額・回数・間隔だけ。言葉はキー（codes/{キー}）の元なので固定し、
+   使用記録（codeclaims 等）はキーに紐づくためそのまま引き継がれる。
+   保存は定義の上書きのみで、購読（mpCodesBoot）経由で全端末へ即時反映される。
+   停止中のコードも編集できる（active はそのまま保つ） */
+function adminCodeEditAmountVal(){
+  const el = $('adminCodeEditAmount');
+  const digits = String(el ? el.value : '').replace(/[^0-9]/g, '');
+  return digits ? Math.floor(Number(digits)) : 0;
+}
+function adminCodeEdit(i){
+  const key = adminCodeKeys[i];
+  if(!key) return;
+  const d = mpCodeDefsAll()[key];
+  if(!d) return;
+  adminCodeEditKey = key;
+  const wEl = $('adminCodeEditWord');
+  if(wEl) wEl.textContent = '「' + d.word + '」';
+  /* 金額は登録フォームと同じカンマ表示で埋める */
+  const aEl = $('adminCodeEditAmount');
+  if(aEl){ aEl.value = String(Math.max(0, Math.floor(Number(d.amount) || 0))); adminCodeAmountFmt(aEl); }
+  /* 回数：0（無制限）なら「無制限」、それ以外は数字を入れる。旧形式（once）も mpCodeLimit で読む */
+  const lim = mpCodeLimit(d);
+  const lmEl = $('adminCodeEditLimitMode'), lnEl = $('adminCodeEditLimit');
+  if(lmEl) lmEl.value = lim > 0 ? 'num' : 'inf';
+  if(lnEl) lnEl.value = lim > 0 ? String(lim) : '';
+  /* 間隔：60分で割り切れるなら「時間」、それ以外は「分」で出す */
+  const iv = mpCodeIntervalMin(d);
+  const iuEl = $('adminCodeEditIvUnit'), inEl = $('adminCodeEditIvNum');
+  if(iv > 0 && iv % 60 === 0){ if(iuEl) iuEl.value = 'hour'; if(inEl) inEl.value = String(iv / 60); }
+  else if(iv > 0){ if(iuEl) iuEl.value = 'min'; if(inEl) inEl.value = String(iv); }
+  else { if(iuEl) iuEl.value = 'none'; if(inEl) inEl.value = ''; }
+  const box = $('adminCodeEditBox');
+  if(box){ box.style.display = ''; try{ box.scrollIntoView({block: 'nearest'}); }catch(e){} }
+}
+function adminCodeEditCancel(){
+  adminCodeEditKey = null;
+  const box = $('adminCodeEditBox');
+  if(box) box.style.display = 'none';
+}
+function adminCodeEditSave(){
+  if(MP.mode === 'off'){ toast('接続できていないため変更できません'); return; }
+  const key = adminCodeEditKey;
+  if(!key) return;
+  const cur = mpCodeDefsAll()[key];
+  if(!cur){ adminCodeEditCancel(); return; }
+  const amt = adminCodeEditAmountVal();
+  if(!(amt > 0)){ toast('金額を入れてください'); return; }
+  /* 回数・間隔の読み取りは新規登録（adminCodeAdd）と同じ決め方 */
+  const lmEl = $('adminCodeEditLimitMode'), lnEl = $('adminCodeEditLimit');
+  let limit = 0;
+  if(!(lmEl && lmEl.value === 'inf')){
+    const n = Math.floor(Number(lnEl ? lnEl.value : ''));
+    limit = n > 0 ? Math.min(n, 999999) : 1;
+  }
+  const iuEl = $('adminCodeEditIvUnit'), inEl = $('adminCodeEditIvNum');
+  let intervalMin = 0;
+  if(iuEl && iuEl.value !== 'none'){
+    const n = Math.floor(Number(inEl ? inEl.value : ''));
+    if(!(n > 0)){ toast('間隔の数字を入れてください'); return; }
+    intervalMin = Math.min(iuEl.value === 'hour' ? n * 60 : n, 525600);
+  }
+  /* 言葉・キー・作成日時・停止状態はそのまま。使用記録もキーに紐づくので引き継がれる。
+     once は旧クライアント向けの互換用（新規登録と同じ決め方） */
+  const next = Object.assign({}, cur, {amount: amt, limit: limit, intervalMin: intervalMin, once: limit === 1});
+  mpCodeWrite(key, next);
+  if(MP.mode === 'fb'){ if(!MP._codeDefs) MP._codeDefs = {}; MP._codeDefs[key] = next; }
+  adminCodeEditCancel();
+  renderAdminCodes();
+  toast('コード「' + cur.word + '」を変更しました');
+}
 /* 組み込みコードの一覧（review375）：プログラムに定義されているコードを、
    運営ビュー「コード作成」の登録済み一覧へ、サーバー登録分と同じ形で出すためのデータ。
    金額・回数・間隔・条件はすべて実際の定義（定数と SECRET_CODES）から作る
@@ -11005,12 +11106,14 @@ function renderAdminCodes(){
   if(!adminOpen || adminPage !== 'codes') return;
   const box = $('adminCodeList'); if(!box) return;
   adminCodeKeys = allKeys.sort((a, b) => ((defs[b].createdAt || 0) - (defs[a].createdAt || 0)));
+  /* 編集中のコードが消えていたら編集フォームも閉じる（review376） */
+  if(adminCodeEditKey && adminCodeKeys.indexOf(adminCodeEditKey) < 0) adminCodeEditCancel();
   const srvHtml = adminCodeKeys.length
     ? adminCodeKeys.map((k, i) => {
         const d = defs[k];
         const iv = mpCodeIntervalMin(d);
         const off = d.active === false;
-        return '<div class="reqItem"><div class="reqText">「' + mpEsc(d.word) + '」' + (off ? ' <span class="adoptBadge">停止中</span>' : '') + '<br>' + fmt(Math.floor(Number(d.amount) || 0)) + 'ゴールド／' + mpCodeLimitText(d) + (iv > 0 ? '／' + mpCodeIvText(iv) + 'に1回' : '') + '</div><div class="reqBtns"><button type="button" class="frMiniBtn sub" onclick="adminCodeToggle(' + i + ')">' + (off ? '再開' : '一時停止') + '</button><button type="button" class="frMiniBtn sub" onclick="adminCodeDel(' + i + ')">消す</button></div></div>';
+        return '<div class="reqItem"><div class="reqText">「' + mpEsc(d.word) + '」' + (off ? ' <span class="adoptBadge">停止中</span>' : '') + '<br>' + fmt(Math.floor(Number(d.amount) || 0)) + 'ゴールド／' + mpCodeLimitText(d) + (iv > 0 ? '／' + mpCodeIvText(iv) + 'に1回' : '') + '</div><div class="reqBtns"><button type="button" class="frMiniBtn sub" onclick="adminCodeEdit(' + i + ')">編集</button><button type="button" class="frMiniBtn sub" onclick="adminCodeToggle(' + i + ')">' + (off ? '再開' : '一時停止') + '</button><button type="button" class="frMiniBtn sub" onclick="adminCodeDel(' + i + ')">消す</button></div></div>';
       }).join('')
     : '<div class="chatEmpty">まだ登録がありません</div>';
   /* 組み込みコード（review375）：サーバー登録分と同じ見た目で下に並べる。
@@ -18670,7 +18773,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '375';
+const APP_VER = '376';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -19946,10 +20049,14 @@ window.__mpLoadFirebase();
 #adminPanes{padding:6px 14px 24px}
 /* コード作成フォーム（review372：金額欄を大きく＋カンマ表示、回数・間隔の入力行） */
 #adminCodeAmount{font-size:26px;font-weight:bold;text-align:right;padding:14px 12px;letter-spacing:.5px}
+#adminCodeEditAmount{font-size:26px;font-weight:bold;text-align:right;padding:14px 12px;letter-spacing:.5px}
 .adminCodeLbl{display:block;font-size:14px;font-weight:bold;color:#cbb98a;margin:14px 0 5px;text-align:left}
 .adminCodeRow{display:flex;gap:8px}
 .adminCodeRow>*{flex:1;min-width:0;width:auto}
 .adminNumInput{font-size:var(--fs-base);font-family:inherit;padding:9px;border-radius:8px;border:2px solid #a97e3f;background:#FFF8E7;color:#222;box-sizing:border-box}
+/* コード編集フォーム（review376：登録済みコードの言葉以外を変更する） */
+#adminCodeEditBox{border:2px solid #a97e3f;border-radius:12px;padding:2px 12px 14px;margin:12px 0}
+.adminCodeEditWord{font-size:var(--fs-base);font-weight:bold;padding:9px;border-radius:8px;border:2px dashed #a97e3f;background:rgba(255,248,231,.10);color:#FFF3C4;box-sizing:border-box;text-align:left}
 .adminCnt{flex:none;color:#c8ab72;font-size:14px;font-weight:bold}
 /* 合言葉 */
 #passOverlay{position:absolute;inset:0;background:rgba(0,0,0,.68);display:none;z-index:59;
