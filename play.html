@@ -10965,6 +10965,38 @@ function adminCodeToggle(i){
   renderAdminCodes();
   toast(next.active ? 'コード「' + d.word + '」を再開しました' : 'コード「' + d.word + '」を一時停止しました');
 }
+/* 組み込みコードの一覧（review375）：プログラムに定義されているコードを、
+   運営ビュー「コード作成」の登録済み一覧へ、サーバー登録分と同じ形で出すためのデータ。
+   金額・回数・間隔・条件はすべて実際の定義（定数と SECRET_CODES）から作る
+   （ここに別の数字を書かない）。並びは 特別コード→お詫び→めぐみのみ→本人専用→
+   英字コード（定義順）→数字コード（昇順）。
+   組み込み分はプログラム側の定義なので、この画面からは消したり止めたりできない */
+function mpBuiltinCodes(){
+  const once = {limit: 1};   /* mpCodeLimitText で「1人1回だけ」を作るための定義もどき */
+  const list = [
+    {word: RESCUE_CODE, amount: RESCUE_AMOUNT, limitText: '1日' + RESCUE_DAILY_LIMIT + '回まで', note: '所持ゴールド' + fmt(RESCUE_GOLD_LIMIT) + '未満のときだけ'},
+    {word: RESCUE2_CODE, amount: RESCUE2_AMOUNT, limitText: mpCodeLimitText({}), ivMin: Math.floor(RESCUE2_INTERVAL_MS / 60000), note: '所持とATMを合わせて' + fmt(RESCUE2_GOLD_LIMIT) + '以下のときだけ'},
+    {word: OWABI_CODE, amount: OWABI_AMOUNT, limitText: mpCodeLimitText(once)},
+    {word: MEGUMI_CODE, amount: MEGUMI_AMOUNT, limitText: mpCodeLimitText(once)},
+    {word: OWNER_CODE, amount: OWNER_CODE_AMOUNT, limitText: mpCodeLimitText({}), note: '本人専用'}
+  ];
+  const alpha = [], nums = [];
+  Object.keys(SECRET_CODES).forEach(k => { (/^[0-9]{8}$/.test(k) ? nums : alpha).push(k); });
+  nums.sort();
+  alpha.forEach(k => list.push({word: k, random: true, limitText: mpCodeLimitText(once)}));
+  nums.forEach(k => list.push({word: k, amount: SECRET_CODES[k], limitText: mpCodeLimitText(once)}));
+  return list;
+}
+/* 組み込みコード1件の行（サーバー登録分と同じ reqItem 形式。操作ボタンは付けない） */
+function mpBuiltinCodeRow(b){
+  const amt = b.random
+    ? CODE_REWARD_AMOUNTS.map(a => fmt(a)).join('／') + 'ゴールドのどれか（ランダム）'
+    : fmt(Math.floor(Number(b.amount) || 0)) + 'ゴールド';
+  let line = amt + '／' + b.limitText;
+  if(b.ivMin > 0) line += '／' + mpCodeIvText(b.ivMin) + 'に1回';
+  if(b.note) line += '／' + b.note;
+  return '<div class="reqItem"><div class="reqText">「' + mpEsc(b.word) + '」 <span class="adoptBadge">組み込み</span><br>' + line + '</div></div>';
+}
 function renderAdminCodes(){
   const defs = mpCodeDefsAll();
   const allKeys = Object.keys(defs).filter(k => defs[k] && typeof defs[k].word === 'string');
@@ -10973,7 +11005,7 @@ function renderAdminCodes(){
   if(!adminOpen || adminPage !== 'codes') return;
   const box = $('adminCodeList'); if(!box) return;
   adminCodeKeys = allKeys.sort((a, b) => ((defs[b].createdAt || 0) - (defs[a].createdAt || 0)));
-  box.innerHTML = adminCodeKeys.length
+  const srvHtml = adminCodeKeys.length
     ? adminCodeKeys.map((k, i) => {
         const d = defs[k];
         const iv = mpCodeIntervalMin(d);
@@ -10981,6 +11013,12 @@ function renderAdminCodes(){
         return '<div class="reqItem"><div class="reqText">「' + mpEsc(d.word) + '」' + (off ? ' <span class="adoptBadge">停止中</span>' : '') + '<br>' + fmt(Math.floor(Number(d.amount) || 0)) + 'ゴールド／' + mpCodeLimitText(d) + (iv > 0 ? '／' + mpCodeIvText(iv) + 'に1回' : '') + '</div><div class="reqBtns"><button type="button" class="frMiniBtn sub" onclick="adminCodeToggle(' + i + ')">' + (off ? '再開' : '一時停止') + '</button><button type="button" class="frMiniBtn sub" onclick="adminCodeDel(' + i + ')">消す</button></div></div>';
       }).join('')
     : '<div class="chatEmpty">まだ登録がありません</div>';
+  /* 組み込みコード（review375）：サーバー登録分と同じ見た目で下に並べる。
+     定義はプログラム側にあるため、ここでは見るだけ（ボタンなし） */
+  box.innerHTML = srvHtml
+    + '<h3 class="frSec">組み込みコード</h3>'
+    + '<p class="adminBanNote">プログラムに入っているコードです。金額・回数・間隔は実際の定義から表示しています。この画面では消したり一時停止したりできません。</p>'
+    + mpBuiltinCodes().map(mpBuiltinCodeRow).join('');
 }
 
 /* ---------- 運営ビュー（合言葉） ---------- */
@@ -18632,7 +18670,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '374';
+const APP_VER = '375';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
