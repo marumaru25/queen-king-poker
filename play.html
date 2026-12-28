@@ -2705,7 +2705,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
           <div id="adminResBox"></div>
         </div>
         <div class="setPane" data-apane="ban">
-          <p class="adminBanNote">clientIdを指定して禁止／解除できます。禁止された端末は次に読み込んだ時点で止まり、データは消去されます。名前が「あなた」「あ」「削除」「た」のアカウントは自動で禁止されます。</p>
+          <p class="adminBanNote">clientIdを指定して禁止／解除できます。禁止された端末は次に読み込んだ時点で止まり、データは消去されます。名前が「あなた」「あ」「削除」「た」のアカウントは自動で禁止されます。一覧は名前とプレイヤーIDで表示します（分からない場合はclientIdのまま出ます）。</p>
           <input type="text" id="adminBanInput" placeholder="clientId" autocomplete="off">
           <div class="reqFormBtns">
             <button type="button" class="claimBtn" onclick="adminBanAdd()">禁止に追加</button>
@@ -7412,10 +7412,38 @@ function mpBanCheckNow(){
   if(MP._banSrvHit){ mpBanExecute('list'); return true; }
   return false;
 }
+/* review378：名前BAN・警告BANは、サーバー側の banned/ へ記録を書く経路が
+   無かった（各端末が自分の状態を見て止まるだけ）。運営ビューの一覧で誰の
+   ことか分かるよう、止まる端末自身が banned/{自分} に名前とプレイヤーIDを
+   残す。既にある記録（運営が付けたもの等）は壊さず、name/pid が無い項目
+   だけを補う */
+function mpBanSelfRecord(reason){
+  if(reason !== 'name' && reason !== 'warn') return;
+  const cid = MP.clientId; if(!cid) return;
+  const name = (typeof S !== 'undefined' && S && S.profile && S.profile.name) || '';
+  const pid = (typeof M !== 'undefined' && M && M.pid && /^\d{5}$/.test(M.pid)) ? M.pid : '';
+  if(!name && !pid) return;
+  const fill = cur => {
+    const rec = (cur && typeof cur === 'object') ? cur : {ts: MP.serverNow(), by: reason};
+    if(!rec.name && name) rec.name = name;
+    if(!rec.pid && pid) rec.pid = pid;
+    return rec;
+  };
+  if(MP.mode === 'fb' && MP._fb){
+    const F = MP._fb;
+    try{ F.runTransaction(F.ref(F.db, MP_NS + '/banned/' + cid), cur => fill(cur)); }catch(e){}
+  } else if(MP.mode === 'local'){
+    const key = MP_NS + '/banned/' + cid;
+    const cur = MP._store[key];
+    const rec = fill(cur ? JSON.parse(JSON.stringify(cur)) : null);
+    if(JSON.stringify(rec) !== JSON.stringify(cur || null)) MP._localSend(key, rec, false);
+  }
+}
 function mpBanExecute(reason){
   if(MP.banned) return;
   MP.banned = true;
   MP._banReason = reason || 'list';
+  mpBanSelfRecord(reason);
   mpBanDeleteServer();
   mpBanWipeLocal();
   const wov = $('warnOverlay'); if(wov) wov.classList.remove('open');
@@ -7783,6 +7811,41 @@ function adminResIssue(){
 }
 /* ---------- 運営ビュー：禁止リストの管理（review210） ---------- */
 let adminBanMap = {};
+/* review378：BAN一覧を「名前とプレイヤーID」で出すための逆引き。
+   names/{名前キー}→clientId と pids/{5桁ID}→clientId は名前・IDの所有記録で、
+   BANされた本人のランキングやプレゼンスが消えた後も残るため、古いBANでも
+   名前・IDを引ける。解決の優先順は adminBanResolve を参照 */
+let adminBanNamesByCid = {}, adminBanPidsByCid = {};
+function mpBanNameFromKey(key){
+  try{ return decodeURIComponent(String(key).replace(/%2E/g, '.')); }catch(e){ return ''; }
+}
+function adminBanBuildRev(namesMap, pidsMap){
+  const names = {}, pids = {};
+  Object.keys(namesMap || {}).forEach(k => {
+    const cid = namesMap[k];
+    if(typeof cid !== 'string' || !cid) return;
+    const nm = mpBanNameFromKey(k);
+    if(nm)(names[cid] = names[cid] || []).push(nm);
+  });
+  Object.keys(pidsMap || {}).forEach(pid => {
+    const cid = pidsMap[pid];
+    if(typeof cid === 'string' && cid && /^\d{5}$/.test(pid)) pids[cid] = pid;
+  });
+  return {names: names, pids: pids};
+}
+/* clientId から {name, pid} を解決する。優先順：BAN記録に保存された値 →
+   ランキング → プレゼンス → names/・pids/ の逆引き。どれでも引けない項目は
+   空文字のまま返す（分からないものを捏造しない） */
+function adminBanResolve(cid){
+  const rec = (typeof adminBanMap !== 'undefined' && adminBanMap && adminBanMap[cid]) || {};
+  const rk = (MP.rankings && MP.rankings[cid]) || null;
+  const pr = (MP.others && MP.others[cid]) || null;
+  let name = rec.name || (rk && rk.name) || (pr && pr.name) || '';
+  if(!name && adminBanNamesByCid[cid] && adminBanNamesByCid[cid].length) name = adminBanNamesByCid[cid].join('／');
+  let pid = (rec.pid && /^\d{5}$/.test(rec.pid)) ? rec.pid : '';
+  if(!pid) pid = (rk && rk.pid) || (pr && pr.pid) || adminBanPidsByCid[cid] || '';
+  return {name: name || '', pid: /^\d{5}$/.test(pid || '') ? pid : ''};
+}
 function renderAdminBan(){
   const box = $('adminBanList'); if(!box) return;
   const done = () => {
@@ -7791,23 +7854,46 @@ function renderAdminBan(){
     if(!cids.length){ box.innerHTML = '<div class="chatEmpty">禁止中のアカウントはありません</div>'; return; }
     box.innerHTML = cids.map(cid => {
       const b = adminBanMap[cid] || {};
-      const nm = (MP.rankings && MP.rankings[cid] && MP.rankings[cid].name) || (MP.others && MP.others[cid] && MP.others[cid].name) || '';
-      return '<div class="reqItem"><div class="reqMeta">' + mpEsc(cid) + (nm ? '（' + mpEsc(nm) + '）' : '') +
-        (b.ts ? ' ・ ' + chatDateLabel(b.ts) + ' ' + chatTimeLabel(b.ts) : '') + '</div>' +
+      const who = adminBanResolve(cid);
+      const date = (b.ts ? ' ・ ' + chatDateLabel(b.ts) + ' ' + chatTimeLabel(b.ts) : '');
+      /* review378：名前かIDが引けた行は「名前＋ID」を大きく出し、clientId は
+         下に小さく添える。引けない行は従来どおり clientId のみで出す */
+      const head = (who.name || who.pid)
+        ? '<div class="banWho">' + (who.name ? mpEsc(who.name) : '名前不明') + (who.pid ? ' <span class="banPid">ID ' + who.pid + '</span>' : '') + '</div>' +
+          '<div class="reqMeta">' + mpEsc(cid) + date + '</div>'
+        : '<div class="reqMeta">' + mpEsc(cid) + date + '</div>';
+      return '<div class="reqItem">' + head +
         '<div class="reqBtns"><button type="button" class="frMiniBtn sub" onclick="adminBanRemoveCid(\'' + cid + '\')">禁止を解除</button></div></div>';
     }).join('');
+  };
+  /* 名前・IDの逆引き（names/・pids/）を読み込んでから表示する */
+  const withRev = next => {
+    if(MP.mode === 'fb' && MP._fb){
+      const F = MP._fb, got = {}; let left = 2;
+      const step = () => { if(--left > 0) return; const r = adminBanBuildRev(got.names, got.pids); adminBanNamesByCid = r.names; adminBanPidsByCid = r.pids; next(); };
+      try{ const u = F.onValue(F.ref(F.db, MP_NS + '/names'), s => { try{ if(u) u(); }catch(e){} got.names = s.val() || {}; step(); }); }catch(e){ step(); }
+      try{ const u = F.onValue(F.ref(F.db, MP_NS + '/pids'), s => { try{ if(u) u(); }catch(e){} got.pids = s.val() || {}; step(); }); }catch(e){ step(); }
+    } else if(MP.mode === 'local'){
+      const names = {}, pids = {}, npre = MP_NS + '/names/', ppre = MP_NS + '/pids/';
+      Object.keys(MP._store).forEach(p => {
+        if(p.indexOf(npre) === 0){ const k = p.slice(npre.length); if(k.indexOf('/') < 0) names[k] = MP._store[p]; }
+        else if(p.indexOf(ppre) === 0){ const k = p.slice(ppre.length); if(k.indexOf('/') < 0) pids[k] = MP._store[p]; }
+      });
+      const r = adminBanBuildRev(names, pids); adminBanNamesByCid = r.names; adminBanPidsByCid = r.pids;
+      next();
+    } else next();
   };
   if(MP.mode === 'fb' && MP._fb){
     const F = MP._fb;
     try{
       const ref = F.ref(F.db, MP_NS + '/banned');
-      const unsub = F.onValue(ref, s => { try{ if(unsub) unsub(); }catch(e){} adminBanMap = s.val() || {}; done(); });
+      const unsub = F.onValue(ref, s => { try{ if(unsub) unsub(); }catch(e){} adminBanMap = s.val() || {}; withRev(done); });
     }catch(e){ done(); }
   } else if(MP.mode === 'local'){
     adminBanMap = {};
     const pre = MP_NS + '/banned/';
     Object.keys(MP._store).forEach(p => { if(p.indexOf(pre) === 0){ const rest = p.slice(pre.length); if(rest.indexOf('/') < 0) adminBanMap[rest] = MP._store[p]; } });
-    done();
+    withRev(done);
   } else {
     done();
   }
@@ -7817,9 +7903,14 @@ function adminBanAdd(){
   const cid = (inp.value || '').trim();
   if(!cid){ toast('clientIdを入れてください'); return; }
   if(MP.mode === 'off'){ toast('接続できていないため変更できません'); return; }
-  askConfirm('このアカウントを禁止（BAN）に追加しますか？\n' + cid, () => {
-    mpGiftWrite(MP_NS + '/banned/' + cid, {ts: MP.serverNow(), by: 'admin'});
-    adminBanMap[cid] = {ts: MP.serverNow(), by: 'admin'};
+  const who = adminBanResolve(cid);
+  askConfirm('このアカウントを禁止（BAN）に追加しますか？\n' + (who.name ? who.name + (who.pid ? '（ID ' + who.pid + '）' : '') + '\n' : '') + cid, () => {
+    /* review378：名前とプレイヤーIDが引けたら記録にも一緒に残す */
+    const rec = {ts: MP.serverNow(), by: 'admin'};
+    if(who.name) rec.name = who.name;
+    if(who.pid) rec.pid = who.pid;
+    mpGiftWrite(MP_NS + '/banned/' + cid, rec);
+    adminBanMap[cid] = rec;
     inp.value = '';
     renderAdminBan();
     toast('禁止に追加しました');
@@ -7928,8 +8019,12 @@ function adminWarnAdd(){
     adminWarnMap[cid] = nw;
     if(nw.count >= 2){
       /* 2回目は警告と同時に禁止（BAN）にも登録する（review210 の仕組みが効く） */
-      mpGiftWrite(MP_NS + '/banned/' + cid, {ts: MP.serverNow(), by: 'admin', reason: 'warn'});
-      adminBanMap[cid] = {ts: MP.serverNow(), by: 'admin'};
+      const brec = {ts: MP.serverNow(), by: 'admin', reason: 'warn'};
+      const bwho = adminBanResolve(cid);
+      if(bwho.name) brec.name = bwho.name;
+      if(bwho.pid) brec.pid = bwho.pid;
+      mpGiftWrite(MP_NS + '/banned/' + cid, brec);
+      adminBanMap[cid] = brec;
       renderAdminBan();
       toast('警告を付けました（' + nw.count + '回目）。2回目のため禁止（BAN）にも追加しました');
     } else {
@@ -19074,7 +19169,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '377';
+const APP_VER = '378';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -20328,6 +20423,9 @@ window.__mpLoadFirebase();
 #vcRoom #vcNew{display:none;width:max-content;right:auto;position:absolute;left:50%;transform:translateX(-50%);bottom:72px;z-index:3;min-height:36px;padding:0 16px;border:0;border-radius:18px;background:#ffd968;color:#3a1d05;font:bold 15px/1 inherit;font-family:inherit;box-shadow:0 3px 10px rgba(0,0,0,.4)}#vcRoom #vcNew.on{display:block}.vcGFoot p{flex-wrap:wrap;margin-top:8px!important}.vcGFoot p span,.vcGFoot p b{white-space:nowrap}.vcGFoot p small{line-height:1.35;flex:0 0 100%}.vcBgT b{white-space:normal!important;line-height:1.25!important;overflow:visible!important}.vcGifts b{white-space:normal!important;line-height:1.25!important;min-height:2.5em;display:flex!important;align-items:center;text-align:center;padding:0 4px;overflow:visible!important}
 .reqMeta{font-size:12.5px;color:#a68a54}
 .reqText{margin-top:4px;font-size:15.5px;line-height:1.55;white-space:pre-wrap;word-break:break-word;color:#FFF0D2}
+/* BAN一覧の名前＋プレイヤーID表示（review378） */
+.banWho{font-size:16px;font-weight:bold;line-height:1.45;color:#FFF0D2;word-break:break-all}
+.banWho .banPid{font-size:14px;color:#FFD968}
 .reqImg{margin-top:8px}
 .reqBtns{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
 .reqThread{margin-top:9px;border-top:1px dashed rgba(230,179,77,.35);padding-top:8px}
