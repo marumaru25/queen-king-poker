@@ -2748,7 +2748,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
           <p class="adminBanNote">種類が「称号」のときは画像なしで、名前がそのまま称号になります。画像は透過のまま保存されます（最大512px・約115,000文字まで圧縮）。</p>
         </div>
         <div class="setPane" data-apane="codes">
-          <p class="adminBanNote">プレゼントコードをここで登録すると、すぐに全員が使えるようになります（公開し直す必要はありません）。回数は1人あたりの上限を数字で決められます（無制限も選べます）。間隔を決めると「○分に1回」「○時間に1回」のように、間を空けないと使えなくなります。回数と間隔は組み合わせられます。使用記録は端末ごとにサーバーへ残るので、セーブを消して作り直しても回数・間隔はごまかせません。一覧の「一時停止」で一時的に使えなくでき、「再開」でまた使えるようになります（定義も使用記録もそのまま残ります）。コードを消すと使えなくなります（すでに使った人の記録は残ります）。登録済みのコードは、一覧の「編集」から言葉以外の内容（金額・回数・間隔）をあとから変更できます（変更はすぐに全員へ反映されます）。組み込みのコード（隠しコード・特別コード・おわび・めぐみのみ等）と同じ言葉は登録できません。</p>
+          <p class="adminBanNote">プレゼントコードをここで登録すると、すぐに全員が使えるようになります（公開し直す必要はありません）。回数は1人あたりの上限を数字で決められます（無制限も選べます）。間隔を決めると「○分に1回」「○時間に1回」のように、間を空けないと使えなくなります。回数と間隔は組み合わせられます。使用記録は端末ごとにサーバーへ残るので、セーブを消して作り直しても回数・間隔はごまかせません。一覧の「一時停止」で一時的に使えなくでき、「再開」でまた使えるようになります（定義も使用記録もそのまま残ります）。コードを消すと使えなくなります（すでに使った人の記録は残ります）。登録済みのコードは、一覧の「編集」から言葉以外の内容（金額・回数・間隔）をあとから変更できます（変更はすぐに全員へ反映されます）。組み込みコードも、下の一覧の「編集」から同じように変更できます。組み込みのコード（隠しコード・特別コード・おわび・めぐみのみ等）と同じ言葉は登録できません。</p>
           <h3 class="frSec">新しいコード</h3>
           <label class="adminCodeLbl" for="adminCodeWord">コードの言葉</label>
           <input type="text" id="adminCodeWord" placeholder="例：ありがとう" maxlength="50" autocomplete="off">
@@ -2801,6 +2801,48 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
             <div class="reqFormBtns">
               <button type="button" class="claimBtn" onclick="adminCodeEditSave()">変更を保存する</button>
               <button type="button" class="claimBtn sub" onclick="adminCodeEditCancel()">やめる</button>
+            </div>
+          </div>
+          <div id="adminBuiltinEditBox" style="display:none">
+            <h3 class="frSec">組み込みコードを編集</h3>
+            <label class="adminCodeLbl">コードの言葉（変更できません）</label>
+            <div class="adminCodeEditWord" id="adminBiWord"></div>
+            <div id="adminBiAmtModeRow">
+              <label class="adminCodeLbl" for="adminBiAmtMode">金額の決め方</label>
+              <div class="adminCodeRow">
+                <select id="adminBiAmtMode" aria-label="金額の決め方">
+                  <option value="random">ランダムのまま</option>
+                  <option value="fixed">固定額にする</option>
+                </select>
+              </div>
+            </div>
+            <label class="adminCodeLbl" for="adminBiAmount">金額（ゴールド）</label>
+            <input type="text" id="adminBiAmount" placeholder="例：100,000" inputmode="numeric" autocomplete="off" oninput="adminCodeAmountFmt(this)">
+            <div id="adminBiLimitRow">
+              <label class="adminCodeLbl" id="adminBiLimitLbl">1人あたりの回数</label>
+              <div class="adminCodeRow">
+                <input type="number" class="adminNumInput" id="adminBiLimit" placeholder="回数（例：3）" min="1" inputmode="numeric" autocomplete="off">
+                <select id="adminBiLimitMode" aria-label="回数の決め方">
+                  <option value="num">回まで使える</option>
+                  <option value="inf">無制限</option>
+                </select>
+              </div>
+            </div>
+            <div id="adminBiIvRow">
+              <label class="adminCodeLbl">使える間隔</label>
+              <div class="adminCodeRow">
+                <input type="number" class="adminNumInput" id="adminBiIvNum" placeholder="間隔（例：30）" min="1" inputmode="numeric" autocomplete="off">
+                <select id="adminBiIvUnit" aria-label="間隔の単位">
+                  <option value="none">間隔なし</option>
+                  <option value="min">分に1回</option>
+                  <option value="hour">時間に1回</option>
+                </select>
+              </div>
+            </div>
+            <p class="adminBanNote" id="adminBiNote"></p>
+            <div class="reqFormBtns">
+              <button type="button" class="claimBtn" onclick="adminBuiltinEditSave()">変更を保存する</button>
+              <button type="button" class="claimBtn sub" onclick="adminBuiltinEditCancel()">やめる</button>
             </div>
           </div>
           <div id="adminCodeList"></div>
@@ -10912,6 +10954,9 @@ function limAdminDelete(){
 let adminCodeKeys = [];
 /* 編集中のサーバー登録コードのキー（review376）。言葉はキーから決まるので変えない */
 let adminCodeEditKey = null;
+/* 組み込みコード一覧のID並びと、編集中の組み込みID（review377） */
+let adminBuiltinIds = [];
+let adminBuiltinEditId = null;
 function mpCodeWrite(key, def){
   if(MP.mode === 'fb' && MP._fb){ const F = MP._fb; try{ F.set(F.ref(F.db, MP_NS + '/codes/' + key), def); }catch(e){} }
   else if(MP.mode === 'local'){ if(def) MP._localSend(MP_NS + '/codes/' + key, def, false); else MP._localDel(MP_NS + '/codes/' + key); }
@@ -11071,32 +11116,212 @@ function adminCodeEditSave(){
    金額・回数・間隔・条件はすべて実際の定義（定数と SECRET_CODES）から作る
    （ここに別の数字を書かない）。並びは 特別コード→お詫び→めぐみのみ→本人専用→
    英字コード（定義順）→数字コード（昇順）。
-   組み込み分はプログラム側の定義なので、この画面からは消したり止めたりできない */
+   review377：各コードに id（上書きの保存キー）と kind（受け取り経路の種類）を付けた。
+   一覧の表示と受け取り判定は、組み込み定義に上書きを重ねた実効定義（mpBuiltinEff）で
+   行う。上書きが無いときの表示・動作は review375／376 のときとまったく同じ */
 function mpBuiltinCodes(){
   const once = {limit: 1};   /* mpCodeLimitText で「1人1回だけ」を作るための定義もどき */
   const list = [
-    {word: RESCUE_CODE, amount: RESCUE_AMOUNT, limitText: '1日' + RESCUE_DAILY_LIMIT + '回まで', note: '所持ゴールド' + fmt(RESCUE_GOLD_LIMIT) + '未満のときだけ'},
-    {word: RESCUE2_CODE, amount: RESCUE2_AMOUNT, limitText: mpCodeLimitText({}), ivMin: Math.floor(RESCUE2_INTERVAL_MS / 60000), note: '所持とATMを合わせて' + fmt(RESCUE2_GOLD_LIMIT) + '以下のときだけ'},
-    {word: OWABI_CODE, amount: OWABI_AMOUNT, limitText: mpCodeLimitText(once)},
-    {word: MEGUMI_CODE, amount: MEGUMI_AMOUNT, limitText: mpCodeLimitText(once)},
-    {word: OWNER_CODE, amount: OWNER_CODE_AMOUNT, limitText: mpCodeLimitText({}), note: '本人専用'}
+    {id: 'rescue', kind: 'rescue', word: RESCUE_CODE, amount: RESCUE_AMOUNT, dailyLimit: RESCUE_DAILY_LIMIT, limitText: '1日' + RESCUE_DAILY_LIMIT + '回まで', note: '所持ゴールド' + fmt(RESCUE_GOLD_LIMIT) + '未満のときだけ'},
+    {id: 'rescue2', kind: 'rescue2', word: RESCUE2_CODE, amount: RESCUE2_AMOUNT, limitText: mpCodeLimitText({}), ivMin: Math.floor(RESCUE2_INTERVAL_MS / 60000), note: '所持とATMを合わせて' + fmt(RESCUE2_GOLD_LIMIT) + '以下のときだけ'},
+    {id: 'owabi', kind: 'relief', word: OWABI_CODE, amount: OWABI_AMOUNT, limit: 1, limitText: mpCodeLimitText(once)},
+    {id: 'megumi', kind: 'relief', word: MEGUMI_CODE, amount: MEGUMI_AMOUNT, limit: 1, limitText: mpCodeLimitText(once)},
+    {id: 'owner', kind: 'owner', word: OWNER_CODE, amount: OWNER_CODE_AMOUNT, limit: 0, limitText: mpCodeLimitText({}), note: '本人専用'}
   ];
   const alpha = [], nums = [];
   Object.keys(SECRET_CODES).forEach(k => { (/^[0-9]{8}$/.test(k) ? nums : alpha).push(k); });
   nums.sort();
-  alpha.forEach(k => list.push({word: k, random: true, limitText: mpCodeLimitText(once)}));
-  nums.forEach(k => list.push({word: k, amount: SECRET_CODES[k], limitText: mpCodeLimitText(once)}));
+  alpha.forEach(k => list.push({id: 'sec' + k, kind: 'secalpha', word: k, random: true, limit: 1, limitText: mpCodeLimitText(once)}));
+  nums.forEach(k => list.push({id: 'sec' + k, kind: 'secnum', word: k, amount: SECRET_CODES[k], limit: 1, limitText: mpCodeLimitText(once)}));
   return list;
 }
-/* 組み込みコード1件の行（サーバー登録分と同じ reqItem 形式。操作ボタンは付けない） */
-function mpBuiltinCodeRow(b){
-  const amt = b.random
+function mpBuiltinById(id){ return mpBuiltinCodes().find(b => b.id === id) || null; }
+function mpBuiltinByWord(word){ return mpBuiltinCodes().find(b => b.word === word) || null; }
+/* 組み込みコードの実効定義（review377）：組み込み定義（b）に、サーバーの上書き
+   （codeoverride/{id}）があれば重ねた、実際に判定へ使う値。
+   amount は random のとき null（受け取り時に CODE_REWARD_AMOUNTS から決まる）。
+   limit は「1人あたりの上限回数」（0＝無制限）。rescue だけは dailyLimit
+   （1日の上限回数、0＝無制限）を使い、rescue2／owner は intervalMin（分）も持つ */
+function mpBuiltinEff(b){
+  const ov = mpOverrideFor(b.id);
+  const eff = {
+    id: b.id, kind: b.kind, word: b.word,
+    active: true,
+    random: !!b.random,
+    amount: b.random ? null : Math.floor(Number(b.amount) || 0),
+    limit: (typeof b.limit === 'number') ? b.limit : 0,
+    dailyLimit: (typeof b.dailyLimit === 'number') ? b.dailyLimit : 0,
+    intervalMin: (typeof b.ivMin === 'number') ? b.ivMin : 0,
+    hasOv: !!ov
+  };
+  if(ov){
+    if(ov.active === false) eff.active = false;
+    if(ov.amount != null && isFinite(Number(ov.amount)) && Number(ov.amount) > 0){ eff.amount = Math.floor(Number(ov.amount)); eff.random = false; }
+    if(ov.limit != null && isFinite(Number(ov.limit))) eff.limit = Math.max(0, Math.floor(Number(ov.limit)));
+    if(ov.dailyLimit != null && isFinite(Number(ov.dailyLimit))) eff.dailyLimit = Math.max(0, Math.floor(Number(ov.dailyLimit)));
+    if(ov.intervalMin != null && isFinite(Number(ov.intervalMin))) eff.intervalMin = Math.max(0, Math.floor(Number(ov.intervalMin)));
+  }
+  return eff;
+}
+function mpBuiltinEffByWord(word){ const b = mpBuiltinByWord(word); return b ? mpBuiltinEff(b) : null; }
+/* 組み込みコード1件の行（サーバー登録分と同じ reqItem 形式。表示は実効定義で作り、
+   「編集」「一時停止／再開」の操作ボタンと、上書きがあるときは「元に戻す」も付ける） */
+function mpBuiltinCodeRow(b, i){
+  const eff = mpBuiltinEff(b);
+  const amt = eff.random
     ? CODE_REWARD_AMOUNTS.map(a => fmt(a)).join('／') + 'ゴールドのどれか（ランダム）'
-    : fmt(Math.floor(Number(b.amount) || 0)) + 'ゴールド';
-  let line = amt + '／' + b.limitText;
-  if(b.ivMin > 0) line += '／' + mpCodeIvText(b.ivMin) + 'に1回';
+    : fmt(eff.amount) + 'ゴールド';
+  let line = amt;
+  if(b.kind === 'rescue') line += '／' + (eff.dailyLimit > 0 ? '1日' + eff.dailyLimit + '回まで' : '1日無制限');
+  else if(b.kind === 'rescue2'){ if(eff.intervalMin > 0) line += '／' + mpCodeIvText(eff.intervalMin) + 'に1回'; }
+  else line += '／' + mpCodeLimitText({limit: eff.limit});
+  if(b.kind === 'owner' && eff.intervalMin > 0) line += '／' + mpCodeIvText(eff.intervalMin) + 'に1回';
   if(b.note) line += '／' + b.note;
-  return '<div class="reqItem"><div class="reqText">「' + mpEsc(b.word) + '」 <span class="adoptBadge">組み込み</span><br>' + line + '</div></div>';
+  const badges = ' <span class="adoptBadge">組み込み</span>'
+    + (eff.hasOv ? ' <span class="adoptBadge">変更中</span>' : '')
+    + (!eff.active ? ' <span class="adoptBadge">停止中</span>' : '');
+  return '<div class="reqItem"><div class="reqText">「' + mpEsc(b.word) + '」' + badges + '<br>' + line + '</div>'
+    + '<div class="reqBtns"><button type="button" class="frMiniBtn sub" onclick="adminBuiltinEdit(' + i + ')">編集</button>'
+    + '<button type="button" class="frMiniBtn sub" onclick="adminBuiltinToggle(' + i + ')">' + (eff.active ? '一時停止' : '再開') + '</button>'
+    + (eff.hasOv ? '<button type="button" class="frMiniBtn sub" onclick="adminBuiltinReset(' + i + ')">元に戻す</button>' : '')
+    + '</div></div>';
+}
+/* 組み込みコードの編集で出す項目（kind ごとに意味のあるものだけを出す） */
+function adminBuiltinFieldKinds(kind){
+  return {
+    amtMode: kind === 'secalpha',
+    limit: kind === 'rescue' || kind === 'relief' || kind === 'owner' || kind === 'secalpha' || kind === 'secnum',
+    limitLabel: kind === 'rescue' ? '1日の上限回数' : '1人あたりの回数',
+    iv: kind === 'rescue2' || kind === 'owner'
+  };
+}
+function adminBuiltinEditAmountVal(){
+  const el = $('adminBiAmount');
+  const digits = String(el ? el.value : '').replace(/[^0-9]/g, '');
+  return digits ? Math.floor(Number(digits)) : 0;
+}
+/* 組み込みコードの編集を開く：現在の実効値で埋めて出す。言葉は表示のみ */
+function adminBuiltinEdit(i){
+  const id = adminBuiltinIds[i];
+  if(!id) return;
+  const b = mpBuiltinById(id);
+  if(!b) return;
+  const eff = mpBuiltinEff(b);
+  const fk = adminBuiltinFieldKinds(b.kind);
+  adminBuiltinEditId = id;
+  const wEl = $('adminBiWord');
+  if(wEl) wEl.textContent = '「' + b.word + '」';
+  /* 金額の決め方（英字コードだけ）：ランダムのままか、固定額にするか */
+  const amRow = $('adminBiAmtModeRow'); if(amRow) amRow.style.display = fk.amtMode ? '' : 'none';
+  const amSel = $('adminBiAmtMode'); if(amSel) amSel.value = eff.random ? 'random' : 'fixed';
+  const aEl = $('adminBiAmount');
+  if(aEl){ aEl.value = eff.random ? '' : String(eff.amount); if(!eff.random) adminCodeAmountFmt(aEl); }
+  /* 回数（第1弾は「1日の上限回数」として出す） */
+  const lRow = $('adminBiLimitRow'); if(lRow) lRow.style.display = fk.limit ? '' : 'none';
+  const lLbl = $('adminBiLimitLbl'); if(lLbl) lLbl.textContent = fk.limitLabel;
+  const lv = b.kind === 'rescue' ? eff.dailyLimit : eff.limit;
+  const lmEl = $('adminBiLimitMode'), lnEl = $('adminBiLimit');
+  if(lmEl) lmEl.value = lv > 0 ? 'num' : 'inf';
+  if(lnEl) lnEl.value = lv > 0 ? String(lv) : '';
+  /* 間隔（第2弾・本人専用だけ）：60分で割り切れるなら「時間」、それ以外は「分」 */
+  const iRow = $('adminBiIvRow'); if(iRow) iRow.style.display = fk.iv ? '' : 'none';
+  const iuEl = $('adminBiIvUnit'), inEl = $('adminBiIvNum');
+  if(eff.intervalMin > 0 && eff.intervalMin % 60 === 0){ if(iuEl) iuEl.value = 'hour'; if(inEl) inEl.value = String(eff.intervalMin / 60); }
+  else if(eff.intervalMin > 0){ if(iuEl) iuEl.value = 'min'; if(inEl) inEl.value = String(eff.intervalMin); }
+  else { if(iuEl) iuEl.value = 'none'; if(inEl) inEl.value = ''; }
+  const nEl = $('adminBiNote');
+  if(nEl){
+    let note = '';
+    if(b.kind === 'rescue') note = '使用条件（所持ゴールド' + fmt(RESCUE_GOLD_LIMIT) + '未満のときだけ）は変更できません。回数は「1日の上限回数」です。';
+    else if(b.kind === 'rescue2') note = '使用条件（所持とATMを合わせて' + fmt(RESCUE2_GOLD_LIMIT) + '以下のときだけ）は変更できません。';
+    else if(b.kind === 'secalpha') note = '金額を「固定額にする」にすると、ランダムではなくその金額がもらえるようになります。';
+    else if(b.kind === 'owner') note = '本人専用コードです。回数・間隔を決めると、その範囲で記録されるようになります（今は記録なしで何回でも使えます）。';
+    nEl.textContent = note;
+    nEl.style.display = note ? '' : 'none';
+  }
+  const box = $('adminBuiltinEditBox');
+  if(box){ box.style.display = ''; try{ box.scrollIntoView({block: 'nearest'}); }catch(e){} }
+}
+function adminBuiltinEditCancel(){
+  adminBuiltinEditId = null;
+  const box = $('adminBuiltinEditBox');
+  if(box) box.style.display = 'none';
+}
+/* 組み込みコードの変更を保存する：上書き（codeoverride/{id}）へ書くだけで、
+   購読経由で全端末へ即時反映される。表示していない項目は既存の上書きを保持し、
+   active（一時停止の状態）には触らない */
+function adminBuiltinEditSave(){
+  if(MP.mode === 'off'){ toast('接続できていないため変更できません'); return; }
+  const id = adminBuiltinEditId;
+  if(!id) return;
+  const b = mpBuiltinById(id);
+  if(!b){ adminBuiltinEditCancel(); return; }
+  const fk = adminBuiltinFieldKinds(b.kind);
+  const next = Object.assign({}, mpOverrideFor(id) || {});
+  /* 金額：英字コードで「ランダムのまま」なら上書きの金額を消す。それ以外は必須 */
+  const amSel = $('adminBiAmtMode');
+  if(fk.amtMode && amSel && amSel.value === 'random'){ delete next.amount; }
+  else {
+    const amt = adminBuiltinEditAmountVal();
+    if(!(amt > 0)){ toast('金額を入れてください'); return; }
+    next.amount = amt;
+  }
+  /* 回数：第1弾だけは dailyLimit（1日の上限）として保存する */
+  if(fk.limit){
+    const lmEl = $('adminBiLimitMode'), lnEl = $('adminBiLimit');
+    let lim = 0;
+    if(!(lmEl && lmEl.value === 'inf')){
+      const n = Math.floor(Number(lnEl ? lnEl.value : ''));
+      lim = n > 0 ? Math.min(n, 999999) : 1;
+    }
+    if(b.kind === 'rescue') next.dailyLimit = lim; else next.limit = lim;
+  }
+  /* 間隔 */
+  if(fk.iv){
+    const iuEl = $('adminBiIvUnit'), inEl = $('adminBiIvNum');
+    let iv = 0;
+    if(iuEl && iuEl.value !== 'none'){
+      const n = Math.floor(Number(inEl ? inEl.value : ''));
+      if(!(n > 0)){ toast('間隔の数字を入れてください'); return; }
+      iv = Math.min(iuEl.value === 'hour' ? n * 60 : n, 525600);
+    }
+    next.intervalMin = iv;
+  }
+  next.updatedAt = MP.serverNow();
+  mpOverrideWrite(id, next);
+  if(MP.mode === 'fb'){ if(!MP._codeOverrides) MP._codeOverrides = {}; MP._codeOverrides[id] = next; }
+  adminBuiltinEditCancel();
+  renderAdminCodes();
+  toast('コード「' + b.word + '」を変更しました');
+}
+/* 組み込みコードの一時停止／再開：上書きの active だけを切り替える */
+function adminBuiltinToggle(i){
+  if(MP.mode === 'off'){ toast('接続できていないため変更できません'); return; }
+  const id = adminBuiltinIds[i];
+  if(!id) return;
+  const b = mpBuiltinById(id);
+  if(!b) return;
+  const eff = mpBuiltinEff(b);
+  const next = Object.assign({}, mpOverrideFor(id) || {}, {active: !eff.active, updatedAt: MP.serverNow()});
+  mpOverrideWrite(id, next);
+  if(MP.mode === 'fb'){ if(!MP._codeOverrides) MP._codeOverrides = {}; MP._codeOverrides[id] = next; }
+  renderAdminCodes();
+  toast(next.active ? 'コード「' + b.word + '」を再開しました' : 'コード「' + b.word + '」を一時停止しました');
+}
+/* 組み込みコードを「元に戻す」：上書きを丸ごと消して組み込み定義に戻す。
+   すでに使った人の記録（使用回数など）は消えない */
+function adminBuiltinReset(i){
+  const id = adminBuiltinIds[i];
+  if(!id) return;
+  const b = mpBuiltinById(id);
+  if(!b) return;
+  askConfirm('コード「' + b.word + '」の変更を消して、組み込みの内容に戻しますか？（すでに使った人の記録は残ります）', () => {
+    mpOverrideWrite(id, null);
+    if(MP.mode === 'fb' && MP._codeOverrides) delete MP._codeOverrides[id];
+    if(adminBuiltinEditId === id) adminBuiltinEditCancel();
+    renderAdminCodes();
+    toast('コード「' + b.word + '」を組み込みの内容に戻しました');
+  });
 }
 function renderAdminCodes(){
   const defs = mpCodeDefsAll();
@@ -11116,12 +11341,14 @@ function renderAdminCodes(){
         return '<div class="reqItem"><div class="reqText">「' + mpEsc(d.word) + '」' + (off ? ' <span class="adoptBadge">停止中</span>' : '') + '<br>' + fmt(Math.floor(Number(d.amount) || 0)) + 'ゴールド／' + mpCodeLimitText(d) + (iv > 0 ? '／' + mpCodeIvText(iv) + 'に1回' : '') + '</div><div class="reqBtns"><button type="button" class="frMiniBtn sub" onclick="adminCodeEdit(' + i + ')">編集</button><button type="button" class="frMiniBtn sub" onclick="adminCodeToggle(' + i + ')">' + (off ? '再開' : '一時停止') + '</button><button type="button" class="frMiniBtn sub" onclick="adminCodeDel(' + i + ')">消す</button></div></div>';
       }).join('')
     : '<div class="chatEmpty">まだ登録がありません</div>';
-  /* 組み込みコード（review375）：サーバー登録分と同じ見た目で下に並べる。
-     定義はプログラム側にあるため、ここでは見るだけ（ボタンなし） */
+  /* 組み込みコード（review375／377）：サーバー登録分と同じ見た目で下に並べる。
+     表示は実効定義（組み込み＋上書き）から作り、編集・一時停止もできる */
+  const builtins = mpBuiltinCodes();
+  adminBuiltinIds = builtins.map(b => b.id);
   box.innerHTML = srvHtml
     + '<h3 class="frSec">組み込みコード</h3>'
-    + '<p class="adminBanNote">プログラムに入っているコードです。金額・回数・間隔は実際の定義から表示しています。この画面では消したり一時停止したりできません。</p>'
-    + mpBuiltinCodes().map(mpBuiltinCodeRow).join('');
+    + '<p class="adminBanNote">プログラムに入っているコードです。「編集」から言葉以外の内容（金額・回数・間隔）を変更でき、「一時停止」もできます。変更は上書きとして保存され、すぐに全員へ反映されます。「元に戻す」で組み込みの内容に戻ります（すでに使った人の記録は残ります）。特別コードの使用条件は変更できません。</p>'
+    + builtins.map((b, i) => mpBuiltinCodeRow(b, i)).join('');
 }
 
 /* ---------- 運営ビュー（合言葉） ---------- */
@@ -12665,8 +12892,10 @@ function mpReliefNorm(r){
     roulPendingTs: typeof r.roulPendingTs === 'number' ? r.roulPendingTs : 0,
     owabiUsed: !!r.owabiUsed,
     owabiAt: typeof r.owabiAt === 'number' ? r.owabiAt : 0,
+    owabiCount: typeof r.owabiCount === 'number' ? r.owabiCount : 0,
     megumiUsed: !!r.megumiUsed,
-    megumiAt: typeof r.megumiAt === 'number' ? r.megumiAt : 0
+    megumiAt: typeof r.megumiAt === 'number' ? r.megumiAt : 0,
+    megumiCount: typeof r.megumiCount === 'number' ? r.megumiCount : 0
   };
 }
 /* 2つの記録を「より制限が強い方」に寄せて1つにする（回数・時刻は最大、
@@ -12684,8 +12913,10 @@ function mpReliefMerge(a, b){
   out.roulAid = Math.max(a.roulAid, b.roulAid);
   out.owabiUsed = a.owabiUsed || b.owabiUsed;
   out.owabiAt = Math.max(a.owabiAt, b.owabiAt);
+  out.owabiCount = Math.max(a.owabiCount, b.owabiCount);
   out.megumiUsed = a.megumiUsed || b.megumiUsed;
   out.megumiAt = Math.max(a.megumiAt, b.megumiAt);
+  out.megumiCount = Math.max(a.megumiCount, b.megumiCount);
   if(a.roulPendingTs === b.roulPendingTs){ out.roulPending = a.roulPending || b.roulPending; out.roulPendingTs = a.roulPendingTs; }
   else if(a.roulPendingTs > b.roulPendingTs){ out.roulPending = a.roulPending; out.roulPendingTs = a.roulPendingTs; }
   else { out.roulPending = b.roulPending; out.roulPendingTs = b.roulPendingTs; }
@@ -12698,6 +12929,11 @@ function mpReliefFromLocal(){
     if(S.rescue2 && typeof S.rescue2.last === 'number') r.rescue2Last = S.rescue2.last;
     if(S.usedCodes && S.usedCodes.indexOf('おわび') >= 0) r.owabiUsed = true;
     if(S.usedCodes && S.usedCodes.indexOf('めぐみのみ') >= 0) r.megumiUsed = true;
+    /* 回数（review377）：usedCodes にあるだけの旧状態は1回分として数える。
+       お詫び／めぐみのみの回数は relief 由来でしか増えないので、S.codeUse から
+       relief へは逆流させない（別アカウントの判定に前の回数が混ざるため） */
+    if(r.owabiUsed) r.owabiCount = Math.max(r.owabiCount, 1);
+    if(r.megumiUsed) r.megumiCount = Math.max(r.megumiCount, 1);
   }
   if(typeof M !== 'undefined' && M && M.roul){
     r.roulBrokeAt = M.roul.brokeAt || 0;
@@ -12715,6 +12951,9 @@ function mpReliefApplyLocal(r){
     if(r.rescue2Last > ((S.rescue2 && S.rescue2.last) || 0)) S.rescue2 = {last: r.rescue2Last};
     if(r.owabiUsed && S.usedCodes && S.usedCodes.indexOf('おわび') < 0) S.usedCodes.push('おわび');
     if(r.megumiUsed && S.usedCodes && S.usedCodes.indexOf('めぐみのみ') < 0) S.usedCodes.push('めぐみのみ');
+    /* 回数（review377）も端末側の使用記録（S.codeUse）へ合わせる */
+    if(r.owabiCount > 0 && typeof mpCodeLocalSync === 'function') mpCodeLocalSync(OWABI_CODE, r.owabiCount, r.owabiAt || 0, 0);
+    if(r.megumiCount > 0 && typeof mpCodeLocalSync === 'function') mpCodeLocalSync(MEGUMI_CODE, r.megumiCount, r.megumiAt || 0, 0);
   }
   if(typeof M !== 'undefined' && M){
     if(!M.roul || typeof M.roul !== 'object') M.roul = {brokeAt: 0, bigAt: 0};
@@ -17387,21 +17626,56 @@ function redeemCode(){
      専用コードの存在自体を隠す */
   if(code === OWNER_CODE){
     if(MP.clientId !== OWNER_CLIENT_ID){ show('コードが違います', '#ff9d9d'); return; }
-    S.gold += OWNER_CODE_AMOUNT;
-    inp.value = '';
-    show(fmt(OWNER_CODE_AMOUNT) + 'ゴールド もらえた！', '#8effa1');
-    toast(fmt(OWNER_CODE_AMOUNT) + 'ゴールド もらえた！');
-    renderGold(); save();
+    /* 上書き（review377）：金額・回数・間隔・停止を運営が変更できる。
+       回数も間隔も無いときは従来どおり記録なしでその場で渡す */
+    const oEff = mpBuiltinEffByWord(OWNER_CODE) || {active: true, amount: OWNER_CODE_AMOUNT, limit: 0, intervalMin: 0};
+    if(!oEff.active){ show('このコードは今は使えません', '#ff9d9d'); return; }
+    const oGrant = () => {
+      S.gold += oEff.amount;
+      inp.value = '';
+      show(fmt(oEff.amount) + 'ゴールド もらえた！', '#8effa1');
+      toast(fmt(oEff.amount) + 'ゴールド もらえた！');
+      renderGold(); save();
+    };
+    if(!(oEff.limit > 0) && !(oEff.intervalMin > 0)){ oGrant(); return; }
+    /* 回数・間隔が付いたときだけ、サーバー登録コードと同じ記録方式で判定する */
+    const oLoc = mpCodeLocalRec(OWNER_CODE);
+    if(oEff.limit > 0 && oLoc.count >= oEff.limit){ show('使用済みです', '#ff9d9d'); return; }
+    if(oEff.intervalMin > 0 && oLoc.last > 0){
+      const oRemain = oEff.intervalMin * 60000 - (ecoNow() - oLoc.last);
+      if(oRemain > 0){ show('このコードは' + mpCodeIvText(oEff.intervalMin) + 'に1回だけ使えます（あと' + mpCodeRemainText(oRemain) + '待ってね）', '#ff9d9d'); return; }
+    }
+    codeBusy = true;
+    show('確認中…', '');
+    mpCodeClaimUse(mpCodeKey(OWNER_CODE), oEff.limit, oEff.intervalMin, res => {
+      codeBusy = false;
+      if(res.error){ show('接続を確認しています。少し待ってからもう一度お試しください', '#ff9d9d'); return; }
+      mpCodeLocalSync(OWNER_CODE, res.count, res.last, oEff.limit);
+      if(!res.ok){
+        save();
+        if(res.reason === 'interval') show('このコードは' + mpCodeIvText(oEff.intervalMin) + 'に1回だけ使えます（あと' + mpCodeRemainText(res.remainMs || 0) + '待ってね）', '#ff9d9d');
+        else show('使用済みです', '#ff9d9d');
+        return;
+      }
+      oGrant();
+    });
     return;
   }
-  if(S.usedCodes.includes(code)){ show('使用済みです', '#ff9d9d'); return; }
   if(!(code in SECRET_CODES)){ show('コードが違います', '#ff9d9d'); return; }
-  /* 数字8桁コードは表の値が付与額（30,000固定）。英字コードは従来どおりランダム */
-  const amt = (typeof SECRET_CODES[code] === 'number')
-    ? SECRET_CODES[code]
-    : CODE_REWARD_AMOUNTS[Math.floor(Math.random() * CODE_REWARD_AMOUNTS.length)];
+  /* 上書き（review377）：金額・回数・停止を運営が変更できる。
+     数字8桁コードは表の値が付与額（30,000固定）。英字コードは従来どおりランダム
+     （上書きで金額が決められていれば固定額になる）。
+     使用の記録は端末セーブ（S.codeUse／S.usedCodes）で、従来と同じ強さ */
+  const sEff = mpBuiltinEffByWord(code) || {active: true, limit: 1, random: typeof SECRET_CODES[code] !== 'number', amount: (typeof SECRET_CODES[code] === 'number') ? SECRET_CODES[code] : null};
+  if(!sEff.active){ show('このコードは今は使えません', '#ff9d9d'); return; }
+  const sLoc = mpCodeLocalRec(code);
+  if(sEff.limit > 0 && sLoc.count >= sEff.limit){ show('使用済みです', '#ff9d9d'); return; }
+  const amt = sEff.random
+    ? CODE_REWARD_AMOUNTS[Math.floor(Math.random() * CODE_REWARD_AMOUNTS.length)]
+    : sEff.amount;
   S.gold += amt;
-  S.usedCodes.push(code);
+  /* 回数制限があるときだけ使用を記録する（無制限のときはサーバー登録コードと同じ扱い） */
+  if(sEff.limit > 0) mpCodeLocalSync(code, sLoc.count + 1, ecoNow(), sEff.limit);
   inp.value = '';
   show(fmt(amt) + 'ゴールド もらえた！', '#8effa1');
   toast(fmt(amt) + 'ゴールド もらえた！');
@@ -17412,15 +17686,19 @@ function redeemCode(){
    確認・記録する。作り直しても1日10回の上限はリセットされない */
 function redeemRescueCode(show, inp){
   if(S.gold >= RESCUE_GOLD_LIMIT){ show('所持ゴールドが50未満のときだけ使えます', '#ff9d9d'); return; }
+  /* 上書き（review377）：金額と1日の上限回数は運営が変更できる。使用条件は不変 */
+  const eff = mpBuiltinEffByWord(RESCUE_CODE) || {active: true, amount: RESCUE_AMOUNT, dailyLimit: RESCUE_DAILY_LIMIT};
+  if(!eff.active){ show('このコードは今は使えません', '#ff9d9d'); return; }
+  const dLim = eff.dailyLimit;
   const today = ecoTodayStr();
   if(!S.rescue || S.rescue.date !== today) S.rescue = {date: today, count: 0};
-  if(S.rescue.count >= RESCUE_DAILY_LIMIT){ show('今日はもう10回使いました（1日10回まで）', '#ff9d9d'); return; }
+  if(dLim > 0 && S.rescue.count >= dLim){ show('今日はもう' + dLim + '回使いました（1日' + dLim + '回まで）', '#ff9d9d'); return; }
   codeBusy = true;
   show('確認中…', '');
   mpReliefUse(cur => {
     let date = cur.rescueDate, count = cur.rescueCount;
     if(date !== today){ date = today; count = 0; }
-    if(count >= RESCUE_DAILY_LIMIT) return {ok: false, merged: cur};
+    if(dLim > 0 && count >= dLim) return {ok: false, merged: cur};
     const next = Object.assign({}, cur); next.rescueDate = date; next.rescueCount = count + 1;
     return {ok: true, next: next};
   }, res => {
@@ -17430,14 +17708,14 @@ function redeemRescueCode(show, inp){
       /* サーバー側の記録で上限到達：端末側の記録もサーバーに合わせて止める */
       if(res.merged) mpReliefApplyLocal(res.merged);
       save();
-      show('今日はもう10回使いました（1日10回まで）', '#ff9d9d'); return;
+      show('今日はもう' + dLim + '回使いました（1日' + dLim + '回まで）', '#ff9d9d'); return;
     }
     S.rescue = {date: today, count: res.next.rescueCount};
-    S.gold += RESCUE_AMOUNT;
+    S.gold += eff.amount;
     inp.value = '';
-    const left = RESCUE_DAILY_LIMIT - res.next.rescueCount;
-    show(fmt(RESCUE_AMOUNT) + 'ゴールド もらえた！（今日はあと' + left + '回使えるよ）', '#8effa1');
-    toast(fmt(RESCUE_AMOUNT) + 'ゴールド もらえた！');
+    const left = dLim > 0 ? dLim - res.next.rescueCount : 0;
+    show(fmt(eff.amount) + 'ゴールド もらえた！' + (dLim > 0 ? '（今日はあと' + left + '回使えるよ）' : ''), '#8effa1');
+    toast(fmt(eff.amount) + 'ゴールド もらえた！');
     renderGold(); save();
   });
 }
@@ -17450,19 +17728,23 @@ function redeemRescueCode(show, inp){
 function redeemRescue2Code(show, inp){
   /* ATMに移してから使う抜け道をふさぐ（review267）：ATMの残高も合わせて見る */
   if(S.gold + bankTotal() > RESCUE2_GOLD_LIMIT){ show('所持とATMを合わせて5,000以下のときだけ使えます', '#ff9d9d'); return; }
+  /* 上書き（review377）：金額と間隔は運営が変更できる。使用条件は不変 */
+  const eff = mpBuiltinEffByWord(RESCUE2_CODE) || {active: true, amount: RESCUE2_AMOUNT, intervalMin: Math.floor(RESCUE2_INTERVAL_MS / 60000)};
+  if(!eff.active){ show('このコードは今は使えません', '#ff9d9d'); return; }
+  const ivMs = eff.intervalMin > 0 ? eff.intervalMin * 60000 : 0;
   const now = ecoNow();
   const last = (S.rescue2 && typeof S.rescue2.last === 'number') ? S.rescue2.last : 0;
-  const remain = RESCUE2_INTERVAL_MS - (now - last);
-  if(last > 0 && remain > 0){
-    const min = Math.min(30, Math.ceil(remain / 60000));
-    show('このコードは30分に1回だけ使えます（あと' + min + '分待ってね）', '#ff9d9d');
+  const remain = ivMs - (now - last);
+  if(ivMs > 0 && last > 0 && remain > 0){
+    const min = Math.min(eff.intervalMin, Math.ceil(remain / 60000));
+    show('このコードは' + mpCodeIvText(eff.intervalMin) + 'に1回だけ使えます（あと' + min + '分待ってね）', '#ff9d9d');
     return;
   }
   codeBusy = true;
   show('確認中…', '');
   mpReliefUse(cur => {
     const l = cur.rescue2Last || 0;
-    if(l > 0 && now - l < RESCUE2_INTERVAL_MS) return {ok: false, merged: cur};
+    if(ivMs > 0 && l > 0 && now - l < ivMs) return {ok: false, merged: cur};
     const next = Object.assign({}, cur); next.rescue2Last = now;
     return {ok: true, next: next};
   }, res => {
@@ -17473,30 +17755,50 @@ function redeemRescue2Code(show, inp){
       if(res.merged) mpReliefApplyLocal(res.merged);
       save();
       const l2 = (res.merged && res.merged.rescue2Last) || 0;
-      const remain2 = RESCUE2_INTERVAL_MS - (ecoNow() - l2);
-      const min = Math.min(30, Math.max(1, Math.ceil(remain2 / 60000)));
-      show('このコードは30分に1回だけ使えます（あと' + min + '分待ってね）', '#ff9d9d');
+      const remain2 = ivMs - (ecoNow() - l2);
+      const min = Math.min(eff.intervalMin, Math.max(1, Math.ceil(remain2 / 60000)));
+      show('このコードは' + mpCodeIvText(eff.intervalMin) + 'に1回だけ使えます（あと' + min + '分待ってね）', '#ff9d9d');
       return;
     }
     S.rescue2 = {last: res.next.rescue2Last};
-    S.gold += RESCUE2_AMOUNT;
+    S.gold += eff.amount;
     inp.value = '';
-    show(fmt(RESCUE2_AMOUNT) + 'ゴールド もらえた！', '#8effa1');
-    toast(fmt(RESCUE2_AMOUNT) + 'ゴールド もらえた！');
+    show(fmt(eff.amount) + 'ゴールド もらえた！', '#8effa1');
+    toast(fmt(eff.amount) + 'ゴールド もらえた！');
     renderGold(); save();
   });
 }
-/* お詫びコードの受け取り（review369）：100,000ゴールド・1人1回だけ。
-   端末セーブ（S.usedCodes）で即時に判定し、端末単位のサーバー記録（relief の
-   owabiUsed）でもトランザクションで確認・記録する。サーバー確認が取れない
-   ときは渡さない（特別コードと同じ方針） */
-function redeemOwabiCode(show, inp){
-  if(S.usedCodes.includes(OWABI_CODE)){ show('使用済みです', '#ff9d9d'); return; }
+/* お詫び・めぐみコードの受け取り（review369／370・review377で共通化）：
+   お詫び＝100,000ゴールド、めぐみのみ＝500,000ゴールド（どちらも組み込み定義）。
+   担保は従来どおり二重：端末セーブ（S.usedCodes／S.codeUse）と、端末単位の
+   サーバー記録（relief の owabiUsed／megumiUsed）。サーバー確認が取れないときは
+   渡さない（特別コードと同じ方針）。記録キーは owabi／megumi で分けてある。
+   review377：金額・上限回数・一時停止を運営が上書きで変更できるようになった。
+   回数は relief の owabiCount／megumiCount で数え、旧記録（used フラグだけ）は
+   1回分として扱う。上限を増やせば、使った分を引き継いだまま追加で使える */
+function redeemReliefCode(show, inp, id){
+  const cfg = (id === 'owabi')
+    ? {word: OWABI_CODE, usedKey: 'owabiUsed', atKey: 'owabiAt', countKey: 'owabiCount', baseAmount: OWABI_AMOUNT}
+    : {word: MEGUMI_CODE, usedKey: 'megumiUsed', atKey: 'megumiAt', countKey: 'megumiCount', baseAmount: MEGUMI_AMOUNT};
+  const eff = mpBuiltinEffByWord(cfg.word) || {active: true, amount: cfg.baseAmount, limit: 1};
+  if(!eff.active){ show('このコードは今は使えません', '#ff9d9d'); return; }
+  const limit = eff.limit;
+  /* 端末セーブで分かる分は先に止める（最終判定はサーバー側の記録）。
+     ただし S.codeUse の回数はアカウント単位の記録ではないため、先行判定は
+     usedCodes に残っている場合にだけ効かせる。作り直しや別アカウントでは
+     サーバー側の記録で止まり、端末側は mpReliefApplyLocal で合わせ直される */
+  const loc = mpCodeLocalRec(cfg.word);
+  if(limit > 0 && S.usedCodes.includes(cfg.word) && loc.count >= limit){ show('使用済みです', '#ff9d9d'); return; }
   codeBusy = true;
   show('確認中…', '');
   mpReliefUse(cur => {
-    if(cur.owabiUsed) return {ok: false, merged: cur};
-    const next = Object.assign({}, cur); next.owabiUsed = true; next.owabiAt = MP.serverNow();
+    /* 旧記録（used フラグだけ）も1回分として数える */
+    const count = Math.max(Math.floor(Number(cur[cfg.countKey]) || 0), cur[cfg.usedKey] ? 1 : 0);
+    if(limit > 0 && count >= limit) return {ok: false, merged: cur};
+    const next = Object.assign({}, cur);
+    next[cfg.countKey] = count + 1;
+    next[cfg.usedKey] = true;
+    next[cfg.atKey] = MP.serverNow();
     return {ok: true, next: next};
   }, res => {
     codeBusy = false;
@@ -17507,44 +17809,16 @@ function redeemOwabiCode(show, inp){
       save();
       show('使用済みです', '#ff9d9d'); return;
     }
-    if(!S.usedCodes.includes(OWABI_CODE)) S.usedCodes.push(OWABI_CODE);
-    S.gold += OWABI_AMOUNT;
+    mpCodeLocalSync(cfg.word, res.next[cfg.countKey] || 0, res.next[cfg.atKey] || 0, limit);
+    S.gold += eff.amount;
     inp.value = '';
-    show(fmt(OWABI_AMOUNT) + 'ゴールド もらえた！', '#8effa1');
-    toast(fmt(OWABI_AMOUNT) + 'ゴールド もらえた！');
+    show(fmt(eff.amount) + 'ゴールド もらえた！', '#8effa1');
+    toast(fmt(eff.amount) + 'ゴールド もらえた！');
     renderGold(); save();
   });
 }
-/* めぐみコードの受け取り（review370）：500,000ゴールド・1人1回だけ。
-   「おわび」（review369）とまったく同じ仕組み・強度。端末セーブ（S.usedCodes）で
-   即時に判定し、端末単位のサーバー記録（relief の megumiUsed）でも
-   トランザクションで確認・記録する。サーバー確認が取れないときは渡さない
-   （特別コードと同じ方針）。記録キーは owabiUsed とは分けてある */
-function redeemMegumiCode(show, inp){
-  if(S.usedCodes.includes(MEGUMI_CODE)){ show('使用済みです', '#ff9d9d'); return; }
-  codeBusy = true;
-  show('確認中…', '');
-  mpReliefUse(cur => {
-    if(cur.megumiUsed) return {ok: false, merged: cur};
-    const next = Object.assign({}, cur); next.megumiUsed = true; next.megumiAt = MP.serverNow();
-    return {ok: true, next: next};
-  }, res => {
-    codeBusy = false;
-    if(res.error){ show('接続を確認しています。少し待ってからもう一度お試しください', '#ff9d9d'); return; }
-    if(!res.ok){
-      /* サーバー側の記録では使用済み：端末側の記録もサーバーに合わせて止める */
-      if(res.merged) mpReliefApplyLocal(res.merged);
-      save();
-      show('使用済みです', '#ff9d9d'); return;
-    }
-    if(!S.usedCodes.includes(MEGUMI_CODE)) S.usedCodes.push(MEGUMI_CODE);
-    S.gold += MEGUMI_AMOUNT;
-    inp.value = '';
-    show(fmt(MEGUMI_AMOUNT) + 'ゴールド もらえた！', '#8effa1');
-    toast(fmt(MEGUMI_AMOUNT) + 'ゴールド もらえた！');
-    renderGold(); save();
-  });
-}
+function redeemOwabiCode(show, inp){ redeemReliefCode(show, inp, 'owabi'); }
+function redeemMegumiCode(show, inp){ redeemReliefCode(show, inp, 'megumi'); }
 
 /* ================= サーバー登録コード（review371・本人要望／review372で拡張） =================
    本人の言葉：「簡単にコード入れられるようにプログラムして！」
@@ -17604,13 +17878,40 @@ function mpCodeFind(jp){
   }
   return null;
 }
+/* 組み込みコードの上書き（review377）：MP_NS + '/codeoverride/{id}' に置く定義。
+   {amount, limit, intervalMin, dailyLimit, active, updatedAt} のうち、書かれた
+   項目だけが組み込み定義に重なる（mpBuiltinEff）。運営ビューの組み込み編集・
+   一時停止・元に戻すがここへ書き、全端末が mpCodesBoot で購読するので、保存した
+   瞬間から再公開なしで反映される。サーバー登録コード（codes）とは別の置き場で、
+   登録時の重複チェックには引っかからない */
+function mpOverrideAll(){
+  if(MP.mode === 'local'){
+    const out = {}, pre = MP_NS + '/codeoverride/';
+    Object.keys(MP._store || {}).forEach(p => {
+      if(p.indexOf(pre) === 0){ const k = p.slice(pre.length); if(k && k.indexOf('/') < 0) out[k] = MP._store[p]; }
+    });
+    return out;
+  }
+  return MP._codeOverrides || {};
+}
+function mpOverrideFor(id){ const o = mpOverrideAll()[id]; return (o && typeof o === 'object') ? o : null; }
+function mpOverrideWrite(id, def){
+  if(MP.mode === 'fb' && MP._fb){ const F = MP._fb; try{ F.set(F.ref(F.db, MP_NS + '/codeoverride/' + id), def); }catch(e){} }
+  else if(MP.mode === 'local'){ if(def) MP._localSend(MP_NS + '/codeoverride/' + id, def, false); else MP._localDel(MP_NS + '/codeoverride/' + id); }
+}
 /* 定義（codes）の購読：fb 接続のたびに1回だけ張る。全端末が対象 */
 function mpCodesBoot(){
-  if(MP._codeSub) return;
   if(MP.mode === 'fb' && MP._fb){
-    MP._codeSub = true;
     const F = MP._fb;
-    try{ F.onValue(F.ref(F.db, MP_NS + '/codes'), s => { MP._codeDefs = s.val() || {}; if(adminOpen) renderAdminCodes(); }); }catch(e){}
+    if(!MP._codeSub){
+      MP._codeSub = true;
+      try{ F.onValue(F.ref(F.db, MP_NS + '/codes'), s => { MP._codeDefs = s.val() || {}; if(adminOpen) renderAdminCodes(); }); }catch(e){}
+    }
+    /* 組み込みコードの上書き（review377）も購読する。全端末が対象 */
+    if(!MP._codeOvSub){
+      MP._codeOvSub = true;
+      try{ F.onValue(F.ref(F.db, MP_NS + '/codeoverride'), s => { MP._codeOverrides = s.val() || {}; if(adminOpen) renderAdminCodes(); }); }catch(e){}
+    }
   }
 }
 /* 定義から「1人あたりの上限回数」を取り出す（review372）。
@@ -18773,7 +19074,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '376';
+const APP_VER = '377';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -20057,6 +20358,9 @@ window.__mpLoadFirebase();
 /* コード編集フォーム（review376：登録済みコードの言葉以外を変更する） */
 #adminCodeEditBox{border:2px solid #a97e3f;border-radius:12px;padding:2px 12px 14px;margin:12px 0}
 .adminCodeEditWord{font-size:var(--fs-base);font-weight:bold;padding:9px;border-radius:8px;border:2px dashed #a97e3f;background:rgba(255,248,231,.10);color:#FFF3C4;box-sizing:border-box;text-align:left}
+/* 組み込みコード編集フォーム（review377：上書き方式で言葉以外を変更する） */
+#adminBuiltinEditBox{border:2px solid #a97e3f;border-radius:12px;padding:2px 12px 14px;margin:12px 0}
+#adminBiAmount{font-size:26px;font-weight:bold;text-align:right;padding:14px 12px;letter-spacing:.5px}
 .adminCnt{flex:none;color:#c8ab72;font-size:14px;font-weight:bold}
 /* 合言葉 */
 #passOverlay{position:absolute;inset:0;background:rgba(0,0,0,.68);display:none;z-index:59;
