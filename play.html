@@ -4417,6 +4417,29 @@ function mpDealRequest(n){
 }
 /* 直近の配札キーを購読する（ドット・トレンドを全員同じにするため） */
 let mpDealUnsub = null, mpDealRangeHi = 0;
+/* review400：サーバーから読み終えた配札キーの一番古い局。これより古い局は、必要なときだけ
+   600局ずつさかのぼって1回読む（「○局なし」が長く続いているときだけ。最大6000局前まで） */
+let mpDealCoveredLo = Infinity, mpDealFillAt = 0;
+const MP_DEAL_BACK_MAX = 6000, MP_DEAL_BACK_STEP = 600;
+function mpDealBackfill(){
+  const F = MP._fb;
+  if(MP.mode !== 'fb' || !F || !F.get || !F.query || !F.orderByKey || !F.startAt || !F.endAt || mpDealDenied) return;
+  if(!(mpDealCoveredLo < Infinity) || mpDealCoveredLo <= 1 || mpDealCoveredLo <= mpCurrentRound() - MP_DEAL_BACK_MAX) return;
+  if(Date.now() - mpDealFillAt < 15000) return;
+  mpDealFillAt = Date.now();
+  const hi = mpDealCoveredLo - 1;
+  let lo = Math.max(1, hi - MP_DEAL_BACK_STEP + 1);
+  if(String(lo).length !== String(hi).length) lo = Math.pow(10, String(hi).length - 1);
+  try{
+    F.get(F.query(F.ref(F.db, MP_NS + '/claims/deal'), F.orderByKey(), F.startAt(String(lo)), F.endAt(String(hi)))).then(s => {
+      const v = (s && s.val()) || {};
+      Object.keys(v).forEach(k => { const n = Number(k); if(n >= lo && n <= hi && typeof mpDeals[n] !== 'number' && mpDealValid(n, v[k])){ mpDeals[n] = v[k].amt; mpOutcomeCache.delete(n); } });
+      if(lo < mpDealCoveredLo) mpDealCoveredLo = lo;
+      mpDealFillAt = 0; dotsSyncedKey = '';
+      if(mpStarted){ syncDots(); renderDots(); }
+    }).catch(() => {});
+  }catch(e){}
+}
 function mpDealSubscribe(F){
   const sub = () => {
     try{
@@ -4427,7 +4450,7 @@ function mpDealSubscribe(F){
       mpDealRangeHi = cur;
       const base = F.ref(F.db, MP_NS + '/claims/deal');
       const q = (F.query && F.orderByKey && F.startAt) ? F.query(base, F.orderByKey(), F.startAt(String(lo))) : base;
-      mpDealUnsub = F.onValue(q, s => { const v = s.val() || {}; Object.keys(v).forEach(k => { const n = Number(k); if(mpDealValid(n, v[k])) mpDealSet(n, v[k].amt); }); }, () => {});
+      mpDealUnsub = F.onValue(q, s => { const v = s.val() || {}; if(lo < mpDealCoveredLo){ mpDealCoveredLo = lo; dotsSyncedKey = ''; } Object.keys(v).forEach(k => { const n = Number(k); if(mpDealValid(n, v[k])) mpDealSet(n, v[k].amt); }); }, () => {});
     }catch(e){}
   };
   sub();
@@ -4748,6 +4771,53 @@ async function picPublish(){
   PIC.busy = false;
 }
 /* 前に送った時から変わった項目だけを送る。has＝サーバーに自分の記録があるか（なければ全部送る） */
+/* ================= 無料枠（Spark）対策 =================
+   在席の時刻更新は60秒ごと、オンライン判定は150秒以内。
+   同じ値の上書きは送らない。自分の古いベットは消す。
+   見ていないタブは3分でサーバーとの接続を切り、戻ったらつなぎ直す（ボイス中・ゲーム中は切らない） */
+const MP_PRES_BEAT = 60000, MP_PRES_ALIVE = 150000, MP_BET_KEEP = 1000, MP_SLEEP_MS = 180000;
+const RKSENT = {};
+function mpSetIfChanged(F, path, val){
+  const j = JSON.stringify(val), o = RKSENT[path];
+  if(o && o.j === j && Date.now() - o.at < 600000) return;
+  RKSENT[path] = {j: j, at: Date.now()};
+  try{ F.set(F.ref(F.db, path), val).catch(() => { delete RKSENT[path]; }); }catch(e){ delete RKSENT[path]; }
+}
+const MP_BETN_KEY = 'qk_betn_' + MP_NS;
+function mpBetList(){ try{ const a = JSON.parse(localStorage.getItem(MP_BETN_KEY) || '[]'); return Array.isArray(a) ? a.filter(x => typeof x === 'number') : []; }catch(e){ return []; } }
+function mpBetRemember(n){
+  try{ const a = mpBetList(); if(a.indexOf(n) < 0){ a.push(n); while(a.length > 3000) a.shift(); localStorage.setItem(MP_BETN_KEY, JSON.stringify(a)); } }catch(e){}
+}
+function mpBetSweep(){
+  if(MP.mode !== 'fb' || !MP._fb || !MP.clientId) return;
+  const F = MP._fb, cur = mpCurrentRound(); if(!(cur > MP_BET_KEEP)) return;
+  const a = mpBetList(), old = a.filter(n => n < cur - MP_BET_KEEP).slice(0, 20);
+  if(!old.length) return;
+  old.forEach(n => { try{ F.set(F.ref(F.db, MP_NS + '/bets/' + n + '/' + MP.clientId), null).catch(() => {}); }catch(e){} });
+  try{ localStorage.setItem(MP_BETN_KEY, JSON.stringify(a.filter(n => old.indexOf(n) < 0))); }catch(e){}
+}
+let mpSleepT = null, mpAsleep = false;
+function mpSleepWatch(){
+  if(mpSleepWatch.on) return; mpSleepWatch.on = true;
+  const wake = () => {
+    clearTimeout(mpSleepT); mpSleepT = null;
+    if(!mpAsleep) return; mpAsleep = false;
+    const F = MP._fb; try{ if(F && F.goOnline) F.goOnline(F.db); }catch(e){}
+  };
+  const nap = () => {
+    mpSleepT = null;
+    if(!document.hidden || mpAsleep) return;
+    if((typeof VC !== 'undefined' && VC.rid) || (typeof gmOpen !== 'undefined' && gmOpen)){ mpSleepT = setTimeout(nap, MP_SLEEP_MS); return; }
+    const F = MP._fb; if(!F || !F.goOffline) return;
+    try{ F.goOffline(F.db); mpAsleep = true; }catch(e){}
+  };
+  document.addEventListener('visibilitychange', () => {
+    if(document.hidden){ if(!mpSleepT && !mpAsleep) mpSleepT = setTimeout(nap, MP_SLEEP_MS); }
+    else wake();
+  });
+  window.addEventListener('pageshow', wake);
+  window.addEventListener('focus', wake);
+}
 const PUB = {};
 function pubDelta(path, obj, has, tsv){
   const F = MP._fb, ref = F.ref(F.db, MP_NS + '/' + path), now = {}, old = PUB[path]; Object.keys(obj).forEach(k => { if(k !== 'ts' && obj[k] != null) now[k] = JSON.stringify(obj[k]); });
@@ -4778,7 +4848,7 @@ const MP = {
     return Object.keys(MP.others).map(cid => Object.assign({cid: cid}, MP.others[cid]))
       /* review215：表示名が除外対象のプレイヤーは一覧の元データから除外する（review220で対象を3名に拡張）。
          review227：非表示名（運営）も同じく除外する */
-      .filter(o => o.cid !== MP.clientId && !mpNameIsMasked(o.name) && o.ts && (now - o.ts) < 45000)
+      .filter(o => o.cid !== MP.clientId && !mpNameIsMasked(o.name) && o.ts && (now - o.ts) < MP_PRES_ALIVE)
       .sort((a,b) => (b.ts||0) - (a.ts||0));
   },
   presencePayload(){
@@ -4805,6 +4875,8 @@ const MP = {
         const ts = F.serverTimestamp(), mine = (MP.others || {})[MP.clientId]; picPublish();
         /* サーバーがVIPの項目を受けつけないときは、その項目なしで送り直す（ほかの人から見えなくならないように） */
         const q = pubDelta('presence/' + MP.clientId, payload, !!(mine && mine.name), ts);
+        /* 無料枠対策：中身が変わっていないときは、時刻だけの更新を60秒に1回にする（全員に届く回数を減らす） */
+        if(q.send && !Object.keys(q.d).length && Date.now() - q.at < MP_PRES_BEAT) return;
         (q.send ? q.send() : q).catch(() => { if(payload.vip && !MP._noVip){ MP._noVip = true; MP.publishPresence(); } });
         F.onDisconnect(r).remove();
         /* review388追記：VIPランクのレジストリ。プレゼンスはオフラインで消えるため、
@@ -4822,7 +4894,7 @@ const MP = {
     if(!MP.clientId || MP.banned) return;
     if(MP.mode === 'fb' && MP._fb){
       const F = MP._fb;
-      try{ F.set(F.ref(F.db, MP_NS + '/bets/' + n + '/' + MP.clientId), {z: zones}); }catch(e){}
+      try{ F.set(F.ref(F.db, MP_NS + '/bets/' + n + '/' + MP.clientId), {z: zones}); mpBetRemember(n); }catch(e){}
     } else if(MP.mode === 'local'){
       MP._localSend(MP_NS + '/bets/' + n + '/' + MP.clientId, {z: zones}, false);
     }
@@ -4907,7 +4979,8 @@ const MP = {
       try{ mpCodesBoot(); }catch(e){}   /* review371：サーバー登録コードの定義（codes）を購読 */
       MP.publishPresence();
       MP.publishRanking();
-      if(!MP._pubTimer) MP._pubTimer = setInterval(() => { MP.publishPresence(); MP.publishRanking(); }, 20000);   /* review362：再接続でタイマーが二重にならないように */
+      if(!MP._pubTimer) MP._pubTimer = setInterval(() => { MP.publishPresence(); MP.publishRanking(); mpBetSweep(); }, 20000);   /* review362：再接続でタイマーが二重にならないように */
+      mpSleepWatch();   /* 無料枠対策：見ていないタブは3分で接続を切る */
       if(G) MP.attachRound(G.roundNo);
       try{ F.onDisconnect(F.ref(F.db, MP_NS + '/timeprobe/' + MP.clientId)).remove(); }catch(e){}
       mpProbeOffset();
@@ -5517,8 +5590,8 @@ MP.publishRanking = function(){
     const F = MP._fb;
     try{ const mine = (MP.rankings || {})[MP.clientId], q = pubDelta('ranking/' + MP.clientId, payload, !!(mine && mine.name), payload.ts);
       if(q.send){ if(!Object.keys(q.d).length && Date.now() - q.at < 300000) return; q.send().catch(() => {}); } else q.catch(() => {}); }catch(e){}   /* 変わっていなければ送らない（5分に1回だけ時刻を更新） */
-    if(M.rankDay){ try{ F.set(F.ref(F.db, MP_NS + '/rankdaily/' + M.rankDay + '/' + MP.clientId), {p: M.rankDayProfit || 0, name: payload.name}); }catch(e){} }
-    try{ F.set(F.ref(F.db, MP_NS + '/rankweekly/' + payload.week + '/' + MP.clientId), {p: payload.weekProfit || 0, name: payload.name}); }catch(e){}
+    if(M.rankDay) mpSetIfChanged(F, MP_NS + '/rankdaily/' + M.rankDay + '/' + MP.clientId, {p: M.rankDayProfit || 0, name: payload.name});
+    mpSetIfChanged(F, MP_NS + '/rankweekly/' + payload.week + '/' + MP.clientId, {p: payload.weekProfit || 0, name: payload.name});
   } else if(MP.mode === 'local'){
     MP._localSend(MP_NS + '/ranking/' + MP.clientId, payload, false);
     if(M.rankDay) MP._localSend(MP_NS + '/rankdaily/' + M.rankDay + '/' + MP.clientId, {p: M.rankDayProfit || 0, name: payload.name}, false);
@@ -7111,7 +7184,7 @@ function mpCidIsMasked(cid){ return mpCidIsExcluded(cid) || mpCidIsHidden(cid); 
 function friendPlayerInfo(cid){
   const o = MP.others[cid];
   const now = MP.serverNow();
-  const online = !!(o && o.ts && (now - o.ts) < 45000);
+  const online = !!(o && o.ts && (now - o.ts) < MP_PRES_ALIVE);
   const rk = (MP.rankings && MP.rankings[cid]) || null;
   const local = (M && M.friends && M.friends[cid]) || (M && M.friendOut && M.friendOut[cid]) || null;
   return {
@@ -14787,7 +14860,7 @@ function mpRoundOutcome(n){
   const winner = cmp > 0 ? 'Q' : (cmp < 0 ? 'K' : 'T');
   const winScore = winner === 'Q' ? qScore : kScore;
   const o = {winner: winner, winZone: handZoneOf(winScore), winCat: winScore[0], hits: holeHits(qHole, kHole), qHand: handNameOf(qScore), kHand: handNameOf(kScore)};
-  if(mpOutcomeCache.size > 600) mpOutcomeCache.clear();
+  if(mpOutcomeCache.size > 8000) mpOutcomeCache.clear();
   mpOutcomeCache.set(n, o);
   return o;
 }
@@ -14816,6 +14889,13 @@ function syncDots(){
   const holeUpTo = (off >= MP_PH.holeHits && live && live.holeRevealed) ? n : n - 1;
   const winUpTo = (off >= MP_PH.showdown && live && live.settled) ? n : n - 1;
   const known = x => mpResultKnown(x, n);
+  /* review400：「○局なし」は本当の配札キーがある局だけで数える。キーがまだ手元にない古い局を
+     仮のカードで数えると、更新したときにありもしない役が出たことになり、数が減って見えていた。
+     1＝数える、0＝飛ばす（まだ結果が出ていない局／サーバーにキーがない＝誰も遊んでいない局）、
+     -1＝ここから先はまだ読んでいない（そこで止めて、古いキーを読みに行く） */
+  const fbDeals = MP.mode === 'fb' && !mpDealDenied;
+  let needOlder = false;
+  const cnt = r => { if(!known(r)) return 0; if(!fbDeals || typeof mpDeals[r] === 'number') return 1; if(r >= mpDealCoveredLo) return 0; needOlder = true; return -1; };
   let key = holeUpTo + '/' + winUpTo;
   for(let x = Math.max(1, n - DOT_ROUNDS); x < n; x++) if(!known(x)){ key += '/' + x; mpDealRequest(x); }
   if(key === dotsSyncedKey) return;
@@ -14829,7 +14909,7 @@ function syncDots(){
     for(let r = Math.max(1, holeUpTo - 6); r <= holeUpTo; r++){ if(!known(r)){ arr.push(null); continue; } const o = mpRoundOutcome(r); if(o) arr.push(!!o.hits[z]); }
     S.holeDots[z] = arr;
     let c = 0;
-    for(let r = holeUpTo; r >= 1; r--){ if(!known(r)) continue; const o = mpRoundOutcome(r); if(!o || o.hits[z]) break; c++; }
+    for(let r = holeUpTo; r >= 1; r--){ const k = cnt(r); if(k < 0) break; if(!k) continue; const o = mpRoundOutcome(r); if(!o || o.hits[z]) break; c++; }
     if(z === 'aa') S.noShowAA = c; else S.holeNoShow[z] = c;
   });
   if(!S.handDots) S.handDots = {hw:[], tp:[], tsf:[], fh:[], big:[]};
@@ -14841,7 +14921,7 @@ function syncDots(){
     for(let r = Math.max(1, winUpTo - 6); r <= winUpTo; r++){ if(!known(r)){ arr.push(null); continue; } const o = mpRoundOutcome(r); if(o) arr.push(handHitFor(o, z)); }
     S.handDots[z] = arr;
     let c = 0;
-    for(let r = winUpTo; r >= 1; r--){ if(!known(r)) continue; const o = mpRoundOutcome(r); if(!o || handHitFor(o, z)) break; c++; }
+    for(let r = winUpTo; r >= 1; r--){ const k = cnt(r); if(k < 0) break; if(!k) continue; const o = mpRoundOutcome(r); if(!o || handHitFor(o, z)) break; c++; }
     if(z === 'big') S.noShowBig = c; else S.handNoShow[z] = c;
   });
   [['qw','Q'],['tie','T'],['kw','K']].forEach(([z, w]) => {
@@ -14850,11 +14930,12 @@ function syncDots(){
     S.winDots[z] = arr;
   });
   let tc = 0;
-  for(let r = winUpTo; r >= 1; r--){ if(!known(r)) continue; const o = mpRoundOutcome(r); if(!o || o.winner === 'T') break; tc++; }
+  for(let r = winUpTo; r >= 1; r--){ const k = cnt(r); if(k < 0) break; if(!k) continue; const o = mpRoundOutcome(r); if(!o || o.winner === 'T') break; tc++; }
   S.winNoShow.tie = tc;
   const res = [];
   for(let r = winUpTo; r >= Math.max(1, winUpTo - 49); r--){ if(!known(r)){ res.push(null); continue; } const o = mpRoundOutcome(r); if(o) res.push(o.winner); }
   S.results = res;
+  if(needOlder) mpDealBackfill();
 }
 /* 旧来の追加タイミング（ホール公開時・ショーダウン時・後精算時）からは再構成だけを行う。
    積み上げはしないので、二重追加や「見ていない局の抜け」は起きない */
@@ -20548,7 +20629,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '399';
+const APP_VER = '400';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -21471,7 +21552,7 @@ window.__mpLoadFirebase = async () => {
     const auth = authM.initializeAuth(app, { persistence: [authM.indexedDBLocalPersistence, authM.browserLocalPersistence, authM.inMemoryPersistence] });
     const cred = await authM.signInAnonymously(auth);
     const db = dbM.getDatabase(app);
-    window.__mpFb = { db: db, uid: cred.user.uid, ref: dbM.ref, set: dbM.set, onValue: dbM.onValue, onDisconnect: dbM.onDisconnect, serverTimestamp: dbM.serverTimestamp, runTransaction: dbM.runTransaction, query: dbM.query, orderByKey: dbM.orderByKey, limitToLast: dbM.limitToLast, update: dbM.update, increment: dbM.increment, get: dbM.get, startAt: dbM.startAt, endAt: dbM.endAt };
+    window.__mpFb = { db: db, uid: cred.user.uid, ref: dbM.ref, set: dbM.set, onValue: dbM.onValue, onDisconnect: dbM.onDisconnect, serverTimestamp: dbM.serverTimestamp, runTransaction: dbM.runTransaction, query: dbM.query, orderByKey: dbM.orderByKey, limitToLast: dbM.limitToLast, update: dbM.update, increment: dbM.increment, get: dbM.get, goOffline: dbM.goOffline, goOnline: dbM.goOnline, startAt: dbM.startAt, endAt: dbM.endAt };
   } catch(e) {
     console.warn('MP Firebase init failed', e);
     window.__mpFb = null;
