@@ -1224,6 +1224,36 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
 .profStat .psLabel{color:#E9CA91;font-size:15px}
 .profStat .psVal{color:#FFD968;font-weight:bold;font-size:19px}
 .profStat.col{flex-direction:column;align-items:flex-start;gap:2px}
+/* 装着中の装飾一覧（review383）：プロフィールから開く。画像と名前を大きく出す */
+.eqList{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.eqRow{display:flex;gap:12px;align-items:center;background:rgba(0,0,0,.25);border:1px solid rgba(230,179,77,.4);border-radius:12px;padding:10px 12px}
+.eqStage{flex:none;width:118px;min-height:96px;display:flex;align-items:center;justify-content:center;position:relative}
+.eqInfo{flex:1;min-width:0;text-align:left}
+.eqInfo .rarity{margin-top:2px}
+.eqFrameBox{position:relative;width:96px;height:96px}
+.eqFrameIn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+.eqFrameImg{width:96px;height:96px;object-fit:contain}
+.eqFace{width:84px;height:84px;border-radius:50%;background-size:cover;background-position:center;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:36px;color:#fff;border:2px solid #E6B34D;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+.eqCards{display:flex;gap:8px;align-items:flex-start}
+.eqCards .cfSample{width:56px;margin:0}
+.eqCards .cbPrev img{width:56px;border-radius:6px}
+.eqCards .cfPend{width:56px}
+.eqDefBack{width:56px;aspect-ratio:23/27;border-radius:8px;background:repeating-linear-gradient(45deg,#a02c2c 0 8px,#7e1f1f 8px 16px);border:2px solid #E6B34D;box-sizing:border-box}
+.eqChips{display:flex;flex-direction:column;gap:4px;align-items:center;width:100%}
+.eqChips .eqChipMain{width:112px;height:auto;object-fit:contain;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
+.eqChips .eqChipRow{display:flex;gap:2px;width:100%}
+.eqChips .eqChipRow img{flex:1 1 0;min-width:0;height:auto;object-fit:contain}
+.eqChips .chipCss{flex:none;width:44px;height:44px;font-size:13px;border-width:3px;margin:0 auto}
+.eqPlate{width:118px;min-height:54px;border-radius:10px;background-size:cover;background-position:center;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:16px;padding:6px;box-sizing:border-box;text-align:center;word-break:break-all;text-shadow:0 1px 2px rgba(255,255,255,.55)}
+.eqPlate.plateDark{text-shadow:0 1px 3px rgba(0,0,0,.75)}
+.eqTitleTxt{font-size:19px;font-weight:bold;color:#FFD968;text-align:center}
+.eqNoneTxt{color:#B8A888;font-size:16px}
+.eqTheme{width:118px;height:84px;border-radius:10px;object-fit:cover;border:1px solid rgba(230,179,77,.4)}
+.eqThemeDef{width:118px;height:84px;border-radius:10px;background:linear-gradient(180deg,#49655a,#2e4638);border:1px solid rgba(230,179,77,.4);display:flex;align-items:center;justify-content:center;color:#FFF0D2;font-weight:bold;text-shadow:0 1px 3px rgba(0,0,0,.65)}
+.eqFxImg{width:88px;height:88px;object-fit:contain}
+.eqFxGlyph{font-size:42px;color:#FFD968}
+.eqAtmImg{width:100px;max-height:124px;object-fit:contain;filter:drop-shadow(0 4px 8px rgba(0,0,0,.45))}
+.eqNote{color:#B8A888;font-size:14px;line-height:1.6;margin-top:10px;text-align:left}
 .fpFace{width:130px;height:130px;border-radius:50%;display:flex;align-items:center;justify-content:center;
   font-size:52px;font-weight:bold;color:#fff;border:2px solid #E6B34D}
 .fpName{font-size:var(--fs-md);font-weight:bold;color:#FFD968}
@@ -4586,6 +4616,7 @@ const MP = {
     return { name: S.profile.name || 'あなた', color: S.profile.color || '#BC4546', photo: photo, ncolor: (S.profile && ncValid(S.profile.nameColor)) || null,
       pid: (M && M.pid) || null, // フレンド検索用プレイヤーID（review134）
       frame: frameImg, title: S.equip.title || null, plate: S.equip.plate || null,
+      equip: mpEquipPub(), // 装着中の装飾一式（review383：他人のプロフィールで装着一覧を出すため）
       vip: MP._noVip ? null : (vipRank() || null), vmsg: MP._noVip ? null : vipMsg(),
       gain: S.stats ? (S.stats.gainTotal || 0) : 0,
       maxGold: S.stats ? (S.stats.maxGold || 0) : 0, maxWin: S.stats ? (S.stats.maxWin || 0) : 0,
@@ -5256,7 +5287,7 @@ function mpRankPayload(){
   const p = MP.presencePayload();
   const today = mpTodayStr();
   const wk = mpThisWeekStr();
-  return { name: p.name, color: p.color, photo: p.photo, ncolor: p.ncolor || null, frame: p.frame, title: p.title, plate: p.plate,
+  return { name: p.name, color: p.color, photo: p.photo, ncolor: p.ncolor || null, frame: p.frame, title: p.title, plate: p.plate, equip: p.equip || null, // 装着中の装飾一式（review383）
     pid: (M && M.pid) || null, // フレンド検索用プレイヤーID（review134）
     giftOut: S.stats ? (S.stats.giftOut || 0) : 0,
     giftIn: S.stats ? (S.stats.giftIn || 0) : 0,
@@ -14561,6 +14592,7 @@ function showPlayerProfile(who){
   const html = '<h2>プロフィール</h2>' + remarkBtnHtml + '<div class="framePrev"><div class="fpAva">' + ava + '</div>' + titleHtml + nameHtml + vipProfHtml(who, targetCid) +
     (targetCid
       ? (mpIsFriend(targetCid) ? '<button class="claimBtn" style="width:100%;margin-top:12px" onclick="openGiftModal(\'' + targetCid + '\')">ゴールドを渡す</button>' : '') + friendButtonsHtml(targetCid, who) : '') + adminBanButtonHtml(who, targetCid) +
+    '<button class="claimBtn" style="width:100%;margin-top:10px" onclick="showEquipList(\'' + who + '\')">装着中の装飾を見る</button>' +
     '<div class="profRecH"><b>記録</b>' + (who === 'me' || targetCid ? '<button type="button" class="gwBtn" onclick="openGiftWall(\'' + (who === 'me' ? MP.clientId : targetCid) + '\')"><img src="' + IMG.vg_5 + '" alt="">プレゼントウォール</button>' : '') + '</div>' +
     '<div class="profStats">' + statsRows + '</div>' +
     ((who === 'me' && M && M.pid) ? '<div class="profMyPid">あなたのID：' + M.pid + '</div>' : '') +
@@ -14583,6 +14615,181 @@ function showPlayerProfile(who){
       fpEl.style.marginBottom = (ov + 4) + 'px';
     }
   }
+}
+/* ================= 装着中の装飾（review383） =================
+   プロフィールの「装着中の装飾を見る」ボタンから開く、そのプレイヤーが
+   今つけている装飾の一覧。画像＋名前は必須（称号だけは画像がないので
+   称号の文字そのものを出す）。自分の分は端末内の装着状態から直接描き、
+   他人の分は公開データ（presence／ranking）の equip 一式から描く。
+   equip は review383 から公開を始めたため、旧バージョンのプレイヤーには
+   無い。その場合は従来から公開されている frame（画像キー）／title／plate
+   から分かる範囲だけ出し、残りは注記する */
+let equipListWho = null;
+/* 自分の装着一式を公開データの形にする（f＝フレームのDECO id、他は各種類の val） */
+function mpEquipPub(){
+  const e = S.equip || {};
+  return { f: e.frame || null, cs: e.cardset || 'default', ch: e.chip || 'default',
+    th: e.theme || 'default', fx: e.winfx || 'default', ti: e.title || null,
+    pl: e.plate || null, atm: e.atm || 'default' };
+}
+function decoIdByVal(type, val){
+  if(val == null || val === '') return null;
+  return Object.keys(DECO).find(i => DECO[i].type === type && DECO[i].val === val) || null;
+}
+function decoByVal(type, val){
+  const id = decoIdByVal(type, val);
+  return id ? DECO[id] : null;
+}
+/* プロフィールの対象（who）から、装着一式と顔まわりの情報をそろえる。
+   対象が見つからないときは null */
+function equipDataOf(who){
+  if(who === 'me'){
+    return { eq: mpEquipPub(), partial: false, photo: S.profile.photo || null,
+      color: S.profile.color || '#888', name: S.profile.name || 'あなた', ncolor: myNameColor() };
+  }
+  let src = null, alt = null, cid = null;
+  if(typeof who === 'string' && who.indexOf('net:') === 0){
+    cid = who.slice(4); src = (MP.others || {})[cid] || null;
+  } else if(typeof who === 'string' && who.indexOf('rk:') === 0){
+    cid = who.slice(3);
+    src = (MP.rankings || {})[cid] || null;
+    alt = (MP.others || {})[cid] || null;
+    if(!src) src = alt;
+  }
+  if(!src) return null;
+  const eq = src.equip || (alt && alt.equip) || null;
+  const dispName = (cid && typeof mpProfileName === 'function') ? mpProfileName(cid, src.name || 'あなた') : (src.name || 'あなた');
+  const base = { photo: src.photo || null, color: src.color || '#888',
+    name: dispName, rawName: src.name || 'あなた', ncolor: src.ncolor || null };
+  if(eq) return Object.assign(base, { eq: eq, partial: false });
+  /* 旧バージョンのプレイヤー：従来の公開情報（フレーム画像キー／称号／プレート）から分かる範囲だけ */
+  const fId = src.frame
+    ? (Object.keys(DECO).find(id => DECO[id].type === 'frame' && DECO[id].img === src.frame) || null)
+    : null;
+  return Object.assign(base, { eq: { f: fId, ti: src.title || null, pl: src.plate || null }, partial: true });
+}
+function showEquipList(who){
+  const info = equipDataOf(who);
+  if(!info){ toast('情報がありません'); return; }
+  equipListWho = who;
+  const eq = info.eq || {}, letter = (info.rawName || info.name || 'あ')[0];
+  let skipped = false;
+  const rows = [];
+  const row = (stage, nameHtml, d) => {
+    rows.push('<div class="eqRow"><div class="eqStage">' + stage + '</div><div class="eqInfo">' + nameHtml +
+      (d ? '<div class="rarity r' + d.rarity + '">' + RARITY_NAMES[d.rarity] + '</div>' : '') + '</div></div>');
+  };
+  const defName = t => '<span class="dnT">' + t + '</span><span class="dnN">デフォルト</span>';
+  const has = k => eq[k] !== undefined;
+  /* フレーム（本人の顔を中に入れて見せる。幾何データが無い絵は絵そのものを出す） */
+  if(has('f')){
+    const d = eq.f ? DECO[eq.f] : null;
+    if(d && d.type === 'frame' && FRAME_M[d.img]){
+      const D = 96, face = Math.max(20, Math.round(D * frameEqD(d.img)));
+      row('<div class="eqFrameBox"><div class="eqFrameIn" style="width:' + face + 'px;height:' + face + 'px">' +
+        frameStageHTML(d.img, frameFaceHTML(info.photo, info.color, letter)) + '</div></div>', decoNameHtml(d), d);
+    } else if(d && d.type === 'frame' && IMG[d.img]){
+      row('<img class="eqFrameImg" src="' + IMG[d.img] + '" alt="">', decoNameHtml(d), d);
+    } else if(eq.f){ skipped = true; }
+    else row('<div class="eqFace" style="' + (info.photo ? 'background-image:url(' + info.photo + ')' : 'background:' + info.color) + '">' + (info.photo ? '' : letter) + '</div>', defName('フレーム'), null);
+  }
+  /* カードセット（表と裏の両方。デフォルトは CSS の表と裏で見せる） */
+  if(has('cs')){
+    if(eq.cs && eq.cs !== 'default'){
+      const d = decoByVal('cardset', eq.cs);
+      if(d){
+        const face = (d.face && IMG[d.face])
+          ? '<div class="cfSample" style="background-image:url(' + IMG[d.face] + ');color:' + d.fc + ';border-color:' + d.fb + '"><span>A</span><span style="color:' + d.fr + ';font-size:16px">♥</span></div>'
+          : '<div class="cfPend">表の絵は<br>準備中</div>';
+        const back = (d.back && IMG[d.back])
+          ? '<div class="cbPrev"><img src="' + IMG[d.back] + '" alt=""></div>'
+          : '<div class="cfPend">裏の絵は<br>準備中</div>';
+        row('<div class="eqCards">' + face + back + '</div>', decoNameHtml(d), d);
+      } else skipped = true;
+    } else {
+      row('<div class="eqCards"><div class="cfSample" style="background:linear-gradient(180deg,#ffffff,#f2e8d5);color:#222"><span>A</span><span style="color:#c22e2e;font-size:16px">♥</span></div><div class="eqDefBack"></div></div>', defName('カードセット'), null);
+    }
+  }
+  /* チップ（セット5枚。デフォルトは CSS チップ） */
+  if(has('ch')){
+    if(eq.ch && eq.ch !== 'default'){
+      const d = decoByVal('chip', eq.ch);
+      if(d && d.imgs) row('<div class="eqChips"><img class="eqChipMain" src="' + IMG[d.imgs[2]] + '" alt=""><div class="eqChipRow">' + [0, 1, 3, 4].map(i => '<img src="' + IMG[d.imgs[i]] + '" alt="">').join('') + '</div></div>', decoNameHtml(d), d);
+      else skipped = true;
+    } else {
+      row('<div class="eqChips"><div class="chipCss">1,000</div></div>', defName('チップ'), null);
+    }
+  }
+  /* 名前プレート（本人の名前を乗せて見せる） */
+  if(has('pl')){
+    if(eq.pl){
+      const d = decoByVal('plate', eq.pl);
+      if(d && d.img && IMG[d.img]) row('<div class="eqPlate' + (d.pd ? ' plateDark' : '') + '" style="' + (d.prem ? 'background-size:100% 100%;' : '') + 'background-image:url(' + IMG[d.img] + ');color:' + (d.pc || '#E9CA91') + '">' + info.name + '</div>', decoNameHtml(d), d);
+      else if(d) row('<div class="eqPlate" style="background:rgba(0,0,0,.25);color:#E9CA91">' + info.name + '</div>', decoNameHtml(d), d);
+      else skipped = true;
+    } else {
+      row('<div class="eqPlate" style="background:rgba(0,0,0,.25);color:#FFF0D2">' + info.name + '</div>', defName('名前プレート'), null);
+    }
+  }
+  /* 称号（画像はないので、称号の文字そのものを出す） */
+  if(has('ti')){
+    if(eq.ti){
+      const d = decoByVal('title', eq.ti);
+      row('<div class="eqTitleTxt">「' + eq.ti + '」</div>',
+        d ? decoNameHtml(d) : '<span class="dnT">称号</span><span class="dnN">「' + eq.ti + '」</span>', d);
+    } else {
+      row('<div class="eqNoneTxt">つけていません</div>', '<span class="dnT">称号</span><span class="dnN">なし</span>', null);
+    }
+  }
+  /* テーブルテーマ（盤面の絵） */
+  if(has('th')){
+    if(eq.th && eq.th !== 'default'){
+      const d = decoByVal('theme', eq.th);
+      if(d && IMG['felt_' + d.val]) row('<img class="eqTheme" src="' + IMG['felt_' + d.val] + '" alt="">', decoNameHtml(d), d);
+      else if(d) row('<div class="eqThemeDef">盤面イメージ</div>', decoNameHtml(d), d);
+      else skipped = true;
+    } else {
+      row('<div class="eqThemeDef">盤面イメージ</div>', defName('テーブルテーマ'), null);
+    }
+  }
+  /* WIN演出（アイコン絵。絵が無いものは仮グリフ） */
+  if(has('fx')){
+    if(eq.fx && eq.fx !== 'default'){
+      const d = decoByVal('winfx', eq.fx);
+      if(d && d.icon && IMG[d.icon]) row('<img class="eqFxImg" src="' + IMG[d.icon] + '" alt="">', decoNameHtml(d), d);
+      else if(d) row('<div class="eqFxGlyph">' + (FX_GLYPHS[d.val] || '✦') + '</div>', decoNameHtml(d), d);
+      else skipped = true;
+    } else {
+      row('<div class="eqNoneTxt">演出なし</div>', defName('WIN演出'), null);
+    }
+  }
+  /* ATMスキン（デフォルトは「質素」の絵） */
+  if(has('atm')){
+    if(eq.atm && eq.atm !== 'default'){
+      const aid = decoIdByVal('atm', eq.atm), d = aid ? DECO[aid] : null;
+      if(d && IMG[d.img]) row('<img class="eqAtmImg" src="' + IMG[d.img] + '" alt="">',
+        decoNameHtml(d) + (ATM_SKIN_PANELS[aid] ? '<div class="decoPanelNote">専用パネル付き</div>' : ''), d);
+      else skipped = true;
+    } else {
+      row('<img class="eqAtmImg" src="' + IMG.atm_plain + '" alt="">', '<span class="dnT">ATM</span><span class="dnN">質素</span>', null);
+    }
+  }
+  const note = (info.partial || skipped)
+    ? '<p class="eqNote">' + (info.partial
+      ? 'このプレイヤーは前のバージョンで開いているため、分かる装飾だけ表示しています。'
+      : '一部の装飾は、まだ読み込めていないため表示していません。') + '</p>' : '';
+  const html = '<h2>装着中の装飾</h2>' +
+    '<div class="profMName" style="margin-top:2px">' + ncSpan(info.ncolor, info.name) + '</div>' +
+    '<div class="eqList">' + rows.join('') + '</div>' + note +
+    '<p style="margin-top:12px"><button type="button" class="claimBtn sub" style="width:100%" onclick="equipListBack()">プロフィールに戻る</button></p>';
+  /* 右上のボタンでもプロフィールへ戻れるようにする（プレビューと同じ仕組み） */
+  savedListScroll = 0;
+  previewBackFn = () => { const w = equipListWho; equipListWho = null; previewBackFn = null; if(w) showPlayerProfile(w); };
+  openModal(html);
+}
+function equipListBack(){
+  const w = equipListWho; equipListWho = null; previewBackFn = null;
+  if(w) showPlayerProfile(w); else closeModal();
 }
 const NEW_FX = ['confetti','fireworks','bubbles','snow','petals','hearts','stars','feathers','golddust','rainbow','jackpot','aurora','birdsong','champagne','rosepetals','silverbell','candyrain','lightning','pearlshower','goldrain'];
 /* WIN演出のパーティクル（小さく短い動きのみ。酔い対策で大きな動きは入れない。
@@ -18281,6 +18488,10 @@ function applyEquip(){
     [50,100,500,1000,5000].forEach(v => document.body.style.removeProperty('--chip' + v));
   }
   if(S.equip.chip === 'silver') document.body.classList.add('chip-silver');
+  /* review383：装着中の装飾一式は公開データ（presence）にも載せているので、
+     装着が変わったら送り直す（pubDelta が差分だけを送るため、変わっていない
+     呼び出しでは実質 ts の更新だけになる） */
+  try{ if(typeof MP !== 'undefined' && MP.clientId) MP.publishPresence(); }catch(e){}
 }
 /* チップの絵（336×144）の中で、チップが描かれている横幅。余白のない絵は336 */
 const CHIP_ART_W = {pqueen: 306, plion: 306, silver: 334, aqua: 328, amethyst: 302, sunset: 310, rosequartz: 288, blackdia: 306, icewhite: 287, platinum: 291, rainbowopal: 294, kingdom: 311};
@@ -18933,7 +19144,7 @@ function rulePanelsHtml(){
   h += '<div class="rulePanel" data-rpanel="rank">' +
     '<h3>ランキング</h3><p>上の「本日」「週間」から見られます。その日の純利益（本日）と、その週の純利益（週間）の順位です。ベットした対局が20回以上になると、のるようになります。</p>' +
     '<ul><li>本日は上位20人、週間は上位50人まで表示</li><li>自分の順位がその外のときは、一番下に自分の行が出ます</li><li>週間は1週間（月曜0時〜日曜23:59）ごとにリセットされます</li></ul>' +
-    '<p>名前をタップすると、その人のプロフィールが見られます。本日のTOP3は、毎日24時にBONUSの山分けと券がもらえます（くわしくはBONUSのタブへ）。</p>' +
+    '<p>名前をタップすると、その人のプロフィールが見られます。プロフィールの「装着中の装飾を見る」からは、その人がつけている装飾も見られます。本日のTOP3は、毎日24時にBONUSの山分けと券がもらえます（くわしくはBONUSのタブへ）。</p>' +
     '<h3>週間ランキング報酬（限定装飾）</h3><p>週間ランキングのTOP3には、その週の限定装飾がもらえます（毎週月曜0時に、前の週の分が決算されます）。</p><ul><li>1位：限定装飾のレジェンド級＋ウルトラ級（全部）</li><li>2位：限定装飾のウルトラ級の中から、好きなものを1つ選べます</li><li>3位：限定装飾のウルトラ級の中から、ランダムで1つ</li></ul><p>限定装飾は週ごとに変わります（モチーフは月替わり）。限定装飾は、フレーム・カード・テーマ・名前プレートなど、同じモチーフのセットです。期限なしで、ずっと使えます。ガチャからは出ません。もらった装飾は、受け取り時の画面と、フレンドタブのシステムメッセージで、種類と名前を確認できます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="code">' +
     '<h3>コード入力</h3><p>設定の「コード入力」からコードを入れると、ゴールドなどがもらえることがあります。</p>' +
@@ -19247,7 +19458,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '382';
+const APP_VER = '383';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
