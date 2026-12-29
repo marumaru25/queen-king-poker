@@ -1262,6 +1262,16 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
 .eqFxImg{width:88px;height:88px;object-fit:contain}
 .eqFxGlyph{font-size:42px;color:#FFD968}
 .eqAtmImg{width:100px;max-height:124px;object-fit:contain;filter:drop-shadow(0 4px 8px rgba(0,0,0,.45))}
+/* プロフィール背景（review397：新装飾種 profbg。絵は透過なし全面背景として敷く） */
+.eqPbg{width:92px;height:123px;object-fit:cover;border-radius:8px;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.pzPbg{width:78px!important;height:104px!important;object-fit:cover!important;border-radius:11px}
+.decoItem img.pbgThumb{width:64px;height:85px;object-fit:cover;border-radius:6px}
+.pbgStage{position:relative;width:216px;max-width:100%;height:288px;margin:0 auto;background-size:cover;background-position:center;border-radius:12px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:10px;box-sizing:border-box}
+.pbgStage .feltCap{position:relative;background:rgba(20,10,4,.55);color:#fff;padding:2px 12px;border-radius:999px;font-size:13px}
+.framePrev.hasPbg{background-size:cover;background-position:center;border-radius:14px;padding:18px 12px 20px;box-shadow:inset 0 0 0 1px rgba(150,110,40,.35)}
+.framePrev.hasPbg .profStats{background:rgba(255,255,255,.82);border-radius:10px;padding:8px 12px}
+.framePrev.hasPbg .profRecH{background:rgba(255,255,255,.82);border-radius:8px;padding:4px 8px}
+.framePrev.hasPbg .profMyPid{background:rgba(255,255,255,.82);border-radius:8px}
 .eqNote{color:#B8A888;font-size:14px;line-height:1.6;margin-top:10px;text-align:left}
 .fpFace{width:130px;height:130px;border-radius:50%;display:flex;align-items:center;justify-content:center;
   font-size:52px;font-weight:bold;color:#fff;border:2px solid #E6B34D}
@@ -3114,6 +3124,46 @@ function frameStageHTML(imgKey, faceHTML){
     '<div class="fib" style="left:' + l.toFixed(2) + '%;top:' + t.toFixed(2) + '%;width:' + s.toFixed(2) + '%">' + faceHTML + '</div></div>' +
     '<img class="ffr" src="' + IMG[imgKey] + '" alt="">' + (FRAME_LIVE[imgKey] ? frameLiveHTML(imgKey) : '') + '</div>';
 }
+/* review397：プレミアム限定の名前プレート20種・プロフィール背景15種の絵は外部ファイル
+   （rb/plates・rb/profiles）に置き、IMG には相対URLを登録する（play.html の容量上限対策。
+   既存の IMG[キー] 参照はすべてそのまま使える） */
+Object.assign(IMG, {
+  pl_proyalg:'rb/plates/royalgold.webp',
+  pl_psilvermoon:'rb/plates/silvermoon.webp',
+  pl_prosegarden:'rb/plates/rosegarden.webp',
+  pl_pstarry:'rb/plates/starrynight.webp',
+  pl_pocean:'rb/plates/ocean.webp',
+  pl_pflame:'rb/plates/flame.webp',
+  pl_pfrost:'rb/plates/frost.webp',
+  pl_psakura:'rb/plates/sakura.webp',
+  pl_pbutterfly:'rb/plates/butterfly.webp',
+  pl_pjewel:'rb/plates/jewel.webp',
+  pl_pangel:'rb/plates/angelwing.webp',
+  pl_pthunder:'rb/plates/thunder.webp',
+  pl_pwreath:'rb/plates/flowerwreath.webp',
+  pl_pmusic:'rb/plates/music.webp',
+  pl_psweets:'rb/plates/sweets.webp',
+  pl_pgalaxy:'rb/plates/galaxy.webp',
+  pl_pwafu:'rb/plates/wafu.webp',
+  pl_pgothic:'rb/plates/gothic.webp',
+  pl_prainbow:'rb/plates/rainbow.webp',
+  pl_pdiamond:'rb/plates/diamond.webp',
+  pbg_royalgold:'rb/profiles/royalgold.webp',
+  pbg_silvermoon:'rb/profiles/silvermoon.webp',
+  pbg_rosegarden:'rb/profiles/rosegarden.webp',
+  pbg_starrynight:'rb/profiles/starrynight.webp',
+  pbg_ocean:'rb/profiles/ocean.webp',
+  pbg_flame:'rb/profiles/flame.webp',
+  pbg_frost:'rb/profiles/frost.webp',
+  pbg_sakura:'rb/profiles/sakura.webp',
+  pbg_butterfly:'rb/profiles/butterfly.webp',
+  pbg_jewel:'rb/profiles/jewel.webp',
+  pbg_angelwing:'rb/profiles/angelwing.webp',
+  pbg_galaxy:'rb/profiles/galaxy.webp',
+  pbg_wafu:'rb/profiles/wafu.webp',
+  pbg_rainbow:'rb/profiles/rainbow.webp',
+  pbg_diamond:'rb/profiles/diamond.webp'
+});
 const DECO = {
   ribbon:{name:'ピンクリボンフレーム', type:'frame', img:'f_ribbon', rarity:0},
   pearl:{name:'パールフレーム', type:'frame', img:'f_pearl', rarity:0},
@@ -3212,6 +3262,51 @@ const DECO = {
   bub_aurora:{name:'吹き出し・オーロラ', type:'bubble', val:'aurora', rarity:4, prem:1},
   bub_houou:{name:'吹き出し・鳳凰の金', type:'bubble', val:'houou', rarity:4, prem:1},
   bub_queen:{name:'吹き出し・王家の紋章', type:'bubble', val:'queen', rarity:4, prem:1},
+  plateproyalg:{name:'名前プレート・ロイヤルゴールド', type:'plate', val:'ロイヤルゴールド', img:'pl_proyalg', pc:'#8a5a12', rarity:4, prem:1},
+  platepsilvermoon:{name:'名前プレート・シルバームーン', type:'plate', val:'シルバームーン', img:'pl_psilvermoon', pc:'#3a5f8a', rarity:3, prem:1},
+  plateprosegarden:{name:'名前プレート・ローズガーデン', type:'plate', val:'ローズガーデン', img:'pl_prosegarden', pc:'#a34a6d', rarity:3, prem:1},
+  platepstarry:{name:'名前プレート・スターリーナイト', type:'plate', val:'スターリーナイト', img:'pl_pstarry', pc:'#EAF2FF', pd:1, rarity:4, prem:1},
+  platepocean:{name:'名前プレート・オーシャン', type:'plate', val:'オーシャン', img:'pl_pocean', pc:'#35708f', rarity:3, prem:1},
+  platepflame:{name:'名前プレート・フレイム', type:'plate', val:'フレイム', img:'pl_pflame', pc:'#a34d12', rarity:3, prem:1},
+  platepfrost:{name:'名前プレート・フロスト', type:'plate', val:'フロスト', img:'pl_pfrost', pc:'#3a6ea8', rarity:2, prem:1},
+  platepsakura:{name:'名前プレート・サクラ', type:'plate', val:'サクラ', img:'pl_psakura', pc:'#b04a72', rarity:2, prem:1},
+  platepbutterfly:{name:'名前プレート・バタフライ', type:'plate', val:'バタフライ', img:'pl_pbutterfly', pc:'#6d4a9e', rarity:3, prem:1},
+  platepjewel:{name:'名前プレート・ジュエル', type:'plate', val:'ジュエル', img:'pl_pjewel', pc:'#7a4a9e', rarity:4, prem:1},
+  platepangel:{name:'名前プレート・エンジェルウィング', type:'plate', val:'エンジェルウィング', img:'pl_pangel', pc:'#9c7c1e', rarity:3, prem:1},
+  platepthunder:{name:'名前プレート・サンダー', type:'plate', val:'サンダー', img:'pl_pthunder', pc:'#FFD968', pd:1, rarity:3, prem:1},
+  platepwreath:{name:'名前プレート・フラワーリース', type:'plate', val:'フラワーリース', img:'pl_pwreath', pc:'#4a7a3a', rarity:2, prem:1},
+  platepmusic:{name:'名前プレート・ミュージック', type:'plate', val:'ミュージック', img:'pl_pmusic', pc:'#333333', rarity:2, prem:1},
+  platepsweets:{name:'名前プレート・スイーツ', type:'plate', val:'スイーツ', img:'pl_psweets', pc:'#b04a72', rarity:2, prem:1},
+  platepgalaxy:{name:'名前プレート・ギャラクシー', type:'plate', val:'ギャラクシー', img:'pl_pgalaxy', pc:'#F3E8FF', pd:1, rarity:4, prem:1},
+  platepwafu:{name:'名前プレート・ワフウ', type:'plate', val:'ワフウ', img:'pl_pwafu', pc:'#8a3b12', rarity:4, prem:1},
+  platepgothic:{name:'名前プレート・ゴシック', type:'plate', val:'ゴシック', img:'pl_pgothic', pc:'#FFD968', pd:1, rarity:4, prem:1},
+  plateprainbow:{name:'名前プレート・レインボー', type:'plate', val:'レインボー', img:'pl_prainbow', pc:'#6d4a9e', rarity:3, prem:1},
+  platepdiamond:{name:'名前プレート・ダイヤモンド', type:'plate', val:'ダイヤモンド', img:'pl_pdiamond', pc:'#3a7ca8', rarity:4, prem:1},
+  pbg_royalg:{name:'プロフィール背景・ロイヤルゴールド', type:'profbg', val:'royalg', img:'pbg_royalgold', rarity:4, prem:1},
+  pbg_silvermoon:{name:'プロフィール背景・シルバームーン', type:'profbg', val:'silvermoon', img:'pbg_silvermoon', rarity:4, prem:1},
+  pbg_rosegarden:{name:'プロフィール背景・ローズガーデン', type:'profbg', val:'rosegarden', img:'pbg_rosegarden', rarity:4, prem:1},
+  pbg_starrynight:{name:'プロフィール背景・スターリーナイト', type:'profbg', val:'starrynight', img:'pbg_starrynight', rarity:4, prem:1},
+  pbg_ocean:{name:'プロフィール背景・オーシャン', type:'profbg', val:'ocean', img:'pbg_ocean', rarity:3, prem:1},
+  pbg_flame:{name:'プロフィール背景・フレイム', type:'profbg', val:'flame', img:'pbg_flame', rarity:3, prem:1},
+  pbg_frost:{name:'プロフィール背景・フロスト', type:'profbg', val:'frost', img:'pbg_frost', rarity:3, prem:1},
+  pbg_sakura:{name:'プロフィール背景・サクラ', type:'profbg', val:'sakura', img:'pbg_sakura', rarity:3, prem:1},
+  pbg_butterfly:{name:'プロフィール背景・バタフライ', type:'profbg', val:'butterfly', img:'pbg_butterfly', rarity:3, prem:1},
+  pbg_jewel:{name:'プロフィール背景・ジュエル', type:'profbg', val:'jewel', img:'pbg_jewel', rarity:4, prem:1},
+  pbg_angelwing:{name:'プロフィール背景・エンジェルウィング', type:'profbg', val:'angelwing', img:'pbg_angelwing', rarity:4, prem:1},
+  pbg_galaxy:{name:'プロフィール背景・ギャラクシー', type:'profbg', val:'galaxy', img:'pbg_galaxy', rarity:4, prem:1},
+  pbg_wafu:{name:'プロフィール背景・ワフウ', type:'profbg', val:'wafu', img:'pbg_wafu', rarity:4, prem:1},
+  pbg_rainbow:{name:'プロフィール背景・レインボー', type:'profbg', val:'rainbow', img:'pbg_rainbow', rarity:4, prem:1},
+  pbg_diamond:{name:'プロフィール背景・ダイヤモンド', type:'profbg', val:'diamond', img:'pbg_diamond', rarity:4, prem:1},
+  t_pluckchild:{name:'称号「幸運の申し子」', type:'title', val:'幸運の申し子', rarity:2, prem:1},
+  t_proyalguest:{name:'称号「王宮の賓客」', type:'title', val:'王宮の賓客', rarity:2, prem:1},
+  t_pshiner:{name:'称号「輝ける勝負師」', type:'title', val:'輝ける勝負師', rarity:2, prem:1},
+  t_pguardian:{name:'称号「カジノの守護神」', type:'title', val:'カジノの守護神', rarity:3, prem:1},
+  t_pdiamond:{name:'称号「ダイヤの勝負師」', type:'title', val:'ダイヤの勝負師', rarity:3, prem:1},
+  t_pbigwin:{name:'称号「大当たりの覇者」', type:'title', val:'大当たりの覇者', rarity:3, prem:1},
+  t_pauroraking:{name:'称号「極光の覇者」', type:'title', val:'極光の覇者', rarity:3, prem:1},
+  t_pgoldking:{name:'称号「黄金の覇王」', type:'title', val:'黄金の覇王', rarity:4, prem:1},
+  t_pstarking:{name:'称号「星屑の君主」', type:'title', val:'星屑の君主', rarity:4, prem:1},
+  t_pmoonqueen:{name:'称号「月光の女帝」', type:'title', val:'月光の女帝', rarity:4, prem:1},
   titlelegend:{name:'称号「伝説の勝負師」', type:'title', val:'伝説の勝負師', rarity:1},
   crown:{name:'王冠フレーム', type:'frame', img:'f_crown', rarity:4, perm:1},
   /* プレミアムガチャ限定（review292・本人指示）。DECO_POOL には入れない（装飾ガチャからは出ない） */
@@ -3924,7 +4019,7 @@ function defaultState(){
     decoExp: {},             // 装飾の期限（review187）：decoId -> 期限の時刻（ミリ秒）。対象は装飾7種のみ
     decoExp3d: false,        // review189 移行済みフラグ（期限3日間への付け直しを1回だけ行う）
     stampSets: {cat: true},   // 所持スタンプセット（review163：スタンプはセット単位で所持。猫セットは最初から所持）
-    equip: {frame:null, cardset:'default', chip:'default', theme:'default', winfx:'default', title:null, plate:null, atm:'default', bubble:null},
+    equip: {frame:null, cardset:'default', chip:'default', theme:'default', winfx:'default', title:null, plate:null, atm:'default', bubble:null, profbg:null},
     profile: {name:'あなた', color:'#BC4546', photo:null, nameColor:null},   // photo: アイコン写真（dataURL、端末からアップロード）／nameColor: 名前の色（review143、未設定は null＝従来色）
     salaryStart: Date.now(),
     salaryBonus: 0,          // 給料UP合計（最大30000）
@@ -15434,6 +15529,13 @@ function showPlayerProfile(who){
   } else {
     return; /* みんな版はボットなし（review111）：プロフィールは自分と実プレイヤーだけ */
   }
+  /* プロフィール背景（review397）：装着していれば、その人の公開 equip.pb から絵を全面に敷く */
+  let pbgUrl = null;
+  { const pbVal = who === 'me' ? (S.equip && S.equip.profbg)
+      : (typeof who === 'string' && who.indexOf('net:') === 0) ? (((MP.others[who.slice(4)] || {}).equip || {}).pb || null)
+      : (typeof who === 'string' && who.indexOf('rk:') === 0) ? ((((MP.rankings || {})[who.slice(3)] || {}).equip || {}).pb || (((MP.others || {})[who.slice(3)] || {}).equip || {}).pb || null)
+      : null;
+    if(pbVal){ const pbd = decoByVal('profbg', pbVal); if(pbd && IMG[pbd.img]) pbgUrl = IMG[pbd.img]; } }
   let ava;
   if(frameKey && FRAME_M[frameKey] && FRAME_MASK[frameKey]) ava = frameStageHTML(frameKey, frameFaceHTML(photo, color, letter));
   else ava = '<div class="pfBig" style="' + (photo ? 'background-image:url(' + photo + ')' : 'background:' + color) + '">' + (photo ? '' : letter) + '</div>';
@@ -15467,7 +15569,7 @@ function showPlayerProfile(who){
      譲渡ボタンはフレンドにだけ出す（review186 本人指示：譲渡はフレンドのみ） */
   const remarkBtnHtml = (targetCid && mpIsFriend(targetCid))
     ? '<div style="text-align:right;margin:0 0 6px"><button type="button" class="frMiniBtn" onclick="openRemarkEditor(\'' + targetCid + '\')">' + (mpRemarkOf(targetCid) ? '備考名を編集' : '備考名をつける') + '</button></div>' : ''; /* review262：プロフィール右上に備考名の設定場所 */
-  const html = '<h2>プロフィール</h2>' + remarkBtnHtml + '<div class="framePrev"><div class="fpAva">' + ava + '</div>' + titleHtml + nameHtml + vipProfHtml(who, targetCid) +
+  const html = '<h2>プロフィール</h2>' + remarkBtnHtml + '<div class="framePrev' + (pbgUrl ? ' hasPbg' : '') + '"' + (pbgUrl ? ' style="background-image:url(' + pbgUrl + ')"' : '') + '><div class="fpAva">' + ava + '</div>' + titleHtml + nameHtml + vipProfHtml(who, targetCid) +
     (targetCid
       ? (mpIsFriend(targetCid) ? '<button class="claimBtn" style="width:100%;margin-top:12px" onclick="openGiftModal(\'' + targetCid + '\')">ゴールドを渡す</button>' : '') + friendButtonsHtml(targetCid, who) : '') + adminBanButtonHtml(who, targetCid) +
     '<button class="claimBtn" style="width:100%;margin-top:10px" onclick="showEquipList(\'' + who + '\')">装着中の装飾を見る</button>' +
@@ -15508,7 +15610,7 @@ function mpEquipPub(){
   const e = S.equip || {};
   return { f: e.frame || null, cs: e.cardset || 'default', ch: e.chip || 'default',
     th: e.theme || 'default', fx: e.winfx || 'default', ti: e.title || null,
-    pl: e.plate || null, atm: e.atm || 'default', bb: e.bubble || null };
+    pl: e.plate || null, atm: e.atm || 'default', bb: e.bubble || null, pb: e.profbg || null };
 }
 /* 吹き出しスキン（review392）：装着中の吹き出しを val で返す。自分は所持と期限も確認し、
    相手はプレゼンスの公開データ（equip.bb）から読む。旧バージョンの相手は bb が無いので従来表示 */
@@ -15662,6 +15764,16 @@ function showEquipList(who){
       else skipped = true;
     } else {
       row('<span class="bbDef">こんにちは！</span>', defName('吹き出し'), null);
+    }
+  }
+  /* プロフィール背景（review397） */
+  if(has('pb')){
+    if(eq.pb){
+      const d = decoByVal('profbg', eq.pb);
+      if(d && IMG[d.img]) row('<img class="eqPbg" src="' + IMG[d.img] + '" alt="">', decoNameHtml(d), d);
+      else skipped = true;
+    } else {
+      row('<div class="eqThemeDef">背景なし</div>', defName('プロフィール背景'), null);
     }
   }
   /* ATMスキン（デフォルトは「質素」の絵） */
@@ -16441,7 +16553,7 @@ function dupShardGain(id){
    期限切れは起動時と画面表示時に整理し、装備中だったものはデフォルトへ戻す。
    review189 の初回読み込みでは、既存の所持品すべてに「その時点＋3日間」の期限を付け直す（S.decoExp3d フラグで1回だけ） */
 const DECO_TERM_MS = 3 * 24 * 60 * 60 * 1000; /* 装飾の期限は3日間（review189・本人決定。当初 review187 では7日間だった） */
-const DECO_EXP_TYPES = {frame:1, cardset:1, chip:1, plate:1, title:1, theme:1, winfx:1, bubble:1, atm:1, roombg:1};
+const DECO_EXP_TYPES = {frame:1, cardset:1, chip:1, plate:1, title:1, theme:1, winfx:1, bubble:1, atm:1, roombg:1, profbg:1};
 function decoExpTarget(id){ const d = DECO[id]; return !!(d && !d.perm && DECO_EXP_TYPES[d.type]); }   /* perm＝ずっと使える（review293） */
 function decoExpRemainText(id){
   const exp = S.decoExp && S.decoExp[id];
@@ -16944,7 +17056,7 @@ function sweepDecoExp(){
   if(expiredNames.length) sysPush('decoexp_' + now, 'deco', '期限が切れたので「' + expiredNames.join('」「') + '」がなくなりました' + (expiredEq ? '（つけていた装飾は元に戻りました）' : ''));   /* review362 */
   if(changed){
     /* 装備の後始末：装備中の装飾が所持に無ければデフォルトへ戻す */
-    const defs = {frame: null, cardset: 'default', chip: 'default', theme: 'default', winfx: 'default', title: null, plate: null, atm: 'default', bubble: null};
+    const defs = {frame: null, cardset: 'default', chip: 'default', theme: 'default', winfx: 'default', title: null, plate: null, atm: 'default', bubble: null, profbg: null};
     Object.keys(defs).forEach(slot => {
       const cur = S.equip[slot];
       if(cur === defs[slot] || cur === null || cur === undefined || cur === '' || cur === 'default') return;
@@ -17239,11 +17351,11 @@ const PREM_BIG = ['fr_lseraph', 'fr_ldragon', 'fr_lrose', 'fr_lsea', 'fr_lunicor
 const PREM_PRIZES = {
   1: [{w: 20, gold: 10000}, {w: 20, tk: 'deco', n: 3}],
   2: [{w: 5, gold: 50000}, {w: 4.5, tk: 'gold', n: 3}, {w: 1, deco: 'fr_yribbon'}, {w: 1, deco: 'fr_ycat'}, {w: 1, deco: 'fr_yrabbit'}, {w: 1, deco: 'fr_ycloud'},
-      {w: 1.5, deco: 'plateprosegold'}, {w: 1.5, deco: 't_pchosen'}, {w: 1.5, deco: 't_pvip'}],
+      {w: 1.5, deco: 'plateprosegold'}, {w: 1.5, deco: 't_pchosen'}, {w: 1.5, deco: 't_pvip'}, {w: 1.5, deco: 't_pluckchild'}, {w: 1.5, deco: 't_proyalguest'}, {w: 1.5, deco: 't_pshiner'}, {w: 1.2, deco: 'platepfrost'}, {w: 1.2, deco: 'platepsakura'}, {w: 1.2, deco: 'platepwreath'}, {w: 1.2, deco: 'platepmusic'}, {w: 1.2, deco: 'platepsweets'}],
   3: [{w: .9, gold: 200000}, {w: .8, sal: 3000}, {w: .6, monthly: 1}, {w: .3, deco: 'fr_jmoon'}, {w: .3, deco: 'fr_jbutter'}, {w: .3, deco: 'fr_jlily'}, {w: .3, deco: 'fr_jrose'},
       {w: .2, deco: 'fr_pphoenix'}, {w: .2, deco: 'fr_prosegold'}, {w: .2, deco: 'platepqueen'}, {w: .2, deco: 'plateplion'}, {w: .2, deco: 't_proller'}, {w: .2, deco: 'chippqueen'}, {w: .2, deco: 'chipplion'},
-      {w: .2, deco: 'set_pqueen'}, {w: .2, deco: 'set_plion'}, {w: .2, deco: 'themeroyal'}, {w: .2, deco: 'bub_royal'}, {w: .2, deco: 'bub_hoshizora'}, {w: .2, deco: 'bub_tenshi'}],
-  4: [{w: .3, gold: 1000000}, {w: .2, sal: 10000}, {w: 1, any: PREM_PERM}, {w: .2, deco: 'bub_aurora'}, {w: .2, deco: 'bub_houou'}, {w: .2, deco: 'bub_queen'}]
+      {w: .2, deco: 'set_pqueen'}, {w: .2, deco: 'set_plion'}, {w: .2, deco: 'themeroyal'}, {w: .2, deco: 'bub_royal'}, {w: .2, deco: 'bub_hoshizora'}, {w: .2, deco: 'bub_tenshi'}, {w: .2, deco: 't_pguardian'}, {w: .2, deco: 't_pdiamond'}, {w: .2, deco: 't_pbigwin'}, {w: .2, deco: 't_pauroraking'}, {w: .2, deco: 'platepsilvermoon'}, {w: .2, deco: 'plateprosegarden'}, {w: .2, deco: 'platepocean'}, {w: .2, deco: 'platepflame'}, {w: .2, deco: 'platepbutterfly'}, {w: .2, deco: 'platepangel'}, {w: .2, deco: 'platepthunder'}, {w: .2, deco: 'plateprainbow'}, {w: .2, deco: 'pbg_ocean'}, {w: .2, deco: 'pbg_flame'}, {w: .2, deco: 'pbg_frost'}, {w: .2, deco: 'pbg_sakura'}, {w: .2, deco: 'pbg_butterfly'}],
+  4: [{w: .3, gold: 1000000}, {w: .2, sal: 10000}, {w: 1, any: PREM_PERM}, {w: .2, deco: 'bub_aurora'}, {w: .2, deco: 'bub_houou'}, {w: .2, deco: 'bub_queen'}, {w: .2, deco: 't_pgoldking'}, {w: .2, deco: 't_pstarking'}, {w: .2, deco: 't_pmoonqueen'}, {w: .2, deco: 'plateproyalg'}, {w: .2, deco: 'platepstarry'}, {w: .2, deco: 'platepjewel'}, {w: .2, deco: 'platepgalaxy'}, {w: .2, deco: 'platepwafu'}, {w: .2, deco: 'platepgothic'}, {w: .2, deco: 'platepdiamond'}, {w: .2, deco: 'pbg_royalg'}, {w: .2, deco: 'pbg_silvermoon'}, {w: .2, deco: 'pbg_rosegarden'}, {w: .2, deco: 'pbg_starrynight'}, {w: .2, deco: 'pbg_jewel'}, {w: .2, deco: 'pbg_angelwing'}, {w: .2, deco: 'pbg_galaxy'}, {w: .2, deco: 'pbg_wafu'}, {w: .2, deco: 'pbg_rainbow'}, {w: .2, deco: 'pbg_diamond'}]
 };
 /* 月替わりの限定（9）：毎年その月だけ出る */
 const PREM_MONTHLY = {12: 'fr_mxmas', 1: 'fr_mnewyear', 2: 'fr_mvalen', 3: 'fr_msakura', 4: 'fr_mapr', 5: 'fr_mmay', 6: 'fr_mjun', 7: 'fr_mjul', 8: 'fr_maug', 9: 'fr_msep', 10: 'fr_moct', 11: 'fr_mnov'};
@@ -17254,11 +17366,12 @@ const PREM_PITY = 60;
 function premPityMax(){ return [PREM_PITY, PREM_PITY, PREM_PITY, 50, 40][vipRank()]; }   /* VIPのランクで早くなる */
 function premPityLeft(){ return Math.max(1, premPityMax() - (S.premPity || 0)); }
 /* コンプリート（8）：いつでも当たる限定を全部当てたら達成（月替わりは数えない）。3日で消えても記録は残る。
-   review393 で段階を分けた：元の24個で虹色の名前、吹き出し6種を合わせた30個全部で虹色のチャットフレーム */
+   review393 で段階を分けた：元の24個で虹色の名前、吹き出し6種と review397 の新限定45種を合わせた75個全部で虹色のチャットフレーム */
 const PREM_ALL_BASE = ['fr_yribbon', 'fr_ycat', 'fr_yrabbit', 'fr_ycloud', 'fr_jmoon', 'fr_jbutter', 'fr_jlily', 'fr_jrose', 'fr_pqueen', 'fr_plion', 't_pking', 'themevip', 'fr_pphoenix', 'fr_prosegold', 'platepqueen', 'plateplion', 't_proller', 'chippqueen', 'chipplion', 'set_pqueen', 'set_plion', 'plateprosegold', 't_pchosen', 't_pvip'];
 /* 吹き出しの限定6種（review393：装飾ガチャから移動。ウルトラレア3種＋レジェンド3種） */
 const PREM_ALL_BUB = ['bub_royal', 'bub_hoshizora', 'bub_tenshi', 'bub_aurora', 'bub_houou', 'bub_queen'];
-const PREM_ALL = PREM_ALL_BASE.concat(PREM_ALL_BUB);
+const PREM_ALL_NEW = ['plateproyalg', 'platepsilvermoon', 'plateprosegarden', 'platepstarry', 'platepocean', 'platepflame', 'platepfrost', 'platepsakura', 'platepbutterfly', 'platepjewel', 'platepangel', 'platepthunder', 'platepwreath', 'platepmusic', 'platepsweets', 'platepgalaxy', 'platepwafu', 'platepgothic', 'plateprainbow', 'platepdiamond', 'pbg_royalg', 'pbg_silvermoon', 'pbg_rosegarden', 'pbg_starrynight', 'pbg_ocean', 'pbg_flame', 'pbg_frost', 'pbg_sakura', 'pbg_butterfly', 'pbg_jewel', 'pbg_angelwing', 'pbg_galaxy', 'pbg_wafu', 'pbg_rainbow', 'pbg_diamond', 't_pluckchild', 't_proyalguest', 't_pshiner', 't_pguardian', 't_pdiamond', 't_pbigwin', 't_pauroraking', 't_pgoldking', 't_pstarking', 't_pmoonqueen'];
+const PREM_ALL = PREM_ALL_BASE.concat(PREM_ALL_BUB, PREM_ALL_NEW);
 function premGotList(){ if(!S.premGot || typeof S.premGot !== 'object') S.premGot = {}; return PREM_ALL.filter(id => S.premGot[id]); }
 function premBaseGotList(){ if(!S.premGot || typeof S.premGot !== 'object') S.premGot = {}; return PREM_ALL_BASE.filter(id => S.premGot[id]); }
 let premMasterNew = false;
@@ -17271,7 +17384,7 @@ function premCheckMaster(){
   }
   if(!S.premFrameMaster && premGotList().length >= PREM_ALL.length){
     S.premFrameMaster = ecoNow();
-    sysPush('premframe', 'settle', '🌈 プレミアム限定を30個全部集めました！「虹色のチャットフレーム」がもらえました。設定のプロフィールで使えます');
+    sysPush('premframe', 'settle', '🌈 プレミアム限定を75個全部集めました！「虹色のチャットフレーム」がもらえました。設定のプロフィールで使えます');
     premFrameNew = true;
   }
 }
@@ -17383,7 +17496,7 @@ function salaryUpItem(amt){
    絵待ちの装飾は null。そのまま IMG[key] で使うこと） */
 /* 装飾の表示名（2026-12-18 本人指示：種類と名前は改行して書く。
    1行目＝種類、2行目＝名前。DECO.name のデータ自体は変更せず、表示時に分割するだけ） */
-const DECO_TYPE_LABELS = {frame:'フレーム', cardset:'カードセット', chip:'チップ', plate:'名前プレート', title:'称号', theme:'テーブルテーマ', winfx:'WIN演出', bubble:'吹き出し', stamp:'スタンプ', chatbg:'トーク着せ替え', atm:'ATM', roombg:'ルーム背景'};
+const DECO_TYPE_LABELS = {frame:'フレーム', cardset:'カードセット', chip:'チップ', plate:'名前プレート', title:'称号', theme:'テーブルテーマ', winfx:'WIN演出', bubble:'吹き出し', stamp:'スタンプ', chatbg:'トーク着せ替え', atm:'ATM', roombg:'ルーム背景', profbg:'プロフィール背景'};
 function decoShortName(d){
   if(d.type === 'title') return d.name.replace(/^称号/, '');
   const i = d.name.indexOf('・');
@@ -17411,7 +17524,7 @@ function pzDecoThumb(d){
   if(ik){
     /* WIN演出は review154 で全20種とも新規イラスト（額縁なし・全面イラスト）に
        差し替えたため、拡大切り取りはやめ、全種とも絵全体を表示する */
-    return '<img class="' + (d.type === 'roombg' ? 'pzRb' : d.type === 'cardset' ? 'cbThumb' : (d.type === 'plate' ? 'pzPlate' + (d.prem ? ' pzPlateP' : '') : (d.type === 'winfx' ? 'pzIcon' : ''))) + '" src="' + IMG[ik] + '" alt="">';
+    return '<img class="' + (d.type === 'roombg' ? 'pzRb' : d.type === 'cardset' ? 'cbThumb' : (d.type === 'plate' ? 'pzPlate' + (d.prem ? ' pzPlateP' : '') : (d.type === 'winfx' ? 'pzIcon' : (d.type === 'profbg' ? 'pzPbg' : '')))) + '" src="' + IMG[ik] + '" alt="">';
   }
   if(d.type === 'theme'){ const fk = 'felt_' + d.val; if(IMG[fk]) return '<span class="pzSwatch themeSw tv-' + d.val + ' feltTile"><img class="feltThumb" src="' + IMG[fk] + '" alt=""></span>'; return '<span class="pzSwatch themeSw tv-' + d.val + '"></span>'; }
   if(d.type === 'bubble') return '<span class="pzTile bbTile bbkOn bbk-' + d.val + '">' + bbFrHtml() + '<span class="bbTx">あ</span></span>';
@@ -17444,6 +17557,7 @@ function prizeTap(id){
   else if(t === 'chatbg') showChatbgPreview(id);
   else if(t === 'atm') showAtmPreview(id);
   else if(t === 'roombg') showRoombgPreview(id);
+  else if(t === 'profbg') showProfbgPreview(id);
 }
 function pzItem(id){
   /* 装飾の期限（review187）：所持している対象の装飾には残り時間を表示する */
@@ -17545,8 +17659,8 @@ function showPremBook(){
   modalBackSave();
   const got = S.premGot || {}, n = premGotList().length;
   const cell = id => '<div class="pzItem' + (got[id] ? '' : ' pmNo') + '">' + pzDecoThumb(DECO[id]) + '<div class="pzNm">' + decoNameHtml(DECO[id]) + '</div><div class="pzPc">' + (got[id] ? '✓ 当てた' : 'まだ') + '</div></div>';
-  openModal('<h2>限定コレクション</h2><p>元の24個を全部当てると、称号「プレミアムの主」と、<b class="ncRainbow">虹色の名前</b>がもらえるよ。さらに吹き出し6種も合わせた30個全部で、<b class="ncRainbow">虹色のチャットフレーム</b>がもらえるよ。3日で消えた装飾も、当てた記録は残ります。</p>' +
-    '<div class="pmBar"><i style="width:' + Math.round(n / PREM_ALL.length * 100) + '%"></i></div><p style="text-align:center"><b>' + n + ' / ' + PREM_ALL.length + '</b>' + (S.premFrameMaster ? '　🌈 30個コンプリート！' : (S.premMaster ? '　虹色の名前 解放済み' : '')) + '</p>' +
+  openModal('<h2>限定コレクション</h2><p>元の24個を全部当てると、称号「プレミアムの主」と、<b class="ncRainbow">虹色の名前</b>がもらえるよ。さらに吹き出し6種と新しい限定45種（名前プレート20・プロフィール背景15・称号10）も合わせた75個全部で、<b class="ncRainbow">虹色のチャットフレーム</b>がもらえるよ。3日で消えた装飾も、当てた記録は残ります。</p>' +
+    '<div class="pmBar"><i style="width:' + Math.round(n / PREM_ALL.length * 100) + '%"></i></div><p style="text-align:center"><b>' + n + ' / ' + PREM_ALL.length + '</b>' + (S.premFrameMaster ? '　🌈 75個コンプリート！' : (S.premMaster ? '　虹色の名前 解放済み' : '')) + '</p>' +
     '<div class="pzWrap"><div class="pzGrid">' + PREM_ALL.map(cell).join('') + '</div>' +
     '<h3 style="margin:16px 0 2px">レジェンドの特大フレーム　' + PREM_BIG.filter(id => got[id]).length + ' / ' + PREM_BIG.length + '</h3><p>コンプリートの数には入らない、特別な8種類だよ。</p><div class="pzGrid">' + PREM_BIG.map(cell).join('') + '</div></div>');
 }
@@ -18232,7 +18346,7 @@ function finishGachaReveal(burst){
   gResShow();
   if(gachaAnim.box === 'prem') premShout(gachaAnim.results);
   if(premMasterNew){ premMasterNew = false; toast('👑 限定コンプリート！称号と虹色の名前をもらいました'); }
-  if(premFrameNew){ premFrameNew = false; toast('🌈 限定30個コンプリート！虹色のチャットフレームをもらいました'); }
+  if(premFrameNew){ premFrameNew = false; toast('🌈 限定75個コンプリート！虹色のチャットフレームをもらいました'); }
   if(burst === true) gfxHandOver();
   updateGachaControls();
   /* 演出冒頭から後回しにした保存と設定再描画は、結果が見えてから行う（review144） */
@@ -19556,7 +19670,7 @@ function renderSettings(){
     });
     const ncpEl = $('nameColorPick'); if(ncpEl) ncpEl.value = (!ncFx(myNameColor()) && myNameColor()) || '#FFF0D2';
     const rbEl = $('nameColorRainbow'); if(rbEl){ rbEl.style.display = S.premMaster ? '' : 'none'; rbEl.onclick = () => { S.profile.nameColor = 'rainbow'; save(); MP.publishPresence(); MP.publishRanking(); renderSettings(); }; }
-    /* 虹色のチャットフレーム（review393：限定30個コンプリートで解放。名前の虹色と同じ並びで切り替える） */
+    /* 虹色のチャットフレーム（review393で新設、review397：限定75個コンプリートで解放。名前の虹色と同じ並びで切り替える） */
     const bbRbEl = $('bubbleRainbowBtn'); if(bbRbEl){ const bbOn = !!(S.equip && S.equip.bubble === 'rainbow'); bbRbEl.style.display = S.premFrameMaster ? '' : 'none'; bbRbEl.innerHTML = bbOn ? '吹き出しの虹色を外す' : '<span class="ncRainbow">吹き出しを虹色にする</span>'; bbRbEl.onclick = () => { if(!S.equip || typeof S.equip !== 'object') S.equip = {}; S.equip.bubble = bbOn ? null : 'rainbow'; applyEquip(); save(); MP.publishPresence(); MP.publishRanking(); renderSettings(); }; }
     /* VIPの名前（使えるランクまで） */
     for(let v = 1; v <= vipRank(); v++){ const d = document.createElement('div'); d.className = 'colorDot vipDot v' + v + (myNameColor() === 'vip' + v ? ' sel' : ''); d.title = VIP_NAMES[v] + 'VIP'; d.onclick = () => { S.profile.nameColor = 'vip' + v; save(); MP.publishPresence(); MP.publishRanking(); renderSettings(); }; ncr.appendChild(d); }
@@ -19578,7 +19692,7 @@ function renderSettings(){
        ミラーされるがこのページには表示しない（review165）ため数に入れない。着せ替えは
        グリッドに出るのにタブが無く合計が食い違っていたので、設定専用の並びに足す
        （PZ_KINDS 本体はガチャ一覧と共用なので変更しない） */
-    const SET_DECO_KINDS = [['all','すべて'],['frame','フレーム'],['cardset','カード'],['chip','チップ'],['plate','プレート'],['title','称号'],['theme','テーマ'],['winfx','演出'],['bubble','吹き出し'],['chatbg','着せ替え'],['atm','ATM'],['roombg','ルーム背景']];
+    const SET_DECO_KINDS = [['all','すべて'],['frame','フレーム'],['cardset','カード'],['chip','チップ'],['plate','プレート'],['title','称号'],['theme','テーマ'],['winfx','演出'],['bubble','吹き出し'],['chatbg','着せ替え'],['atm','ATM'],['profbg','プロフィール背景'],['roombg','ルーム背景']];
     kt.innerHTML = SET_DECO_KINDS.filter(q => q[0] !== 'roombg' || vcSee()).map(([k, label]) => {
       const n = k === 'all'
         ? SET_DECO_KINDS.slice(1).reduce((sum, [kk]) => sum + ownedOfType(kk).length, 0)
@@ -19587,7 +19701,7 @@ function renderSettings(){
     }).join('');
   }
   if(setDecoKind === 'stamp') setDecoKind = 'all';   /* review165：設定にスタンプ表示は出さない */
-  const DECO_TYPE_ORDER = [['frame','フレーム'],['cardset','カードセット'],['chip','チップ'],['plate','名前プレート'],['title','称号'],['theme','テーブルテーマ'],['winfx','WIN演出'],['bubble','吹き出し'],['chatbg','トーク着せ替え'],['atm','ATM'],['roombg','ルーム背景']];
+  const DECO_TYPE_ORDER = [['frame','フレーム'],['cardset','カードセット'],['chip','チップ'],['plate','名前プレート'],['title','称号'],['theme','テーブルテーマ'],['winfx','WIN演出'],['bubble','吹き出し'],['chatbg','トーク着せ替え'],['atm','ATM'],['profbg','プロフィール背景'],['roombg','ルーム背景']];
   DECO_TYPE_ORDER.forEach(([type, label]) => {
     if(type === 'roombg' && !vcSee()) return;
     if(setDecoKind !== 'all' && type !== setDecoKind) return;
@@ -19609,7 +19723,7 @@ function renderSettings(){
         : (d.type === 'chatbg'
         ? '<span class="pzTile chatBgTile bgprev-' + d.val + '"></span>'
         : (thumbKey
-        ? '<img class="' + (d.type === 'cardset' ? 'cbThumb' : (d.type === 'plate' ? 'plThumb' : '')) + '" src="' + IMG[thumbKey] + '" alt="">'
+        ? '<img class="' + (d.type === 'cardset' ? 'cbThumb' : (d.type === 'plate' ? 'plThumb' : (d.type === 'profbg' ? 'pbgThumb' : ''))) + '" src="' + IMG[thumbKey] + '" alt="">'
         : (d.type === 'theme' && IMG['felt_' + d.val] ? '<img class="feltSetImg" src="' + IMG['felt_' + d.val] + '" alt="">' : '')));
       let inner = thumbHtml +
         '<div>' + decoNameHtml(d) + '</div><div class="rarity r' + d.rarity + '">' + RARITY_NAMES[d.rarity] + '</div>';
@@ -19629,6 +19743,7 @@ function renderSettings(){
       else if(d.type === 'chatbg'){ div.style.cursor = 'pointer'; div.onclick = () => showChatbgPreview(id); }
       else if(d.type === 'atm'){ div.style.cursor = 'pointer'; div.onclick = () => showAtmPreview(id); }
       else if(d.type === 'roombg'){ div.style.cursor = 'pointer'; div.onclick = () => showRoombgPreview(id); }
+      else if(d.type === 'profbg'){ div.style.cursor = 'pointer'; div.onclick = () => showProfbgPreview(id); }
 
       div.innerHTML = inner; grid.appendChild(div);
     });
@@ -19869,6 +19984,7 @@ function equipFromPreview(id){
   else if(t === 'cardset') showCardsetPreview(id);
   else if(t === 'atm') showAtmPreview(id);
   else if(t === 'bubble') showBubblePreview(id);
+  else if(t === 'profbg') showProfbgPreview(id);
 }
 function showPlatePreview(id){
   const d = DECO[id]; if(!d || d.type !== 'plate') return;
@@ -19891,6 +20007,13 @@ function showThemePreview(id){
   openModal('<h2>テーマ プレビュー</h2><div class="framePrev">' + stage + decoPrevFoot(id, 'resetTheme', S.equip.theme === 'default'));
 }
 function resetTheme(){ S.equip.theme = 'default'; applyEquip(); renderSettings(); save(); closeModal(); }
+/* プロフィール背景のプレビュー（review397）：絵そのままを全面に敷いた見本＋自分のプロフィール風の重ね見本 */
+function showProfbgPreview(id){
+  const d = DECO[id]; if(!d || d.type !== 'profbg') return;
+  const stage = '<div class="pbgStage" style="background-image:url(' + IMG[d.img] + ')"><span class="feltCap">プロフィール背景イメージ</span></div>';
+  openModal('<h2>プロフィール背景 プレビュー</h2><div class="framePrev">' + stage + decoPrevFoot(id, 'resetProfbg', !S.equip.profbg));
+}
+function resetProfbg(){ S.equip.profbg = null; applyEquip(); renderSettings(); save(); closeModal(); }
 /* 吹き出しのプレビュー（review392）：相手側と自分側の両方の見本を実際のフレームで見せる */
 function showBubblePreview(id){
   const d = DECO[id]; if(!d || d.type !== 'bubble') return;
@@ -20049,7 +20172,7 @@ function rulePanelsHtml(){
     '<h3>純利益TOP3賞（毎日24時決算）</h3><p>その日の純利益TOP3が、プールの20%を純利益の割合に応じて分け合います。券ももらえます（1位：プレミアム券、2位：装飾券、3位：ゴールド券×2）。</p>' +
     '<p>プールの残高は、メイン画面のBONUSバーで見られます。TOP3賞の受け取りに期限はありません。</p></div>';
   h += '<div class="rulePanel" data-rpanel="gacha">' +
-    '<h3>ガチャは4種類</h3><ul><li>ゴールドガチャ：ゴールド券1枚で1回。ゴールドか「かけら」が出ます</li><li>装飾ガチャ：装飾券1枚、または3,000ゴールドで1回。フレーム・カード・チップ・プレート・称号・テーマ・WIN演出・ATM・吹き出しなどの装飾が出ます</li><li>プレミアムガチャ：プレミアム券1枚で1回。レア以上か「かけら」が出ます。最高100万ゴールド、給料UP、ここだけの限定フレーム・プレート・称号・吹き出しもあります。限定コレクションは30個で、元の24個を全部集めると「プレミアムの主」の称号と虹色の名前、吹き出し6種も合わせた30個全部だと虹色のチャットフレームがもらえます</li><li>トークガチャ：スタンプセットやトークの着せ替えが出ます（準備中・coming soon）</li></ul>' +
+    '<h3>ガチャは4種類</h3><ul><li>ゴールドガチャ：ゴールド券1枚で1回。ゴールドか「かけら」が出ます</li><li>装飾ガチャ：装飾券1枚、または3,000ゴールドで1回。フレーム・カード・チップ・プレート・称号・テーマ・WIN演出・ATM・吹き出しなどの装飾が出ます</li><li>プレミアムガチャ：プレミアム券1枚で1回。レア以上か「かけら」が出ます。最高100万ゴールド、給料UP、ここだけの限定フレーム・プレート・称号・吹き出し・プロフィール背景もあります。限定コレクションは75個で、元の24個を全部集めると「プレミアムの主」の称号と虹色の名前、75個全部だと虹色のチャットフレームがもらえます</li><li>トークガチャ：スタンプセットやトークの着せ替えが出ます（準備中・coming soon）</li></ul>' +
     '<h3>出る割合</h3><p>装飾ガチャは、かけら60%／ノーマル22%／レア11%／スーパーレア5%／ウルトラレア1.5%／レジェンド0.5%。ゴールドガチャの「かけら」は30%、プレミアムガチャは、かけら（3個）35%／レア40%／スーパーレア18%／ウルトラレア5.5%／レジェンド1.5%です。10連は、装飾ガチャがレア以上、プレミアムガチャがスーパーレア以上を1つ確定で引けます。詳しくは各ガチャの「中身」から見られます。</p>' +
     '<h3>かけら</h3><p>かけらは、デイリーミッション、ガチャ、ログイン報酬でもらえます。かぶった装飾は、期限が3日間延びます。いらない装飾は「かけら交換」でかけらに替えられます。何個もあるもの（1個＝期限3日分）は、長押しすると個数が増えます。替えた分は使えなくなります（ノーマル・レア1個、スーパーレア2個、ウルトラレア3個、レジェンド5個。1日' + SELL_DAY + '個まで）。「今日のほしいもの競走」に出ている装飾なら、お題ごとに先着1名だけ、' + WANT_X + '倍のかけらになります。かけらは「かけら交換」で券に交換できます（3個→ゴールド券、10個→プレミアム券）。</p>' +
     '<h3>10連</h3><p>どのガチャも10連ができます（装飾は券10枚、または30,000ゴールド）。装飾ガチャの10連は、1枠だけレア以上が確定します。10回ぶんなくても2回以上引けるときは、ボタンが「すべて引く」に変わります（確定枠は10連だけです）。</p>' +
@@ -20081,14 +20204,14 @@ function rulePanelsHtml(){
     '<h3>トークの固定</h3><p>トーク一覧で相手やグループを長押しすると、一覧の上に固定できます。固定は自分の画面だけのもので、もう一度長押しすると外せます。</p>' +
     '<h3>自分の固定（アナウンス）</h3><p>チャットの中でメッセージを長押しすると、その発言を画面の上に固定できます。固定が見えるのは自分だけで、相手や他の人には見えません。個人・グループ・全チャットで使えて、固定は各チャットに1件までです。固定バーをタップすると全文が見られます。</p>' +
     (vcSee() ? '<h3>ボイスルーム</h3><p>「ボイス」のタブから、声で話せるルームに入れます。自分のルームは 500,000 ゴールドで作れます（作ったルームは消えず、作成費用は戻りません）。<br>席に座ると話せて、右上の下向きの矢印を押すと、ルームに入ったままほかの画面を使えます。</p>' : '') +
-    '<h3>スタンプと着せ替え</h3><p>スタンプはセット単位です。猫のスタンプセットは、最初から全員が持っています。新しいセットや、トーク画面の着せ替え（背景）は、トークガチャ（準備中）で手に入る予定です。</p><h3>吹き出し</h3><p>「吹き出し」を当てると、トークと全チャットで自分の吹き出しの見た目を変えられます。相手にも同じ見た目で表示されます。吹き出しは装飾ガチャで手に入りますが、ウルトラレアとレジェンドの6種はプレミアムガチャ限定です。設定の装飾から「吹き出し」を選んで装着します。期限はほかの装飾と同じ3日間で、かぶると延びます。プレミアム限定を30個全部集めると「虹色のチャットフレーム」が使えるようになり、設定のプロフィールで切り替えます。</p></div>';
+    '<h3>スタンプと着せ替え</h3><p>スタンプはセット単位です。猫のスタンプセットは、最初から全員が持っています。新しいセットや、トーク画面の着せ替え（背景）は、トークガチャ（準備中）で手に入る予定です。</p><h3>吹き出し</h3><p>「吹き出し」を当てると、トークと全チャットで自分の吹き出しの見た目を変えられます。相手にも同じ見た目で表示されます。吹き出しは装飾ガチャで手に入りますが、ウルトラレアとレジェンドの6種はプレミアムガチャ限定です。設定の装飾から「吹き出し」を選んで装着します。期限はほかの装飾と同じ3日間で、かぶると延びます。プレミアム限定を75個全部集めると「虹色のチャットフレーム」が使えるようになり、設定のプロフィールで切り替えます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="chat">' +
     '<h3>全チャット</h3><p>盤面の上の細い帯に、いつも最新の1行が出ています。帯をタップすると全チャットが開いて、誰でもメッセージを送れます。写真やスタンプも送れます。</p>' +
     '<p>全チャットの中の「かけている人」ボタンで、今ベットしている人の一覧も見られます。</p>' +
     '<h3>返信</h3><p>メッセージを長押し（PCでは右クリック）すると、そのメッセージへの「返信」ができます。返信には引用が付いて、どの発言への返事か分かります。</p>' +
     '<h3>全体の固定（アナウンス）</h3><p>運営が大事な発言を全チャットの上に固定することがあります。固定された発言は、全員の画面に表示されます。固定バーをタップすると全文が見られます。</p>' +
     '<h3>自分の固定</h3><p>メッセージを長押しすると、その発言を自分の画面だけに固定できます。全体の固定とは別に付けられて、両方あるときは両方とも上に表示されます（全体の固定が上）。</p>' +
-    '<h3>公式チャット</h3><p>運営からのお知らせ専用です。トーク一覧の一番上にあって、読むだけです（送れるのは運営だけ）。新しいお知らせがあると、バッジで分かります。</p><h3>吹き出しの見た目</h3><p>「吹き出し」の装飾を装着していると、全チャットの自分の吹き出しもその見た目になります。VIPの豪華な吹き出しより、装着中の吹き出しが優先されます。プレミアム限定30個コンプリートでもらえる虹色のチャットフレームも、同じように表示されます。</p></div>';
+    '<h3>公式チャット</h3><p>運営からのお知らせ専用です。トーク一覧の一番上にあって、読むだけです（送れるのは運営だけ）。新しいお知らせがあると、バッジで分かります。</p><h3>吹き出しの見た目</h3><p>「吹き出し」の装飾を装着していると、全チャットの自分の吹き出しもその見た目になります。VIPの豪華な吹き出しより、装着中の吹き出しが優先されます。プレミアム限定75個コンプリートでもらえる虹色のチャットフレームも、同じように表示されます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="gift">' +
     '<h3>ゴールドを渡す</h3><p>渡せるのはフレンドだけです。相手のプロフィールや、チャットの中から渡せます。相手がオフラインでも大丈夫で、次に開いたときに受け取れます。渡したあとの取り消しはできません。</p>' +
     '<h3>渡せる額</h3><p>持っているゴールドは全部渡せます（バイト代も含みます）。ATMに入っている分は、おろしてから渡してください。</p><p>作ったばかりのアカウントは渡せません。作ってから3日たつか、ベットした対局が50回以上になると、渡せるようになります。</p>' +
@@ -20419,7 +20542,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '396';
+const APP_VER = '397';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -22478,28 +22601,28 @@ body.theme-vip1,.themeSw.tv-vip1{--th-bar:linear-gradient(90deg,#20252d,#525c6b,
 .chatBubble.bbkOn{max-width:352px;max-width:92cqw;padding:var(--bb-py) var(--bb-px);margin-top:var(--bb-mt);margin-bottom:var(--bb-mb);border-radius:16px;background:transparent;--bb-hr:16px;color:var(--bb-txt)}
 .chatBubble.them.bbkOn{padding-left:var(--bb-tpx,11px);padding-right:var(--bb-tpx,11px)}
 .chatBubble.bbkOn .bbTx{letter-spacing:-.5px}
-.bbFr{position:absolute;inset:0;z-index:0;pointer-events:none}
+.bbFr{position:absolute;inset:-22px 0;z-index:0;pointer-events:none}
 .bbFr span{position:absolute;background-repeat:no-repeat}
 /* review395：地色は要素の背景ではなく専用レイヤー（.bbFill）に分離し、フレーム輪郭の内側へ
    --bb-fi だけ差し込んで角丸（--bb-frad）で収める。地色が枠の外へはみ出さないようにするため。
    パーツ画像は変えていない（地色レイヤーの上に今までどおり重なる） */
-.bbFr .bbFill{inset:var(--bb-fi,3px);background:var(--bb-fill);border-radius:var(--bb-frad,999px)}
-.bbFr .bbCL{left:0;top:0;bottom:0;width:100%;background-image:var(--bb-cl);background-size:auto 100%;background-position:left center}
-.bbFr .bbCR{right:0;top:0;bottom:0;width:100%;background-image:var(--bb-cr);background-size:auto 100%;background-position:right center}
-.bbFr .bbET{left:0;right:0;top:0;height:var(--bb-eth);background-image:var(--bb-et);background-size:100% 100%}
-.bbFr .bbEB{left:0;right:0;bottom:0;height:var(--bb-eth);background-image:var(--bb-eb);background-size:100% 100%}
-.bbFr .bbOT{left:50%;top:0;width:var(--bb-otw,0);aspect-ratio:var(--bb-ota,1);background-image:var(--bb-ot);background-size:100% 100%;transform:translate(-50%,-34%)}
-.bbFr .bbOB{left:50%;bottom:0;width:var(--bb-obw,0);aspect-ratio:var(--bb-oba,1);background-image:var(--bb-ob);background-size:100% 100%;transform:translate(-50%,var(--bb-obty,34%))}
+.bbFr .bbFill{inset:22px 0;margin:var(--bb-fi,3px);background:var(--bb-fill);border-radius:var(--bb-frad,999px)}
+.bbFr .bbCL{left:0;top:22px;bottom:22px;width:100%;background-image:var(--bb-cl);background-size:auto 100%;background-position:left center}
+.bbFr .bbCR{right:0;top:22px;bottom:22px;width:100%;background-image:var(--bb-cr);background-size:auto 100%;background-position:right center}
+.bbFr .bbET{left:0;right:0;top:22px;height:var(--bb-eth);background-image:var(--bb-et);background-size:100% 100%}
+.bbFr .bbEB{left:0;right:0;bottom:22px;height:var(--bb-eth);background-image:var(--bb-eb);background-size:100% 100%}
+.bbFr .bbOT{left:50%;top:22px;width:var(--bb-otw,0);aspect-ratio:var(--bb-ota,1);background-image:var(--bb-ot);background-size:100% 100%;transform:translate(-50%,-34%)}
+.bbFr .bbOB{left:50%;bottom:22px;width:var(--bb-obw,0);aspect-ratio:var(--bb-oba,1);background-image:var(--bb-ob);background-size:100% 100%;transform:translate(-50%,var(--bb-obty,34%))}
 /* review396：枠の線が途切れて見える対策として、パーツの下に種別色の連続した縁を敷く */
-.bbFr .bbBase{inset:0;border:2px solid var(--bb-bc,transparent);border-radius:var(--bb-hr,16px)}
+.bbFr .bbBase{inset:22px 0;border:2px solid var(--bb-bc,transparent);border-radius:var(--bb-hr,16px)}
 /* review396：背の高い吹き出し（.bbTall）は、左右パーツを「上隅コピー＋中間スライス＋下隅コピー」で描く。
    角飾りは固定サイズ（--bb-ch / --bb-cw）で上下にアンカーされ、文字は角飾りの内側に収まる */
 .bbTall .bbCL{bottom:auto;height:var(--bb-ch);background-size:var(--bb-cwl) var(--bb-cih);background-position:left top}
 .bbTall .bbCR{bottom:auto;height:var(--bb-ch);background-size:var(--bb-cwr) var(--bb-cih);background-position:right top}
-.bbTall .bbCLB{left:0;bottom:0;width:100%;height:var(--bb-ch);background-image:var(--bb-cl);background-size:var(--bb-cwl) var(--bb-cih);background-position:left bottom}
-.bbTall .bbCRB{right:0;bottom:0;width:100%;height:var(--bb-ch);background-image:var(--bb-cr);background-size:var(--bb-cwr) var(--bb-cih);background-position:right bottom}
-.bbTall .bbCLM{left:0;top:var(--bb-ch);bottom:var(--bb-ch);width:100%;background-image:var(--bb-lm);background-size:var(--bb-cwl) 100%;background-position:left center}
-.bbTall .bbCRM{right:0;top:var(--bb-ch);bottom:var(--bb-ch);width:100%;background-image:var(--bb-rm);background-size:var(--bb-cwr) 100%;background-position:right center}
+.bbTall .bbCLB{left:0;bottom:22px;width:100%;height:var(--bb-ch);background-image:var(--bb-cl);background-size:var(--bb-cwl) var(--bb-cih);background-position:left bottom}
+.bbTall .bbCRB{right:0;bottom:22px;width:100%;height:var(--bb-ch);background-image:var(--bb-cr);background-size:var(--bb-cwr) var(--bb-cih);background-position:right bottom}
+.bbTall .bbCLM{left:0;top:calc(22px + var(--bb-ch));bottom:calc(22px + var(--bb-ch));width:100%;background-image:var(--bb-lm);background-size:var(--bb-cwl) 100%;background-position:left center}
+.bbTall .bbCRM{right:0;top:calc(22px + var(--bb-ch));bottom:calc(22px + var(--bb-ch));width:100%;background-image:var(--bb-rm);background-size:var(--bb-cwr) 100%;background-position:right center}
 .chatBubble.bbkOn.bbTall{padding:var(--bb-py2) var(--bb-px2)}
 .chatBubble.them.bbkOn.bbTall{padding-left:var(--bb-px2);padding-right:var(--bb-px2)}
 .bbTx{position:relative;z-index:2;display:block}
@@ -22530,7 +22653,7 @@ body.theme-vip1,.themeSw.tv-vip1{--th-bar:linear-gradient(90deg,#20252d,#525c6b,
 .chatBubble.bbk-aurora,.bbPrev.bbk-aurora{--bb-fi:10px 9px 9px 9px}
 .chatBubble.bbk-houou,.bbPrev.bbk-houou{--bb-fi:4px 6px 4px 7px}
 .chatBubble.bbk-queen,.bbPrev.bbk-queen{--bb-fi:4px 9px 4px 9px}
-/* 虹色のチャットフレーム（review393：プレミアム限定30個コンプリートの特典）。
+/* 虹色のチャットフレーム（review393：プレミアム限定75個コンプリートの特典）。
    虹色の名前（.ncRainbow）と同じ虹グラデーションを地色にし、光が流れるアニメーション＋外側のグローで表す。
    画像パーツは使わない（bbFr の各 span は変数未定義で無表示になる）。文字は濃色で、最も暗い紫の上でも 4.5 以上 */
 .bbk-rainbow{--bb-fill:linear-gradient(115deg,#ff4f8b,#ff9330,#f5cf1e,#2fce7c,#2ba6ff,#a45cff,#ff4f8b);--bb-txt:#241a10;--bb-px:24px;--bb-py:16px;--bb-mt:12px;--bb-mb:12px;--bb-fi:0px;--bb-frad:var(--bb-hr,16px)}
