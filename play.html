@@ -2485,6 +2485,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
           <input type="color" id="nameColorPick" value="#fff0d2" style="width:54px;height:38px;padding:0;border:1px solid rgba(255,240,210,.35);border-radius:8px;background:none;cursor:pointer">
           <span>好きな色を自由に選べます</span>
           <button class="claimBtn" id="nameColorRainbow" type="button" style="display:none;background:#2a1a3e"><span class="ncRainbow">虹色にする</span></button>
+          <button class="claimBtn" id="bubbleRainbowBtn" type="button" style="display:none;background:#2a1a3e"><span class="ncRainbow">吹き出しを虹色にする</span></button>
           <button class="claimBtn sub" id="nameColorReset" type="button">もとの色に戻す</button>
         </div>
         <p style="margin-top:8px">フレーム</p>
@@ -3205,12 +3206,12 @@ const DECO = {
   bub_lace:{name:'吹き出し・レース', type:'bubble', val:'lace', rarity:2},
   bub_neon:{name:'吹き出し・ネオンナイト', type:'bubble', val:'neon', rarity:2},
   bub_sakurayo:{name:'吹き出し・桜の宵', type:'bubble', val:'sakurayo', rarity:2},
-  bub_royal:{name:'吹き出し・ロイヤルネイビー', type:'bubble', val:'royal', rarity:3},
-  bub_hoshizora:{name:'吹き出し・星空ドリーム', type:'bubble', val:'hoshizora', rarity:3},
-  bub_tenshi:{name:'吹き出し・天使の羽', type:'bubble', val:'tenshi', rarity:3},
-  bub_aurora:{name:'吹き出し・オーロラ', type:'bubble', val:'aurora', rarity:4},
-  bub_houou:{name:'吹き出し・鳳凰の金', type:'bubble', val:'houou', rarity:4},
-  bub_queen:{name:'吹き出し・王家の紋章', type:'bubble', val:'queen', rarity:4},
+  bub_royal:{name:'吹き出し・ロイヤルネイビー', type:'bubble', val:'royal', rarity:3, prem:1},
+  bub_hoshizora:{name:'吹き出し・星空ドリーム', type:'bubble', val:'hoshizora', rarity:3, prem:1},
+  bub_tenshi:{name:'吹き出し・天使の羽', type:'bubble', val:'tenshi', rarity:3, prem:1},
+  bub_aurora:{name:'吹き出し・オーロラ', type:'bubble', val:'aurora', rarity:4, prem:1},
+  bub_houou:{name:'吹き出し・鳳凰の金', type:'bubble', val:'houou', rarity:4, prem:1},
+  bub_queen:{name:'吹き出し・王家の紋章', type:'bubble', val:'queen', rarity:4, prem:1},
   titlelegend:{name:'称号「伝説の勝負師」', type:'title', val:'伝説の勝負師', rarity:1},
   crown:{name:'王冠フレーム', type:'frame', img:'f_crown', rarity:4, perm:1},
   /* プレミアムガチャ限定（review292・本人指示）。DECO_POOL には入れない（装飾ガチャからは出ない） */
@@ -3711,7 +3712,7 @@ const DECO = {
   atm_christmas:{name:'ATM・クリスマス', type:'atm', val:'christmas', img:'atm_christmas', rarity:0},
   atm_goldatm:{name:'ATM・金のATM', type:'atm', val:'goldatm', img:'atm_goldatm', rarity:0},
 };
-const DECO_POOL = {0:['rb_rainy','rb_sheep','rb_lemon','rb_curtain','rb_sunset','ribbon','pearl','plateblue','chipsilver','chipocean','chippastel','chipemerald','chipmono','titlerookie','titleduelist','platewood','plateleaf','t_apprentice','t_lucktest','t_regular','themesakura','themesunset','themecandy','fxbubbles','fxsnow','fxpetals','fxstars','set_sakura','set_clover','set_sky','set_blue','set_pointe','set_sheep','fr_star','fr_neon','fr_spark','fr_shopping','fr_valen','fr_snowflake','fr_starrynight','fr_heartlink','fr_devil','fr_warmth','fr_dance','fr_swan','fr_spring','fr_goodnight','fr_gothicrose','fr_romanheart','fr_sweetparty','fr_luckyring','fr_flame','fr_phoenix','thememorning','set_breeze','set_lemonsoda','set_skystripe','set_flowerfield','plateaqua','platemint','fr_polkadot','set_peacockgarden','set_setsugetsuka','atm_honey','atm_ice','atm_teatime','atm_chocolate','atm_key','atm_cute','atm_retro','atm_sweets','atm_tropical','atm_music','atm_halloween','atm_sakura','atm_christmas','atm_goldatm','fr_gkasumi','bub_sakura','bub_cloud','bub_pearl','bub_mono','bub_mint'], 1:['rb_cafe','rb_lavender','rb_library','rb_whale','rb_engawa','flower','chipneon','chipcandy','chipjewel','chipretro','themenight','titlelegend','t_flower','fxhearts','fxfeathers','set_fluffstar','set_teacup','set_macaron','set_lily','set_heart','set_perfume','set_mint','set_peach','set_butterfly','set_jewelbunny','set_swan','set_lavender','fr_cloud','fr_water','fr_carnival','fr_dream','fr_birthday','fr_fortune','fr_giftking','fr_sweetburst','t_star','t_coinmage','t_nightowl','platestar','fxbird','fxchampagne','themeport','thememintgarden','themecamp','chipaqua','fr_lemon','fr_bluebird','fr_ichigomilk','fr_startape','fr_shellpearl','fr_cloverwreath','fr_rainbow','fr_nekomimi','fr_sakuranbo','fr_mintchoco','fr_bouquet','fr_popcorn','set_flamecrest','set_auroracrystal','set_dragonscale','atm_grape','atm_steampunk','atm_butterfly','atm_yozakura','atm_champagne','atm_sunflower','atm_cat','atm_rose','atm_snow','atm_goldfish','atm_maple','atm_sea','fr_gmimosa','fr_gtulip','fr_glavender','fr_hsumire','fr_hblueberry','fr_hgerbera','fr_hmomo','fr_hsakuragai','fr_hlace','fr_hcharm','fr_hkonomi','bub_ichigo','bub_marshmallow','bub_rose','bub_denim','bub_lemon'], 2:['rb_train','rb_crystal','rb_green','rb_aurora','gold','chipsakura','chiptropical','platepearlribbon','plateheart','platemoon','themeocean','themeemerald','themewafuu','fxgolddust','set_cloud','set_pearl','set_parasol','fr_feather','fr_milkyway','fr_lily','fr_shortcake','fr_galaxy','fr_cage_blue','fr_roseprincess','fr_wreath','fr_starfantasy','fr_dokidoki','t_director','t_goldinstinct','t_quietace','t_prince','t_moonduelist','fxrosepetal','fxbell','fxcandy','themeajisai','chipamethyst','chipsunset','chiprosequartz','set_amethyst','set_butterflyball','set_emeraldgate','fr_teacan','fr_peacock','fr_snowtiara','fr_ajisai','fr_goldkey','fr_pearlnecklace','fr_ballerina','fr_compass','fr_butterflybox','fr_moondrop','fr_rosechandelier','set_milktea','set_obsidian','set_thundercrest','set_sunmoon','atm_strawberry','atm_devil','atm_unicorn','atm_peacock','atm_swan','atm_pearl','atm_clock','atm_starry','atm_wafuu','fr_gtsubaki','fr_gnemo','fr_gkinmoku','fr_hichigo','fr_hshiro','fr_hinu','fr_hhitsuji','fr_hkuma','fr_hrisu','fr_hpengin','fr_hmacaron','bub_yume','bub_lace','bub_neon','bub_sakurayo'], 3:['rb_tearoom','rb_opera','rb_yozakura','chipwafuu','chipgalaxy','chipaurora','fxconfetti','plateamethyst','plateblackgold','t_fortune','t_reader','t_queenknight','t_kingblade','themegalaxy','themerose','themeice','fxrainbow','set_spade','set_jewelbox','set_bear','set_harp','set_emerald','fr_cat','fr_heart','fr_melody','fr_mystic','fr_fox','fr_passion','fr_oath','fr_crystal','fr_wonder','fr_cage_gold','fr_sakura','fr_lovearrow','fr_butterfly','fr_lovewreath','fr_fatearrow','fr_sweet_m','fr_roseprince','t_legendreader','plateblackrose','fxbolt','fxpearl','chipblackdia','chipicewhite','set_deeppalace','set_clocktower','fr_thunder','fr_deeppearl','fr_phoenixwing','fr_auroracrystal','fr_clockgear','set_jam','set_pearlbox','set_tearose','set_startower','set_mooncafe','atm_angel','atm_egypt','atm_thunder','atm_aurora','atm_gorgeous','atm_space','fr_gkocho','fr_ghigan','fr_gdahlia','fr_hkingyo','fr_hningyo','fr_hsuna','fr_hhachi','fr_hgekka','fr_htenma','fr_hshika','fr_hpiano','bub_royal','bub_hoshizora','bub_tenshi'], 4:['rb_galaxy','rb_phoenix','rb_unicorn','chipgold','chipmidnight','aurora','fxfire','platerose','platecrown','plateaurora','t_ruler','t_favorite','themegold','fxjackpot','fxaurora','set_rose','set_moon','set_chandelier','set_mirror','set_crown','set_aurora','set_unicorn','set_castle','set_watch','set_gold','set_royal','fr_bear','fr_autumn_f','fr_autumn_m','fr_salvation','fr_candy','fr_palace','fr_palace_f','fr_memorial','fr_tiger','fr_sweet_f','t_emperor','t_judge','t_eternal','fxgoldrain','themegalaxypalace','themetemple','thememoonpalace','chipplatinum','chiprainbowopal','chipkingdom','fr_suncrown','fr_goddess','fr_worldtree','fr_dragonorb','fr_hagoromo','fr_eternalrose','fr_starcrown','fr_goldpeacock','fr_skypalace','fr_fatethread','atm_gem','atm_phoenix','atm_dragon','atm_crown','fr_gglass','fr_gharp','fr_gbird','fr_gfairy','fr_gchand','fr_gruby','fr_gfruit','fr_gwolf','fr_gcat','fr_gknight','fr_goiran','fr_gbotan','fr_ghasu','bub_aurora','bub_houou','bub_queen']};
+const DECO_POOL = {0:['rb_rainy','rb_sheep','rb_lemon','rb_curtain','rb_sunset','ribbon','pearl','plateblue','chipsilver','chipocean','chippastel','chipemerald','chipmono','titlerookie','titleduelist','platewood','plateleaf','t_apprentice','t_lucktest','t_regular','themesakura','themesunset','themecandy','fxbubbles','fxsnow','fxpetals','fxstars','set_sakura','set_clover','set_sky','set_blue','set_pointe','set_sheep','fr_star','fr_neon','fr_spark','fr_shopping','fr_valen','fr_snowflake','fr_starrynight','fr_heartlink','fr_devil','fr_warmth','fr_dance','fr_swan','fr_spring','fr_goodnight','fr_gothicrose','fr_romanheart','fr_sweetparty','fr_luckyring','fr_flame','fr_phoenix','thememorning','set_breeze','set_lemonsoda','set_skystripe','set_flowerfield','plateaqua','platemint','fr_polkadot','set_peacockgarden','set_setsugetsuka','atm_honey','atm_ice','atm_teatime','atm_chocolate','atm_key','atm_cute','atm_retro','atm_sweets','atm_tropical','atm_music','atm_halloween','atm_sakura','atm_christmas','atm_goldatm','fr_gkasumi','bub_sakura','bub_cloud','bub_pearl','bub_mono','bub_mint'], 1:['rb_cafe','rb_lavender','rb_library','rb_whale','rb_engawa','flower','chipneon','chipcandy','chipjewel','chipretro','themenight','titlelegend','t_flower','fxhearts','fxfeathers','set_fluffstar','set_teacup','set_macaron','set_lily','set_heart','set_perfume','set_mint','set_peach','set_butterfly','set_jewelbunny','set_swan','set_lavender','fr_cloud','fr_water','fr_carnival','fr_dream','fr_birthday','fr_fortune','fr_giftking','fr_sweetburst','t_star','t_coinmage','t_nightowl','platestar','fxbird','fxchampagne','themeport','thememintgarden','themecamp','chipaqua','fr_lemon','fr_bluebird','fr_ichigomilk','fr_startape','fr_shellpearl','fr_cloverwreath','fr_rainbow','fr_nekomimi','fr_sakuranbo','fr_mintchoco','fr_bouquet','fr_popcorn','set_flamecrest','set_auroracrystal','set_dragonscale','atm_grape','atm_steampunk','atm_butterfly','atm_yozakura','atm_champagne','atm_sunflower','atm_cat','atm_rose','atm_snow','atm_goldfish','atm_maple','atm_sea','fr_gmimosa','fr_gtulip','fr_glavender','fr_hsumire','fr_hblueberry','fr_hgerbera','fr_hmomo','fr_hsakuragai','fr_hlace','fr_hcharm','fr_hkonomi','bub_ichigo','bub_marshmallow','bub_rose','bub_denim','bub_lemon'], 2:['rb_train','rb_crystal','rb_green','rb_aurora','gold','chipsakura','chiptropical','platepearlribbon','plateheart','platemoon','themeocean','themeemerald','themewafuu','fxgolddust','set_cloud','set_pearl','set_parasol','fr_feather','fr_milkyway','fr_lily','fr_shortcake','fr_galaxy','fr_cage_blue','fr_roseprincess','fr_wreath','fr_starfantasy','fr_dokidoki','t_director','t_goldinstinct','t_quietace','t_prince','t_moonduelist','fxrosepetal','fxbell','fxcandy','themeajisai','chipamethyst','chipsunset','chiprosequartz','set_amethyst','set_butterflyball','set_emeraldgate','fr_teacan','fr_peacock','fr_snowtiara','fr_ajisai','fr_goldkey','fr_pearlnecklace','fr_ballerina','fr_compass','fr_butterflybox','fr_moondrop','fr_rosechandelier','set_milktea','set_obsidian','set_thundercrest','set_sunmoon','atm_strawberry','atm_devil','atm_unicorn','atm_peacock','atm_swan','atm_pearl','atm_clock','atm_starry','atm_wafuu','fr_gtsubaki','fr_gnemo','fr_gkinmoku','fr_hichigo','fr_hshiro','fr_hinu','fr_hhitsuji','fr_hkuma','fr_hrisu','fr_hpengin','fr_hmacaron','bub_yume','bub_lace','bub_neon','bub_sakurayo'], 3:['rb_tearoom','rb_opera','rb_yozakura','chipwafuu','chipgalaxy','chipaurora','fxconfetti','plateamethyst','plateblackgold','t_fortune','t_reader','t_queenknight','t_kingblade','themegalaxy','themerose','themeice','fxrainbow','set_spade','set_jewelbox','set_bear','set_harp','set_emerald','fr_cat','fr_heart','fr_melody','fr_mystic','fr_fox','fr_passion','fr_oath','fr_crystal','fr_wonder','fr_cage_gold','fr_sakura','fr_lovearrow','fr_butterfly','fr_lovewreath','fr_fatearrow','fr_sweet_m','fr_roseprince','t_legendreader','plateblackrose','fxbolt','fxpearl','chipblackdia','chipicewhite','set_deeppalace','set_clocktower','fr_thunder','fr_deeppearl','fr_phoenixwing','fr_auroracrystal','fr_clockgear','set_jam','set_pearlbox','set_tearose','set_startower','set_mooncafe','atm_angel','atm_egypt','atm_thunder','atm_aurora','atm_gorgeous','atm_space','fr_gkocho','fr_ghigan','fr_gdahlia','fr_hkingyo','fr_hningyo','fr_hsuna','fr_hhachi','fr_hgekka','fr_htenma','fr_hshika','fr_hpiano'], 4:['rb_galaxy','rb_phoenix','rb_unicorn','chipgold','chipmidnight','aurora','fxfire','platerose','platecrown','plateaurora','t_ruler','t_favorite','themegold','fxjackpot','fxaurora','set_rose','set_moon','set_chandelier','set_mirror','set_crown','set_aurora','set_unicorn','set_castle','set_watch','set_gold','set_royal','fr_bear','fr_autumn_f','fr_autumn_m','fr_salvation','fr_candy','fr_palace','fr_palace_f','fr_memorial','fr_tiger','fr_sweet_f','t_emperor','t_judge','t_eternal','fxgoldrain','themegalaxypalace','themetemple','thememoonpalace','chipplatinum','chiprainbowopal','chipkingdom','fr_suncrown','fr_goddess','fr_worldtree','fr_dragonorb','fr_hagoromo','fr_eternalrose','fr_starcrown','fr_goldpeacock','fr_skypalace','fr_fatethread','atm_gem','atm_phoenix','atm_dragon','atm_crown','fr_gglass','fr_gharp','fr_gbird','fr_gfairy','fr_gchand','fr_gruby','fr_gfruit','fr_gwolf','fr_gcat','fr_gknight','fr_goiran','fr_gbotan','fr_ghasu']};
 const GOLD_BOX = [[100,30],[300,30],[500,20],[1000,12],[3000,6],[5000,2]];
 const MISSION_DEFS = [
   {id:'tieHit', name:'タイ的中', target:1, reward:{prem:1}, rname:'プレミアム券×1'},
@@ -15509,8 +15510,8 @@ function mpEquipPub(){
 /* 吹き出しスキン（review392）：装着中の吹き出しを val で返す。自分は所持と期限も確認し、
    相手はプレゼンスの公開データ（equip.bb）から読む。旧バージョンの相手は bb が無いので従来表示 */
 function bubIdMine(){ const v = S.equip && S.equip.bubble; if(!v) return null; const id = decoIdByVal('bubble', v); if(!id || !S.owned || !S.owned[id]) return null; const exp = S.decoExp && S.decoExp[id]; if(exp && exp <= ecoNow()) return null; return id; }
-function bubValMine(){ const id = bubIdMine(); return id ? DECO[id].val : null; }
-function bubValOf(cid){ if(!cid || cid === MP.clientId) return bubValMine(); const o = (MP.others || {})[cid]; const eq = o && o.equip; const v = eq && eq.bb; if(!v) return null; return decoByVal('bubble', v) ? v : null; }
+function bubValMine(){ if(S.equip && S.equip.bubble === 'rainbow') return S.premFrameMaster ? 'rainbow' : null; const id = bubIdMine(); return id ? DECO[id].val : null; }
+function bubValOf(cid){ if(!cid || cid === MP.clientId) return bubValMine(); const o = (MP.others || {})[cid]; const eq = o && o.equip; const v = eq && eq.bb; if(!v) return null; if(v === 'rainbow') return 'rainbow'; return decoByVal('bubble', v) ? v : null; }
 function bubCls(v){ return v ? ' bbkOn bbk-' + v : ''; }
 function bbFrHtml(){ return '<span class="bbFr"><span class="bbET"></span><span class="bbEB"></span><span class="bbCL"></span><span class="bbCR"></span><span class="bbOT"></span><span class="bbOB"></span></span>'; }
 function bbWrap(html, v){ return v ? bbFrHtml() + '<span class="bbTx">' + html + '</span>' : html; }
@@ -15649,7 +15650,8 @@ function showEquipList(who){
   if(has('bb')){
     if(eq.bb){
       const d = decoByVal('bubble', eq.bb);
-      if(d) row('<span class="bbPrev bbkOn bbk-' + d.val + '" style="width:172px">' + bbFrHtml() + '<span class="bbTx">こんにちは！</span></span>', decoNameHtml(d), d);
+      if(eq.bb === 'rainbow') row('<span class="bbPrev bbkOn bbk-rainbow" style="width:172px">' + bbFrHtml() + '<span class="bbTx">こんにちは！</span></span>', '<span class="dnT">吹き出し</span><span class="dnN">虹色フレーム</span><span class="dnLim">限定</span>', null);
+      else if(d) row('<span class="bbPrev bbkOn bbk-' + d.val + '" style="width:172px">' + bbFrHtml() + '<span class="bbTx">こんにちは！</span></span>', decoNameHtml(d), d);
       else skipped = true;
     } else {
       row('<span class="bbDef">こんにちは！</span>', defName('吹き出し'), null);
@@ -16939,7 +16941,7 @@ function sweepDecoExp(){
     Object.keys(defs).forEach(slot => {
       const cur = S.equip[slot];
       if(cur === defs[slot] || cur === null || cur === undefined || cur === '' || cur === 'default') return;
-      const still = Object.keys(DECO).some(id => S.owned[id] && DECO[id].type === slot && (slot === 'frame' ? id === cur : DECO[id].val === cur));
+      const still = (slot === 'bubble' && cur === 'rainbow' && S.premFrameMaster) || Object.keys(DECO).some(id => S.owned[id] && DECO[id].type === slot && (slot === 'frame' ? id === cur : DECO[id].val === cur));
       /* 限定装飾は定義（limdeco）が非同期で届くため、届くまでは DECO に無い。
          「所持に無い」と誤判定して装備を外さないよう、装備中のものが
          定義待ちの限定装飾そのものなら、まだ所持しているとみなす（review363）。
@@ -17233,8 +17235,8 @@ const PREM_PRIZES = {
       {w: 1.5, deco: 'plateprosegold'}, {w: 1.5, deco: 't_pchosen'}, {w: 1.5, deco: 't_pvip'}],
   3: [{w: .9, gold: 200000}, {w: .8, sal: 3000}, {w: .6, monthly: 1}, {w: .3, deco: 'fr_jmoon'}, {w: .3, deco: 'fr_jbutter'}, {w: .3, deco: 'fr_jlily'}, {w: .3, deco: 'fr_jrose'},
       {w: .2, deco: 'fr_pphoenix'}, {w: .2, deco: 'fr_prosegold'}, {w: .2, deco: 'platepqueen'}, {w: .2, deco: 'plateplion'}, {w: .2, deco: 't_proller'}, {w: .2, deco: 'chippqueen'}, {w: .2, deco: 'chipplion'},
-      {w: .2, deco: 'set_pqueen'}, {w: .2, deco: 'set_plion'}, {w: .2, deco: 'themeroyal'}],
-  4: [{w: .3, gold: 1000000}, {w: .2, sal: 10000}, {w: 1, any: PREM_PERM}]
+      {w: .2, deco: 'set_pqueen'}, {w: .2, deco: 'set_plion'}, {w: .2, deco: 'themeroyal'}, {w: .2, deco: 'bub_royal'}, {w: .2, deco: 'bub_hoshizora'}, {w: .2, deco: 'bub_tenshi'}],
+  4: [{w: .3, gold: 1000000}, {w: .2, sal: 10000}, {w: 1, any: PREM_PERM}, {w: .2, deco: 'bub_aurora'}, {w: .2, deco: 'bub_houou'}, {w: .2, deco: 'bub_queen'}]
 };
 /* 月替わりの限定（9）：毎年その月だけ出る */
 const PREM_MONTHLY = {12: 'fr_mxmas', 1: 'fr_mnewyear', 2: 'fr_mvalen', 3: 'fr_msakura', 4: 'fr_mapr', 5: 'fr_mmay', 6: 'fr_mjun', 7: 'fr_mjul', 8: 'fr_maug', 9: 'fr_msep', 10: 'fr_moct', 11: 'fr_mnov'};
@@ -17244,18 +17246,39 @@ function premMonthly(){ return PREM_MONTHLY[premMonth()] || null; }
 const PREM_PITY = 60;
 function premPityMax(){ return [PREM_PITY, PREM_PITY, PREM_PITY, 50, 40][vipRank()]; }   /* VIPのランクで早くなる */
 function premPityLeft(){ return Math.max(1, premPityMax() - (S.premPity || 0)); }
-/* コンプリート（8）：いつでも当たる限定を全部当てたら達成（月替わりは数えない）。3日で消えても記録は残る */
-const PREM_ALL = ['fr_yribbon', 'fr_ycat', 'fr_yrabbit', 'fr_ycloud', 'fr_jmoon', 'fr_jbutter', 'fr_jlily', 'fr_jrose', 'fr_pqueen', 'fr_plion', 't_pking', 'themevip', 'fr_pphoenix', 'fr_prosegold', 'platepqueen', 'plateplion', 't_proller', 'chippqueen', 'chipplion', 'set_pqueen', 'set_plion', 'plateprosegold', 't_pchosen', 't_pvip'];
+/* コンプリート（8）：いつでも当たる限定を全部当てたら達成（月替わりは数えない）。3日で消えても記録は残る。
+   review393 で段階を分けた：元の24個で虹色の名前、吹き出し6種を合わせた30個全部で虹色のチャットフレーム */
+const PREM_ALL_BASE = ['fr_yribbon', 'fr_ycat', 'fr_yrabbit', 'fr_ycloud', 'fr_jmoon', 'fr_jbutter', 'fr_jlily', 'fr_jrose', 'fr_pqueen', 'fr_plion', 't_pking', 'themevip', 'fr_pphoenix', 'fr_prosegold', 'platepqueen', 'plateplion', 't_proller', 'chippqueen', 'chipplion', 'set_pqueen', 'set_plion', 'plateprosegold', 't_pchosen', 't_pvip'];
+/* 吹き出しの限定6種（review393：装飾ガチャから移動。ウルトラレア3種＋レジェンド3種） */
+const PREM_ALL_BUB = ['bub_royal', 'bub_hoshizora', 'bub_tenshi', 'bub_aurora', 'bub_houou', 'bub_queen'];
+const PREM_ALL = PREM_ALL_BASE.concat(PREM_ALL_BUB);
 function premGotList(){ if(!S.premGot || typeof S.premGot !== 'object') S.premGot = {}; return PREM_ALL.filter(id => S.premGot[id]); }
+function premBaseGotList(){ if(!S.premGot || typeof S.premGot !== 'object') S.premGot = {}; return PREM_ALL_BASE.filter(id => S.premGot[id]); }
 let premMasterNew = false;
+let premFrameNew = false;
+function premCheckMaster(){
+  if(!S.premMaster && premBaseGotList().length >= PREM_ALL_BASE.length){
+    S.premMaster = ecoNow(); if(!S.owned || typeof S.owned !== 'object') S.owned = {}; S.owned.t_pmaster = true;
+    sysPush('premmaster', 'settle', '👑 プレミアム限定の元の24個を全部集めました！称号「プレミアムの主」と、虹色の名前がもらえました。設定のプロフィールで使えます');
+    premMasterNew = true;
+  }
+  if(!S.premFrameMaster && premGotList().length >= PREM_ALL.length){
+    S.premFrameMaster = ecoNow();
+    sysPush('premframe', 'settle', '🌈 プレミアム限定を30個全部集めました！「虹色のチャットフレーム」がもらえました。設定のプロフィールで使えます');
+    premFrameNew = true;
+  }
+}
 function premNote(id){
   if(!S.premGot || typeof S.premGot !== 'object') S.premGot = {};
   if(DECO[id] && DECO[id].prem && !S.premGot[id]) S.premGot[id] = ecoNow();
-  if(!S.premMaster && premGotList().length >= PREM_ALL.length){
-    S.premMaster = ecoNow(); S.owned.t_pmaster = true;
-    sysPush('premmaster', 'settle', '👑 プレミアム限定を全部集めました！称号「プレミアムの主」と、虹色の名前がもらえました。設定のプロフィールで使えます');
-    premMasterNew = true;
-  }
+  premCheckMaster();
+}
+/* 移行（review393）：392 の装飾ガチャで限定6種を当てた人は、所持しているぶんを当てた記録として引き継ぐ */
+function premMigrate393(){
+  if(S.premMig393) return; S.premMig393 = true;
+  if(!S.premGot || typeof S.premGot !== 'object') S.premGot = {};
+  PREM_ALL_BUB.forEach(id => { if(S.owned && S.owned[id] && !S.premGot[id]) S.premGot[id] = ecoNow(); });
+  premCheckMaster();
 }
 function premPick(rar){
   const list = PREM_PRIZES[rar]; let x = Math.random() * list.reduce((a, p) => a + p.w, 0);
@@ -17515,8 +17538,8 @@ function showPremBook(){
   modalBackSave();
   const got = S.premGot || {}, n = premGotList().length;
   const cell = id => '<div class="pzItem' + (got[id] ? '' : ' pmNo') + '">' + pzDecoThumb(DECO[id]) + '<div class="pzNm">' + decoNameHtml(DECO[id]) + '</div><div class="pzPc">' + (got[id] ? '✓ 当てた' : 'まだ') + '</div></div>';
-  openModal('<h2>限定コレクション</h2><p>全部当てると、称号「プレミアムの主」と、<b class="ncRainbow">虹色の名前</b>がもらえるよ。3日で消えた装飾も、当てた記録は残ります。</p>' +
-    '<div class="pmBar"><i style="width:' + Math.round(n / PREM_ALL.length * 100) + '%"></i></div><p style="text-align:center"><b>' + n + ' / ' + PREM_ALL.length + '</b>' + (S.premMaster ? '　コンプリート！' : '') + '</p>' +
+  openModal('<h2>限定コレクション</h2><p>元の24個を全部当てると、称号「プレミアムの主」と、<b class="ncRainbow">虹色の名前</b>がもらえるよ。さらに吹き出し6種も合わせた30個全部で、<b class="ncRainbow">虹色のチャットフレーム</b>がもらえるよ。3日で消えた装飾も、当てた記録は残ります。</p>' +
+    '<div class="pmBar"><i style="width:' + Math.round(n / PREM_ALL.length * 100) + '%"></i></div><p style="text-align:center"><b>' + n + ' / ' + PREM_ALL.length + '</b>' + (S.premFrameMaster ? '　🌈 30個コンプリート！' : (S.premMaster ? '　虹色の名前 解放済み' : '')) + '</p>' +
     '<div class="pzWrap"><div class="pzGrid">' + PREM_ALL.map(cell).join('') + '</div>' +
     '<h3 style="margin:16px 0 2px">レジェンドの特大フレーム　' + PREM_BIG.filter(id => got[id]).length + ' / ' + PREM_BIG.length + '</h3><p>コンプリートの数には入らない、特別な8種類だよ。</p><div class="pzGrid">' + PREM_BIG.map(cell).join('') + '</div></div>');
 }
@@ -18202,6 +18225,7 @@ function finishGachaReveal(burst){
   gResShow();
   if(gachaAnim.box === 'prem') premShout(gachaAnim.results);
   if(premMasterNew){ premMasterNew = false; toast('👑 限定コンプリート！称号と虹色の名前をもらいました'); }
+  if(premFrameNew){ premFrameNew = false; toast('🌈 限定30個コンプリート！虹色のチャットフレームをもらいました'); }
   if(burst === true) gfxHandOver();
   updateGachaControls();
   /* 演出冒頭から後回しにした保存と設定再描画は、結果が見えてから行う（review144） */
@@ -19525,6 +19549,8 @@ function renderSettings(){
     });
     const ncpEl = $('nameColorPick'); if(ncpEl) ncpEl.value = (!ncFx(myNameColor()) && myNameColor()) || '#FFF0D2';
     const rbEl = $('nameColorRainbow'); if(rbEl){ rbEl.style.display = S.premMaster ? '' : 'none'; rbEl.onclick = () => { S.profile.nameColor = 'rainbow'; save(); MP.publishPresence(); MP.publishRanking(); renderSettings(); }; }
+    /* 虹色のチャットフレーム（review393：限定30個コンプリートで解放。名前の虹色と同じ並びで切り替える） */
+    const bbRbEl = $('bubbleRainbowBtn'); if(bbRbEl){ const bbOn = !!(S.equip && S.equip.bubble === 'rainbow'); bbRbEl.style.display = S.premFrameMaster ? '' : 'none'; bbRbEl.innerHTML = bbOn ? '吹き出しの虹色を外す' : '<span class="ncRainbow">吹き出しを虹色にする</span>'; bbRbEl.onclick = () => { if(!S.equip || typeof S.equip !== 'object') S.equip = {}; S.equip.bubble = bbOn ? null : 'rainbow'; applyEquip(); save(); MP.publishPresence(); MP.publishRanking(); renderSettings(); }; }
     /* VIPの名前（使えるランクまで） */
     for(let v = 1; v <= vipRank(); v++){ const d = document.createElement('div'); d.className = 'colorDot vipDot v' + v + (myNameColor() === 'vip' + v ? ' sel' : ''); d.title = VIP_NAMES[v] + 'VIP'; d.onclick = () => { S.profile.nameColor = 'vip' + v; save(); MP.publishPresence(); MP.publishRanking(); renderSettings(); }; ncr.appendChild(d); }
     const rstEl = $('nameColorReset'); if(rstEl) rstEl.onclick = () => { S.profile.nameColor = null; save(); MP.publishPresence(); MP.publishRanking(); renderSettings(); };
@@ -20016,7 +20042,7 @@ function rulePanelsHtml(){
     '<h3>純利益TOP3賞（毎日24時決算）</h3><p>その日の純利益TOP3が、プールの20%を純利益の割合に応じて分け合います。券ももらえます（1位：プレミアム券、2位：装飾券、3位：ゴールド券×2）。</p>' +
     '<p>プールの残高は、メイン画面のBONUSバーで見られます。TOP3賞の受け取りに期限はありません。</p></div>';
   h += '<div class="rulePanel" data-rpanel="gacha">' +
-    '<h3>ガチャは4種類</h3><ul><li>ゴールドガチャ：ゴールド券1枚で1回。ゴールドか「かけら」が出ます</li><li>装飾ガチャ：装飾券1枚、または3,000ゴールドで1回。フレーム・カード・チップ・プレート・称号・テーマ・WIN演出・ATM・吹き出しなどの装飾が出ます</li><li>プレミアムガチャ：プレミアム券1枚で1回。レア以上か「かけら」が出ます。最高100万ゴールド、給料UP、ここだけの限定フレーム・プレート・称号もあります</li><li>トークガチャ：スタンプセットやトークの着せ替えが出ます（準備中・coming soon）</li></ul>' +
+    '<h3>ガチャは4種類</h3><ul><li>ゴールドガチャ：ゴールド券1枚で1回。ゴールドか「かけら」が出ます</li><li>装飾ガチャ：装飾券1枚、または3,000ゴールドで1回。フレーム・カード・チップ・プレート・称号・テーマ・WIN演出・ATM・吹き出しなどの装飾が出ます</li><li>プレミアムガチャ：プレミアム券1枚で1回。レア以上か「かけら」が出ます。最高100万ゴールド、給料UP、ここだけの限定フレーム・プレート・称号・吹き出しもあります。限定コレクションは30個で、元の24個を全部集めると「プレミアムの主」の称号と虹色の名前、吹き出し6種も合わせた30個全部だと虹色のチャットフレームがもらえます</li><li>トークガチャ：スタンプセットやトークの着せ替えが出ます（準備中・coming soon）</li></ul>' +
     '<h3>出る割合</h3><p>装飾ガチャは、かけら60%／ノーマル22%／レア11%／スーパーレア5%／ウルトラレア1.5%／レジェンド0.5%。ゴールドガチャの「かけら」は30%、プレミアムガチャは、かけら（3個）35%／レア40%／スーパーレア18%／ウルトラレア5.5%／レジェンド1.5%です。10連は、装飾ガチャがレア以上、プレミアムガチャがスーパーレア以上を1つ確定で引けます。詳しくは各ガチャの「中身」から見られます。</p>' +
     '<h3>かけら</h3><p>かけらは、デイリーミッション、ガチャ、ログイン報酬でもらえます。かぶった装飾は、期限が3日間延びます。いらない装飾は「かけら交換」でかけらに替えられます。何個もあるもの（1個＝期限3日分）は、長押しすると個数が増えます。替えた分は使えなくなります（ノーマル・レア1個、スーパーレア2個、ウルトラレア3個、レジェンド5個。1日' + SELL_DAY + '個まで）。「今日のほしいもの競走」に出ている装飾なら、お題ごとに先着1名だけ、' + WANT_X + '倍のかけらになります。かけらは「かけら交換」で券に交換できます（3個→ゴールド券、10個→プレミアム券）。</p>' +
     '<h3>10連</h3><p>どのガチャも10連ができます（装飾は券10枚、または30,000ゴールド）。装飾ガチャの10連は、1枠だけレア以上が確定します。10回ぶんなくても2回以上引けるときは、ボタンが「すべて引く」に変わります（確定枠は10連だけです）。</p>' +
@@ -20048,14 +20074,14 @@ function rulePanelsHtml(){
     '<h3>トークの固定</h3><p>トーク一覧で相手やグループを長押しすると、一覧の上に固定できます。固定は自分の画面だけのもので、もう一度長押しすると外せます。</p>' +
     '<h3>自分の固定（アナウンス）</h3><p>チャットの中でメッセージを長押しすると、その発言を画面の上に固定できます。固定が見えるのは自分だけで、相手や他の人には見えません。個人・グループ・全チャットで使えて、固定は各チャットに1件までです。固定バーをタップすると全文が見られます。</p>' +
     (vcSee() ? '<h3>ボイスルーム</h3><p>「ボイス」のタブから、声で話せるルームに入れます。自分のルームは 500,000 ゴールドで作れます（作ったルームは消えず、作成費用は戻りません）。<br>席に座ると話せて、右上の下向きの矢印を押すと、ルームに入ったままほかの画面を使えます。</p>' : '') +
-    '<h3>スタンプと着せ替え</h3><p>スタンプはセット単位です。猫のスタンプセットは、最初から全員が持っています。新しいセットや、トーク画面の着せ替え（背景）は、トークガチャ（準備中）で手に入る予定です。</p><h3>吹き出し</h3><p>装飾ガチャで「吹き出し」を当てると、トークと全チャットで自分の吹き出しの見た目を変えられます。相手にも同じ見た目で表示されます。設定の装飾から「吹き出し」を選んで装着します。期限はほかの装飾と同じ3日間で、かぶると延びます。</p></div>';
+    '<h3>スタンプと着せ替え</h3><p>スタンプはセット単位です。猫のスタンプセットは、最初から全員が持っています。新しいセットや、トーク画面の着せ替え（背景）は、トークガチャ（準備中）で手に入る予定です。</p><h3>吹き出し</h3><p>「吹き出し」を当てると、トークと全チャットで自分の吹き出しの見た目を変えられます。相手にも同じ見た目で表示されます。吹き出しは装飾ガチャで手に入りますが、ウルトラレアとレジェンドの6種はプレミアムガチャ限定です。設定の装飾から「吹き出し」を選んで装着します。期限はほかの装飾と同じ3日間で、かぶると延びます。プレミアム限定を30個全部集めると「虹色のチャットフレーム」が使えるようになり、設定のプロフィールで切り替えます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="chat">' +
     '<h3>全チャット</h3><p>盤面の上の細い帯に、いつも最新の1行が出ています。帯をタップすると全チャットが開いて、誰でもメッセージを送れます。写真やスタンプも送れます。</p>' +
     '<p>全チャットの中の「かけている人」ボタンで、今ベットしている人の一覧も見られます。</p>' +
     '<h3>返信</h3><p>メッセージを長押し（PCでは右クリック）すると、そのメッセージへの「返信」ができます。返信には引用が付いて、どの発言への返事か分かります。</p>' +
     '<h3>全体の固定（アナウンス）</h3><p>運営が大事な発言を全チャットの上に固定することがあります。固定された発言は、全員の画面に表示されます。固定バーをタップすると全文が見られます。</p>' +
     '<h3>自分の固定</h3><p>メッセージを長押しすると、その発言を自分の画面だけに固定できます。全体の固定とは別に付けられて、両方あるときは両方とも上に表示されます（全体の固定が上）。</p>' +
-    '<h3>公式チャット</h3><p>運営からのお知らせ専用です。トーク一覧の一番上にあって、読むだけです（送れるのは運営だけ）。新しいお知らせがあると、バッジで分かります。</p><h3>吹き出しの見た目</h3><p>「吹き出し」の装飾を装着していると、全チャットの自分の吹き出しもその見た目になります。VIPの豪華な吹き出しより、装着中の吹き出しが優先されます。</p></div>';
+    '<h3>公式チャット</h3><p>運営からのお知らせ専用です。トーク一覧の一番上にあって、読むだけです（送れるのは運営だけ）。新しいお知らせがあると、バッジで分かります。</p><h3>吹き出しの見た目</h3><p>「吹き出し」の装飾を装着していると、全チャットの自分の吹き出しもその見た目になります。VIPの豪華な吹き出しより、装着中の吹き出しが優先されます。プレミアム限定30個コンプリートでもらえる虹色のチャットフレームも、同じように表示されます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="gift">' +
     '<h3>ゴールドを渡す</h3><p>渡せるのはフレンドだけです。相手のプロフィールや、チャットの中から渡せます。相手がオフラインでも大丈夫で、次に開いたときに受け取れます。渡したあとの取り消しはできません。</p>' +
     '<h3>渡せる額</h3><p>持っているゴールドは全部渡せます（バイト代も含みます）。ATMに入っている分は、おろしてから渡してください。</p><p>作ったばかりのアカウントは渡せません。作ってから3日たつか、ベットした対局が50回以上になると、渡せるようになります。</p>' +
@@ -20386,7 +20412,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '392';
+const APP_VER = '393';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -20431,6 +20457,7 @@ function init(){
   /* 装飾の期限（review187）：起動時に期限切れを整理する。review189 の初回読み込みでは、
      既存の所持品すべてに「今＋3日間」の期限を付け直す */
   sweepDecoExp();
+  premMigrate393();   /* review393：吹き出し限定6種の当て記録の引き継ぎと段階特典の判定 */
   // 旧セーブ移行判定：受け取り記録（loginClaimDates）がないセーブは旧版で、
   // 旧版はログイン時に自動付与していたため、今サイクルの経過日は受け取り済みとして移行する
   let loginMigrate = false;
@@ -22458,6 +22485,13 @@ body.theme-vip1,.themeSw.tv-vip1{--th-bar:linear-gradient(90deg,#20252d,#525c6b,
 .pzTile.bbTile{width:78px;height:50px;padding:7px 15px;font-size:14px;line-height:1.4;border:none;border-radius:10px;background:var(--bb-fill);color:var(--bb-txt)}
 .bbDef{display:inline-block;padding:9px 11px;border-radius:14px;background:rgba(255,246,230,.92);color:#3A2410;font-size:16px}
 .bbk-sakura{--bb-cl:url(rb/bubbles/sakura/capL.webp);--bb-cr:url(rb/bubbles/sakura/capR.webp);--bb-fill:linear-gradient(180deg,#fee3ec,#fee6ee 55%,#fee6ee);--bb-txt:#2e1c0e;--bb-px:23px;--bb-py:17px;--bb-mt:12px;--bb-mb:9px;--bb-et:url(rb/bubbles/sakura/edgeT.webp);--bb-ett:5.1%;--bb-eth:3px;--bb-eb:url(rb/bubbles/sakura/edgeB.webp);--bb-ebt:95.8%;--bb-eth:3px;--bb-ot:url(rb/bubbles/sakura/ornT.webp);--bb-otw:24.0%;--bb-ota:3.023;--bb-ob:url(rb/bubbles/sakura/ornB.webp);--bb-obw:10.0%;--bb-oba:2.038;}.bbk-cloud{--bb-cl:url(rb/bubbles/cloud/capL.webp);--bb-cr:url(rb/bubbles/cloud/capR.webp);--bb-fill:linear-gradient(180deg,#cfe9fc,#d7eefe 55%,#d8eefe);--bb-txt:#2e1c0e;--bb-px:25px;--bb-py:17px;--bb-mt:15px;--bb-mb:10px;--bb-et:url(rb/bubbles/cloud/edgeT.webp);--bb-ett:5.5%;--bb-eth:5px;--bb-eb:url(rb/bubbles/cloud/edgeB.webp);--bb-ebt:95.4%;--bb-eth:5px;--bb-ot:url(rb/bubbles/cloud/ornT.webp);--bb-otw:10.0%;--bb-ota:0.915;--bb-ob:url(rb/bubbles/cloud/ornB.webp);--bb-obw:10.0%;--bb-oba:1.569;--bb-obty:10%;}.bbk-pearl{--bb-cl:url(rb/bubbles/pearl/capL.webp);--bb-cr:url(rb/bubbles/pearl/capR.webp);--bb-fill:linear-gradient(180deg,#f7e9ea,#fcf3f4 55%,#fcf1ec);--bb-txt:#2e1c0e;--bb-px:24px;--bb-py:17px;--bb-mt:11px;--bb-mb:11px;--bb-et:url(rb/bubbles/pearl/edgeT.webp);--bb-ett:2.8%;--bb-eth:2px;--bb-eb:url(rb/bubbles/pearl/edgeB.webp);--bb-ebt:97.8%;--bb-eth:2px;--bb-ot:url(rb/bubbles/pearl/ornT.webp);--bb-otw:17.5%;--bb-ota:2.423;--bb-ob:url(rb/bubbles/pearl/ornB.webp);--bb-obw:16.3%;--bb-oba:2.231;}.bbk-mono{--bb-cl:url(rb/bubbles/mono/capL.webp);--bb-cr:url(rb/bubbles/mono/capR.webp);--bb-fill:linear-gradient(180deg,#fefefe,#fefefe 55%,#fefefe);--bb-txt:#2e1c0e;--bb-px:18px;--bb-py:17px;--bb-mt:9px;--bb-mb:9px;--bb-et:url(rb/bubbles/mono/edgeT.webp);--bb-ett:1.4%;--bb-eth:9px;--bb-eb:url(rb/bubbles/mono/edgeB.webp);--bb-ebt:89.5%;--bb-eth:9px;--bb-ot:url(rb/bubbles/mono/ornT.webp);--bb-otw:17.5%;--bb-ota:3.085;--bb-ob:url(rb/bubbles/mono/ornB.webp);--bb-obw:17.5%;--bb-oba:3.046;}.bbk-mint{--bb-cl:url(rb/bubbles/mint/capL.webp);--bb-cr:url(rb/bubbles/mint/capR.webp);--bb-fill:linear-gradient(180deg,#e2fdf1,#e3fdf2 55%,#e3fdf2);--bb-txt:#2e1c0e;--bb-px:23px;--bb-py:17px;--bb-mt:12px;--bb-mb:9px;--bb-et:url(rb/bubbles/mint/edgeT.webp);--bb-ett:4.4%;--bb-eth:3px;--bb-eb:url(rb/bubbles/mint/edgeB.webp);--bb-ebt:97.6%;--bb-eth:3px;--bb-ot:url(rb/bubbles/mint/ornT.webp);--bb-otw:24.0%;--bb-ota:3.038;--bb-ob:url(rb/bubbles/mint/ornB.webp);--bb-obw:10.0%;--bb-oba:1.838;}.bbk-ichigo{--bb-cl:url(rb/bubbles/ichigo/capL.webp);--bb-cr:url(rb/bubbles/ichigo/capR.webp);--bb-fill:linear-gradient(180deg,#ffe9f1,#fddae7 55%,#fbcadb);--bb-txt:#7e2440;--bb-px:26px;--bb-py:18px;--bb-mt:14px;--bb-mb:14px;--bb-et:url(rb/bubbles/ichigo/edgeT.webp);--bb-ett:6.5%;--bb-eth:8px;--bb-eb:url(rb/bubbles/ichigo/edgeB.webp);--bb-ebt:84.5%;--bb-eth:8px;--bb-ot:url(rb/bubbles/ichigo/ornT.webp);--bb-otw:13.0%;--bb-ota:1.25;--bb-ob:url(rb/bubbles/ichigo/ornB.webp);--bb-obw:12.0%;--bb-oba:1.142;}.bbk-marshmallow{--bb-cl:url(rb/bubbles/marshmallow/capL.webp);--bb-cr:url(rb/bubbles/marshmallow/capR.webp);--bb-fill:linear-gradient(180deg,#fefefe,#fefefe 55%,#fefefe);--bb-txt:#2e1c0e;--bb-px:27px;--bb-py:17px;--bb-mt:11px;--bb-mb:12px;--bb-et:url(rb/bubbles/marshmallow/edgeT.webp);--bb-ett:3.5%;--bb-eth:2px;--bb-eb:url(rb/bubbles/marshmallow/edgeB.webp);--bb-ebt:97.8%;--bb-eth:2px;--bb-ot:url(rb/bubbles/marshmallow/ornT.webp);--bb-otw:24.0%;--bb-ota:3.115;--bb-ob:url(rb/bubbles/marshmallow/ornB.webp);--bb-obw:11.3%;--bb-oba:1.285;}.bbk-rose{--bb-cl:url(rb/bubbles/rose/capL.webp);--bb-cr:url(rb/bubbles/rose/capR.webp);--bb-fill:linear-gradient(180deg,#f3adba,#f7bac5 55%,#f5b4c0);--bb-txt:#2e1c0e;--bb-px:27px;--bb-py:17px;--bb-mt:13px;--bb-mb:11px;--bb-et:url(rb/bubbles/rose/edgeT.webp);--bb-ett:5.6%;--bb-eth:4px;--bb-eb:url(rb/bubbles/rose/edgeB.webp);--bb-ebt:88.9%;--bb-eth:4px;--bb-ot:url(rb/bubbles/rose/ornT.webp);--bb-otw:12.5%;--bb-ota:1.354;--bb-ob:url(rb/bubbles/rose/ornB.webp);--bb-obw:24.0%;--bb-oba:3.3;}.bbk-denim{--bb-cl:url(rb/bubbles/denim/capL.webp);--bb-cr:url(rb/bubbles/denim/capR.webp);--bb-fill:linear-gradient(180deg,#c7e3fd,#c9e4fe 55%,#c9e4fd);--bb-txt:#2e1c0e;--bb-px:29px;--bb-py:17px;--bb-mt:11px;--bb-mb:12px;--bb-et:url(rb/bubbles/denim/edgeT.webp);--bb-ett:3.1%;--bb-eth:2px;--bb-eb:url(rb/bubbles/denim/edgeB.webp);--bb-ebt:92.2%;--bb-eth:2px;--bb-ot:url(rb/bubbles/denim/ornT.webp);--bb-otw:12.5%;--bb-ota:1.615;--bb-ob:url(rb/bubbles/denim/ornB.webp);--bb-obw:14.3%;--bb-oba:1.715;}.bbk-lemon{--bb-cl:url(rb/bubbles/lemon/capL.webp);--bb-cr:url(rb/bubbles/lemon/capR.webp);--bb-fill:linear-gradient(180deg,#fef4ba,#fef7c6 55%,#fef6c1);--bb-txt:#2e1c0e;--bb-px:30px;--bb-py:17px;--bb-mt:13px;--bb-mb:13px;--bb-et:url(rb/bubbles/lemon/edgeT.webp);--bb-ett:5.9%;--bb-eth:4px;--bb-eb:url(rb/bubbles/lemon/edgeB.webp);--bb-ebt:96.3%;--bb-eth:4px;--bb-ot:url(rb/bubbles/lemon/ornT.webp);--bb-otw:11.9%;--bb-ota:1.238;--bb-ob:url(rb/bubbles/lemon/ornB.webp);--bb-obw:12.5%;--bb-oba:1.385;}.bbk-yume{--bb-cl:url(rb/bubbles/yume/capL.webp);--bb-cr:url(rb/bubbles/yume/capR.webp);--bb-fill:linear-gradient(180deg,#f8caea,#ede0fe 55%,#f8e7fc);--bb-txt:#2e1c0e;--bb-px:26px;--bb-py:17px;--bb-mt:12px;--bb-mb:9px;--bb-et:url(rb/bubbles/yume/edgeT.webp);--bb-ett:1.7%;--bb-eth:1px;--bb-eb:url(rb/bubbles/yume/edgeB.webp);--bb-ebt:97.7%;--bb-eth:1px;--bb-ot:url(rb/bubbles/yume/ornT.webp);--bb-otw:20.0%;--bb-ota:2.485;--bb-ob:url(rb/bubbles/yume/ornB.webp);--bb-obw:12.0%;--bb-oba:2.192;--bb-obty:12%;}.bbk-lace{--bb-cl:url(rb/bubbles/lace/capL.webp);--bb-cr:url(rb/bubbles/lace/capR.webp);--bb-fill:linear-gradient(180deg,#fdf9fa,#fefefe 55%,#fefefe);--bb-txt:#2e1c0e;--bb-px:24px;--bb-py:17px;--bb-mt:10px;--bb-mb:7px;--bb-et:url(rb/bubbles/lace/edgeT.webp);--bb-ett:3.4%;--bb-eth:2px;--bb-eb:url(rb/bubbles/lace/edgeB.webp);--bb-ebt:96.5%;--bb-eth:2px;--bb-ot:url(rb/bubbles/lace/ornT.webp);--bb-otw:24.0%;--bb-ota:4.015;--bb-ob:url(rb/bubbles/lace/ornB.webp);--bb-obw:10.0%;--bb-oba:2.7;}.bbk-neon{--bb-cl:url(rb/bubbles/neon/capL.webp);--bb-cr:url(rb/bubbles/neon/capR.webp);--bb-fill:linear-gradient(180deg,#120548,#02033e 55%,#080442);--bb-txt:#fffaf2;--bb-px:24px;--bb-py:17px;--bb-mt:17px;--bb-mb:16px;--bb-et:url(rb/bubbles/neon/edgeT.webp);--bb-ett:9.7%;--bb-eth:7px;--bb-eb:url(rb/bubbles/neon/edgeB.webp);--bb-ebt:81.9%;--bb-eth:7px;--bb-ot:url(rb/bubbles/neon/ornT.webp);--bb-otw:10.0%;--bb-ota:0.769;--bb-ob:url(rb/bubbles/neon/ornB.webp);--bb-obw:10.0%;--bb-oba:0.823;}.bbk-sakurayo{--bb-cl:url(rb/bubbles/sakurayo/capL.webp);--bb-cr:url(rb/bubbles/sakurayo/capR.webp);--bb-fill:linear-gradient(180deg,#110d35,#130e38 55%,#140e35);--bb-txt:#fffaf2;--bb-px:30px;--bb-py:17px;--bb-mt:17px;--bb-mb:15px;--bb-et:url(rb/bubbles/sakurayo/edgeT.webp);--bb-ett:8.9%;--bb-eth:6px;--bb-eb:url(rb/bubbles/sakurayo/edgeB.webp);--bb-ebt:87.2%;--bb-eth:6px;--bb-ot:url(rb/bubbles/sakurayo/ornT.webp);--bb-otw:10.0%;--bb-ota:0.738;--bb-ob:url(rb/bubbles/sakurayo/ornB.webp);--bb-obw:10.0%;--bb-oba:0.9;}.bbk-royal{--bb-cl:url(rb/bubbles/royal/capL.webp);--bb-cr:url(rb/bubbles/royal/capR.webp);--bb-fill:linear-gradient(180deg,#010521,#000936 55%,#01082f);--bb-txt:#fffaf2;--bb-px:22px;--bb-py:17px;--bb-mt:15px;--bb-mb:13px;--bb-et:url(rb/bubbles/royal/edgeT.webp);--bb-ett:9.7%;--bb-eth:7px;--bb-eb:url(rb/bubbles/royal/edgeB.webp);--bb-ebt:87.2%;--bb-eth:7px;--bb-ot:url(rb/bubbles/royal/ornT.webp);--bb-otw:21.2%;--bb-ota:1.877;--bb-ob:url(rb/bubbles/royal/ornB.webp);--bb-obw:11.2%;--bb-oba:1.2;}.bbk-hoshizora{--bb-cl:url(rb/bubbles/hoshizora/capL.webp);--bb-cr:url(rb/bubbles/hoshizora/capR.webp);--bb-fill:linear-gradient(180deg,#2a0349,#2f0355 55%,#2f0452);--bb-txt:#fffaf2;--bb-px:28px;--bb-py:17px;--bb-mt:17px;--bb-mb:13px;--bb-et:url(rb/bubbles/hoshizora/edgeT.webp);--bb-ett:7.7%;--bb-eth:6px;--bb-eb:url(rb/bubbles/hoshizora/edgeB.webp);--bb-ebt:90.5%;--bb-eth:6px;--bb-ot:url(rb/bubbles/hoshizora/ornT.webp);--bb-otw:10.0%;--bb-ota:0.769;--bb-ob:url(rb/bubbles/hoshizora/ornB.webp);--bb-obw:12.5%;--bb-oba:1.362;}.bbk-tenshi{--bb-cl:url(rb/bubbles/tenshi/capL.webp);--bb-cr:url(rb/bubbles/tenshi/capR.webp);--bb-fill:linear-gradient(180deg,#fefefe,#fefefe 55%,#fefefe);--bb-txt:#2e1c0e;--bb-px:30px;--bb-py:17px;--bb-mt:11px;--bb-mb:9px;--bb-et:url(rb/bubbles/tenshi/edgeT.webp);--bb-ett:3.4%;--bb-eth:5px;--bb-eb:url(rb/bubbles/tenshi/edgeB.webp);--bb-ebt:97.3%;--bb-eth:5px;--bb-ot:url(rb/bubbles/tenshi/ornT.webp);--bb-otw:19.4%;--bb-ota:2.754;--bb-ob:url(rb/bubbles/tenshi/ornB.webp);--bb-obw:13.1%;--bb-oba:2.592;}.bbk-aurora{--bb-cl:url(rb/bubbles/aurora/capL.webp);--bb-cr:url(rb/bubbles/aurora/capR.webp);--bb-fill:linear-gradient(180deg,#0a1668,#010a45 55%,#00062e);--bb-txt:#eaf7ff;--bb-px:21px;--bb-py:18px;--bb-mt:15px;--bb-mb:15px;--bb-et:url(rb/bubbles/aurora/edgeT.webp);--bb-ett:3.0%;--bb-eth:14px;--bb-eb:url(rb/bubbles/aurora/edgeB.webp);--bb-ebt:81.0%;--bb-eth:14px;--bb-ot:url(rb/bubbles/aurora/ornT.webp);--bb-otw:14.0%;--bb-ota:1.275;--bb-ob:url(rb/bubbles/aurora/ornB.webp);--bb-obw:13.0%;--bb-oba:1.175;}.bbk-houou{--bb-cl:url(rb/bubbles/houou/capL.webp);--bb-cr:url(rb/bubbles/houou/capR.webp);--bb-fill:linear-gradient(180deg,#48054f,#37023e 55%,#27012d);--bb-txt:#ffe9b8;--bb-px:30px;--bb-py:18px;--bb-mt:15px;--bb-mb:15px;--bb-et:url(rb/bubbles/houou/edgeT.webp);--bb-ett:13.5%;--bb-eth:7px;--bb-eb:url(rb/bubbles/houou/edgeB.webp);--bb-ebt:79.5%;--bb-eth:7px;--bb-ot:url(rb/bubbles/houou/ornT.webp);--bb-otw:15.0%;--bb-ota:1.342;--bb-ob:url(rb/bubbles/houou/ornB.webp);--bb-obw:13.0%;--bb-oba:1.2;}.bbk-queen{--bb-cl:url(rb/bubbles/queen/capL.webp);--bb-cr:url(rb/bubbles/queen/capR.webp);--bb-fill:linear-gradient(180deg,#a3001c,#8b0011 55%,#6d000d);--bb-txt:#fff3d6;--bb-px:27px;--bb-py:18px;--bb-mt:15px;--bb-mb:13px;--bb-et:url(rb/bubbles/queen/edgeT.webp);--bb-ett:16.5%;--bb-eth:7px;--bb-eb:url(rb/bubbles/queen/edgeB.webp);--bb-ebt:76.5%;--bb-eth:7px;--bb-ot:url(rb/bubbles/queen/ornT.webp);--bb-otw:19.0%;--bb-ota:1.75;--bb-ob:url(rb/bubbles/queen/ornB.webp);--bb-obw:15.0%;--bb-oba:1.533;}
+/* 虹色のチャットフレーム（review393：プレミアム限定30個コンプリートの特典）。
+   虹色の名前（.ncRainbow）と同じ虹グラデーションを地色にし、光が流れるアニメーション＋外側のグローで表す。
+   画像パーツは使わない（bbFr の各 span は変数未定義で無表示になる）。文字は濃色で、最も暗い紫の上でも 4.5 以上 */
+.bbk-rainbow{--bb-fill:linear-gradient(115deg,#ff4f8b,#ff9330,#f5cf1e,#2fce7c,#2ba6ff,#a45cff,#ff4f8b);--bb-txt:#241a10;--bb-px:24px;--bb-py:16px;--bb-mt:12px;--bb-mb:12px}
+.chatBubble.bbk-rainbow,.bbPrev.bbk-rainbow{background-size:230% 100%;animation:bbRainbowPan 7s linear infinite;box-shadow:0 0 0 1.5px rgba(255,255,255,.7),0 0 14px rgba(164,92,255,.55),0 0 24px rgba(47,206,124,.35)}
+@keyframes bbRainbowPan{from{background-position:0% 0}to{background-position:230% 0}}
+@media (prefers-reduced-motion: reduce){.chatBubble.bbk-rainbow,.bbPrev.bbk-rainbow{animation-duration:16s!important}}
 .vipProg u{display:block;height:100%;background:linear-gradient(90deg,#b8791a,#ffe8a3)}
 .vipGift,.vipMain{font-family:inherit;font-weight:bold;cursor:pointer;border-radius:10px;border:1px solid #ffe8a3;color:#2a1a05;background:linear-gradient(180deg,#ffeebb,#d9a02c);touch-action:manipulation}
 .vipGift{flex:none;height:42px;font-size:16px}.vipMain{flex:1;height:48px;font-size:18px}.vipMain.sub{background:none;color:#ffe7a8}.vipGift:active,.vipMain:active{transform:translateY(1px);filter:brightness(.94)}
