@@ -1054,21 +1054,23 @@ select{font-size:var(--fs-base);font-family:inherit;padding:9px;border-radius:8p
 #cropBtns{display:flex;gap:10px;margin-top:12px}
 #cropBtns .claimBtn{flex:1;padding:12px 0}
 /* review382：ランキングのモーダルだけ左右の余白を狭くして表の幅を確保する
-   （名前8文字＋「...」と44pxのフレームスロットを両方収めるため） */
-#modalPanel:has(table.rank){padding-left:8px;padding-right:8px}
+   （名前8文字＋「...」と44pxのフレームスロットを両方収めるため）
+   review384：スロットを62pxに広げた分、余白をさらに詰めて表の幅を確保する */
+#modalPanel:has(table.rank){padding-left:3px;padding-right:3px}
 table.rank{width:100%;border-collapse:collapse;font-size:var(--fs-base);table-layout:fixed;letter-spacing:0}
-table.rank td,table.rank th{padding:6px 2px;border-bottom:1px solid rgba(230,179,77,.4);text-align:left;white-space:nowrap;overflow:hidden}
+table.rank td,table.rank th{padding:6px 1px;border-bottom:1px solid rgba(230,179,77,.4);text-align:left;white-space:nowrap;overflow:hidden}
 table.rank .num{text-align:right}
-.rkNameCell{display:flex;align-items:center;gap:5px;min-width:0}
+.rkNameCell{display:flex;align-items:center;gap:4px;min-width:0}
 .rkNameCell.rkTap{cursor:pointer}/* review145：ランキングの名前セルはタップでプロフィール */
 /* review382：名前は折り返さず1行。9文字以上は rankNameCut で先頭8文字＋「...」にし、
    それでも収まらない幅では CSS の省略記号で切る */
 .rkNameTxt{display:block;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* review382：フレーム全体が収まる固定スロット（44px）。rankAvaHTML が開口比に
-   合わせて顔の大きさを調整し、フレーム絵がこの枠と行の高さをはみ出さない */
-.rkAva{position:relative;display:flex;align-items:center;justify-content:center;width:44px;height:44px;flex:none}
+/* review382：フレーム全体が収まる固定スロット。rankAvaHTML が開口比に
+   合わせて顔の大きさを調整し、フレーム絵がこの枠と行の高さをはみ出さない
+   review384：本人指示「ほどほどに大きく」でスロットは62px（行の高さは75px） */
+.rkAva{position:relative;display:flex;align-items:center;justify-content:center;width:62px;height:62px;flex:none}
 .rkAvaIn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
-.rkAva .face0{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:bold;color:#fff}
+.rkAva .face0{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:21px;font-weight:bold;color:#fff}
 table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;padding:2px 4px;letter-spacing:.3em}
 .histItem{display:flex;justify-content:space-between;padding:7px 2px;border-bottom:1px solid rgba(230,179,77,.35);font-size:var(--fs-base)}
 .histItem .win{color:#8effa1;font-weight:bold}
@@ -19310,11 +19312,12 @@ function rankAvaHTML(r){
   if(r.frame){
     const st = frameStageHTML(r.frame, frameFaceHTML(r.photo || null, r.color || '#888', letter));
     if(st){
-      /* review382：フレーム全体が44pxの固定スロットに収まるよう、顔の大きさを
+      /* review382：フレーム全体が固定スロットに収まるよう、顔の大きさを
          開口比（FRAME_M の4番目＝eqD）に合わせて調整する。ステージの一辺は
-         「顔の大きさ÷eqD」なので、顔＝44×eqD にするとステージが44pxになる */
+         「顔の大きさ÷eqD」なので、顔＝62×eqD にするとステージが62pxになる
+         （review384：スロット 44px→62px） */
       const g = FRAME_M[r.frame];
-      const a = g ? Math.max(10, Math.round(44 * g[3] * 10) / 10) : 34;
+      const a = g ? Math.max(10, Math.round(62 * g[3] * 10) / 10) : 48;
       return '<span class="rkAva"><span class="rkAvaIn" style="width:' + a + 'px;height:' + a + 'px">' + st + '</span></span>';
     }
   }
@@ -19367,8 +19370,11 @@ function rankRows(rows, allRows, kind){
   }
   /* review382 本人指示：列幅は固定レイアウト（colgroup）で全行そろえる。
      「渡す」ボタンはランキングの行から無くした（プロフィールから渡せるため）。
-     空いた幅は名前と純利益の列に回る */
-  let html = '<table class="rank"><colgroup><col style="width:39px"><col><col style="width:69px">' + (showShare ? '<col style="width:68px">' : '') + '</colgroup><tr><th>順位</th><th>名前</th><th class="num">純利益</th>' + (showShare ? '<th class="num">山分け%</th>' : '') + '</tr>';
+     空いた幅は名前と純利益の列に回る
+     review384：62pxスロットに合わせて列配分を再調整（順位37／純利益67／山分け65。
+     実測で「50位」34.3px・「-999,999」64.4px・見出し「山分け%」62.8px が
+     切れない幅にしてある） */
+  let html = '<table class="rank"><colgroup><col style="width:37px"><col><col style="width:67px">' + (showShare ? '<col style="width:65px">' : '') + '</colgroup><tr><th>順位</th><th>名前</th><th class="num">純利益</th>' + (showShare ? '<th class="num">山分け%</th>' : '') + '</tr>';
   rows.forEach((r, i) => {
     const share = showShare ? (shareMap[r.cid] || '—') : '';
     if(r.outOfRange) html += '<tr class="rkSep"><td colspan="' + (showShare ? 4 : 3) + '">・・・</td></tr>';
@@ -19458,7 +19464,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '383';
+const APP_VER = '384';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
