@@ -13331,8 +13331,8 @@ function xmas25Close(){
 /* ================= 年末年始イベント3種（review388・本人決定） =================
    1) 除夜の鐘（12/31のみ）：撞木をドラッグして離すと鐘が鳴り 500,000 ゴールド。
    2) 年賀状（1/1のみ）：運営からの年賀状＋プレミアムガチャ券×10。
-   3) おみくじ（1/1〜1/3）：「確定で100万」か「おみくじ（50万50%／100万27%／
-      200万17%／300万5%／500万1%・期待値106万）」の選択式。どちらも1回だけ。
+   3) おみくじ（1/1〜1/3）：「確定で100万」か「おみくじ（30万32%／50万20%／
+      100万20%／200万17%／300万11%・期待値約107万）」の選択式。どちらも1回だけ。
    共通の作法はクリスマス企画（review257・xmas25）と同じ：
    - 期間判定はサーバー時刻基準（ecoNow）・日本時間
    - 受け取りは端末単位で1回だけ。MP_NS + '/{node}/{clientId}' と
@@ -13647,17 +13647,17 @@ function ev26ClaimNenga(){
 /* ---------- 3) おみくじ ---------- */
 function omikujiRoll(){
   const r = Math.random() * 100;
-  if(r < 50) return 500000;
-  if(r < 77) return 1000000;
-  if(r < 94) return 2000000;
-  if(r < 99) return 3000000;
-  return 5000000;
+  if(r < 32) return 300000;
+  if(r < 52) return 500000;
+  if(r < 72) return 1000000;
+  if(r < 89) return 2000000;
+  return 3000000;
 }
 function omikujiFortune(amt){
-  if(amt >= 5000000) return '大大吉';
-  if(amt >= 3000000) return '大吉';
-  if(amt >= 2000000) return '中吉';
-  if(amt >= 1000000) return '小吉';
+  if(amt >= 3000000) return '大大吉';
+  if(amt >= 2000000) return '大吉';
+  if(amt >= 1000000) return '中吉';
+  if(amt >= 500000) return '小吉';
   return '吉';
 }
 function omikujiOpen(){
@@ -13740,7 +13740,7 @@ function ev26OmikujiPick(choice){
 
 /* ---------- おみくじを振る演出（review390） ---------- */
 function omikujiAmtKanji(amt){
-  const map = { 500000: '金五十万', 1000000: '金百万', 2000000: '金二百万', 3000000: '金三百万', 5000000: '金五百万' };
+  const map = { 300000: '金三十万', 500000: '金五十万', 1000000: '金百万', 2000000: '金二百万', 3000000: '金三百万' };
   return map[amt] || ('金' + fmtGold(amt));
 }
 const OMI_SHAKE = { on: false, done: false, energy: 0, rev: 0, lastDir: 0, pid: null, lastX: 0, lastY: 0 };
@@ -20412,7 +20412,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '393';
+const APP_VER = '394';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -20796,7 +20796,7 @@ document.addEventListener('DOMContentLoaded', init);
     <div class="omiTitle">🎋 お正月おみくじ</div>
     <div class="omiMsg">どちらか1つを選んでね（期間中1回だけ）</div>
     <button type="button" class="omiPickBtn" id="omiFixBtn" onclick="ev26OmikujiPick('fix')">確定で <b>1,000,000</b> ゴールド</button>
-    <button type="button" class="omiPickBtn draw" id="omiDrawBtn" onclick="ev26OmikujiPick('draw')">おみくじを引く<span class="omiSub">50万・100万・200万・300万・500万のどれかが出るよ</span></button>
+    <button type="button" class="omiPickBtn draw" id="omiDrawBtn" onclick="ev26OmikujiPick('draw')">おみくじを引く<span class="omiSub">30万・50万・100万・200万・300万のどれかが出るよ</span></button>
     <div class="ev26Note omiNote" id="omiNote">1月1日〜3日だけの特別イベントです</div>
     <button type="button" class="ev26Later omiLater" onclick="ev26Close('omikuji')">あとで</button>
   </div>
