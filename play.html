@@ -852,6 +852,9 @@ body.chip-img .chip.sel{filter:drop-shadow(0 3px 5px rgba(0,0,0,.55))}
 /* 個別ページではカード見出しがページタイトルと重複するため隠す */
 .setPane .setCard > h3{display:none}
 #profHead{display:flex;align-items:center;gap:var(--sp-md)}
+/* review385：プロフィール欄の称号は折り返さず1行（収まらない分は省略記号） */
+#profHead>div:last-child{min-width:0}
+#profTitle{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* プロフィール欄の所持ガチャ券（券の絵＋枚数、2026-12-17 本人指示） */
 #profTickets{display:flex;flex-direction:column;gap:var(--sp-sm);margin-top:var(--sp-md)}
 .ptItem{display:flex;align-items:center;gap:var(--sp-sm);background:rgba(0,0,0,.25);
@@ -1218,7 +1221,8 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
 .fpAva{position:relative;width:130px;height:130px;margin:12px auto 6px}
 /* プロフィールモーダル（review66）：フレーム無しの大きい素顔と、統計の行 */
 .pfBig{width:130px;height:130px;border-radius:50%;margin:0 auto;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:48px;color:#fff;border:2px solid #E6B34D;background-size:cover;background-position:center}
-.profMTitle{text-align:center;color:#FFD968;font-weight:bold;font-size:16px;margin-top:8px}
+/* review385：称号は折り返さず1行（収まらない分は省略記号） */
+.profMTitle{text-align:center;color:#FFD968;font-weight:bold;font-size:16px;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .profMName{text-align:center;font-size:21px;font-weight:bold;margin-top:2px}
 .profMName .plateName{font-size:19px}
 .profStats{margin:14px auto 4px;max-width:340px;text-align:left}
@@ -1243,12 +1247,15 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
 .eqDefBack{width:56px;aspect-ratio:23/27;border-radius:8px;background:repeating-linear-gradient(45deg,#a02c2c 0 8px,#7e1f1f 8px 16px);border:2px solid #E6B34D;box-sizing:border-box}
 .eqChips{display:flex;flex-direction:column;gap:4px;align-items:center;width:100%}
 .eqChips .eqChipMain{width:112px;height:auto;object-fit:contain;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
-.eqChips .eqChipRow{display:flex;gap:2px;width:100%}
-.eqChips .eqChipRow img{flex:1 1 0;min-width:0;height:auto;object-fit:contain}
+/* review385：下段4枚を横一列に詰めると各28x12pxになり額面が読めず潰れて見えたため、
+   2x2に並べ替える。比率はプレビュー（.chipPrev）と同じ aspect-ratio:7/3 で素材どおりに固定 */
+.eqChips .eqChipRow{display:grid;grid-template-columns:1fr 1fr;gap:3px;width:100%}
+.eqChips .eqChipRow img{width:100%;height:auto;aspect-ratio:7/3;object-fit:contain;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
 .eqChips .chipCss{flex:none;width:44px;height:44px;font-size:13px;border-width:3px;margin:0 auto}
 .eqPlate{width:118px;min-height:54px;border-radius:10px;background-size:cover;background-position:center;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:16px;padding:6px;box-sizing:border-box;text-align:center;word-break:break-all;text-shadow:0 1px 2px rgba(255,255,255,.55)}
 .eqPlate.plateDark{text-shadow:0 1px 3px rgba(0,0,0,.75)}
-.eqTitleTxt{font-size:19px;font-weight:bold;color:#FFD968;text-align:center}
+/* review385：称号は折り返さず1行（収まらない分は省略記号） */
+.eqTitleTxt{font-size:19px;font-weight:bold;color:#FFD968;text-align:center;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .eqNoneTxt{color:#B8A888;font-size:16px}
 .eqTheme{width:118px;height:84px;border-radius:10px;object-fit:cover;border:1px solid rgba(230,179,77,.4)}
 .eqThemeDef{width:118px;height:84px;border-radius:10px;background:linear-gradient(180deg,#49655a,#2e4638);border:1px solid rgba(230,179,77,.4);display:flex;align-items:center;justify-content:center;color:#FFF0D2;font-weight:bold;text-shadow:0 1px 3px rgba(0,0,0,.65)}
@@ -2160,19 +2167,31 @@ function fitTyping(less){
 }
 function pageBg(){ const m = getComputedStyle(document.getElementById('app')).backgroundImage.match(/rgba?\([^)]*\)/g); if(m) document.documentElement.style.backgroundColor = m[m.length - 1]; }
 function fitApp(){
-  const b = document.getElementById('fitProbe').getBoundingClientRect(), a = document.getElementById('app'), v = window.visualViewport, vis = v && Math.abs(v.scale - 1) < .02 ? Math.min(v.height, window.innerHeight) : window.innerHeight, visW = v && Math.abs(v.scale - 1) < .02 ? v.width : 0, p = {width: visW > 200 ? Math.min(b.width, visW) : b.width, height: vis > 200 ? Math.min(b.height, vis) : b.height};
+  const b = document.getElementById('fitProbe').getBoundingClientRect(), a = document.getElementById('app'), v = window.visualViewport, de = document.documentElement;
+  /* 測り方は複数あるが、端末によっては1つだけ実際より大きく出ることがある（review386：
+     幅だけ約1100pxと測られ、盤面が右へ大きくずれて右端しか見えなくなった）。
+     実際の表示領域は「一番小さい妥当な値」に一番近いので、候補の中で一番小さいものを採る */
+  const ws = [b.width, window.innerWidth, de.clientWidth], hs = [b.height, window.innerHeight, de.clientHeight];
+  if(v && Math.abs(v.scale - 1) < .02){ ws.push(v.width); hs.push(v.height); }
+  const wf = ws.filter(x => x > 200), hf = hs.filter(x => x > 200), p = {width: wf.length ? Math.min.apply(null, wf) : 0, height: hf.length ? Math.min.apply(null, hf) : 0};
   /* 文字入力中はキーボードで高さが変わる端末があるので、大きさを変えない（中のゲームで打っている時も。review360） */
   if(fitApp.w === p.width && p.height < fitApp.h && fitTyping(fitApp.h - p.height)) return;
   if(!p.width || !p.height) return;
   fitApp.w = p.width; fitApp.h = p.height;
   appScale = Math.min(p.width / 390, p.height / 720);
-  a.style.transform = 'translate(' + (p.width - 390 * appScale) / 2 + 'px,' + (p.height - 720 * appScale) / 2 + 'px) scale(' + appScale + ')';
+  const tf = 'translate(' + (p.width - 390 * appScale) / 2 + 'px,' + (p.height - 720 * appScale) / 2 + 'px) scale(' + appScale + ')';
+  if(a.style.transform !== tf) a.style.transform = tf;   /* 同じ値なら書き直さない（測り直しのたびにちらつかせない） */
   document.documentElement.style.setProperty('--appScale', appScale); pageBg();
   /* 中央に置いて余った分（画面のはしまで背景を広げるのに使う。必要な分だけ） */
   a.style.setProperty('--ox', Math.max(0, (p.width / appScale - 390) / 2) + 'px');
   a.style.setProperty('--oy', Math.max(0, (p.height / appScale - 720) / 2) + 'px');
 }
 fitApp();
+/* 起動直後は表示領域の測りが安定しない端末があるので、読み込み完了後にも測り直す。
+   最初の測りがずれていても、ここで正しい位置・大きさに収まる（review386）。
+   pageshow・visibilitychange での測り直しは従来から下にある */
+window.addEventListener('load', fitApp);
+document.addEventListener('DOMContentLoaded', () => { [300, 1000, 2000].forEach(ms => setTimeout(fitApp, ms)); });
 /* 画面のずれを直す（review361）：ページは動かさない作りなので、動いていたら元の位置に戻す。文字を打っている間だけは、キーボードに合わせた動きを残す */
 function pageHome(){
   if(fitTyping(999)) return; const d = document.documentElement, b = document.body;
@@ -13448,7 +13467,7 @@ function mpStartRounds(){
   if(mpStarted) return;
   mpStarted = true; setTimeout(vipSelfEnter, 2500);
   MP.clockReady = true;
-  document.body.classList.add('mpLive'); const v = $('mpClockVeil'); if(v) v.classList.remove('open');
+  document.body.classList.add('mpLive'); fitApp(); const v = $('mpClockVeil'); if(v) v.classList.remove('open');
   mpCatchUp();
   mpDailySettleCheck();
   mpSetupRound(mpCurrentRound());
@@ -18939,7 +18958,7 @@ function showPlatePreview(id){
 function resetPlate(){ S.equip.plate = null; applyEquip(); renderSettings(); save(); closeModal(); }
 function showTitlePreview(id){
   const d = DECO[id]; if(!d || d.type !== 'title') return;
-  const stage = '<div style="text-align:center;padding:14px 6px"><div style="color:#FFD968;font-weight:bold;font-size:19px">' + d.val + '</div><div style="font-size:19px;font-weight:bold;margin-top:2px">' + S.profile.name + '</div></div>';
+  const stage = '<div style="text-align:center;padding:14px 6px"><div style="color:#FFD968;font-weight:bold;font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%">' + d.val + '</div><div style="font-size:19px;font-weight:bold;margin-top:2px">' + S.profile.name + '</div></div>';
   openModal('<h2>称号 プレビュー</h2><div class="framePrev">' + stage + decoPrevFoot(id, 'resetTitle', !S.equip.title));
 }
 function resetTitle(){ S.equip.title = null; applyEquip(); renderSettings(); save(); closeModal(); }
@@ -19464,7 +19483,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '384';
+const APP_VER = '386';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
