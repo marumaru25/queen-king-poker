@@ -2614,6 +2614,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
           <div id="chatPeerMain"><div id="chatPeerName"></div><div id="chatPeerSub"></div></div>
         </div>
       </div>
+      <div id="chatMyPinBar" class="myPinBar" style="display:none"></div>
       <div id="chatMsgs" class="chatBgArea"></div>
       <div id="chatStampPanel" class="stampPanel" style="display:none"></div>
       <div id="chatMenu" class="chatMenu" style="display:none"></div>
@@ -2635,6 +2636,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
         <button id="gPresenceBtn" type="button" onclick="openPresencePopup()">かけている人</button>
       </div>
       <div id="gchatPinBar" style="display:none"></div>
+      <div id="gchatMyPinBar" class="myPinBar" style="display:none"></div>
       <div id="gchatMsgs" class="chatBgArea"></div>
       <div id="gStampPanel" class="stampPanel" style="display:none"></div>
       <div id="gMenu" class="chatMenu" style="display:none"></div>
@@ -2655,6 +2657,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
         <button class="chatBackBtn" type="button" onclick="closeGroupChat()">‹ 戻る</button>
         <div><div id="grpTitle">グループ</div><div id="grpSub"></div></div>
       </div>
+      <div id="grpMyPinBar" class="myPinBar" style="display:none"></div>
       <div id="grpMsgs" class="chatBgArea"></div>
       <div id="grpStampPanel" class="stampPanel" style="display:none"></div>
       <div id="grpMenu" class="chatMenu" style="display:none"></div>
@@ -2674,6 +2677,8 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
       <button type="button" class="msgSheetBtn" id="msgSheetReply" onclick="msgSheetDoReply()">返信する</button>
       <button type="button" class="msgSheetBtn" id="msgSheetPin" onclick="msgSheetDoPin()" style="display:none">全体に固定する</button>
       <button type="button" class="msgSheetBtn" id="msgSheetUnpin" onclick="msgSheetDoUnpin()" style="display:none">全体の固定を外す</button>
+      <button type="button" class="msgSheetBtn" id="msgSheetMyPin" onclick="msgSheetDoMyPin()" style="display:none">自分用に固定する</button>
+      <button type="button" class="msgSheetBtn" id="msgSheetMyUnpin" onclick="msgSheetDoMyUnpin()" style="display:none">自分の固定を外す</button>
       <button type="button" class="msgSheetBtn danger" id="msgSheetUnsend" onclick="msgSheetDoUnsend()">送信を取り消す</button>
       <button type="button" class="msgSheetBtn cancel" onclick="closeMsgSheet()">キャンセル</button>
     </div>
@@ -4545,6 +4550,9 @@ function mpLoadState(){
   /* トークの固定（review389）：自分の端末だけに保存する {キー: 固定した時刻}。
      キーはフレンドは clientId、グループは 'g:' + gid */
   if(!M.chatPins || typeof M.chatPins !== 'object') M.chatPins = {};
+  /* 自分用に固定（review391）：自分の端末だけに保存する {チャットキー: {mid, name, text, full, ts}}。
+     サーバーには送らないので、他の人には一切見えない */
+  if(!M.myPins || typeof M.myPins !== 'object') M.myPins = {};
   if(!M.friendOut || typeof M.friendOut !== 'object') M.friendOut = {};
   if(!M.friendNoticeSeen || typeof M.friendNoticeSeen !== 'object') M.friendNoticeSeen = {};
   /* プレイヤーID（review134）：フレンド検索用の5桁の数字ID。一度決まったら変わらない。
@@ -7432,6 +7440,7 @@ function chatTimeLabel(ts){
 }
 function renderChatMsgs(stick){
   const box = $('chatMsgs'); if(!box || !chatOpenCid) return;
+  renderMyPin('friend');
   const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 140;
   const items = chatItemsFor(chatOpenCid);
   /* 相手のアイコン（review186）：全チャットと同じ見た目で、タップでプロフィールが開く */
@@ -8243,6 +8252,14 @@ let gchatOpen = false, officialOpen = false, reqOpen = false, adminOpen = false,
 /* review379：合言葉で運営ビューを開いたセッションかどうか。運営ビューを閉じても
    セッションの間は true のまま（プロフィールのBANボタンの表示条件に使う） */
 let adminSession = false;
+/* review391：運営判定の統一。全体固定など「運営だけの操作」は adminNow() で判定する。
+   adminSession は合言葉を入れて運営ビューを開いたときだけ立ち、ページを再読み込み
+   すると false に戻るため、合言葉だけに寄せると運営本人でも操作が出なかった
+   （review389 の不具合の原因）。設定の「運営メニュー」行が OWNER_CLIENT_ID の
+   アカウント判定で出しているのに合わせ、運営本人のアカウントと運営アカウントでも
+   運営として扱う */
+const ADMIN_ACCOUNT_CID = 'pmxy88e1s6blgzq'; /* 運営アカウントの clientId */
+function adminNow(){ return adminSession || MP.clientId === OWNER_CLIENT_ID || MP.clientId === ADMIN_ACCOUNT_CID; }
 let editingReqId = null, reqPhotos = [], adminPhotos = [], photoPickTarget = null;
 
 /* ---------- 写真：圧縮・ファイル選択・拡大表示 ---------- */
@@ -8591,7 +8608,7 @@ function openPresencePopup(){
 }
 function renderGchatMsgs(stick){
   const box = $('gchatMsgs'); if(!box) return;
-  renderGchatPin();
+  renderGchatPin(); renderMyPin('global');
   const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 140;
   /* review215：表示名が除外対象のプレイヤーの発言は出さない（review220で対象を3名に拡張） */
   const items = gchatList().filter(m => !(m.from !== MP.clientId && (mpNameIsMasked(m.name) || mpCidIsMasked(m.from)))).slice(-100);
@@ -11971,6 +11988,7 @@ function grpItems(){
 }
 function renderGrpMsgs(stick){
   const box = $('grpMsgs'); if(!box || !grpOpenGid) return;
+  renderMyPin('group');
   const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 140;
   /* review215：表示名が除外対象のメンバーの発言は出さない（review220で対象を3名に拡張） */
   const items = grpItems().filter(m => {
@@ -12079,8 +12097,15 @@ function openMsgAction(kind, mid){
   const rp = $('msgSheetReply'); if(rp) rp.style.display = '';
   const isPinned = kind === 'global' && !!(MP._gchatPin && MP._gchatPin.mid === mid);
   const pinB = $('msgSheetPin'), unpinB = $('msgSheetUnpin');
-  if(pinB) pinB.style.display = (kind === 'global' && adminSession && !isPinned) ? '' : 'none';
-  if(unpinB) unpinB.style.display = (kind === 'global' && adminSession && isPinned) ? '' : 'none';
+  if(pinB) pinB.style.display = (kind === 'global' && adminNow() && !isPinned) ? '' : 'none';
+  if(unpinB) unpinB.style.display = (kind === 'global' && adminNow() && isPinned) ? '' : 'none';
+  /* review391：自分用に固定（個人アナウンス）は全チャット種別で出す。
+     この発言が自分の固定なら「外す」、そうでなければ「固定する」を出す */
+  const myP = myPinGet(kind);
+  const isMyPinned = !!(myP && myP.mid === mid);
+  const mpB = $('msgSheetMyPin'), mupB = $('msgSheetMyUnpin');
+  if(mpB) mpB.style.display = (!isMyPinned && !!myPinKeyFor(kind)) ? '' : 'none';
+  if(mupB) mupB.style.display = isMyPinned ? '' : 'none';
   msgSheetOpenedAt = Date.now();
   const sh = $('msgSheet'); if(sh) sh.classList.add('open');
 }
@@ -12218,16 +12243,19 @@ function replyQuoteHtml(rep, origDel){
     '<span class="chatQuoteText">' + mpEsc(txt) + '</span></span>';
 }
 
-/* ---------- 全チャットの全体固定（review389・運営だけ） ----------
+/* ---------- 全チャットの全体固定（review389・運営だけ／review391で判定と表示を修正） ----------
    固定は Firebase の gchatpin に1件だけ保存し、全クライアントが購読して
    全チャット画面の上部に表示する。新しい固定で置き換え。固定した発言が
-   送信取り消しされたら固定も一緒に外す。操作は運営セッションのときだけ */
+   送信取り消しされたら固定も一緒に外す。操作は運営のときだけ（adminNow() で判定。
+   review389 は合言葉セッションの adminSession だけで判定していたため、再読み込み
+   すると運営本人でも操作が出なかった）。バーは LINE のアナウンス風で、タップすると
+   抜粋から全文に展開する。全文は元の発言→レコードの full→抜粋の順で拾う */
 function msgSheetDoPin(){
   const ctx = msgSheetCtx; closeMsgSheet();
-  if(!ctx || ctx.kind !== 'global' || !adminSession) return;
+  if(!ctx || ctx.kind !== 'global' || !adminNow()) return;
   const m = msgLookup('global', ctx.mid);
   if(!m || m.del) return;
-  const rec = {mid: ctx.mid, from: m.from, name: replyNameOf('global', m), text: replyExcerptOf(m), ts: MP.serverNow()};
+  const rec = {mid: ctx.mid, from: m.from, name: replyNameOf('global', m), text: replyExcerptOf(m), full: (m.text != null ? String(m.text) : ''), ts: MP.serverNow()};
   mpChatWrite(MP_NS + '/gchatpin', rec);
   MP._gchatPin = rec;
   renderGchatPin();
@@ -12235,7 +12263,7 @@ function msgSheetDoPin(){
 }
 function msgSheetDoUnpin(){
   const ctx = msgSheetCtx; closeMsgSheet();
-  if(!ctx || ctx.kind !== 'global' || !adminSession) return;
+  if(!ctx || ctx.kind !== 'global' || !adminNow()) return;
   gchatPinClear();
   toast('固定を外しました');
 }
@@ -12245,20 +12273,93 @@ function gchatPinClear(){
   renderGchatPin();
 }
 function gchatPinBarX(){
-  if(!adminSession) return;
+  if(!adminNow()) return;
   gchatPinClear();
   toast('固定を外しました');
 }
+/* アナウンスバーの展開状態。固定が差し替わったら閉じた状態に戻す */
+let gchatPinExpanded = false, gchatPinShownMid = null;
+function gchatPinToggle(){ gchatPinExpanded = !gchatPinExpanded; renderGchatPin(); }
 function renderGchatPin(){
   const bar = $('gchatPinBar'); if(!bar) return;
   const p = MP._gchatPin;
-  if(!p || !p.mid){ bar.style.display = 'none'; bar.innerHTML = ''; return; }
+  if(!p || !p.mid){ bar.style.display = 'none'; bar.innerHTML = ''; gchatPinShownMid = null; gchatPinExpanded = false; return; }
   /* 固定した発言が送信取り消し済みなら出さない */
   const orig = (MP._gchat || {})[p.mid];
   if(orig && orig.del){ bar.style.display = 'none'; bar.innerHTML = ''; return; }
-  bar.innerHTML = '<span class="pinIco">📌</span><div class="pinMain"><div class="pinName">' + mpEsc(p.name || '') + '</div>' +
-    '<div class="pinText">' + mpEsc(p.text || '') + '</div></div>' +
-    (adminSession ? '<button type="button" class="pinX" onclick="gchatPinBarX()" aria-label="固定を外す">✕</button>' : '');
+  if(gchatPinShownMid !== p.mid){ gchatPinShownMid = p.mid; gchatPinExpanded = false; }
+  const fullText = (orig && orig.text != null && String(orig.text) !== '') ? String(orig.text) : (p.full || p.text || '');
+  const shown = gchatPinExpanded ? fullText : (p.text || '');
+  bar.innerHTML = '<span class="pinIco">📌</span><div class="pinMain" onclick="gchatPinToggle()"><div class="pinName">' + mpEsc(p.name || '') + '</div>' +
+    '<div class="pinText' + (gchatPinExpanded ? '' : ' clamp') + '">' + mpEsc(shown) + '</div></div>' +
+    (adminNow() ? '<button type="button" class="pinX" onclick="gchatPinBarX()" aria-label="固定を外す">✕</button>' : '');
+  bar.style.display = 'flex';
+}
+
+/* ---------- 自分用に固定（個人アナウンス）（review391・自分の端末だけ） ----------
+   個人・グループ・全チャットの各チャットで、発言をそのチャット画面の上部に
+   アナウンスバーとして固定できる。保存先は自分の端末のセーブ M.myPins だけで、
+   サーバーには一切送らない（他の人には見えない）。固定は各チャット1件までで、
+   新しい固定で置き換わる。キーは個人 'f:' + 相手cid、グループ 'g:' + gid、
+   全チャット 'global'。固定した発言が送信取り消しされたらバーは出さない。
+   全チャットでは全体固定（上のバー）の下に自分用固定バーが並ぶ */
+function myPinKeyFor(kind){
+  if(kind === 'friend') return chatOpenCid ? 'f:' + chatOpenCid : null;
+  if(kind === 'group') return grpOpenGid ? 'g:' + grpOpenGid : null;
+  if(kind === 'global') return 'global';
+  return null;
+}
+function myPinGet(kind){
+  const k = myPinKeyFor(kind);
+  if(!k || typeof M === 'undefined' || !M || !M.myPins) return null;
+  return M.myPins[k] || null;
+}
+const myPinExpanded = {friend: false, global: false, group: false};
+function msgSheetDoMyPin(){
+  const ctx = msgSheetCtx; closeMsgSheet();
+  if(!ctx || typeof M === 'undefined' || !M) return;
+  const key = myPinKeyFor(ctx.kind); if(!key) return;
+  const m = msgLookup(ctx.kind, ctx.mid);
+  if(!m || m.del) return;
+  if(!M.myPins || typeof M.myPins !== 'object') M.myPins = {};
+  M.myPins[key] = {mid: ctx.mid, name: replyNameOf(ctx.kind, m), text: replyExcerptOf(m), full: (m.text != null ? String(m.text) : ''), ts: MP.serverNow()};
+  mpSaveState();
+  myPinExpanded[ctx.kind] = false;
+  renderMyPin(ctx.kind);
+  toast('自分用に固定しました（自分にだけ見えます）');
+}
+function msgSheetDoMyUnpin(){
+  const ctx = msgSheetCtx; closeMsgSheet();
+  if(!ctx || typeof M === 'undefined' || !M) return;
+  const key = myPinKeyFor(ctx.kind); if(!key) return;
+  if(M.myPins) delete M.myPins[key];
+  mpSaveState();
+  renderMyPin(ctx.kind);
+  toast('固定を外しました');
+}
+function myPinBarX(kind){
+  if(typeof M === 'undefined' || !M) return;
+  const key = myPinKeyFor(kind); if(!key) return;
+  if(M.myPins) delete M.myPins[key];
+  mpSaveState();
+  renderMyPin(kind);
+  toast('固定を外しました');
+}
+function myPinToggle(kind){ myPinExpanded[kind] = !myPinExpanded[kind]; renderMyPin(kind); }
+function renderMyPin(kind){
+  const bar = $(kind === 'friend' ? 'chatMyPinBar' : (kind === 'group' ? 'grpMyPinBar' : 'gchatMyPinBar'));
+  if(!bar) return;
+  const p = myPinGet(kind);
+  if(!p || !p.mid){ bar.style.display = 'none'; bar.innerHTML = ''; return; }
+  /* 固定した発言が送信取り消し済みなら出さない（全体固定と同じ） */
+  const orig = msgLookup(kind, p.mid);
+  if(orig && orig.del){ bar.style.display = 'none'; bar.innerHTML = ''; return; }
+  const fullText = (orig && orig.text != null && String(orig.text) !== '') ? String(orig.text) : (p.full || p.text || '');
+  const exp = !!myPinExpanded[kind];
+  const shown = exp ? fullText : (p.text || '');
+  bar.innerHTML = '<span class="pinIco">📌</span><div class="pinMain" onclick="myPinToggle(\'' + kind + '\')"><div class="pinName">' + mpEsc(p.name || '') + '<span class="pinTag">自分用</span></div>' +
+    '<div class="pinText' + (exp ? '' : ' clamp') + '">' + mpEsc(shown) + '</div></div>' +
+    '<button type="button" class="pinX" onclick="myPinBarX(\'' + kind + '\')" aria-label="固定を外す">✕</button>';
   bar.style.display = 'flex';
 }
 
@@ -19893,13 +19994,15 @@ function rulePanelsHtml(){
     '<h3>グループ</h3><p>フレンドを2人以上選ぶと、3人以上のグループが作れます。グループでもチャット・写真・スタンプが使えます。</p>' +
     '<h3>返信</h3><p>メッセージを長押し（PCでは右クリック）すると、そのメッセージへの「返信」ができます。返信には引用が付くので、どの発言への返事か分かります。個人・グループ・全チャットで使えます。</p>' +
     '<h3>トークの固定</h3><p>トーク一覧で相手やグループを長押しすると、一覧の上に固定できます。固定は自分の画面だけのもので、もう一度長押しすると外せます。</p>' +
+    '<h3>自分の固定（アナウンス）</h3><p>チャットの中でメッセージを長押しすると、その発言を画面の上に固定できます。固定が見えるのは自分だけで、相手や他の人には見えません。個人・グループ・全チャットで使えて、固定は各チャットに1件までです。固定バーをタップすると全文が見られます。</p>' +
     (vcSee() ? '<h3>ボイスルーム</h3><p>「ボイス」のタブから、声で話せるルームに入れます。自分のルームは 500,000 ゴールドで作れます（作ったルームは消えず、作成費用は戻りません）。<br>席に座ると話せて、右上の下向きの矢印を押すと、ルームに入ったままほかの画面を使えます。</p>' : '') +
     '<h3>スタンプと着せ替え</h3><p>スタンプはセット単位です。猫のスタンプセットは、最初から全員が持っています。新しいセットや、トーク画面の着せ替え（背景）は、トークガチャ（準備中）で手に入る予定です。</p></div>';
   h += '<div class="rulePanel" data-rpanel="chat">' +
     '<h3>全チャット</h3><p>盤面の上の細い帯に、いつも最新の1行が出ています。帯をタップすると全チャットが開いて、誰でもメッセージを送れます。写真やスタンプも送れます。</p>' +
     '<p>全チャットの中の「かけている人」ボタンで、今ベットしている人の一覧も見られます。</p>' +
     '<h3>返信</h3><p>メッセージを長押し（PCでは右クリック）すると、そのメッセージへの「返信」ができます。返信には引用が付いて、どの発言への返事か分かります。</p>' +
-    '<h3>全体の固定</h3><p>運営が大事な発言を全チャットの上に固定することがあります。固定された発言は、全員の画面に表示されます。</p>' +
+    '<h3>全体の固定（アナウンス）</h3><p>運営が大事な発言を全チャットの上に固定することがあります。固定された発言は、全員の画面に表示されます。固定バーをタップすると全文が見られます。</p>' +
+    '<h3>自分の固定</h3><p>メッセージを長押しすると、その発言を自分の画面だけに固定できます。全体の固定とは別に付けられて、両方あるときは両方とも上に表示されます（全体の固定が上）。</p>' +
     '<h3>公式チャット</h3><p>運営からのお知らせ専用です。トーク一覧の一番上にあって、読むだけです（送れるのは運営だけ）。新しいお知らせがあると、バッジで分かります。</p></div>';
   h += '<div class="rulePanel" data-rpanel="gift">' +
     '<h3>ゴールドを渡す</h3><p>渡せるのはフレンドだけです。相手のプロフィールや、チャットの中から渡せます。相手がオフラインでも大丈夫で、次に開いたときに受け取れます。渡したあとの取り消しはできません。</p>' +
@@ -20231,7 +20334,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '390';
+const APP_VER = '391';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -21356,6 +21459,16 @@ window.__mpLoadFirebase();
 #gchatPinBar .pinName{font-size:12.5px;font-weight:bold;color:#FFD968;line-height:1.35}
 #gchatPinBar .pinText{font-size:13.5px;color:#FFF0D2;line-height:1.45;word-break:break-word}
 #gchatPinBar .pinX{flex:none;width:26px;height:26px;border-radius:50%;border:1px solid rgba(230,179,77,.55);background:rgba(0,0,0,.35);color:#FFF0D2;font-size:13px;cursor:pointer;line-height:1;padding:0}
+#gchatPinBar .pinMain{cursor:pointer}
+#gchatPinBar .pinText.clamp{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.myPinBar{flex:none;align-items:flex-start;gap:8px;padding:8px 12px;background:linear-gradient(180deg,rgba(110,150,235,.28),rgba(110,150,235,.12));border-bottom:1px solid rgba(110,150,235,.55)}
+.myPinBar .pinIco{flex:none;font-size:15px;line-height:1.5}
+.myPinBar .pinMain{flex:1;min-width:0;cursor:pointer}
+.myPinBar .pinName{font-size:12.5px;font-weight:bold;color:#BFD4FF;line-height:1.35}
+.myPinBar .pinTag{display:inline-block;margin-left:6px;padding:0 6px;border:1px solid rgba(160,190,255,.7);border-radius:8px;font-size:10.5px;line-height:1.6;color:#DCE9FF;vertical-align:1px}
+.myPinBar .pinText{font-size:13.5px;color:#EDF3FF;line-height:1.45;word-break:break-word}
+.myPinBar .pinText.clamp{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.myPinBar .pinX{flex:none;width:26px;height:26px;border-radius:50%;border:1px solid rgba(140,175,255,.55);background:rgba(0,0,0,.35);color:#EDF3FF;font-size:13px;cursor:pointer;line-height:1;padding:0}
 #talkSheet{position:absolute;inset:0;background:rgba(0,0,0,.55);display:none;z-index:66;align-items:flex-end;justify-content:center}
 #talkSheet.open{display:flex}
 #talkSheetCard{width:calc(100% - 20px);max-width:410px;margin:0 0 calc(12px + env(safe-area-inset-bottom));background:#2a1a0c;border:1.5px solid rgba(230,179,77,.6);border-radius:16px;padding:8px;box-sizing:border-box;display:flex;flex-direction:column;gap:6px}
