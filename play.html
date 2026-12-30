@@ -1268,12 +1268,23 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
 .decoItem img.pbgThumb{width:64px;height:85px;object-fit:cover;border-radius:6px}
 .pbgStage{position:relative;width:216px;max-width:100%;height:288px;margin:0 auto;background-size:cover;background-position:center;border-radius:12px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:10px;box-sizing:border-box}
 .pbgStage .feltCap{position:relative;background:rgba(20,10,4,.55);color:#fff;padding:2px 12px;border-radius:999px;font-size:13px}
-/* review401：プロフィール背景は「枠」としてエリアの縁に沿わせる（border-image）。
-   cover の全面敷きでは枠の飾りが中央まで広がりアイコンと被るため、四隅・四辺の
-   飾りをそのままの形で縁に配置し、中央は画像中央の色（review399の無地）でつなぐ。
-   中身は border の内側に配置されるので、枠の飾りとは被らない */
-.framePrev.hasPbg{border-style:solid;border-color:transparent;border-width:72px 40px;border-image-source:var(--pbg);border-image-slice:190 135 190 135 fill;border-image-repeat:stretch;padding:8px 4px 10px}
-.framePrev.hasPbg .profStats{background:rgba(255,255,255,.82);border-radius:10px;padding:8px 12px}
+/* review402：プロフィール背景は「枠」としてエリアの縁に沿わせる（review401の方針）。
+   review401 の border-image＋stretch では四辺の飾りがエリアの大きさに合わせて引き伸ば
+   されてしまった（本人指摘「すごく引き伸ばされてる」）。元画像を部品に切り分ける方式に
+   変更（rb/profiles/parts/。再切り出しのみでデザインは不変）：上帯・下帯（四隅と上下
+   中央の飾りを含む）は幅に合わせた均等縮小でそのまま置き、左右の辺は切り取った帯を
+   上下反転してつないだタイルを繰り返して、引き伸ばさずにつなぐ。中央は画像中央の
+   無地（review399のグラデーション）でつなぎ、中身は枠の内側に置くので被らない */
+.framePrev.hasPbg{position:relative;padding:0;container-type:inline-size;background-image:var(--pbgF);background-size:100% 100%;background-repeat:no-repeat}
+.framePrev.hasPbg .pbgFr{position:absolute;inset:0;z-index:0;pointer-events:none;background-image:var(--pbgT),var(--pbgB),var(--pbgL),var(--pbgR);background-repeat:no-repeat,no-repeat,repeat-y,repeat-y;background-size:100% auto,100% auto,16.875% auto,16.875% auto;background-position:0 0,0 100%,0 23.75cqw,100% 23.75cqw}
+.framePrev.hasPbg .pbgIn{position:relative;z-index:1;padding:calc(23.75cqw + 8px) calc(16.875cqw + 4px) calc(23.75cqw + 10px)}
+.framePrev.hasPbg .profStats{background:rgba(255,255,255,.82);border-radius:10px;padding:8px}
+/* review402：枠が元の比率で太くなるぶん、中身の幅が狭くなる。統計ラベルと記録行が
+   途中で折り返さないよう、背景つきプロフィール内だけ文字と余白を少し詰める */
+.framePrev.hasPbg .psLabel{font-size:14px}
+.framePrev.hasPbg .profRecH{gap:6px}
+.framePrev.hasPbg .profRecH>b{white-space:nowrap;flex:none}
+.framePrev.hasPbg .profRecH .gwBtn{font-size:13px;padding:0 12px 0 9px;flex:none}
 .framePrev.hasPbg .profRecH{background:rgba(255,255,255,.82);border-radius:8px;padding:4px 8px}
 .framePrev.hasPbg .profMyPid{background:rgba(255,255,255,.82);border-radius:8px}
 .eqNote{color:#B8A888;font-size:14px;line-height:1.6;margin-top:10px;text-align:left}
@@ -15620,13 +15631,17 @@ function showPlayerProfile(who){
   } else {
     return; /* みんな版はボットなし（review111）：プロフィールは自分と実プレイヤーだけ */
   }
-  /* プロフィール背景（review397）：装着していれば、その人の公開 equip.pb から絵を枠としてエリアの縁に敷く（review401） */
-  let pbgUrl = null;
+  /* プロフィール背景（review397）：装着していれば、その人の公開 equip.pb から絵を枠としてエリアの縁に敷く（review401→402で部品方式に変更） */
+  let pbgUrl = null, pbgParts = null;
   { const pbVal = who === 'me' ? (S.equip && S.equip.profbg)
       : (typeof who === 'string' && who.indexOf('net:') === 0) ? (((MP.others[who.slice(4)] || {}).equip || {}).pb || null)
       : (typeof who === 'string' && who.indexOf('rk:') === 0) ? ((((MP.rankings || {})[who.slice(3)] || {}).equip || {}).pb || (((MP.others || {})[who.slice(3)] || {}).equip || {}).pb || null)
       : null;
-    if(pbVal){ const pbd = decoByVal('profbg', pbVal); if(pbd && IMG[pbd.img]) pbgUrl = IMG[pbd.img]; } }
+    if(pbVal){ const pbd = decoByVal('profbg', pbVal); if(pbd && IMG[pbd.img]){ pbgUrl = IMG[pbd.img];
+      /* review402：元画像から切り分けた部品（帯・辺タイル・中央フィル）のURLを組み立てる */
+      const pbase = pbgUrl.split('?')[0].replace(/\.webp$/, '');
+      const pdir = pbase.slice(0, pbase.lastIndexOf('/') + 1) + 'parts/' + pbase.slice(pbase.lastIndexOf('/') + 1);
+      pbgParts = { t: pdir + '_t.webp?v=402', b: pdir + '_b.webp?v=402', l: pdir + '_l.webp?v=402', r: pdir + '_r.webp?v=402', f: pdir + '_f.webp?v=402' }; } } }
   let ava;
   if(frameKey && FRAME_M[frameKey] && FRAME_MASK[frameKey]) ava = frameStageHTML(frameKey, frameFaceHTML(photo, color, letter));
   else ava = '<div class="pfBig" style="' + (photo ? 'background-image:url(' + photo + ')' : 'background:' + color) + '">' + (photo ? '' : letter) + '</div>';
@@ -15660,14 +15675,15 @@ function showPlayerProfile(who){
      譲渡ボタンはフレンドにだけ出す（review186 本人指示：譲渡はフレンドのみ） */
   const remarkBtnHtml = (targetCid && mpIsFriend(targetCid))
     ? '<div style="text-align:right;margin:0 0 6px"><button type="button" class="frMiniBtn" onclick="openRemarkEditor(\'' + targetCid + '\')">' + (mpRemarkOf(targetCid) ? '備考名を編集' : '備考名をつける') + '</button></div>' : ''; /* review262：プロフィール右上に備考名の設定場所 */
-  const html = '<h2>プロフィール</h2>' + remarkBtnHtml + '<div class="framePrev' + (pbgUrl ? ' hasPbg' : '') + '"' + (pbgUrl ? ' style="--pbg:url(' + pbgUrl + ')"' : '') + '><div class="fpAva">' + ava + '</div>' + titleHtml + nameHtml + vipProfHtml(who, targetCid) +
+  const pbgOpen = pbgUrl ? '<div class="framePrev hasPbg" style="--pbgF:url(' + pbgParts.f + ');--pbgT:url(' + pbgParts.t + ');--pbgB:url(' + pbgParts.b + ');--pbgL:url(' + pbgParts.l + ');--pbgR:url(' + pbgParts.r + ')"><div class="pbgFr"></div><div class="pbgIn">' : '<div class="framePrev">';
+  const html = '<h2>プロフィール</h2>' + remarkBtnHtml + pbgOpen + '<div class="fpAva">' + ava + '</div>' + titleHtml + nameHtml + vipProfHtml(who, targetCid) +
     (targetCid
       ? (mpIsFriend(targetCid) ? '<button class="claimBtn" style="width:100%;margin-top:12px" onclick="openGiftModal(\'' + targetCid + '\')">ゴールドを渡す</button>' : '') + friendButtonsHtml(targetCid, who) : '') + adminBanButtonHtml(who, targetCid) +
     '<button class="claimBtn" style="width:100%;margin-top:10px" onclick="showEquipList(\'' + who + '\')">装着中の装飾を見る</button>' +
     '<div class="profRecH"><b>記録</b>' + (who === 'me' || targetCid ? '<button type="button" class="gwBtn" onclick="openGiftWall(\'' + (who === 'me' ? MP.clientId : targetCid) + '\')"><img src="' + IMG.vg_5 + '" alt="">プレゼントウォール</button>' : '') + '</div>' +
     '<div class="profStats">' + statsRows + '</div>' +
     ((who === 'me' && M && M.pid) ? '<div class="profMyPid">あなたのID：' + M.pid + '</div>' : '') +
-    '</div>';
+    (pbgUrl ? '</div>' : '') + '</div>';
   profileOpenWho = who;
   modalBackSave();
   openModal(html);
@@ -20633,7 +20649,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '401';
+const APP_VER = '402';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
