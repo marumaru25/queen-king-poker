@@ -9018,7 +9018,7 @@ function renderSysMsgs(){
   box.innerHTML = h;
   box.scrollTop = 0;
 }
-function sysCheck(){ salaryPay(); gmbSweep(); jobCheck(); if(S && S.owned && S.bank) sweepDecoExp(); mpBanCheckNow(); mpWarnCheckNow(); sysCheckBroke(); try{ mpXmasMaybeShow(); }catch(e){} try{ ev26MaybeShow(); }catch(e){} }
+function sysCheck(){ salaryPay(); gmbSweep(); jobCheck(); if(S && S.owned && S.bank) sweepDecoExp(); mpBanCheckNow(); mpWarnCheckNow(); sysCheckBroke(); try{ mpXmasMaybeShow(); }catch(e){} try{ ev26MaybeShow(); }catch(e){} try{ vipGiftMaybeShow(); }catch(e){} }
 
 /* ---------- 復活ルーレット（review204・本人指示） ----------
    破産（所持ゴールドが50以下）や大負け（1局の純損失が大きい）のときに、
@@ -16903,7 +16903,7 @@ const VIP_PERKS = ['',
 function normVip(o){
   const n = (x, d) => Math.max(0, Math.floor(+x || d || 0)), c = o.c && typeof o.c === 'object' ? o.c : {};
   return {weeks: n(o.weeks), until: n(o.until), auto: !!o.auto, since: n(o.since), rank: Math.min(4, Math.max(1, n(o.rank, 1))), pts: n(o.pts), c: {st: n(c.st), cur: n(c.cur), gacha: n(c.gacha), prem: n(c.prem), tie: n(c.tie)},
-    gifts: Array.isArray(o.gifts) ? o.gifts.filter(x => VIP_GIFT[x]).slice(-20) : [], party: Array.isArray(o.party) ? o.party.filter(x => VIP_PARTY[x]) : [], ld: String(o.ld || ''), dd: String(o.dd || ''), dn: n(o.dn), champ: n(o.champ), msg: Math.floor(+o.msg || 0), own: String(o.own || '').slice(0, 15)};
+    gifts: Array.isArray(o.gifts) ? o.gifts.filter(x => VIP_GIFT[x]).slice(-20) : [], party: Array.isArray(o.party) ? o.party.filter(x => VIP_PARTY[x]) : [], gn: n(o.gn), ld: String(o.ld || ''), dd: String(o.dd || ''), dn: n(o.dn), champ: n(o.champ), msg: Math.floor(+o.msg || 0), own: String(o.own || '').slice(0, 15)};
 }
 function vipData(){ return (S && S.bank && S.bank.vip) || null; }
 function vipActive(){ const v = vipData(); return !!(v && v.until > ecoNow()); }
@@ -17022,14 +17022,57 @@ function vipAuto(){
   if(!v.auto){ v.auto = true; save(); renderVip(); return; }
   askConfirm('自動でのばすのをやめますか？\n' + bkDate(v.until) + 'までは今までどおり使えます。\nもう一度入ると、同じランクの続きから始まります', () => { v.auto = false; save(); renderVip(); renderBank(); });
 }
-function vipClaim(){
-  const v = vipData(); if(!v || !(v.gifts.length || v.party.length)) return;
+/* 受け取りの本体（review403で分離）：渡して・消して・保存して・知らせる。VIP画面の描き直しはしない */
+function vipClaimCore(){
+  const v = vipData(); if(!v || !(v.gifts.length || v.party.length)) return false;
   const g = v.gifts.reduce((a, n) => a.map((x, i) => x + VIP_GIFT[n][i]), [0, 0, 0]), pr = g[0] + v.party.reduce((a, n) => a + (VIP_PARTY[n] || 0), 0);
-  S.tickets.prem += pr; S.tickets.deco += g[1]; S.shards += g[2]; v.gifts = []; v.party = [];
-  save(); renderTickets(); renderVip(); renderBank(); vipDot();
+  S.tickets.prem += pr; S.tickets.deco += g[1]; S.shards += g[2]; v.gifts = []; v.party = []; v.gn = 0;
+  save(); renderTickets(); renderBank(); vipDot();
   toast('🎁 プレミアム券×' + pr + (g[1] ? '・装飾券×' + g[1] + '・かけら×' + g[2] : '') + ' をもらいました');
+  return true;
+}
+function vipClaim(){
+  if(vipClaimCore()) renderVip();
 }
 function vipDot(){ const d = $('vipRowDot'), v = vipData(); if(d) d.style.display = v && (v.gifts.length || v.party.length) ? '' : 'none'; }
+/* ---- 贈り物の到着ポップアップ（review403・本人決定） ----
+   新しく届いたときに1回だけ、開いたタイミング（sysCheck）で出す。通知済みの
+   件数は v.gn（受け取り待ちの件数）に覚え、新しく増えたときだけ出す。この版
+   より前に届いていた分も、初めて開いたときに1回は出す（gn の初期値は0）。
+   他の画面が開いている間は出さず、印も付けない（次のチェックで改めて出す） */
+function vipGiftTotals(){
+  const v = vipData(); if(!v || !(v.gifts.length || v.party.length)) return null;
+  const g = v.gifts.reduce((a, n) => a.map((x, i) => x + VIP_GIFT[n][i]), [0, 0, 0]);
+  return {prem: g[0] + v.party.reduce((a, n) => a + (VIP_PARTY[n] || 0), 0), deco: g[1], shard: g[2], n: v.gifts.length + v.party.length, weeks: v.gifts.length, party: v.party.length};
+}
+function vipGiftMaybeShow(){
+  if(typeof S === 'undefined' || !S || !S.bank) return;
+  if(typeof M === 'undefined' || !M || M.profileSetup !== true) return;
+  if(typeof MP !== 'undefined' && MP && MP.banned) return;
+  const v = vipData(); if(!v) return;
+  const t = vipGiftTotals();
+  if(!t){ if(v.gn){ v.gn = 0; save(); } return; }
+  if(t.n <= (v.gn || 0)) return;   /* 通知済み */
+  const mo = $('modalOverlay');
+  if(mo && mo.classList.contains('open')) return;   /* 他の画面が開いている間は後回し */
+  const co = $('confirmOverlay');
+  if(co && co.classList.contains('open')) return;
+  if(typeof ev26Blocked === 'function' && ev26Blocked()) return;
+  v.gn = t.n; save();
+  const title = t.party && t.weeks ? '今週の贈り物と、ランクアップのお祝いが届いています' : t.party ? 'ランクアップのお祝いが届いています' : '今週の贈り物が届いています';
+  const rows = [['プレミアム券', t.prem], ['装飾券', t.deco], ['かけら', t.shard]].filter(x => x[1] > 0)
+    .map(x => '<div><span>' + x[0] + '</span><b>×' + x[1] + '</b></div>').join('');
+  const h = '<div class="vipBox"><div class="vipHd" style="padding-right:100px">🎁 ' + title + '</div>' +
+    '<div class="vipHelp">' + rows + '</div>' +
+    (t.weeks > 1 ? '<p class="vipNote">' + t.weeks + '週間分がまとめて届いています</p>' : '') +
+    '<div class="vipBtns"><button type="button" class="vipMain" onclick="vipGiftPopClaim()">受け取る</button>' +
+    '<button type="button" class="vipMain sub" onclick="vipGiftPopLater()">あとで</button></div>' +
+    '<p class="vipNote">「あとで」を選んでも、VIP画面からいつでも受け取れます</p></div>';
+  const mp = $('modalPanel'); if(mp) mp.classList.add('vipOpen');
+  openModal(h);
+}
+function vipGiftPopClaim(){ if(vipClaimCore()) closeModal(); }
+function vipGiftPopLater(){ closeModal(); }
 /* ポイントのもらい方 */
 function vipPtHelp(){
   $('modalPanel').classList.add('vipOpen');
@@ -20649,7 +20692,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '402';
+const APP_VER = '403';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
