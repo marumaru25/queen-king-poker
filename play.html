@@ -1173,7 +1173,7 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
 .glTi{font-size:14px;color:#FFD968;border:1px solid #FFD968;border-radius:6px;padding:0 4px;line-height:20px}
 .glMain{flex:1;min-width:0}.glMain b{display:block;font-size:15px;line-height:1.3}.glMain small{font-size:13px;opacity:.85}.glMain i{font-style:normal;font-weight:bold;color:#ff9ab8}
 .glRar{flex:none;font-size:13px;margin:0}
-.msHead.plain{border-color:var(--gold);background:linear-gradient(90deg,#5a3517,#7a4a1c)}
+.msRow.msLock{filter:grayscale(1);opacity:.72}.msLockT{font-size:14px;line-height:1.4}.msHead.plain{border-color:var(--gold);background:linear-gradient(90deg,#5a3517,#7a4a1c)}
 .msRow{display:flex;align-items:center;gap:8px;min-height:48px;box-sizing:border-box;margin-top:5px;padding:4px 6px 4px 11px;border-radius:10px;border:1px solid var(--gold);background:linear-gradient(180deg,#FFFDF7,#FFF6DF);color:#3A2410}
 .msRow.claimed{opacity:.6}
 .msMain{flex:1;min-width:0}
@@ -3906,12 +3906,78 @@ const SHARD_DAILY = [
   ['fs_st5', '今日5連勝する', 5, 3, 'streak'], ['fs_fh', '今日フルハウス以上の勝者を当てる', 1, 3, 'fh'], ['fs_g1', '今日ガチャを1回引く', 1, 1, 'gacha']
 ];
 SHARD_DAILY.forEach(a => FIXED_DAILY_DEFS.push({id: a[0], name: a[1], target: a[2], reward: {shards: a[3]}, rname: 'かけら×' + a[3], shard: 1}));
+/* ギフトとミニゲームのミッション（review408・本人指示「たくさん追加」）。[id, 名前, 目標, 報酬, 報酬名, 数え方, 組] 毎日リセット */
+const EX_DAILY = [
+  ['fg_1', '今日ギフトを1個贈る', 1, {shards: 1}, 'かけら×1', 'gfN', 'gift'], ['fg_3', '今日ギフトを3個贈る', 3, {coin: 3000}, 'ゴールド 3,000', 'gfN', 'gift'], ['fg_5', '今日ギフトを5個贈る', 5, {shards: 3}, 'かけら×3', 'gfN', 'gift'],
+  ['fg_10', '今日ギフトを10個贈る', 10, {deco: 1}, '装飾券×1', 'gfN', 'gift'], ['fg_p2', '今日2人にギフトを贈る', 2, {coin: 5000}, 'ゴールド 5,000', 'gfP', 'gift'], ['fg_g1', '今日ギフトで合計100,000G', 100000, {deco: 1}, '装飾券×1', 'gfG', 'gift'],
+  ['fm_1', '今日ミニゲームで1回遊ぶ', 1, {shards: 1}, 'かけら×1', 'gmN', 'game'], ['fm_3', '今日ミニゲームで3回遊ぶ', 3, {coin: 5000}, 'ゴールド 5,000', 'gmN', 'game'], ['fm_5', '今日ミニゲームで5回遊ぶ', 5, {shards: 3}, 'かけら×3', 'gmN', 'game'],
+  ['fm_k2', '今日2種類のミニゲームで遊ぶ', 2, {coin: 5000}, 'ゴールド 5,000', 'gmK', 'game'], ['fm_k3', '今日3種類のミニゲームで遊ぶ', 3, {deco: 1}, '装飾券×1', 'gmK', 'game'], ['fm_df', '今日大富豪をする', 1, {coin: 3000}, 'ゴールド 3,000', 'gmx_daifugo', 'game'], ['fm_rj', '今日ロジコードをする', 1, {coin: 3000}, 'ゴールド 3,000', 'gmx_rojikodo', 'game'],
+  ['fm_gi', '今日ギリギリランキングをする', 1, {coin: 3000}, 'ゴールド 3,000', 'gmx_giri', 'game'], ['fm_go', '今日ゴールへGO！をする', 1, {coin: 3000}, 'ゴールド 3,000', 'gmx_goal', 'game'],
+  ['fm_df3', '今日大富豪を3回', 3, {shards: 2}, 'かけら×2', 'gmx_daifugo', 'game'], ['fm_rj3', '今日ロジコードを3回', 3, {shards: 2}, 'かけら×2', 'gmx_rojikodo', 'game'],
+  ['fm_gi3', '今日ギリギリランキングを3回', 3, {shards: 2}, 'かけら×2', 'gmx_giri', 'game'], ['fm_go3', '今日ゴールへGO！を3回', 3, {shards: 2}, 'かけら×2', 'gmx_goal', 'game'], ['fm_10', '今日ミニゲームで10回遊ぶ', 10, {deco: 1}, '装飾券×1', 'gmN', 'game']
+];
+EX_DAILY.forEach(a => FIXED_DAILY_DEFS.push({id: a[0], name: a[1], target: a[2], reward: a[3], rname: a[4], grp: a[6]}));
+function exDaily(src){ const x = S.daily[src]; return Array.isArray(x) ? x.length : (x || 0); }
+/* 数えたあとの判定。演出の邪魔をしないよう、お知らせは赤い丸だけ */
+/* 終わりの合図をまだ送ってこないゲーム。ゲーム側に入ったら、ここから外してミッションを足す */
+const GM_NOMS = ['kitsune', 'saikutsu'];
+function missionLocked(){ return GM_NOMS.map(i => { const e = document.createElement('div'); e.className = 'msRow msLock'; e.innerHTML = '<div class="msMain"><div class="msName">' + GAMES.find(g => g.id === i).t + '</div><div class="msLockT">まだミッションとしてできません</div></div><div class="msRw"><em>準備中</em></div>'; return e; }); }
+function missionEx(){
+  ensureFixedDaily(); EX_DAILY.forEach(a => { const m = S.daily.missions[a[0]]; if(m && !m.done && exDaily(a[5]) >= a[2]) m.done = true; });
+  save(); renderTabBadges(); if($('view-mission').classList.contains('active')) renderMissions();
+}
+function permBump(k, n){ permFix(); if(!S.perm.counts) S.perm.counts = {}; S.perm.counts[k] = (S.perm.counts[k] || 0) + n; }
+function permDay(k){ const t = ecoTodayStr(); permFix(); if(S.perm.counts[k + 'L'] === t) return; S.perm.counts[k + 'L'] = t; permBump(k, 1); }
+/* ルームのギフトを、ほかの人に贈った。g＝値段。ゴールドの譲渡は数えない（本人指示） */
+function giftCounted(cid, g){
+  if(!cid || cid === MP.clientId) return; rolloverIfNeeded(); const d = S.daily;
+  d.gfN = (d.gfN || 0) + 1; d.gfG = (d.gfG || 0) + g; d.gfP = d.gfP || []; if(d.gfP.indexOf(cid) < 0) d.gfP.push(cid);
+  permBump('gfN', 1); permBump('gfG', g); permDay('gfD'); goldSpent(g); vipK('gift', 1); missionEx();
+}
+/* ミニゲーム：1ゲームが最後まで終わったら1回（本人指示）。途中で抜けた・自分から投了した・観戦だけの時は数えない。
+   同じ場所（github.io）のゲームは画面の状態を見る。別のサイトのゲーム（狐面遊戯・深層採掘局）は中が見えないので、そのゲームが
+   parent.postMessage('qk-game-end', '*') を送ってきた時だけ数える */
+let gmPlay = false, gmLock = '', gmMsgAt = 0;
+function gmState(){   /* 'play'＝対戦中、'end'＝最後まで終わった、''＝どちらでもない */
+  let w; try{ w = $('gameF').firstChild.contentWindow; if(!w || !w.document) return ''; }catch(e){ return ''; }
+  try{
+    if(gmOpen === 'daifugo') return w.eval("(()=>{const c=clientState,m=c.players.find(e=>e.id===me.id);if(!m||'spectator'===myRole||'spectator'===m.role||'abandoned'===m.status)return '';const t=c.rules.totalRounds;return 'RESULT'===c.phase&&(t&&999!==t?c.round>=t:c.round%3===0)?'end':'LOBBY'===c.phase?'':'play'})()");
+    if(gmOpen === 'rojikodo'){ const n = w.TG.UI.current(); return n === 'result' ? 'end' : w.TG.App.session && n !== 'home' ? 'play' : ''; }
+    if(gmOpen === 'giri'){ const e = w.document.querySelector('.screen.on'), id = e ? e.id : ''; return id === 'final' ? 'end' : /^(topic|pass|ready|pick|reveal|qres)$/.test(id) ? 'play' : ''; }
+    if(gmOpen === 'goal'){   /* 中の変数は見えないので、画面で見分ける。勝ち負けがついた時だけ「🏆 〜の勝ち！」が出る（投了では出ない） */
+      const d = w.document, q = id => d.getElementById(id), on = id => q(id) && q(id).classList.contains('show');
+      if(!w.__qk){ w.__qk = 1; d.addEventListener('click', e => { const t = e.target.closest('button'); if(t) w.__qkUndo = /ndo/.test(t.id); }, true); }
+      if(on('ovSetup') || on('ovLobby') || !q('board').childElementCount) return '';
+      if(/^🏆/.test(q('status').textContent) || on('ovResult') && q('rsTitle').textContent === 'あなたの勝ち！') return 'end';
+      return on('ovResult') ? '' : w.__qkUndo ? 'mid' : 'play';
+    }
+  }catch(e){}
+  return '';
+}
+function gmCheck(){
+  if(!gmOpen) return; const s = gmState();
+  if(s === 'play'){ gmPlay = true; gmLock = ''; }
+  else if(s === 'mid'){ if(gmLock !== gmOpen) gmPlay = true; }   /* ゴールへGO！の途中。終わったあと「もどす」で何度も数えないように、次は最初から始めた時だけ */
+  else if(s === 'end'){ if(gmPlay){ gmPlay = false; gmLock = gmOpen; gameDone(gmOpen); } }
+  else gmPlay = false;
+}
+function gameDone(g){
+  if(!S || !S.daily || !tabOwns()) return; rolloverIfNeeded(); const d = S.daily;
+  d.gmN = (d.gmN || 0) + 1; d.gmK = d.gmK || []; if(d.gmK.indexOf(g) < 0) d.gmK.push(g); permBump('gmN', 1); permDay('gmDay'); permBump('gmx_' + g, 1);
+  d['gmx_' + g] = (d['gmx_' + g] || 0) + 1; vipK('game', 1); missionEx();
+}
+setInterval(() => { if(gmOpen) try{ gmCheck(); }catch(e){} }, 2000);
+addEventListener('message', e => {
+  if(e.data !== 'qk-game-end' || !gmOpen) return; const g = GAMES.find(x => x.id === gmOpen), f = $('gameF').firstChild; if(!g || !f || e.source !== f.contentWindow || !/^https:/.test(g.url || '')) return;
+  if(Date.now() - Math.max(gmMsgAt, gmAt) < 60000) return; gmMsgAt = Date.now(); gameDone(gmOpen);
+});
 function shardDailyProgress(src){
   const d = S.daily;
   return src === 'rounds' ? (d.betRounds || 0) : src === 'win' ? (d.winZoneHits || 0) : src === 'streak' ? Math.max(d.winStreakBest || 0, d.winStreak || 0) : src === 'fh' ? (d.fhHits || 0) : (d.gachaN || 0);
 }
 function fixedDailyProgress(id){
   const d = S.daily;
+  const ex = EX_DAILY.find(a => a[0] === id); if(ex) return exDaily(ex[5]);
   const sd = SHARD_DAILY.find(a => a[0] === id); if(sd) return shardDailyProgress(sd[4]);
   if(id === 'fd_rounds3' || id === 'fd_rounds10' || id === 'fd_rounds25') return d.betRounds || 0;
   if(id === 'fd_profit1000' || id === 'fd_profit3000') return Math.max(0, d.profits.player);
@@ -3961,7 +4027,37 @@ const PERM_MISSION_DEFS = [
   {id:'p_fh50', name:'フルハウス以上の勝者 50回', target:50, reward:{prem:1}, rname:'プレミアム券×1'},
   {id:'p_royal1', name:'ロイヤルフラッシュの勝者を当てる', target:1, reward:{prem:1}, rname:'プレミアム券×1'},
   {id:'p_wingold100k', name:'総勝ちゴールド 100,000', target:100000, reward:{coin:15000}, rname:'ゴールド 15,000'},
-  {id:'p_wingold500k', name:'総勝ちゴールド 500,000', target:500000, reward:{deco:1}, rname:'装飾券×1'}
+  {id:'p_wingold500k', name:'総勝ちゴールド 500,000', target:500000, reward:{deco:1}, rname:'装飾券×1'},
+  {id:'p_gf5', name:'ギフトを贈る 5個', target:5, reward:{coin:5000}, rname:'ゴールド 5,000'},
+  {id:'p_gf20', name:'ギフトを贈る 20個', target:20, reward:{deco:1}, rname:'装飾券×1'},
+  {id:'p_gf50', name:'ギフトを贈る 50個', target:50, reward:{prem:1}, rname:'プレミアム券×1'},
+  {id:'p_gg100000', name:'ルームのギフトで使った 100,000G', target:100000, reward:{coin:10000}, rname:'ゴールド 10,000'},
+  {id:'p_gg500000', name:'ルームのギフトで使った 500,000G', target:500000, reward:{deco:1}, rname:'装飾券×1'},
+  {id:'p_gg1000000', name:'ルームのギフトで使った 1,000,000G', target:1000000, reward:{prem:1}, rname:'プレミアム券×1'},
+  {id:'p_gd3', name:'ギフトを贈った日 3日', target:3, reward:{coin:5000}, rname:'ゴールド 5,000'},
+  {id:'p_gd7', name:'ギフトを贈った日 7日', target:7, reward:{deco:1}, rname:'装飾券×1'},
+  {id:'p_gd14', name:'ギフトを贈った日 14日', target:14, reward:{prem:1}, rname:'プレミアム券×1'},
+  {id:'p_gm5', name:'ミニゲームで遊ぶ 5回', target:5, reward:{coin:5000}, rname:'ゴールド 5,000'},
+  {id:'p_gm20', name:'ミニゲームで遊ぶ 20回', target:20, reward:{deco:1}, rname:'装飾券×1'},
+  {id:'p_gm50', name:'ミニゲームで遊ぶ 50回', target:50, reward:{prem:1}, rname:'プレミアム券×1'},
+  {id:'p_ga3', name:'ミニゲームで遊んだ日 3日', target:3, reward:{coin:5000}, rname:'ゴールド 5,000'},
+  {id:'p_ga7', name:'ミニゲームで遊んだ日 7日', target:7, reward:{deco:1}, rname:'装飾券×1'},
+  {id:'p_ga14', name:'ミニゲームで遊んだ日 14日', target:14, reward:{prem:1}, rname:'プレミアム券×1'},
+  {id:'p_df3', name:'大富豪を3回する', target:3, reward:{coin:5000}, rname:'ゴールド 5,000'},
+  {id:'p_df10', name:'大富豪を10回する', target:10, reward:{deco:1}, rname:'装飾券×1'},
+  {id:'p_df30', name:'大富豪を30回する', target:30, reward:{prem:1}, rname:'プレミアム券×1'},
+  {id:'p_gr3', name:'ロジコードを3回する', target:3, reward:{coin:5000}, rname:'ゴールド 5,000'},
+  {id:'p_gr10', name:'ロジコードを10回する', target:10, reward:{deco:1}, rname:'装飾券×1'},
+  {id:'p_gr30', name:'ロジコードを30回する', target:30, reward:{prem:1}, rname:'プレミアム券×1'},
+  {id:'p_gi3', name:'ギリギリランキングを3回する', target:3, reward:{coin:5000}, rname:'ゴールド 5,000'},
+  {id:'p_gi10', name:'ギリギリランキングを10回する', target:10, reward:{deco:1}, rname:'装飾券×1'},
+  {id:'p_gi30', name:'ギリギリランキングを30回する', target:30, reward:{prem:1}, rname:'プレミアム券×1'},
+  {id:'p_go3', name:'ゴールへGO！を3回する', target:3, reward:{coin:5000}, rname:'ゴールド 5,000'},
+  {id:'p_go10', name:'ゴールへGO！を10回する', target:10, reward:{deco:1}, rname:'装飾券×1'},
+  {id:'p_go30', name:'ゴールへGO！を30回する', target:30, reward:{prem:1}, rname:'プレミアム券×1'},
+  {id:'p_dw1', name:'大富豪の賭けで1位 1回', target:1, reward:{coin:10000}, rname:'ゴールド 10,000'},
+  {id:'p_dw5', name:'大富豪の賭けで1位 5回', target:5, reward:{deco:1}, rname:'装飾券×1'},
+  {id:'p_dw15', name:'大富豪の賭けで1位 15回', target:15, reward:{prem:1}, rname:'プレミアム券×1'}
 ];
 /* review90追加分の進捗ソース：'stats.*' はプロフィール統計、それ以外は S.perm.counts のキー */
 const PERM_COUNT_SRC = {
@@ -3972,7 +4068,8 @@ const PERM_COUNT_SRC = {
   p_aa1:'aaHit', p_aa3:'aaHit',
   p_fh10:'fhWin', p_fh20:'fhWin', p_fh50:'fhWin',
   p_royal1:'royalWin',
-  p_wingold100k:'stats.winGold', p_wingold500k:'stats.winGold'
+  p_wingold100k:'stats.winGold', p_wingold500k:'stats.winGold',
+  p_gf5:'gfN', p_gf20:'gfN', p_gf50:'gfN', p_gg100000:'gfG', p_gg500000:'gfG', p_gg1000000:'gfG', p_gd3:'gfD', p_gd7:'gfD', p_gd14:'gfD', p_gm5:'gmN', p_gm20:'gmN', p_gm50:'gmN', p_ga3:'gmDay', p_ga7:'gmDay', p_ga14:'gmDay', p_df3:'gmx_daifugo', p_df10:'gmx_daifugo', p_df30:'gmx_daifugo', p_gr3:'gmx_rojikodo', p_gr10:'gmx_rojikodo', p_gr30:'gmx_rojikodo', p_gi3:'gmx_giri', p_gi10:'gmx_giri', p_gi30:'gmx_giri', p_go3:'gmx_goal', p_go10:'gmx_goal', p_go30:'gmx_goal', p_dw1:'dfW', p_dw5:'dfW', p_dw15:'dfW'
 };
 /* 常設のシリーズ（review303・本人指示「達成したら目標の量を増やして、くり返しもらえる」）。
    ids＝もとからある段（小さい順。受け取り済みの記録はそのまま生きる）。全部終わったら next で目標を増やし続け、rw を順番にくり返す。
@@ -3990,7 +4087,17 @@ const PERM_SERIES = [
   {k: 'streak', nm: n => n + '連勝', ids: ['p_streak5', 'p_streak6', 'p_streak8', 'p_streak12'], next: t => t + 2, rw: [R1.prem]},
   {k: 'bet', nm: n => '総ベット額 ' + permMan(n), ids: ['p_bet10k', 'p_bet50k', 'p_bet100k', 'p_bet500k', 'p_bet1m'], next: next125, rw: [R1.deco, R1.prem]},
   {k: 'gain', nm: n => '累計で増えた分 ' + permMan(n), ids: ['p_gain50000'], next: next125, rw: [R1.deco, R1.prem]},
-  {k: 'wing', nm: n => '総勝ちゴールド ' + permMan(n), ids: ['p_wingold100k', 'p_wingold500k'], next: next125, rw: [R1.deco, R1.prem]}
+  {k: 'wing', nm: n => '総勝ちゴールド ' + permMan(n), ids: ['p_wingold100k', 'p_wingold500k'], next: next125, rw: [R1.deco, R1.prem]},
+  {k: 'gfN', grp: 'gift', nm: n => 'ギフトを贈る ' + fmtCnt(n) + '個', ids: ['p_gf5', 'p_gf20', 'p_gf50'], next: t => t + 50, rw: [R1.deco, R1.prem]},
+  {k: 'gfG', grp: 'gift', nm: n => 'ルームのギフトで使った ' + permMan(n) + 'G', ids: ['p_gg100000', 'p_gg500000', 'p_gg1000000'], next: t => next125(t), rw: [R1.deco, R1.prem]},
+  {k: 'gfD', grp: 'gift', nm: n => 'ギフトを贈った日 ' + fmtCnt(n) + '日', ids: ['p_gd3', 'p_gd7', 'p_gd14'], next: t => t + 7, rw: [R1.deco, R1.prem]},
+  {k: 'gmN', grp: 'game', nm: n => 'ミニゲームで遊ぶ ' + fmtCnt(n) + '回', ids: ['p_gm5', 'p_gm20', 'p_gm50'], next: t => t + 50, rw: [R1.deco, R1.prem]},
+  {k: 'gmDay', grp: 'game', nm: n => 'ミニゲームで遊んだ日 ' + fmtCnt(n) + '日', ids: ['p_ga3', 'p_ga7', 'p_ga14'], next: t => t + 7, rw: [R1.deco, R1.prem]},
+  {k: 'gmx_daifugo', grp: 'game', nm: n => '大富豪を' + fmtCnt(n) + '回する', ids: ['p_df3', 'p_df10', 'p_df30'], next: t => t + 30, rw: [R1.deco, R1.prem]},
+  {k: 'gmx_rojikodo', grp: 'game', nm: n => 'ロジコードを' + fmtCnt(n) + '回する', ids: ['p_gr3', 'p_gr10', 'p_gr30'], next: t => t + 30, rw: [R1.deco, R1.prem]},
+  {k: 'gmx_giri', grp: 'game', nm: n => 'ギリギリランキングを' + fmtCnt(n) + '回する', ids: ['p_gi3', 'p_gi10', 'p_gi30'], next: t => t + 30, rw: [R1.deco, R1.prem]},
+  {k: 'gmx_goal', grp: 'game', nm: n => 'ゴールへGO！を' + fmtCnt(n) + '回する', ids: ['p_go3', 'p_go10', 'p_go30'], next: t => t + 30, rw: [R1.deco, R1.prem]},
+  {k: 'dfW', grp: 'game', nm: n => '大富豪の賭けで1位 ' + fmtCnt(n) + '回', ids: ['p_dw1', 'p_dw5', 'p_dw15'], next: t => t + 10, rw: [R1.deco, R1.prem]}
 ];
 function permMan(n){ return fmtMs(n); }   /* review362：丸め方をほかの金額表示とそろえる */
 function permFix(){
@@ -4004,13 +4111,13 @@ function permAt(q, ahead){
   const rest = q.ids.filter(id => !S.perm.claimed[id]), p = permProgress(q.ids[0]), a = ahead || 0;
   if(a < rest.length){
     const d = PERM_MISSION_DEFS.find(x => x.id === rest[a]);
-    return {def: {id: d.id, name: q.nm(d.target), target: d.target, reward: d.reward, rname: d.rname, no: q.ids.length - rest.length + a + 1}, p: p, state: p >= d.target ? 'ready' : 'progress', claim: () => { S.perm.claimed[d.id] = true; }};
+    return {def: {grp: q.grp, id: d.id, name: q.nm(d.target), target: d.target, reward: d.reward, rname: d.rname, no: q.ids.length - rest.length + a + 1}, p: p, state: p >= d.target ? 'ready' : 'progress', claim: () => { S.perm.claimed[d.id] = true; }};
   }
   const lv = (S.perm.lv[q.k] || 0) + a - rest.length;
   let t = Math.max(...q.ids.map(id => PERM_MISSION_DEFS.find(x => x.id === id).target));
   for(let i = 0; i <= lv; i++) t = q.next(t);
   const rw = q.rw[lv % q.rw.length], k = Object.keys(rw)[0];
-  return {def: {id: 'px_' + q.k, name: q.nm(t), target: t, reward: rw, rname: TICKET_INFO[k].name + '×' + rw[k], no: q.ids.length + lv + 1}, p: p, state: p >= t ? 'ready' : 'progress', claim: () => { S.perm.lv[q.k] = (S.perm.lv[q.k] || 0) + 1; }};
+  return {def: {grp: q.grp, id: 'px_' + q.k, name: q.nm(t), target: t, reward: rw, rname: TICKET_INFO[k].name + '×' + rw[k], no: q.ids.length + lv + 1}, p: p, state: p >= t ? 'ready' : 'progress', claim: () => { S.perm.lv[q.k] = (S.perm.lv[q.k] || 0) + 1; }};
 }
 /* 受け取れる段を全部（まとめて受け取り用） */
 function permReady(q){ const out = []; for(let i = 0; i < 400; i++){ const x = permAt(q, i); if(x.state !== 'ready') break; out.push(x); } return out; }
@@ -6985,7 +7092,7 @@ function mpChangeName(raw){
         return;
       }
       /* 成功したときにだけ料金を引く */
-      if(fee > 0) S.gold -= fee;
+      if(fee > 0){ S.gold -= fee; goldSpent(fee); }
       S.profile.name = name;
       if(M){ M.nameChanges = (M.nameChanges || 0) + 1; mpSaveState(); }
       save(); renderGold(); renderSettings(); renderPlayers();
@@ -9439,7 +9546,7 @@ function gmbWatch(g, id){
     const fin = (amt, tx) => { delete gmbMine()[id]; S.gold += amt; save(); renderGold(); if(tx){ sysPush('gmb_' + id, 'game', tx); toast(tx); } end(); };
     if(!v || v.st === 'void') return fin(b.s, v ? t + 'の賭けは中止。' + fmt(b.s) + ' ゴールドが返ってきました' : '');
     if(v.st === 'done'){
-      const w = Math.max(0, Math.floor(+((v.res || {})[me]) || 0)), r = (v.rk || {})[me];
+      const w = Math.max(0, Math.floor(+((v.res || {})[me]) || 0)), r = (v.rk || {})[me]; if(r === 1 && k.indexOf('daifugo') === 0){ permBump('dfW', 1); missionEx(); }
       fin(w, w ? t + (r ? 'で' + r + '位！ ' : '：部屋を作った人が抜けました。') + fmt(w) + ' ゴールドを受け取りました' : t + (r ? 'は' + r + '位。' : 'の') + '賭けた ' + fmt(b.s) + ' ゴールドはなくなりました');
       vcPut('gmb/' + k + '/p/' + me + '/got', 1); if(v.h === me) setTimeout(() => vcPut('gmb/' + k, null), 600000);
     }
@@ -9675,14 +9782,14 @@ function renderGames(){
 function gameOpen(i){
   const g = GAMES.find(x => x.id === i); if(!g) return;
   if(gmOpen){ if(gmOpen === i) gmBack(); else askConfirm('「' + GAMES.find(x => x.id === gmOpen).t + '」をやめて、「' + g.t + '」を開きますか？' + (gmN[gmOpen] ? '\n' + gmN[gmOpen].bet.warn() : ''), () => { gameClose(true); gameOpen(i); }); return; }
-  gmOpen = i; sfxRest();
+  gmOpen = i; gmPlay = false; sfxRest();
   try{ localStorage.setItem('qk_gm_recent', JSON.stringify([i].concat(gmRecent().filter(x => x !== i)).slice(0, 6))); }catch(e){}
   $('gameT').textContent = g.t; $('gameT').style.display = ''; $('gmbBtn').style.display = 'none'; gmAt = Date.now(); gmName(g); const f = document.createElement('iframe'); f.title = g.t; f.setAttribute('allow', 'autoplay; clipboard-write'); f.src = g.url || 'games/' + i + '.html?v=' + APP_VER;
   /* 通話中は、中のゲームの音を鳴らさない（iPhoneで声が途切れるため。別のサイトのゲームには効かない） */
   f.onload = () => { if(VC.rid) try{ const w = f.contentWindow; w.AudioContext = w.webkitAudioContext = function(){ throw new Error('quiet'); }; }catch(e){} }; $('gameF').replaceChildren(f); $('gameBox').classList.add('on');
 }
 function gameClose(ok){
-  if(!gmOpen) return; const g = GAMES.find(x => x.id === gmOpen);
+  if(!gmOpen) return; try{ gmCheck(); }catch(e){} const g = GAMES.find(x => x.id === gmOpen);
   if(!g.net){ if(!ok && Date.now() - gmAt > 15000){ askConfirm('ゲームをやめますか？\n途中の対戦は終わることがあります。', () => gameClose(true)); return; } gmOpen = ''; gmBack(); $('gameBox').classList.remove('on'); $('gameF').replaceChildren(); renderGames(); return; }
   const n = gameNet(gmOpen);
   if(n.room() && !ok){ askConfirm(n.room() === 'solo' ? 'ゲームをやめますか？\n途中の対戦は終わります。' : 'ゲームをやめますか？\n部屋から出ます。' + n.bet.warn(), () => gameClose(true)); return; }
@@ -10319,7 +10426,7 @@ function vcGiftDo(gi, m, msg, n){
   const nr = m.cid !== me && g.p > mpGiftable(), id = mpChatNewId();
   vcGiftBusy = true; S.gold -= g.p; save(); renderGold();
   vcSet('vchat/' + rid + '/' + id, {k: 'g', f: me, n: S.profile.name, nc: myNameColor(), to: m.cid, tn: String(m.n || ''), g2: gi, ms: msg || null, cb: n > 1 ? n : null, nr: nr ? 1 : null, ts: vcNow()})
-    .then(() => { vcXpAdd(Math.floor(g.p / 100)); gwAdd(m, gi, id); if(!nr) vcPut('vgift/' + m.cid + '/' + id, {g: gi, f: me, n: S.profile.name, ts: vcNow()}); vcPrune(); if(g.p < 100000) vcCombo(gi, m, msg, n); }, () => { S.gold += g.p; save(); renderGold(); toast('贈れませんでした。ゴールドは戻しました'); })
+    .then(() => { giftCounted(m.cid, g.p); vcXpAdd(Math.floor(g.p / 100)); gwAdd(m, gi, id); if(!nr) vcPut('vgift/' + m.cid + '/' + id, {g: gi, f: me, n: S.profile.name, ts: vcNow()}); vcPrune(); if(g.p < 100000) vcCombo(gi, m, msg, n); }, () => { S.gold += g.p; save(); renderGold(); toast('贈れませんでした。ゴールドは戻しました'); })
     .then(() => { vcGiftBusy = false; });
 }
 /* コンボ：同じ人に同じギフトを、5秒のあいだ続けて贈れる（まちがえて使いすぎないように、10万G未満だけ） */
@@ -11003,7 +11110,7 @@ async function vcSaveRoom(){
         if(!vcIsMod(MP.clientId, me)) throw 0;
         await xferRace(Promise.all(['name', 'icon', 'pw', 'lock', 'note', 'key'].filter(k => (old[k] || null) !== (o[k] || null)).map(k => vcSet('vrooms/' + me + '/' + k, o[k] || null))), 12000);
       } else await xferRace(vcSet('vrooms/' + me, o), 12000);
-      if(pay){ const chk = await xferRead('vrooms/' + me); if(!chk || chk.key !== o.key) throw 0; S.gold -= VC_COST; M.vcOwn = 1; save(); renderGold(); }
+      if(pay){ const chk = await xferRead('vrooms/' + me); if(!chk || chk.key !== o.key) throw 0; S.gold -= VC_COST; goldSpent(VC_COST); M.vcOwn = 1; save(); renderGold(); }
       VC.rooms[me] = Object.assign({}, VC.rooms[me], o); vcSheetClose(); toast(old ? '保存しました' : 'ルームができました！'); vcDraw();
     }catch(e){ if(pay && !M.vcOwn) vcPut('vrooms/' + me, null); toast('保存できませんでした。もう一度ためしてね'); }
     vcSaving = false;
@@ -15492,7 +15599,7 @@ function updateMissions(winner, winScore, myBet, myPay){
   if(myBet > 0 && myPay > myBet) P.streakCur = (P.streakCur || 0) + 1;
   else if(myBet > 0) P.streakCur = 0;
   P.streakBest = Math.max(P.streakBest || 0, P.streakCur || 0);
-  if(myBet > 0) vipRound(myWinBet, tieMissionHit, myPay > myBet);
+  if(myBet > 0){ vipRound(myWinBet, tieMissionHit, myPay > myBet); vipK('round', 1); vipK('bet', myBet); if(myPay > 0) vipK('hit', 1); }
   if(myPay - myBet > 0) P.gainPos = (P.gainPos || 0) + (myPay - myBet);
   if(myWinBet && winner !== 'T' && winScore[0] === 8 && winScore[1] === 14) P.royalWin = (P.royalWin || 0) + 1;
   renderMissions();
@@ -16869,7 +16976,7 @@ function extRenew(id){
     sysPush('extng_' + id + '_' + now, 'bank', 'ATMの残高が足りなくて、「' + name + '」を延長できませんでした（必要な額 ' + fmtGold(p) + ' ゴールド）');
     return false;
   }
-  bankDebit(p, id, now);
+  bankDebit(p, id, now); goldSpent(p);
   S.decoExp[id] = now + DECO_TERM_MS;
   sysPush('ext_' + id + '_' + now, 'bank', '「' + name + '」を3日のばしました（ATMから ' + fmtGold(p) + ' ゴールド）');
   return true;
@@ -17057,10 +17164,10 @@ const JOB_RUN = {
 };
 
 /* ===== VIP会員（review319・本人指示） =====
-   週 VIP_FEE をATMの残高から自動で引く。会員のあいだの遊びでポイントが貯まり、ポイントと課題の両方で
+   週 VIP_FEES（ランクごと）をATMの残高から自動で引く。残高が足りない時は、払えるランクまで下がる。会員のあいだの遊びでポイントが貯まり、ポイントと課題の両方で
    ランクが上がる（やめてもランクとポイントは残る）。賭けた金額はポイントに入れない（お金持ちだけが早くならないように）。
    何週も開いていなかったときも、引くのは1回分だけ（開いた時から7日）。残高が足りなければ引かずに終わる */
-const VIP_FEE = 100000, VIP_WEEK = 7 * 86400000, VIP_NAMES = ['', 'シルバー', 'ゴールド', 'プラチナ', 'ブラック'];
+const VIP_FEES = [0, 100000, 200000, 500000, 1000000], VIP_WEEK = 7 * 86400000, VIP_NAMES = ['', 'シルバー', 'ゴールド', 'プラチナ', 'ブラック'];
 const VIP_EXT_OFF = [0, 0, .2, .5, .7], VIP_GIFT = [null, [5, 10, 10], [6, 15, 10], [8, 20, 10], [10, 30, 10]], VIP_PARTY = {2: 3, 3: 5, 4: 10};
 const VIP_PT = {round: 1, daily: 5, login: 10, week: 100};
 /* ランクの条件：ポイント＋課題［数える種類, 目標, 文字］ */
@@ -17072,8 +17179,9 @@ const VIP_PERKS = ['',
   ['白銀の翼のフレームなど一式', 'きのうのATMレートも使える', 'プレミアムの天井が50回に', '装飾の延長が半額', '毎週 プレミアム券8・装飾券20', 'お祝いにプレミアム券5枚'],
   ['黒薔薇のフレームなど一式', '全画面の来店＋ひとこと自由', 'シャンパンタワー（週1回）', '天井40回・延長70%オフ', '毎週 プレミアム券10・装飾券30', 'お祝いにプレミアム券10枚']];
 function normVip(o){
+  const nk = o.k && typeof o.k === 'object' && o.k.end > 0 ? Object.assign({end: +o.k.end}, ...['spent', 'round', 'bet', 'hit', 'gift', 'game'].map(x => ({[x]: Math.max(0, Math.floor(+o.k[x] || 0))}))) : null, rk = Math.min(4, Math.max(1, Math.floor(+o.rank || 1)));
   const n = (x, d) => Math.max(0, Math.floor(+x || d || 0)), c = o.c && typeof o.c === 'object' ? o.c : {};
-  return {weeks: n(o.weeks), until: n(o.until), auto: !!o.auto, since: n(o.since), rank: Math.min(4, Math.max(1, n(o.rank, 1))), pts: n(o.pts), c: {st: n(c.st), cur: n(c.cur), gacha: n(c.gacha), prem: n(c.prem), tie: n(c.tie)},
+  return {k: nk, best: Math.min(4, Math.max(rk, n(o.best))), out: o.out ? 1 : 0, weeks: n(o.weeks), until: n(o.until), auto: !!o.auto, since: n(o.since), rank: Math.min(4, Math.max(1, n(o.rank, 1))), pts: n(o.pts), c: {st: n(c.st), cur: n(c.cur), gacha: n(c.gacha), prem: n(c.prem), tie: n(c.tie)},
     gifts: Array.isArray(o.gifts) ? o.gifts.filter(x => VIP_GIFT[x]).slice(-20) : [], party: Array.isArray(o.party) ? o.party.filter(x => VIP_PARTY[x]) : [], gn: n(o.gn), ld: String(o.ld || ''), dd: String(o.dd || ''), dn: n(o.dn), champ: n(o.champ), msg: Math.floor(+o.msg || 0), own: String(o.own || '').slice(0, 15)};
 }
 function vipData(){ return (S && S.bank && S.bank.vip) || null; }
@@ -17084,24 +17192,95 @@ function vipMsg(){
   if(r >= 4 && v.msg < 0 && v.own) return v.own;
   return r >= 2 ? (VIP_MSGS[v.msg] || VIP_MSGS[0]) : VIP_MSGS[0];
 }
+/* いま払えるランク（今のランクから下へ探す。シルバーも払えなければ0） */
+function vipPayRank(){ const v = vipData(), b = bankTotal(); let r = v ? v.rank : 1; while(r > 0 && b < VIP_FEES[r]) r--; return r; }
+function vipFee(){ const v = vipData(); return VIP_FEES[v ? v.rank : 1]; }
 /* 1週間分を引いて、週を進める。払えたら true */
 function vipPay(){
-  const now = ecoNow(); if(bankTotal() < VIP_FEE) return false;
+  const now = ecoNow(), pr = vipPayRank(); if(!pr) return false;
   if(!vipData()) S.bank.vip = normVip({since: now, rank: 1});
-  const v = vipData(); bankDebit(VIP_FEE, 'vip', now);
+  const v = vipData(); if(v.out){ v.out = 0; v.k = null; } const was = v.rank; bankDebit(VIP_FEES[pr], 'vip', now);
+  if(pr < was){ v.rank = pr; vipKNew(v); vipSwap(was, pr); }   /* 払えるランクまで下がる。キープの2週間も新しく始める（前の分ですぐ戻れないように） */
   v.weeks++; v.until = now + VIP_WEEK; v.auto = true; v.gifts.push(v.rank);
-  vipAdd(VIP_PT.week); vipDaily(); vipSync(0);
+  vipJudge(); vipAdd(VIP_PT.week); vipDaily(); vipSync(0);
+  if(pr < was) sysPush('vipfee_' + now, 'bank', VIP_NAMES[was] + 'VIPの会費（' + fmtGold(VIP_FEES[was]) + ' ゴールド）にATMの残高が足りなかったので、「' + VIP_NAMES[pr] + '」になりました。' + VIP_NAMES[was] + 'のキープ条件をクリアすると戻れます');
   return true;
+}
+/* ---- 会員のキープ（review408・本人指示） ----
+   2週間ごとに、いまのランクのキープ条件6つを全部クリアしないと1つ下がる（VIPの装飾と特典も下のランクのものになる）。シルバーは会員終了。
+   ・一度なったことのあるランク（v.best まで）へは、そのランクのキープ条件をクリアした瞬間に戻る。はじめてのランクは今までどおりポイントと課題
+   ・v.k＝{end: 期限, spent, round, bet, hit, gift, game}。どれも2週間の合計で、1日ごとの決まりはない。数えるのは会員のあいだだけ。お休み中も期限は進む
+   ・「使ったゴールド」はガチャ・ルームのギフト（自分あては除く）・装飾の延長・名前の変更・ルーム作成。賭け・譲渡・会費は入れない */
+const VIP_TERM = 14 * 86400000;
+const VIP_KEEP = [['spent', '使ったゴールド', [0, 100000, 500000, 2000000, 5000000], 'G'], ['round', '賭けた局数', [0, 50, 150, 300, 600], '局'], ['bet', '賭けた合計', [0, 100000, 1000000, 5000000, 20000000], 'G'],
+  ['hit', '的中した局', [0, 20, 60, 120, 200], '回'], ['gift', '贈ったギフト', [0, 3, 10, 20, 40], '個'], ['game', 'ミニゲーム', [0, 2, 5, 10, 20], '回']];
+function vipKNew(v){ v.k = {end: ecoNow() + VIP_TERM, spent: 0, round: 0, bet: 0, hit: 0, gift: 0, game: 0}; }
+function vipKMet(r){ const v = vipData(); return !!(v && v.k && VIP_KEEP.every(x => v.k[x[0]] >= x[2][r])); }
+function vipKN(r){ const v = vipData(); return v && v.k ? VIP_KEEP.filter(x => v.k[x[0]] >= x[2][r]).length : 0; }
+function vipKVal(n, u){ return (u === 'G' ? fmtMs(n) : fmtGold(n)) + (u === 'G' ? '' : u); }
+function vipK(key, n){
+  if(!vipActive() || !(n > 0)) return; vipJudge(); const v = vipData(); if(!v || !v.k) return;   /* お知らせを出すと保存でデータが差しかわるので、判定のあとに取り直す */
+  v.k[key] += n; vipUp();
+}
+/* つけているVIP装飾を、別のランクのものに替える（上がった時も下がった時も） */
+function vipSwap(from, r){
+  if(S.equip.frame === 'vipf' + from) S.equip.frame = 'vipf' + r;
+  if(S.equip.theme === 'vip' + from) S.equip.theme = 'vip' + r;
+  if(S.equip.title === VIP_NAMES[from] + 'VIP') S.equip.title = VIP_NAMES[r] + 'VIP';
+  if(S.profile.nameColor === 'vip' + from) S.profile.nameColor = 'vip' + r;
+}
+function goldSpent(n){ vipK('spent', n); }
+/* 期限の判定。開いていなかったあいだに2週間がいくつも過ぎていたら、その回数だけ下がる。次の2週間は、開いた時から */
+function vipJudge(){
+  const v = vipData(); if(!v || v.out) return false; const now = ecoNow();
+  if(!v.k){ if(!vipActive() && v.rank < 2) return false; vipKNew(v); return true; }
+  if(now < v.k.end){
+    if(vipActive() && v.k.end - now < 3 * 86400000 && !vipKMet(v.rank)){
+      const left = VIP_KEEP.filter(x => v.k[x[0]] < x[2][v.rank]).map(x => x[1] + ' あと' + vipKVal(x[2][v.rank] - v.k[x[0]], x[3]));
+      return sysPush('vipkw_' + v.k.end, 'bank', '⏰ ' + VIP_NAMES[v.rank] + 'VIPのキープは ' + bkDate(v.k.end, true) + ' までです。のこり：' + left.join('、'));
+    }
+    return false;
+  }
+  const was = v.rank, key = v.k.end, miss = Math.floor((now - v.k.end) / VIP_TERM), act = vipActive() || v.auto; let down = (vipKMet(v.rank) ? 0 : 1) + miss;
+  while(down > 0 && v.rank > 1){ v.rank--; down--; }
+  if(v.rank === was && !down){ vipKNew(v); if(act) sysPush('vipk_' + key, 'bank', '👑 ' + VIP_NAMES[was] + 'VIPをキープしました！次の期限は ' + bkDate(v.k.end) + ' です'); return true; }
+  /* お知らせの途中でもう一度ここへ来ても二重に下がらないように、先に中身を全部書きかえる */
+  const end = down > 0 && act, live = vipActive(), until = v.until;
+  if(end){ v.auto = false; v.out = 1; v.k = null; } else if(act || v.rank > 1) vipKNew(v); else v.k = null;   /* シルバーでもキープできなかった：払ってある日までで終わり */
+  if(act && v.rank < was){ vipSwap(was, v.rank); vipSync(0); }
+  if(v.rank < was) sysPush('vipk_' + key, 'bank', 'キープの条件に届かなかったので、VIPランクが「' + VIP_NAMES[was] + '」から「' + VIP_NAMES[v.rank] + '」になりました。' + VIP_NAMES[was] + 'のキープ条件をクリアすると、すぐに戻れます');
+  if(end) sysPush('vipko_' + key, 'bank', 'シルバーのキープの条件に届かなかったので、VIP会員は' + (live ? ' ' + bkDate(until, true) + ' で終わります。そのあと' : '終わりました') + '、もう一度入れます');
+  applyEquip(); save(); MP.publishPresence(); vipDot(); if($('view-bank').classList.contains('active')) renderBank();
+  return true;
+}
+/* VIPの画面：1行のまとめ。押すと6つの進み具合 */
+function vipKeepRow(){
+  const v = vipData(); if(!vipActive()) return '';
+  if(v.out) return '<div class="vipKeep ng"><b>キープできませんでした</b><span>' + bkDate(v.until, true) + ' で終わります</span></div>';
+  if(!v.k) return ''; const n = vipKN(v.rank), ok = n === VIP_KEEP.length;
+  return '<button type="button" class="vipKeep' + (ok ? ' ok' : '') + '" onclick="vipKeepView()"><b>' + (ok ? '✓ キープ達成' : 'キープの条件 ' + n + '/' + VIP_KEEP.length) + '</b><span>' + bkDate(v.k.end) + 'まで　›</span></button>';
+}
+function vipKeepView(r){
+  if(!vipData()) return; vipJudge(); const v = vipData(); if(!v.k){ renderVip(); return; } r = r || v.rank; const up = r > v.rank;
+  $('modalPanel').classList.add('vipOpen');
+  openModal('<div class="vipBox"><div class="vipHd">' + VIP_NAMES[r] + (up ? (r <= v.best ? 'に戻る条件' : 'のキープ条件') : 'をキープする条件') + '</div><div class="vipTabs">' + [1, 2, 3, 4].map(n => '<button type="button" class="v' + n + (n === r ? ' on' : '') + '" onclick="vipKeepView(' + n + ')">' + VIP_NAMES[n] + '<small>' + (n === v.rank ? 'いま' : vipKN(n) + '/' + VIP_KEEP.length) + '</small></button>').join('') + '</div><div class="vipKs">' +
+    VIP_KEEP.map(x => { const c = v.k[x[0]], t = x[2][r], ok = c >= t; return '<div class="' + (ok ? 'ok' : '') + '"><span>' + (ok ? '✓ ' : '') + x[1] + '</span><b>' + vipKVal(Math.min(c, t), x[3]) + ' / ' + vipKVal(t, x[3]) + '</b><i><u style="width:' + Math.min(100, c / t * 100) + '%"></u></i></div>'; }).join('') +
+    '</div><p class="vipNote">' + bkDate(v.k.end, true) + ' までの合計で、6つ全部。' + (r === 1 ? '<br>届かないと、会員が終わります' : up ? (r <= v.best ? '<br>クリアすると、すぐに戻れます' : '') : '<br>届かないと「' + VIP_NAMES[r - 1] + '」に下がります') + '</p><p class="vipNote" style="font-size:13px">使ったゴールド：ガチャ・ギフト・装飾の延長など（賭け・譲渡・会費は入りません）<br>ギフト：ルームでほかの人に贈ったギフト（譲渡は入りません）<br>ミニゲーム：1ゲーム終わると1回。途中で抜けると数えません（狐面遊戯・深層採掘局はまだ対象外）</p><div class="vipBtns"><button type="button" class="vipMain" onclick="renderVip()">もどる</button></div></div>');
 }
 /* ---- ポイントと課題 ---- */
 function vipAdd(n){ const v = vipData(); if(!v || !vipActive()) return; v.pts += n; vipUp(); }
 function vipMet(r){ const v = vipData(), q = VIP_REQ[r]; return !!(v && q && v.pts >= q.pts && q.t.every(x => (v.c[x[0]] || 0) >= x[1])); }
 function vipUp(){
   const v = vipData(), was = v.rank; let up = false;
-  while(v.rank < 4 && vipMet(v.rank + 1)){ v.rank++; if(VIP_PARTY[v.rank]) v.party.push(v.rank); up = true; sysPush('viprank_' + v.rank, 'bank', '👑 VIPランクが「' + VIP_NAMES[v.rank] + '」になりました！できることが増えたよ。お祝いも届いています'); }
+  if(v.out) return; const nw = [];
+  while(v.rank < 4 && (v.rank < v.best ? vipKMet(v.rank + 1) : vipMet(v.rank + 1))){ v.rank++; up = true; if(v.rank > v.best){ v.best = v.rank; nw.push(v.rank); if(VIP_PARTY[v.rank]) v.party.push(v.rank); } }
   if(!up) return;
+  const now = v.rank; if(nw.length) vipKNew(v);   /* はじめてのランク：キープの2週間を新しく始める */
+  /* お知らせは最後にまとめて（出すたびに保存が走って、データが差しかわるため） */
+  nw.forEach(n => sysPush('viprank_' + n, 'bank', '👑 VIPランクが「' + VIP_NAMES[n] + '」になりました！できることが増えたよ。お祝いも届いています'));
+  if(!nw.length) sysPush('vipback_' + ecoNow(), 'bank', '👑 VIPランクが「' + VIP_NAMES[now] + '」に戻りました！');
   vipSync(was); applyEquip(); save(); MP.publishPresence(); renderBank(); vipDot();
-  vipQueue.push({me: true, up: true, r: v.rank, name: S.profile.name || 'あなた', msg: 'できることが増えたよ'}); setTimeout(vipNext, 600);
+  vipQueue.push({me: true, up: true, r: now, name: S.profile.name || 'あなた', msg: 'できることが増えたよ'}); setTimeout(vipNext, 600);
 }
 /* 1局の決算。win＝当たり、tie＝タイ的中、plus＝プラスで終わった（連勝） */
 function vipRound(win, tie, plus){
@@ -17116,25 +17295,24 @@ function vipDaily(){
   const t = ecoTodayStr(); let add = 0;
   if(v.ld !== t){ v.ld = t; add += VIP_PT.login; }
   if(S.daily.date === t){ if(v.dd !== t){ v.dd = t; v.dn = 0; } const n = Object.keys(S.daily.missions || {}).filter(id => S.daily.missions[id].done).length; if(n > v.dn){ add += (n - v.dn) * VIP_PT.daily; v.dn = n; } }
-  if(add) vipAdd(add);
+  vipAdd(add);
 }
 /* 期限が来たら次の週を払う。払えない・やめているときは終わる */
 function vipTick(){
-  const v = vipData(); if(!v) return false;
-  if(v.until > ecoNow() || !v.until){ const p = v.pts; vipDaily(); return vipSync(0) || v.pts !== p; }
-  if(v.auto && vipPay()){ sysPush('vip_' + v.until, 'bank', 'VIP会員を1週間のばしました（ATMから ' + fmtGold(VIP_FEE) + ' ゴールド）。今週の贈り物が届いています'); return true; }
-  sysPush('vipend_' + v.until, 'bank', v.auto ? 'ATMの残高が足りなくて、VIP会員が終わりました。もう一度入ると、同じランクの続きから始まります' : 'VIP会員の期限が終わりました。もう一度入ると、同じランクの続きから始まります');
-  v.auto = false; v.until = 0; vipSync(0); return true;
+  let v = vipData(); if(!v) return false;
+  const jd = vipJudge(); v = vipData();
+  if(!S.vipFeeN && v.auto && v.until > ecoNow() && v.rank > 1){ S.vipFeeN = 1; sysPush('vipfeeN', 'bank', 'VIPの会費が、ランクごとに変わりました（1週間：シルバー ' + VIP_FEES.slice(1).map((x, i) => (i ? VIP_NAMES[i + 1] + ' ' : '') + fmtGold(x)).join('、') + '）。' + VIP_NAMES[v.rank] + 'は、次の ' + bkDate(v.until) + ' から ' + fmtGold(VIP_FEES[v.rank]) + ' ゴールドです'); v = vipData(); }
+  if(v.until > ecoNow() || !v.until){ const p = v.pts; vipDaily(); return vipSync(0) || jd || v.pts !== p; }
+  const pf = VIP_FEES[vipPayRank()];
+  if(v.auto && vipPay()){ sysPush('vip_' + vipData().until, 'bank', 'VIP会員を1週間のばしました（ATMから ' + fmtGold(pf) + ' ゴールド）。今週の贈り物が届いています'); return true; }
+  sysPush('vipend_' + v.until, 'bank', v.out ? 'VIP会員が終わりました。もう一度入ると、シルバーから始まります' : v.auto ? 'ATMの残高が足りなくて、VIP会員が終わりました。もう一度入ると、ランクの続きから始まります（お休みのあいだも、キープの期限は進みます）' : 'VIP会員の期限が終わりました。もう一度入ると、ランクの続きから始まります（お休みのあいだも、キープの期限は進みます）');
+  v = vipData(); v.auto = false; v.until = 0; if(v.rank < 2) v.k = null; vipSync(0); return true;
 }
 /* 使えるランクに合わせて、VIPの装飾を渡す／外す。from＝上がる前のランク（つけていたら新しいほうへ替える） */
 function vipSync(from){
   const r = vipRank(); let ch = false;
   Object.keys(DECO).forEach(id => { const n = DECO[id].vip; if(!n) return; const ok = r >= n; if(ok && !S.owned[id]){ S.owned[id] = true; ch = true; } else if(!ok && S.owned[id]){ delete S.owned[id]; ch = true; } });
-  if(from && r > from){
-    if(S.equip.frame === 'vipf' + from) S.equip.frame = 'vipf' + r;
-    if(S.equip.theme === 'vip' + from) S.equip.theme = 'vip' + r;
-    if(S.equip.title === VIP_NAMES[from] + 'VIP') S.equip.title = VIP_NAMES[r] + 'VIP';
-    if(S.profile.nameColor === 'vip' + from) S.profile.nameColor = 'vip' + r;
+  if(from && r > from){ vipSwap(from, r);
     ch = true;
   }
   const m = /^vip([1-4])$/.exec((S.profile && S.profile.nameColor) || ''); if(m && +m[1] > r){ S.profile.nameColor = null; ch = true; }
@@ -17151,7 +17329,7 @@ function vipProfHtml(who, cid){
 function vipPill(){ const r = vipRank(), v = vipData(); return '<button type="button" class="vipPill v' + r + '" onclick="openVip()"><img src="' + IMG.crown + '" alt="">VIP' + (v && (v.gifts.length || v.party.length) ? '<i></i>' : '') + '</button>'; }
 function vipDebitRow(){
   const v = vipData(), on = vipActive() && v.auto;
-  return '<button type="button" class="bkExtRow' + (on ? ' on' : '') + '" onclick="openVip()"><span class="bkExtTh"><img src="' + IMG.crown + '" alt=""></span><span class="bkExtNm"><b>VIP会員</b><small>' + (vipActive() ? VIP_NAMES[vipRank()] + ' ' + bkDate(v.until) + 'まで' : '1週間ごと') + '</small></span><span class="bkExtPr">' + fmtGold(VIP_FEE) + '</span><span class="vipGo">›</span></button>';
+  return '<button type="button" class="bkExtRow' + (on ? ' on' : '') + '" onclick="openVip()"><span class="bkExtTh"><img src="' + IMG.crown + '" alt=""></span><span class="bkExtNm"><b>VIP会員</b><small>' + (vipActive() ? VIP_NAMES[vipRank()] + ' ' + bkDate(v.until) + 'まで' : '1週間ごと') + '</small></span><span class="bkExtPr">' + fmtGold(vipFee()) + '</span><span class="vipGo">›</span></button>';
 }
 /* ---- VIPの画面 ---- */
 let vipTab = 0;
@@ -17162,23 +17340,24 @@ function renderVip(){
   const gifts = v ? v.gifts.length : 0, party = v ? v.party : [], t = vipTab, q = VIP_REQ[t];
   let h = '<div class="vipBox"><div class="vipHd">VIP会員</div>' + vipCard(rk, S.profile.name || 'あなた', M && M.pid) +
     '<div class="vipProg"><b>' + fmtGold(pts) + 'pt</b><i><u style="width:' + (nx ? Math.min(100, Math.round(pts / nx.pts * 100)) : 100) + '%"></u></i><span>' + (!v ? '入るとシルバーから' : !nx ? '最高ランク' : pts >= nx.pts ? VIP_NAMES[rk + 1] + 'のポイント達成' : VIP_NAMES[rk + 1] + 'まで ' + fmtGold(nx.pts - pts) + 'pt') + '</span><button type="button" onclick="vipPtHelp()">？</button></div>';
+  h += vipKeepRow();
   if(gifts || party.length) h += '<button type="button" class="vipGift" onclick="vipClaim()">🎁 ' + (party.length ? 'ランクアップのお祝い' + (gifts ? 'と贈り物' : '') : '今週の贈り物') + 'を受け取る</button>';
   h += '<div class="vipTabs">' + [1, 2, 3, 4].map(n => '<button type="button" class="v' + n + (t === n ? ' on' : '') + '" onclick="vipTabSet(' + n + ')">' + VIP_NAMES[n] + '<small>' + (n <= rk && v ? '達成' : n === 1 ? '入ったら' : fmtGold(VIP_REQ[n].pts) + 'pt') + '</small></button>').join('') + '</div>' +
     '<div class="vipPane v' + t + '"><div class="vipShow"><span class="vipFelt"><img src="' + IMG['felt_vip' + t] + '" alt=""></span><span class="vipFr"><img src="' + IMG['ff_vip' + t] + '" alt=""></span></div><ul>' +
-    (t > 1 ? '<li class="all">' + VIP_NAMES[t - 1] + 'までの特典ぜんぶ</li>' : '') + VIP_PERKS[t].map(x => '<li>' + x + '</li>').join('') + '</ul></div>';
+    (t > 1 ? '<li class="all">' + VIP_NAMES[t - 1] + 'までの特典ぜんぶ</li>' : '') + VIP_PERKS[t].concat('会費 毎週 ' + fmtGold(VIP_FEES[t]) + ' ゴールド').map(x => '<li>' + x + '</li>').join('') + '</ul></div>';
   if(q && !(v && rk >= t)) h += '<div class="vipReq"><b>' + VIP_NAMES[t] + 'の条件</b>' + [['pts', q.pts, 'pt']].concat(q.t).map(x => { const c = x[0] === 'pts' ? pts : v ? v.c[x[0]] : 0, ok = c >= x[1]; return '<span class="' + (ok ? 'ok' : '') + '">' + (ok ? '✓ ' : '') + (x[0] === 'pts' ? fmtGold(x[1]) + 'pt' : x[0] === 'st' ? x[2] : x[2] + ' ' + Math.min(c, x[1]) + '/' + x[1]) + '</span>'; }).join('') + '</div>';
   if(act){
     if(r >= 2) h += '<div class="vipSay"><span>ひとこと</span><button type="button" onclick="vipSay()">' + mpEsc(vipMsg()) + '　›</button>' + (r >= 4 ? '<button type="button" class="ch" onclick="vipChamp()">' + (vipChampLeft() ? bkDate(vipData().champ + VIP_WEEK) + 'から' : 'シャンパン') + '</button>' : '') + '</div>';
-    h += '<div class="vipBtns"><button type="button" class="vipMain" onclick="vipWear()">' + VIP_NAMES[r] + 'をまとめて装着する</button></div><p class="vipNote">' + (v.auto ? '次は ' + bkDate(v.until) + ' に ' + fmtGold(VIP_FEE) : bkDate(v.until) + 'まで使えるよ') + '　<button type="button" onclick="vipAuto()">' + (v.auto ? '自動をやめる' : '自動でのばす') + '</button></p>';
+    h += '<div class="vipBtns"><button type="button" class="vipMain" onclick="vipWear()">' + VIP_NAMES[r] + 'をまとめて装着する</button></div><p class="vipNote">' + (v.auto ? '次は ' + bkDate(v.until) + ' に ' + fmtGold(vipFee()) + (bal < vipFee() ? '（残高が足りないよ）' : '') : bkDate(v.until) + 'まで使えるよ') + '　<button type="button" onclick="vipAuto()">' + (v.auto ? '自動をやめる' : '自動でのばす') + '</button></p>';
   } else {
-    h += '<div class="vipBtns"><button type="button" class="vipMain" onclick="vipJoin()">' + (bal < VIP_FEE ? 'ATMにお金を入れる' : (v ? 'もう一度入る' : 'VIP会員になる')) + '</button></div><p class="vipNote">1週間 ' + fmtGold(VIP_FEE) + ' ゴールド（ATMから自動）<br>ATMの残高 ' + fmtGold(bal) + (bal < VIP_FEE ? '　あと ' + fmtGold(VIP_FEE - bal) + ' で入れるよ' : '　いつでもやめられるよ') + '</p>';
+    h += '<div class="vipBtns"><button type="button" class="vipMain" onclick="vipJoin()">' + (!vipPayRank() ? 'ATMにお金を入れる' : (v ? 'もう一度入る' : 'VIP会員になる')) + '</button></div><p class="vipNote">1週間 ' + fmtGold(VIP_FEES[vipPayRank() || 1]) + ' ゴールド（ATMから自動' + (v && vipPayRank() && vipPayRank() < v.rank ? '・' + VIP_NAMES[vipPayRank()] + 'VIPで再開' : '') + '）<br>ATMの残高 ' + fmtGold(bal) + (!vipPayRank() ? '　あと ' + fmtGold(VIP_FEES[1] - bal) + ' で入れるよ' : '　いつでもやめられるよ') + '</p>';
   }
   const mp = $('modalPanel'); if(mp){ mp.classList.remove('atmTx', 'sk', 'atmLcdOpen'); mp.classList.add('vipOpen'); } $('modalClose').style.top = '';
   openModal(h + '</div>');
 }
 function vipJoin(){
-  if(bankTotal() < VIP_FEE){ closeModal(); openBank(); atmPanelGo('deposit'); return; }
-  askConfirm('VIP会員になりますか？\nATMから ' + fmtGold(VIP_FEE) + ' ゴールドを払います。\n1週間ごとに自動で引き落とされます（いつでもやめられます）', () => {
+  const pr = vipPayRank(); if(!pr){ closeModal(); openBank(); atmPanelGo('deposit'); return; }
+  askConfirm('VIP会員になりますか？（' + VIP_NAMES[pr] + '）\nATMから ' + fmtGold(VIP_FEES[pr]) + ' ゴールドを払います。\n1週間ごとに自動で引き落とされます（いつでもやめられます）\nランクが上がると、会費も上がります\n2週間ごとに、キープの条件があります', () => {
     if(vipActive() || !vipPay()){ renderVip(); return; }
     vipTab = vipRank(); save(); renderBank(); vipWear(true); vipQueue.push({me: true, join: true, r: vipRank(), name: S.profile.name || 'あなた', msg: vipMsg()}); vipNext();
   });
@@ -17190,8 +17369,9 @@ function vipWear(quiet){
 }
 function vipAuto(){
   const v = vipData(); if(!v) return;
+  if(v.out){ toast('今回はキープできなかったので、終わったあとに、もう一度入ってね'); return; }
   if(!v.auto){ v.auto = true; save(); renderVip(); return; }
-  askConfirm('自動でのばすのをやめますか？\n' + bkDate(v.until) + 'までは今までどおり使えます。\nもう一度入ると、同じランクの続きから始まります', () => { v.auto = false; save(); renderVip(); renderBank(); });
+  askConfirm('自動でのばすのをやめますか？\n' + bkDate(v.until) + 'までは今までどおり使えます。\nお休みのあいだも、キープの期限は進みます', () => { v.auto = false; save(); renderVip(); renderBank(); });
 }
 /* 受け取りの本体（review403で分離）：渡して・消して・保存して・知らせる。VIP画面の描き直しはしない */
 function vipClaimCore(){
@@ -18261,7 +18441,7 @@ function gachaBulkAgain(box, last){
 }
 function gachaPayNow(box, count, pay){
   if(pay === 'ticket') S.tickets[box] -= count;
-  else if(pay === 'gold') S.gold -= gachaPrice(box) * count;
+  else if(pay === 'gold'){ S.gold -= gachaPrice(box) * count; goldSpent(gachaPrice(box) * count); }
 }
 /* 汎用の確認ダイアログ（review102・項目2／項目14で使用） */
 let confirmCb = null;
@@ -19115,12 +19295,13 @@ function missionFill(box, rows, head){
     });
     box.appendChild(el);
   });
-  const sh = rows.filter(x => x.def.shard), ot = rows.filter(x => !x.def.shard);
-  if(!sh.length){ const n = document.createElement('div'); n.className = 'msHead plain'; n.innerHTML = '<div><b>くり返しミッション</b><small>達成するたびに目標が上がって、ずっと続くよ</small></div>'; box.appendChild(n); put(ot); return; }   /* 常設は券とゴールドだけ（review298） */
+  const sh = rows.filter(x => x.def.shard), ot = rows.filter(x => !x.def.shard && !x.def.grp);
+  const grp = () => [['gift', '🎁 ギフトのミッション', 'ルームで贈ると進むよ'], ['game', '🎮 ミニゲームのミッション', '1ゲーム終わると1回。途中で抜けると数えないよ']].forEach(g => { const h = document.createElement('div'); h.className = 'msHead plain'; h.innerHTML = '<div><b>' + g[1] + '</b><small>' + g[2] + '</small></div>'; box.appendChild(h); put(rows.filter(x => x.def.grp === g[0])); if(g[0] === 'game') missionLocked().forEach(e => box.appendChild(e)); });
+  if(!sh.length){ const n = document.createElement('div'); n.className = 'msHead plain'; n.innerHTML = '<div><b>くり返しミッション</b><small>達成するたびに目標が上がって、ずっと続くよ</small></div>'; box.appendChild(n); put(ot); grp(); return; }   /* 常設は券とゴールドだけ（review298） */
   const h = document.createElement('div'); h.className = 'msHead'; h.innerHTML = '<img src="' + IMG.shard + '" alt=""><div><b>かけらミッション</b><small>' + head + '</small></div>'; box.appendChild(h);
   put(sh);
   const h2 = document.createElement('div'); h2.className = 'msHead plain'; h2.innerHTML = '<div><b>券とゴールドのミッション</b></div>'; box.appendChild(h2);
-  put(ot);
+  put(ot); grp();
 }
 function renderMissions(){
   const list = $('missionList'); if(!list) return;
@@ -20521,7 +20702,7 @@ function rulePanelsHtml(){
     '<h3>目標と自動定期預金</h3><p>目標金額を決めると、貯まった割合がバーで見られます。自動定期預金を設定すると、勝った局の純利益から選んだ割合（10%／20%／30%）が自動でATMに入ります。</p>' +
     '<h3>自動引き落とし（VIP会員だけ）</h3><p>VIP会員は、つけている装飾を、期限が切れるときに自動で3日のばせます。料金はATMの残高から引かれます（ノーマル3,000／レア6,000／スーパーレア12,000／ウルトラレア25,000／レジェンドレア50,000。3日ごと。VIPのランクが上がると割引になります）。装飾ごとにオン・オフできて、手数料とレートはかかりません。残高が足りないときは引かれず、装飾の期限が切れます。外している装飾からは引かれません。</p>' +
     (!jobSee() ? '' : '<h3>バイト</h3><p>ゴールドがなくなったら、バイトでかせげます（設定の「バイト」）。働けるのは、所持ゴールドが1,000以下で、ATMの残高が10,000以下のときです。1日5回までで、1回働いた日は、所持とATMの合計が50,000を超えるまで続けて働けます。バイト代は、うまさで1回3,000〜8,000ゴールドです。5回働くとゴールド券1枚がもらえます。バイト代も普通のゴールドと同じように、ベット・ガチャ・譲渡などに使えます。</p>') +
-    '<h3>VIP会員</h3><p>1週間100,000ゴールド（ATMの残高から自動で引かれます）。VIPだけのテーブル・フレーム・称号・名前の色・VIPカードが使え、毎週プレミアム券・装飾券・かけらがもらえて、ATMの手数料が無料になります。会員のあいだに遊ぶとVIPポイントが貯まり（ベットした局1pt、デイリーミッション1個5pt、ログイン1日10pt、会員1週100pt）、ポイントと課題の両方をクリアするとランクが上がって、できることが増えます。ランクが上がると、毎週もらえる券も増えます。いつでもやめられて、払った分の期限までは使えます。残高が足りないときは引かれずに終わります。もう一度入ると、同じランク・ポイントの続きから始まります。</p>' +
+    '<h3>VIP会員</h3><p>会費は1週間ごとに、シルバー100,000／ゴールド200,000／プラチナ500,000／ブラック1,000,000ゴールド（ATMの残高から自動で引かれます）。VIPだけのテーブル・フレーム・称号・名前の色・VIPカードが使え、毎週プレミアム券・装飾券・かけらがもらえて、ATMの手数料が無料になります。会員のあいだに遊ぶとVIPポイントが貯まり（ベットした局1pt、デイリーミッション1個5pt、ログイン1日10pt、会員1週100pt）、ポイントと課題の両方をクリアするとランクが上がって、できることが増えます。ランクが上がると、毎週もらえる券も増えます。いつでもやめられて、払った分の期限までは使えます。残高が足りないときは、払えるランクまで下がります。シルバーの分も足りないときは、引かれずに終わります。もう一度入ると、ランク・ポイントの続きから始まります。</p><p>【キープの条件】2週間ごとに、いまのランクの条件6つ（使ったゴールド・賭けた局数・賭けた合計・的中した局・贈ったギフト・ミニゲーム。どれも2週間の合計で、譲渡は入りません）を全部クリアすると、ランクをキープできます。届かないと1つ下がり、VIPの装飾と特典も下のランクのものになります。シルバーで届かないと、会員が終わります。前になったことのあるランクへは、そのランクのキープ条件をクリアすると、すぐに戻れます。お休みのあいだも期限は進みます。条件と進み具合は、VIPの画面の「キープの条件」で見られます。</p>' +
     '<h3>ATMの見た目</h3><p>ATMの絵は、装飾ガチャで手に入る「ATM」スキンで変えられます。設定の「装飾」から装着できます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="talk">' +
     '<h3>フレンド</h3><p>申請して、相手が承認するとフレンドになります。探し方は、名前の一部で検索するか、5桁のID（完全一致）で検索。自分のIDは設定の「フレンド」で見られます。</p>' +
@@ -20870,7 +21051,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '407';
+const APP_VER = '408';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -22962,6 +23143,7 @@ body.theme-vip1,.themeSw.tv-vip1{--th-bar:linear-gradient(90deg,#20252d,#525c6b,
 .vipProg{display:flex;align-items:center;gap:8px;font-size:14px;white-space:nowrap}.vipProg i{flex:1;height:7px;border-radius:9px;background:#3a302a;overflow:hidden}.vipProg b{color:#ffe7a8}.vipProg button{font-family:inherit;font-size:14px;font-weight:bold;width:26px;height:26px;border-radius:50%;border:1px solid #d8a83a;background:none;color:#ffd968;padding:0;cursor:pointer}
 .vipReq{flex:none;display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-size:13px;line-height:1.3}.vipReq b{color:#ffe7a8;margin-right:2px}.vipReq span{padding:3px 8px;border-radius:99px;background:#2a221d;color:#e6d9bf;white-space:nowrap}.vipReq .ok{background:#2e7d52;color:#fff}
 .vipSay .ch{flex:none;padding:0 12px;border-color:#d8a83a;font-weight:bold}
+.vipKeep{flex:none;display:flex;justify-content:space-between;align-items:center;width:100%;font-family:inherit;font-size:14px;line-height:1.2;padding:7px 12px;border-radius:9px;border:1px solid #d8a83a;background:#2a1f12;color:#ffe7a8;cursor:pointer}.vipKeep.ok{background:#1f4a33;border-color:#6fce9a;color:#d9ffe8}.vipKeep.ng{border-color:#d9777a;color:#ffc9c9}.vipKs{display:grid;gap:7px}.vipKs>div{display:grid;grid-template-columns:auto 1fr;padding:7px 12px 9px;border-radius:9px;background:#241c17;border:1px solid #6d5a3a;font-size:15px}.vipKs b{text-align:right;color:#ffd968}.vipKs i{grid-column:1/3;height:6px;margin-top:5px;border-radius:9px;background:#3a302a;overflow:hidden}.vipKs u{display:block;height:100%;background:linear-gradient(90deg,#b8791a,#ffe8a3)}.vipKs .ok{border-color:#4f9a73}.vipKs .ok span,.vipKs .ok b{color:#8ff0b8}
 .vipHelp{display:grid;gap:8px}.vipHelp div{display:flex;justify-content:space-between;padding:12px 14px;border-radius:9px;background:#241c17;border:1px solid #6d5a3a;font-size:16px}.vipHelp b{color:#ffd968}
 .vipCr{width:16px;vertical-align:-2px;margin-right:3px}
 .chatBubble.vb2{background:linear-gradient(120deg,#fff3c9,#f3cf6a 55%,#ffe9a6)!important;color:#3a2205!important;box-shadow:0 0 0 1.5px #c8871b}.chatBubble.vb3{background:linear-gradient(120deg,#ffffff,#bfe0f6 55%,#eef9ff)!important;color:#10294a!important;box-shadow:0 0 0 1.5px #7fb4dc}.chatBubble.vb4{background:linear-gradient(120deg,#0c0a0b,#3a2d18 55%,#0c0a0b)!important;color:#ffe7a8!important;box-shadow:0 0 0 1.5px #d8a83a}
@@ -23042,7 +23224,7 @@ body.theme-vip1,.themeSw.tv-vip1{--th-bar:linear-gradient(90deg,#20252d,#525c6b,
 .vipTabs .on{background:var(--vb);color:var(--vk)}
 .vipPane{flex:1;min-height:0;display:flex;gap:12px;align-items:center;margin-top:-8px;padding:7px 12px;background:#17110e;border:1px solid var(--v1);border-top:0;border-radius:0 0 10px 10px;overflow:hidden}
 .vipShow{position:relative;flex:none;height:100%;max-height:172px;aspect-ratio:.62}.vipFelt{position:absolute;inset:0;border-radius:7px;overflow:hidden;box-shadow:0 0 0 1px var(--v1)}.vipFelt img{width:100%;height:100%;object-fit:cover;display:block}.vipFr{position:absolute;left:50%;top:50%;width:84%;transform:translate(-50%,-50%)}.vipFr img{width:100%;display:block}
-.vipPane ul{flex:1;letter-spacing:-.01em;min-width:0;list-style:none;padding:0;margin:0;font-size:14px;line-height:1.38}#modalPanel .vipPane ul{padding:0}#modalPanel .vipPane li{position:relative;font-size:14px;line-height:1.34;padding:1.5px 0 1.5px 15px}.vipPane li::before{content:"";position:absolute;left:1px;top:9px;width:7px;height:7px;background:var(--v1);transform:rotate(45deg)}.vipPane li.all{color:var(--v2);font-weight:bold}
+.vipPane ul{flex:1;letter-spacing:-.01em;min-width:0;list-style:none;padding:0;margin:0;font-size:14px;line-height:1.38}#modalPanel .vipPane ul{padding:0}#modalPanel .vipPane li{position:relative;font-size:14px;line-height:1.34;padding:1.5px 0 1.5px 15px}#modalPanel .vipPane li:nth-last-child(n+8),#modalPanel .vipPane li:nth-last-child(n+8)~li{padding-top:.4px;padding-bottom:.4px;line-height:1.3}.vipPane li::before{content:"";position:absolute;left:1px;top:9px;width:7px;height:7px;background:var(--v1);transform:rotate(45deg)}.vipPane li.all{color:var(--v2);font-weight:bold}
 .vipSay{flex:none;display:flex;align-items:center;gap:10px;font-size:14px;white-space:nowrap}.vipSay button{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-family:inherit;font-size:15px;height:36px;border-radius:8px;border:1px solid #6d5a3a;background:#241c17;color:#ffe7a8;cursor:pointer}
 .vipBtns{flex:none;display:flex;gap:8px}#modalPanel .vipNote{flex:none;margin:0;text-align:center;font-size:14px;line-height:1.5;color:#d9ccb2}.vipNote button{font-family:inherit;font-size:14px;background:none;border:0;color:#ffd968;text-decoration:underline;padding:4px 0;cursor:pointer}
 .vipList{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:7px}.vipList>button{font-family:inherit;flex:none;height:46px;font-size:16px;border-radius:9px;border:1px solid #6d5a3a;background:#241c17;color:#f6ead0;cursor:pointer}.vipList>.on{background:linear-gradient(180deg,#ffeebb,#d9a02c);color:#2a1a05;font-weight:bold}
