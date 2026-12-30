@@ -5900,6 +5900,68 @@ function mpSettleDeliver(){
     });
   });
 }
+/* ================= review404：通知ポップアップの待ち行列 =================
+   本人の指示（2026-12-30）：「ほかのポップアップがあるときには、重ならない
+   ように順番に出してね」。起動時・定期チェックで自動表示される通知ポップ
+   アップは、共通の待ち行列（popQueue）に通し、表示中のものが閉じられたら
+   次の1個が出るようにする。プレイヤーが自分で開く画面は対象外だが、何か
+   画面が開いている間は割り込まず、その画面が閉じてから順番に出す
+   （review403 の VIP ポップアップの挙動を全体にそろえた）。
+   棚卸し（自動表示される通知ポップアップと出し方）：
+   - VIP贈り物（vipGiftMaybeShow）：モーダル（review403）
+   - 週間ランキング報酬の受け取り表示（mpWeekRewardShow。決算の受け取り・
+     受け取り済みの人への出し直し・2位の選択確定後）：モーダル
+   - 週間2位の選択画面（mpWeekChoiceMaybeShow→mpWeekChoiceOpen）：モーダル
+   - 年末年始イベント（ev26MaybeShow→ev26Show）：専用オーバーレイ。
+     年賀状→おみくじの順序は ev26MaybeShow 自身の優先順のまま変えない
+   - クリスマスプレゼント（mpXmasMaybeShow→mpShowXmas）：専用オーバーレイ
+   - 日次決算（mpSettleDeliver）・強い役BONUS（mpBonusDeliver）・ログイン
+     報酬：トースト＋システムメッセージのみでポップアップは出さないため
+     対象外（従来どおり）
+   - 復活ルーレット（sysCheckBroke）：システムメッセージのみ。開くのは
+     プレイヤー操作なので対象外（ただし開いている間は割り込まない）
+   待ち行列に積んだ通知は、元になる受け取り待ち等の記録が残る限り消え
+   ない（閉じられる前にゲームを閉じても、次に開いたときに各チェックが
+   改めて積み直し、順番に出る） */
+let popActive = null;   /* 表示中の通知キー（'vip' / 'weekReward:<週>' / 'weekChoice' / 'ev26' / 'xmas'） */
+const popQueue = [];    /* 待ち行列 [{key, retry}]。積まれた順＝自然な順序で出す */
+/* プレイヤーが何か画面を開いている間は true（割り込まない） */
+function popUiBlocked(){
+  const mo = $('modalOverlay'); if(mo && mo.classList.contains('open')) return true;
+  const co = $('confirmOverlay'); if(co && co.classList.contains('open')) return true;
+  if(typeof ev26Blocked === 'function' && ev26Blocked()) return true;
+  const ro = $('rouletteOverlay'); if(ro && ro.classList.contains('open')) return true;
+  const gr = $('gResOverlay'); if(gr && gr.classList.contains('open')) return true;
+  return false;
+}
+function popEnqueue(key, retry){
+  if(popActive === key) return;
+  if(popQueue.some(x => x.key === key)) return;
+  popQueue.push({key: key, retry: retry});
+}
+function popBegin(key){
+  popActive = key;
+  const i = popQueue.findIndex(x => x.key === key);
+  if(i >= 0) popQueue.splice(i, 1);
+}
+function popPump(){
+  if(popActive || popUiBlocked()) return;
+  const it = popQueue.shift();
+  if(!it) return;
+  try{ it.retry(); }catch(e){}
+  /* 出せなかった（条件が消えた・非同期の読み取り中など）場合は次へ進む */
+  if(!popActive) setTimeout(() => { try{ popPump(); }catch(e){} }, 60);
+}
+function popEnd(key){
+  if(popActive === key) popActive = null;
+  setTimeout(() => { try{ popPump(); }catch(e){} }, 80);
+}
+/* モーダルが閉じられたとき：通知モーダルだったら表示中を解除し、次を進める */
+function popModalClosed(){
+  if(popActive && popActive !== 'ev26' && popActive !== 'xmas') popActive = null;
+  setTimeout(() => { try{ popPump(); }catch(e){} }, 80);
+}
+
 /* ================= 週間ランキング報酬（review363・本人決定＋追加訂正） =================
    週間ランキング（月曜0時〜日曜23:59）を、日次決算（mpSettleDailyOnline）と同じ
    考え方で週の終わりに決算し、週間純利益の TOP3 に「その週の限定装飾」を配る。
@@ -6273,8 +6335,8 @@ function mpWeekRewardShow(rank, ids, mode, weekKey){
   ids = (ids || []).filter(id => !!DECO[id]);
   if(!ids.length) return;
   if(typeof M === 'undefined' || !M || M.profileSetup !== true) return;
-  const mo = $('modalOverlay');
-  if(mo && mo.classList.contains('open')) return;
+  /* review404：他の通知・画面が出ている間は割り込まず、待ち行列に積む */
+  if(popActive || popUiBlocked()){ popEnqueue('weekReward:' + (weekKey || ''), () => mpWeekRewardShow(rank, ids, mode, weekKey)); return; }
   let sub = 'もらった限定装飾です。その場で装着するかどうか選べます（期限なし・ずっと使えます）';
   if(mode === 'random') sub = 'ランダムで当たった限定装飾です。その場で装着するかどうか選べます（期限なし・ずっと使えます）';
   if(mode === 'choice') sub = '選んだ限定装飾です。その場で装着するかどうか選べます（期限なし・ずっと使えます）';
@@ -6282,6 +6344,7 @@ function mpWeekRewardShow(rank, ids, mode, weekKey){
   let h = '<h2>週間ランキング' + rank + '位の報酬</h2><p>' + sub + '</p><div class="wcGrid">';
   ids.forEach(id => { h += '<div class="wcItem wrItem" id="wr_' + id + '">' + mpWeekRewardCell(id) + '</div>'; });
   h += '</div>';
+  popBegin('weekReward:' + (weekKey || ''));
   openModal(h);
   /* 実際に開いたときだけ表示済みの印を付ける（他の画面と重なって出せなかった
      ときは、受け取り済みの人向けの出し直しで改めて出す） */
@@ -6352,9 +6415,10 @@ function mpWeekChoiceMaybeShow(){
   const c = M.pendingWeekChoice;
   if(MP._weekChoiceShownFor === c.week) return;   /* 自動表示は1セッションに1回だけ（残りはシステムメッセージから開く） */
   if(!mpLimUIds(c.week).length) return;   /* 定義が届いたら mpLimApply から呼ばれる */
-  const mo = $('modalOverlay');
-  if(mo && mo.classList.contains('open')) return;   /* 他の画面が開いている間は後回し */
+  /* review404：他の通知・画面が出ている間は割り込まず、待ち行列に積む */
+  if(popActive || popUiBlocked()){ popEnqueue('weekChoice', mpWeekChoiceMaybeShow); return; }
   MP._weekChoiceShownFor = c.week;
+  popBegin('weekChoice');
   mpWeekChoiceOpen();
 }
 function mpWeekChoiceOpen(){
@@ -9018,7 +9082,7 @@ function renderSysMsgs(){
   box.innerHTML = h;
   box.scrollTop = 0;
 }
-function sysCheck(){ salaryPay(); gmbSweep(); jobCheck(); if(S && S.owned && S.bank) sweepDecoExp(); mpBanCheckNow(); mpWarnCheckNow(); sysCheckBroke(); try{ mpXmasMaybeShow(); }catch(e){} try{ ev26MaybeShow(); }catch(e){} try{ vipGiftMaybeShow(); }catch(e){} }
+function sysCheck(){ salaryPay(); gmbSweep(); jobCheck(); if(S && S.owned && S.bank) sweepDecoExp(); mpBanCheckNow(); mpWarnCheckNow(); sysCheckBroke(); try{ mpXmasMaybeShow(); }catch(e){} try{ ev26MaybeShow(); }catch(e){} try{ vipGiftMaybeShow(); }catch(e){} try{ popPump(); }catch(e){} }
 
 /* ---------- 復活ルーレット（review204・本人指示） ----------
    破産（所持ゴールドが50以下）や大負け（1局の純損失が大きい）のときに、
@@ -13428,6 +13492,10 @@ function xmas25LocalClaimed(){
 }
 function mpShowXmas(){
   const ov = $('xmasOverlay'); if(!ov) return;
+  /* review404：他の通知・画面が出ている間は割り込まず、待ち行列に積む。
+     _xmasShown の印は付けないので、順番が来たら改めて出せる */
+  if(popActive || popUiBlocked()){ popEnqueue('xmas', () => { try{ mpXmasMaybeShow(); }catch(e){} }); return; }
+  popBegin('xmas');
   MP._xmasShown = true;
   const art = $('xmasArt');
   if(art && typeof IMG !== 'undefined' && IMG.eyecatch) art.src = IMG.eyecatch;
@@ -13518,6 +13586,7 @@ function xmas25ClaimFail(){
 }
 function xmas25Close(){
   const ov = $('xmasOverlay'); if(ov) ov.classList.remove('open');
+  try{ popEnd('xmas'); }catch(e){}   /* review404：待ち行列の次を進める */
 }
 
 /* ================= 年末年始イベント3種（review388・本人決定） =================
@@ -13563,6 +13632,11 @@ function ev26Show(kind, node){
     return;
   }
   const open = () => {
+    /* review404：他の通知・画面が出ている間は割り込まず、待ち行列に積む。
+       shown の印は付けないので、順番が来たら ev26MaybeShow が同じイベントを
+       選び直す（年賀状→おみくじの順序はそのまま） */
+    if(popActive || popUiBlocked()){ popEnqueue('ev26', () => { try{ ev26MaybeShow(); }catch(e){} }); return; }
+    popBegin('ev26');
     EV26.shown[kind] = true;
     if(kind === 'joya') joyaOpen();
     else if(kind === 'nenga') nengaOpen();
@@ -13659,6 +13733,7 @@ function ev26ClaimFb(node, rec, handlers){
 function ev26Close(kind){
   const ov = $(kind + 'Overlay');
   if(ov) ov.classList.remove('open');
+  try{ popEnd('ev26'); }catch(e){}   /* review404：待ち行列の次を進める */
   /* 1月1日は年賀状→おみくじの順に続けて出す */
   setTimeout(() => { try{ ev26MaybeShow(); }catch(e){} }, 400);
 }
@@ -17053,11 +17128,8 @@ function vipGiftMaybeShow(){
   const t = vipGiftTotals();
   if(!t){ if(v.gn){ v.gn = 0; save(); } return; }
   if(t.n <= (v.gn || 0)) return;   /* 通知済み */
-  const mo = $('modalOverlay');
-  if(mo && mo.classList.contains('open')) return;   /* 他の画面が開いている間は後回し */
-  const co = $('confirmOverlay');
-  if(co && co.classList.contains('open')) return;
-  if(typeof ev26Blocked === 'function' && ev26Blocked()) return;
+  /* review404：他の通知・画面が出ている間は割り込まず、待ち行列に積む */
+  if(popActive || popUiBlocked()){ popEnqueue('vip', vipGiftMaybeShow); return; }
   v.gn = t.n; save();
   const title = t.party && t.weeks ? '今週の贈り物と、ランクアップのお祝いが届いています' : t.party ? 'ランクアップのお祝いが届いています' : '今週の贈り物が届いています';
   const rows = [['プレミアム券', t.prem], ['装飾券', t.deco], ['かけら', t.shard]].filter(x => x[1] > 0)
@@ -17069,6 +17141,7 @@ function vipGiftMaybeShow(){
     '<button type="button" class="vipMain sub" onclick="vipGiftPopLater()">あとで</button></div>' +
     '<p class="vipNote">「あとで」を選んでも、VIP画面からいつでも受け取れます</p></div>';
   const mp = $('modalPanel'); if(mp) mp.classList.add('vipOpen');
+  popBegin('vip');
   openModal(h);
 }
 function vipGiftPopClaim(){ if(vipClaimCore()) closeModal(); }
@@ -17493,6 +17566,7 @@ const PREM_RAREUP_TABLE = [[2, 72], [3, 22], [4, 6]];
 const PREM_SHARDS = 3;
 /* プレミアムガチャの中身（review293・本人指示「全部！」）。w は全体に対する確率（%）で、
    レア度ごとの合計は PREM_TABLE と一致させる。抽選と中身一覧の両方がこの表だけを使う。
+   review405：階層2〜4の合計が PREM_TABLE より膨らんでいたため、階層内の比率そのままに比例配分して合計を一致させた（階層1は一致済みで無変更）。
    - any：この中から、まだ持っていないものを優先して1つ（全部持っていたらプレミアム券×3）。永久の装飾だけに使う
    - monthly：その月だけの限定（PREM_MONTHLY）。絵のない月は、かわりに薔薇と蝶の祝福 */
 const PREM_PERM = ['fr_pqueen', 'fr_plion', 't_pking', 'themevip', 'crown', 'fr_lseraph', 'fr_ldragon', 'fr_lrose', 'fr_lsea', 'fr_lunicorn', 'fr_lribbon', 'fr_lbunny', 'fr_lswan'];
@@ -17500,12 +17574,12 @@ const PREM_PERM = ['fr_pqueen', 'fr_plion', 't_pking', 'themevip', 'crown', 'fr_
 const PREM_BIG = ['fr_lseraph', 'fr_ldragon', 'fr_lrose', 'fr_lsea', 'fr_lunicorn', 'fr_lribbon', 'fr_lbunny', 'fr_lswan'];
 const PREM_PRIZES = {
   1: [{w: 20, gold: 10000}, {w: 20, tk: 'deco', n: 3}],
-  2: [{w: 5, gold: 50000}, {w: 4.5, tk: 'gold', n: 3}, {w: 1, deco: 'fr_yribbon'}, {w: 1, deco: 'fr_ycat'}, {w: 1, deco: 'fr_yrabbit'}, {w: 1, deco: 'fr_ycloud'},
-      {w: 1.5, deco: 'plateprosegold'}, {w: 1.5, deco: 't_pchosen'}, {w: 1.5, deco: 't_pvip'}, {w: 1.5, deco: 't_pluckchild'}, {w: 1.5, deco: 't_proyalguest'}, {w: 1.5, deco: 't_pshiner'}, {w: 1.2, deco: 'platepfrost'}, {w: 1.2, deco: 'platepsakura'}, {w: 1.2, deco: 'platepwreath'}, {w: 1.2, deco: 'platepmusic'}, {w: 1.2, deco: 'platepsweets'}],
-  3: [{w: .9, gold: 200000}, {w: .8, sal: 3000}, {w: .6, monthly: 1}, {w: .3, deco: 'fr_jmoon'}, {w: .3, deco: 'fr_jbutter'}, {w: .3, deco: 'fr_jlily'}, {w: .3, deco: 'fr_jrose'},
-      {w: .2, deco: 'fr_pphoenix'}, {w: .2, deco: 'fr_prosegold'}, {w: .2, deco: 'platepqueen'}, {w: .2, deco: 'plateplion'}, {w: .2, deco: 't_proller'}, {w: .2, deco: 'chippqueen'}, {w: .2, deco: 'chipplion'},
-      {w: .2, deco: 'set_pqueen'}, {w: .2, deco: 'set_plion'}, {w: .2, deco: 'themeroyal'}, {w: .2, deco: 'bub_royal'}, {w: .2, deco: 'bub_hoshizora'}, {w: .2, deco: 'bub_tenshi'}, {w: .2, deco: 't_pguardian'}, {w: .2, deco: 't_pdiamond'}, {w: .2, deco: 't_pbigwin'}, {w: .2, deco: 't_pauroraking'}, {w: .2, deco: 'platepsilvermoon'}, {w: .2, deco: 'plateprosegarden'}, {w: .2, deco: 'platepocean'}, {w: .2, deco: 'platepflame'}, {w: .2, deco: 'platepbutterfly'}, {w: .2, deco: 'platepangel'}, {w: .2, deco: 'platepthunder'}, {w: .2, deco: 'plateprainbow'}, {w: .2, deco: 'pbg_ocean'}, {w: .2, deco: 'pbg_flame'}, {w: .2, deco: 'pbg_frost'}, {w: .2, deco: 'pbg_sakura'}, {w: .2, deco: 'pbg_butterfly'}],
-  4: [{w: .3, gold: 1000000}, {w: .2, sal: 10000}, {w: 1, any: PREM_PERM}, {w: .2, deco: 'bub_aurora'}, {w: .2, deco: 'bub_houou'}, {w: .2, deco: 'bub_queen'}, {w: .2, deco: 't_pgoldking'}, {w: .2, deco: 't_pstarking'}, {w: .2, deco: 't_pmoonqueen'}, {w: .2, deco: 'plateproyalg'}, {w: .2, deco: 'platepstarry'}, {w: .2, deco: 'platepjewel'}, {w: .2, deco: 'platepgalaxy'}, {w: .2, deco: 'platepwafu'}, {w: .2, deco: 'platepgothic'}, {w: .2, deco: 'platepdiamond'}, {w: .2, deco: 'pbg_royalg'}, {w: .2, deco: 'pbg_silvermoon'}, {w: .2, deco: 'pbg_rosegarden'}, {w: .2, deco: 'pbg_starrynight'}, {w: .2, deco: 'pbg_jewel'}, {w: .2, deco: 'pbg_angelwing'}, {w: .2, deco: 'pbg_galaxy'}, {w: .2, deco: 'pbg_wafu'}, {w: .2, deco: 'pbg_rainbow'}, {w: .2, deco: 'pbg_diamond'}]
+  2: [{w: 3.157896, gold: 50000}, {w: 2.842105, tk: 'gold', n: 3}, {w: .631579, deco: 'fr_yribbon'}, {w: .631579, deco: 'fr_ycat'}, {w: .631579, deco: 'fr_yrabbit'}, {w: .631579, deco: 'fr_ycloud'},
+      {w: .947368, deco: 'plateprosegold'}, {w: .947368, deco: 't_pchosen'}, {w: .947368, deco: 't_pvip'}, {w: .947368, deco: 't_pluckchild'}, {w: .947368, deco: 't_proyalguest'}, {w: .947368, deco: 't_pshiner'}, {w: .757895, deco: 'platepfrost'}, {w: .757895, deco: 'platepsakura'}, {w: .757895, deco: 'platepwreath'}, {w: .757895, deco: 'platepmusic'}, {w: .757895, deco: 'platepsweets'}],
+  3: [{w: .521068, gold: 200000}, {w: .463158, sal: 3000}, {w: .347368, monthly: 1}, {w: .173684, deco: 'fr_jmoon'}, {w: .173684, deco: 'fr_jbutter'}, {w: .173684, deco: 'fr_jlily'}, {w: .173684, deco: 'fr_jrose'},
+      {w: .115789, deco: 'fr_pphoenix'}, {w: .115789, deco: 'fr_prosegold'}, {w: .115789, deco: 'platepqueen'}, {w: .115789, deco: 'plateplion'}, {w: .115789, deco: 't_proller'}, {w: .115789, deco: 'chippqueen'}, {w: .115789, deco: 'chipplion'},
+      {w: .115789, deco: 'set_pqueen'}, {w: .115789, deco: 'set_plion'}, {w: .115789, deco: 'themeroyal'}, {w: .115789, deco: 'bub_royal'}, {w: .115789, deco: 'bub_hoshizora'}, {w: .115789, deco: 'bub_tenshi'}, {w: .115789, deco: 't_pguardian'}, {w: .115789, deco: 't_pdiamond'}, {w: .115789, deco: 't_pbigwin'}, {w: .115789, deco: 't_pauroraking'}, {w: .115789, deco: 'platepsilvermoon'}, {w: .115789, deco: 'plateprosegarden'}, {w: .115789, deco: 'platepocean'}, {w: .115789, deco: 'platepflame'}, {w: .115789, deco: 'platepbutterfly'}, {w: .115789, deco: 'platepangel'}, {w: .115789, deco: 'platepthunder'}, {w: .115789, deco: 'plateprainbow'}, {w: .115789, deco: 'pbg_ocean'}, {w: .115789, deco: 'pbg_flame'}, {w: .115789, deco: 'pbg_frost'}, {w: .115789, deco: 'pbg_sakura'}, {w: .115789, deco: 'pbg_butterfly'}],
+  4: [{w: .07377, gold: 1000000}, {w: .04918, sal: 10000}, {w: .24591, any: PREM_PERM}, {w: .04918, deco: 'bub_aurora'}, {w: .04918, deco: 'bub_houou'}, {w: .04918, deco: 'bub_queen'}, {w: .04918, deco: 't_pgoldking'}, {w: .04918, deco: 't_pstarking'}, {w: .04918, deco: 't_pmoonqueen'}, {w: .04918, deco: 'plateproyalg'}, {w: .04918, deco: 'platepstarry'}, {w: .04918, deco: 'platepjewel'}, {w: .04918, deco: 'platepgalaxy'}, {w: .04918, deco: 'platepwafu'}, {w: .04918, deco: 'platepgothic'}, {w: .04918, deco: 'platepdiamond'}, {w: .04918, deco: 'pbg_royalg'}, {w: .04918, deco: 'pbg_silvermoon'}, {w: .04918, deco: 'pbg_rosegarden'}, {w: .04918, deco: 'pbg_starrynight'}, {w: .04918, deco: 'pbg_jewel'}, {w: .04918, deco: 'pbg_angelwing'}, {w: .04918, deco: 'pbg_galaxy'}, {w: .04918, deco: 'pbg_wafu'}, {w: .04918, deco: 'pbg_rainbow'}, {w: .04918, deco: 'pbg_diamond'}]
 };
 /* 月替わりの限定（9）：毎年その月だけ出る */
 const PREM_MONTHLY = {12: 'fr_mxmas', 1: 'fr_mnewyear', 2: 'fr_mvalen', 3: 'fr_msakura', 4: 'fr_mapr', 5: 'fr_mmay', 6: 'fr_mjun', 7: 'fr_mjul', 8: 'fr_maug', 9: 'fr_msep', 10: 'fr_moct', 11: 'fr_mnov'};
@@ -17826,12 +17900,13 @@ function showPrizePrem(){
     : p.any ? p.any.map(id => pzItem(id).replace('<div class="pzNm">', '<div class="pzPc"><b class="pzPerm">ずっと</b> どれか</div><div class="pzNm">')).join('')
     : pzItem(p.deco || premMonthly()).replace('<div class="pzNm">', '<div class="pzPc">' + (p.monthly ? '<b class="pzOnly">' + premMonth() + '月だけ</b> ' : DECO[p.deco].prem ? '<b class="pzOnly">限定</b> ' : '') + pct(p.w) + '</div><div class="pzNm">');
   const P = {}; PREM_TABLE.forEach(e => { P[e[0]] = e[1]; });
+  const permW = (PREM_PRIZES[4].find(p => p.any) || {w: 0}).w;   /* 「ずっと」の合計確率（review405：固定文言でなく実値から出す） */
   let html = '<h2>プレミアムガチャ</h2><p>プレミアム券で引けるよ。10連はスーパーレア以上が1つ確定、' + premPityMax() + '回以内にレジェンドが必ず出るよ（あと' + premPityLeft() + '回）。装飾は3日間使えて、かぶると＋3日。</p>' + premBookHtml();
   html += pzTabsHtml('prem', [['4', 'レジェンドレア', P[4], 'r4'], ['3', 'ウルトラレア', P[3], 'r3'], ['2', 'スーパーレア', P[2], 'r2'], ['1', 'レア', P[1], 'r1'], ['shard', 'かけら', P.shard, '']]);
   html += '<div class="pzPanel" data-panel="shard"' + pzPanelDisp('prem', 'shard') + '><div class="pzGrid"><div class="pzItem"><img src="' + IMG.shard + '" alt=""><div class="pzNm">かけら ×' + PREM_SHARDS + '</div><div class="pzPc">' + pct(P.shard) + '</div></div></div><p>ゴールド券は3個、プレミアム券は10個で交換できます。</p></div>';
   [1, 2, 3, 4].forEach(k => {
     html += '<div class="pzPanel" data-panel="' + k + '"' + pzPanelDisp('prem', '' + k) + '><div class="pzGrid">' + PREM_PRIZES[k].filter(p => !p.monthly || premMonthly()).map(one).join('') + '</div>' +
-      (k === 4 ? '<p>「ずっと」の' + PREM_PERM.length + '個は、合わせて1%。持っていないものから出て、期限がなく、ずっと使えます。全部そろったあとは、プレミアム券×3になります。</p>' : '') +
+      (k === 4 ? '<p>「ずっと」の' + PREM_PERM.length + '個は、合わせて' + pct(permW) + '。持っていないものから出て、期限がなく、ずっと使えます。全部そろったあとは、プレミアム券×3になります。</p>' : '') +
       (k >= 3 ? '<p>※「給料UP」が当たると、4時間ごとのお給料がずっと増えます。上限は合計 +30,000 までで、上限のときに当たると、代わりにゴールド 150,000 がもらえます。</p>' : '') + '</div>';
   });
   openModal('<div class="pzWrap">' + html + '</div>');
@@ -20412,7 +20487,7 @@ function openModal(html){
   $('modalBody').scrollTop = (modalScrollRestore !== null) ? modalScrollRestore : 0;
   modalScrollRestore = null;
 }
-function closeModal(){ stopFxDemo(); $('modalOverlay').classList.remove('open'); const _mp = $('modalPanel'); if(_mp){ $('modalClose').style.top = ''; _mp.classList.remove('atmSkin', 'atmLcdOpen', 'atmTx', 'sk', 'vipOpen', 'jobOpen'); _mp.style.removeProperty('--atm-a'); _mp.style.removeProperty('--atm-b'); } prizeBackFn = null; previewBackFn = null; rankModalKind = null; friendModalOpen = false; profileOpenWho = null; modalBack = null; }
+function closeModal(){ stopFxDemo(); $('modalOverlay').classList.remove('open'); const _mp = $('modalPanel'); if(_mp){ $('modalClose').style.top = ''; _mp.classList.remove('atmSkin', 'atmLcdOpen', 'atmTx', 'sk', 'vipOpen', 'jobOpen'); _mp.style.removeProperty('--atm-a'); _mp.style.removeProperty('--atm-b'); } prizeBackFn = null; previewBackFn = null; rankModalKind = null; friendModalOpen = false; profileOpenWho = null; modalBack = null; try{ popModalClosed(); }catch(e){} }
 /* 右上の「閉じる」ボタン（全モーダル共通の1個だけ）：プレビュー表示中は
    プレビューだけを閉じて一覧に戻り、それ以外はモーダル自体を閉じる */
 function modalCloseTap(){
@@ -20692,7 +20767,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '403';
+const APP_VER = '405';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
