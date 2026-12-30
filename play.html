@@ -3183,7 +3183,27 @@ Object.assign(IMG, {
   pbg_galaxy:'rb/profiles/galaxy.webp?v=399',
   pbg_wafu:'rb/profiles/wafu.webp?v=399',
   pbg_rainbow:'rb/profiles/rainbow.webp?v=399',
-  pbg_diamond:'rb/profiles/diamond.webp?v=399'
+  pbg_diamond:'rb/profiles/diamond.webp?v=399',
+  cth_sakura:'rb/themes/sakura.webp?v=406',
+  cth_cloud:'rb/themes/cloud.webp?v=406',
+  cth_flower:'rb/themes/flower.webp?v=406',
+  cth_forest:'rb/themes/forest.webp?v=406',
+  cth_snow:'rb/themes/snow.webp?v=406',
+  cth_star:'rb/themes/star.webp?v=406',
+  cth_marine:'rb/themes/marine.webp?v=406',
+  cth_sunset:'rb/themes/sunset.webp?v=406',
+  cth_butterfly:'rb/themes/butterfly.webp?v=406',
+  cth_rainbow:'rb/themes/rainbow.webp?v=406',
+  cth_moon:'rb/themes/moon.webp?v=406',
+  cth_sugar:'rb/themes/sugar.webp?v=406',
+  cth_rose:'rb/themes/rose.webp?v=406',
+  cth_wafu:'rb/themes/wafu.webp?v=406',
+  cth_jewel:'rb/themes/jewel.webp?v=406',
+  cth_aurora:'rb/themes/aurora.webp?v=406',
+  cth_pearl:'rb/themes/pearl.webp?v=406',
+  cth_gold:'rb/themes/gold.webp?v=406',
+  cth_constellation:'rb/themes/constellation.webp?v=406',
+  cth_festival:'rb/themes/festival.webp?v=406'
 });
 const DECO = {
   ribbon:{name:'ピンクリボンフレーム', type:'frame', img:'f_ribbon', rarity:0},
@@ -3263,6 +3283,27 @@ const DECO = {
   bg_night:{name:'トーク着せ替え・星空', type:'chatbg', val:'night', rarity:1},
   bg_rose:{name:'トーク着せ替え・ローズ', type:'chatbg', val:'rose', rarity:2},
   bg_gold:{name:'トーク着せ替え・ゴールド', type:'chatbg', val:'gold', rarity:2},
+  /* チャットの着せ替え（review406・本人指示）：装飾ガチャの20種。背景イラスト＋色一式（自分／相手の吹き出し・文字・送信ボタン・入力欄・ヘッダー）を自分の画面だけに効かせる。期限は個別フラグ term で他装飾と同じ3日間 */
+  ct_sakura:{name:'トーク着せ替え・さくら日和', type:'chatbg', val:'th_sakura', img:'cth_sakura', rarity:0, term:1, me:'#FFB6C1', them:'#FFFFFF', txt:'#4A4A4A', send:'#FF8FA3', inBg:'#FFF5F7', inBd:'#FFD1DC', head:'#FFC0CB'},
+  ct_cloud:{name:'トーク着せ替え・ふわふわクラウド', type:'chatbg', val:'th_cloud', img:'cth_cloud', rarity:0, term:1, me:'#A8D8EA', them:'#FFFFFF', txt:'#333333', send:'#7EC8E3', inBg:'#F0F8FF', inBd:'#A8D8EA', head:'#BFE3F0'},
+  ct_flower:{name:'トーク着せ替え・小さなお花畑', type:'chatbg', val:'th_flower', img:'cth_flower', rarity:0, term:1, me:'#FFD6E0', them:'#FFF8E7', txt:'#4A4A4A', send:'#FFB6C1', inBg:'#FFF9E6', inBd:'#FFD6E0', head:'#FFEBCC'},
+  ct_forest:{name:'トーク着せ替え・こもれびの森', type:'chatbg', val:'th_forest', img:'cth_forest', rarity:0, term:1, me:'#A8D5A2', them:'#F5F5DC', txt:'#2F4F2F', send:'#8FBC8F', inBg:'#F0FFF0', inBd:'#A8D5A2', head:'#C8E6C9'},
+  ct_snow:{name:'トーク着せ替え・雪のたより', type:'chatbg', val:'th_snow', img:'cth_snow', rarity:0, term:1, me:'#B0E0E6', them:'#FFFFFF', txt:'#333333', send:'#87CEEB', inBg:'#F0F8FF', inBd:'#B0E0E6', head:'#ADD8E6'},
+  ct_star:{name:'トーク着せ替え・星降る夜', type:'chatbg', val:'th_star', img:'cth_star', rarity:1, term:1, me:'#B19CD9', them:'#E6E6FA', txt:'#333333', send:'#9370DB', inBg:'#F5F0FF', inBd:'#B19CD9', head:'#D8BFD8'},
+  ct_marine:{name:'トーク着せ替え・マリンブルー', type:'chatbg', val:'th_marine', img:'cth_marine', rarity:1, term:1, me:'#7EC8E3', them:'#F0F8FF', txt:'#1A3A4A', send:'#4682B4', inBg:'#E6F7FF', inBd:'#7EC8E3', head:'#B0E0E6'},
+  ct_sunset:{name:'トーク着せ替え・夕暮れメロディ', type:'chatbg', val:'th_sunset', img:'cth_sunset', rarity:1, term:1, me:'#FFB347', them:'#FFE4B5', txt:'#4A2C2A', send:'#FF8C69', inBg:'#FFF0E6', inBd:'#FFB347', head:'#FFDAB9'},
+  ct_butterfly:{name:'トーク着せ替え・バタフライガーデン', type:'chatbg', val:'th_butterfly', img:'cth_butterfly', rarity:1, term:1, me:'#DDA0DD', them:'#FFF0F5', txt:'#4A4A4A', send:'#BA55D3', inBg:'#FDF0FF', inBd:'#DDA0DD', head:'#E6B8E6'},
+  ct_rainbow:{name:'トーク着せ替え・虹色ドロップ', type:'chatbg', val:'th_rainbow', img:'cth_rainbow', rarity:1, term:1, me:'#FFC0CB', them:'#E0FFFF', txt:'#333333', send:'#FF69B4', inBg:'#F0FFFF', inBd:'#FFC0CB', head:'#FFE4E1'},
+  ct_moon:{name:'トーク着せ替え・月のセレナーデ', type:'chatbg', val:'th_moon', img:'cth_moon', rarity:2, term:1, me:'#FFD700', them:'#FFFACD', txt:'#4A4A4A', send:'#FFC125', inBg:'#FFF8DC', inBd:'#FFD700', head:'#FFEFD5'},
+  ct_sugar:{name:'トーク着せ替え・シュガーパティスリー', type:'chatbg', val:'th_sugar', img:'cth_sugar', rarity:2, term:1, me:'#FFB6C1', them:'#FFF0F5', txt:'#5C3A3A', send:'#FF69B4', inBg:'#FFF5F7', inBd:'#FFB6C1', head:'#FFC0CB'},
+  ct_rose:{name:'トーク着せ替え・ロイヤルローズ', type:'chatbg', val:'th_rose', img:'cth_rose', rarity:2, term:1, me:'#E75480', them:'#FFF0F5', txt:'#4A1A1A', send:'#C71585', inBg:'#FFF0F5', inBd:'#E75480', head:'#FFB6C1'},
+  ct_wafu:{name:'トーク着せ替え・花霞の雅', type:'chatbg', val:'th_wafu', img:'cth_wafu', rarity:2, term:1, me:'#B19CD9', them:'#FFF8E7', txt:'#3A2A4A', send:'#9370DB', inBg:'#F5F0FF', inBd:'#B19CD9', head:'#D8BFD8'},
+  ct_jewel:{name:'トーク着せ替え・宝石の輝き', type:'chatbg', val:'th_jewel', img:'cth_jewel', rarity:3, term:1, me:'#87CEEB', them:'#F0F8FF', txt:'#2F4F4F', send:'#4682B4', inBg:'#E6F7FF', inBd:'#87CEEB', head:'#B0E0E6'},
+  ct_aurora:{name:'トーク着せ替え・オーロラの輝き', type:'chatbg', val:'th_aurora', img:'cth_aurora', rarity:3, term:1, me:'#98FB98', them:'#E6E6FA', txt:'#2F4F4F', send:'#20B2AA', inBg:'#F0FFF0', inBd:'#98FB98', head:'#AFEEEE'},
+  ct_pearl:{name:'トーク着せ替え・パールジュエリー', type:'chatbg', val:'th_pearl', img:'cth_pearl', rarity:3, term:1, me:'#E6E6FA', them:'#FFFFFF', txt:'#4A4A4A', send:'#C0C0C0', inBg:'#F8F8FF', inBd:'#E6E6FA', head:'#DCDCDC'},
+  ct_gold:{name:'トーク着せ替え・黄金の輝き', type:'chatbg', val:'th_gold', img:'cth_gold', rarity:4, term:1, me:'#FFD700', them:'#FFFACD', txt:'#4A3A00', send:'#FFA500', inBg:'#FFF8DC', inBd:'#FFD700', head:'#FFE4B5'},
+  ct_constellation:{name:'トーク着せ替え・星座の物語', type:'chatbg', val:'th_constellation', img:'cth_constellation', rarity:4, term:1, me:'#B19CD9', them:'#E6E6FA', txt:'#2A2A4A', send:'#9370DB', inBg:'#F5F0FF', inBd:'#B19CD9', head:'#D8BFD8'},
+  ct_festival:{name:'トーク着せ替え・祝祭の輝き', type:'chatbg', val:'th_festival', img:'cth_festival', rarity:4, term:1, me:'#FF69B4', them:'#FFF0F5', txt:'#4A2A4A', send:'#FF1493', inBg:'#FFF0F5', inBd:'#FF69B4', head:'#FFB6C1'},
   bub_sakura:{name:'吹き出し・さくらピンク', type:'bubble', val:'sakura', rarity:0},
   bub_cloud:{name:'吹き出し・ふわふわ雲', type:'bubble', val:'cloud', rarity:0},
   bub_pearl:{name:'吹き出し・パール', type:'bubble', val:'pearl', rarity:0},
@@ -3828,7 +3869,7 @@ const DECO = {
   atm_christmas:{name:'ATM・クリスマス', type:'atm', val:'christmas', img:'atm_christmas', rarity:0},
   atm_goldatm:{name:'ATM・金のATM', type:'atm', val:'goldatm', img:'atm_goldatm', rarity:0},
 };
-const DECO_POOL = {0:['rb_rainy','rb_sheep','rb_lemon','rb_curtain','rb_sunset','ribbon','pearl','plateblue','chipsilver','chipocean','chippastel','chipemerald','chipmono','titlerookie','titleduelist','platewood','plateleaf','t_apprentice','t_lucktest','t_regular','themesakura','themesunset','themecandy','fxbubbles','fxsnow','fxpetals','fxstars','set_sakura','set_clover','set_sky','set_blue','set_pointe','set_sheep','fr_star','fr_neon','fr_spark','fr_shopping','fr_valen','fr_snowflake','fr_starrynight','fr_heartlink','fr_devil','fr_warmth','fr_dance','fr_swan','fr_spring','fr_goodnight','fr_gothicrose','fr_romanheart','fr_sweetparty','fr_luckyring','fr_flame','fr_phoenix','thememorning','set_breeze','set_lemonsoda','set_skystripe','set_flowerfield','plateaqua','platemint','fr_polkadot','set_peacockgarden','set_setsugetsuka','atm_honey','atm_ice','atm_teatime','atm_chocolate','atm_key','atm_cute','atm_retro','atm_sweets','atm_tropical','atm_music','atm_halloween','atm_sakura','atm_christmas','atm_goldatm','fr_gkasumi','bub_sakura','bub_cloud','bub_pearl','bub_mono','bub_mint'], 1:['rb_cafe','rb_lavender','rb_library','rb_whale','rb_engawa','flower','chipneon','chipcandy','chipjewel','chipretro','themenight','titlelegend','t_flower','fxhearts','fxfeathers','set_fluffstar','set_teacup','set_macaron','set_lily','set_heart','set_perfume','set_mint','set_peach','set_butterfly','set_jewelbunny','set_swan','set_lavender','fr_cloud','fr_water','fr_carnival','fr_dream','fr_birthday','fr_fortune','fr_giftking','fr_sweetburst','t_star','t_coinmage','t_nightowl','platestar','fxbird','fxchampagne','themeport','thememintgarden','themecamp','chipaqua','fr_lemon','fr_bluebird','fr_ichigomilk','fr_startape','fr_shellpearl','fr_cloverwreath','fr_rainbow','fr_nekomimi','fr_sakuranbo','fr_mintchoco','fr_bouquet','fr_popcorn','set_flamecrest','set_auroracrystal','set_dragonscale','atm_grape','atm_steampunk','atm_butterfly','atm_yozakura','atm_champagne','atm_sunflower','atm_cat','atm_rose','atm_snow','atm_goldfish','atm_maple','atm_sea','fr_gmimosa','fr_gtulip','fr_glavender','fr_hsumire','fr_hblueberry','fr_hgerbera','fr_hmomo','fr_hsakuragai','fr_hlace','fr_hcharm','fr_hkonomi','bub_ichigo','bub_marshmallow','bub_rose','bub_denim','bub_lemon'], 2:['rb_train','rb_crystal','rb_green','rb_aurora','gold','chipsakura','chiptropical','platepearlribbon','plateheart','platemoon','themeocean','themeemerald','themewafuu','fxgolddust','set_cloud','set_pearl','set_parasol','fr_feather','fr_milkyway','fr_lily','fr_shortcake','fr_galaxy','fr_cage_blue','fr_roseprincess','fr_wreath','fr_starfantasy','fr_dokidoki','t_director','t_goldinstinct','t_quietace','t_prince','t_moonduelist','fxrosepetal','fxbell','fxcandy','themeajisai','chipamethyst','chipsunset','chiprosequartz','set_amethyst','set_butterflyball','set_emeraldgate','fr_teacan','fr_peacock','fr_snowtiara','fr_ajisai','fr_goldkey','fr_pearlnecklace','fr_ballerina','fr_compass','fr_butterflybox','fr_moondrop','fr_rosechandelier','set_milktea','set_obsidian','set_thundercrest','set_sunmoon','atm_strawberry','atm_devil','atm_unicorn','atm_peacock','atm_swan','atm_pearl','atm_clock','atm_starry','atm_wafuu','fr_gtsubaki','fr_gnemo','fr_gkinmoku','fr_hichigo','fr_hshiro','fr_hinu','fr_hhitsuji','fr_hkuma','fr_hrisu','fr_hpengin','fr_hmacaron','bub_yume','bub_lace','bub_neon','bub_sakurayo'], 3:['rb_tearoom','rb_opera','rb_yozakura','chipwafuu','chipgalaxy','chipaurora','fxconfetti','plateamethyst','plateblackgold','t_fortune','t_reader','t_queenknight','t_kingblade','themegalaxy','themerose','themeice','fxrainbow','set_spade','set_jewelbox','set_bear','set_harp','set_emerald','fr_cat','fr_heart','fr_melody','fr_mystic','fr_fox','fr_passion','fr_oath','fr_crystal','fr_wonder','fr_cage_gold','fr_sakura','fr_lovearrow','fr_butterfly','fr_lovewreath','fr_fatearrow','fr_sweet_m','fr_roseprince','t_legendreader','plateblackrose','fxbolt','fxpearl','chipblackdia','chipicewhite','set_deeppalace','set_clocktower','fr_thunder','fr_deeppearl','fr_phoenixwing','fr_auroracrystal','fr_clockgear','set_jam','set_pearlbox','set_tearose','set_startower','set_mooncafe','atm_angel','atm_egypt','atm_thunder','atm_aurora','atm_gorgeous','atm_space','fr_gkocho','fr_ghigan','fr_gdahlia','fr_hkingyo','fr_hningyo','fr_hsuna','fr_hhachi','fr_hgekka','fr_htenma','fr_hshika','fr_hpiano'], 4:['rb_galaxy','rb_phoenix','rb_unicorn','chipgold','chipmidnight','aurora','fxfire','platerose','platecrown','plateaurora','t_ruler','t_favorite','themegold','fxjackpot','fxaurora','set_rose','set_moon','set_chandelier','set_mirror','set_crown','set_aurora','set_unicorn','set_castle','set_watch','set_gold','set_royal','fr_bear','fr_autumn_f','fr_autumn_m','fr_salvation','fr_candy','fr_palace','fr_palace_f','fr_memorial','fr_tiger','fr_sweet_f','t_emperor','t_judge','t_eternal','fxgoldrain','themegalaxypalace','themetemple','thememoonpalace','chipplatinum','chiprainbowopal','chipkingdom','fr_suncrown','fr_goddess','fr_worldtree','fr_dragonorb','fr_hagoromo','fr_eternalrose','fr_starcrown','fr_goldpeacock','fr_skypalace','fr_fatethread','atm_gem','atm_phoenix','atm_dragon','atm_crown','fr_gglass','fr_gharp','fr_gbird','fr_gfairy','fr_gchand','fr_gruby','fr_gfruit','fr_gwolf','fr_gcat','fr_gknight','fr_goiran','fr_gbotan','fr_ghasu']};
+const DECO_POOL = {0:['rb_rainy','rb_sheep','rb_lemon','rb_curtain','rb_sunset','ribbon','pearl','plateblue','chipsilver','chipocean','chippastel','chipemerald','chipmono','titlerookie','titleduelist','platewood','plateleaf','t_apprentice','t_lucktest','t_regular','themesakura','themesunset','themecandy','fxbubbles','fxsnow','fxpetals','fxstars','set_sakura','set_clover','set_sky','set_blue','set_pointe','set_sheep','fr_star','fr_neon','fr_spark','fr_shopping','fr_valen','fr_snowflake','fr_starrynight','fr_heartlink','fr_devil','fr_warmth','fr_dance','fr_swan','fr_spring','fr_goodnight','fr_gothicrose','fr_romanheart','fr_sweetparty','fr_luckyring','fr_flame','fr_phoenix','thememorning','set_breeze','set_lemonsoda','set_skystripe','set_flowerfield','plateaqua','platemint','fr_polkadot','set_peacockgarden','set_setsugetsuka','atm_honey','atm_ice','atm_teatime','atm_chocolate','atm_key','atm_cute','atm_retro','atm_sweets','atm_tropical','atm_music','atm_halloween','atm_sakura','atm_christmas','atm_goldatm','fr_gkasumi','bub_sakura','bub_cloud','bub_pearl','bub_mono','bub_mint','ct_sakura','ct_cloud','ct_flower','ct_forest','ct_snow'], 1:['rb_cafe','rb_lavender','rb_library','rb_whale','rb_engawa','flower','chipneon','chipcandy','chipjewel','chipretro','themenight','titlelegend','t_flower','fxhearts','fxfeathers','set_fluffstar','set_teacup','set_macaron','set_lily','set_heart','set_perfume','set_mint','set_peach','set_butterfly','set_jewelbunny','set_swan','set_lavender','fr_cloud','fr_water','fr_carnival','fr_dream','fr_birthday','fr_fortune','fr_giftking','fr_sweetburst','t_star','t_coinmage','t_nightowl','platestar','fxbird','fxchampagne','themeport','thememintgarden','themecamp','chipaqua','fr_lemon','fr_bluebird','fr_ichigomilk','fr_startape','fr_shellpearl','fr_cloverwreath','fr_rainbow','fr_nekomimi','fr_sakuranbo','fr_mintchoco','fr_bouquet','fr_popcorn','set_flamecrest','set_auroracrystal','set_dragonscale','atm_grape','atm_steampunk','atm_butterfly','atm_yozakura','atm_champagne','atm_sunflower','atm_cat','atm_rose','atm_snow','atm_goldfish','atm_maple','atm_sea','fr_gmimosa','fr_gtulip','fr_glavender','fr_hsumire','fr_hblueberry','fr_hgerbera','fr_hmomo','fr_hsakuragai','fr_hlace','fr_hcharm','fr_hkonomi','bub_ichigo','bub_marshmallow','bub_rose','bub_denim','bub_lemon','ct_star','ct_marine','ct_sunset','ct_butterfly','ct_rainbow'], 2:['rb_train','rb_crystal','rb_green','rb_aurora','gold','chipsakura','chiptropical','platepearlribbon','plateheart','platemoon','themeocean','themeemerald','themewafuu','fxgolddust','set_cloud','set_pearl','set_parasol','fr_feather','fr_milkyway','fr_lily','fr_shortcake','fr_galaxy','fr_cage_blue','fr_roseprincess','fr_wreath','fr_starfantasy','fr_dokidoki','t_director','t_goldinstinct','t_quietace','t_prince','t_moonduelist','fxrosepetal','fxbell','fxcandy','themeajisai','chipamethyst','chipsunset','chiprosequartz','set_amethyst','set_butterflyball','set_emeraldgate','fr_teacan','fr_peacock','fr_snowtiara','fr_ajisai','fr_goldkey','fr_pearlnecklace','fr_ballerina','fr_compass','fr_butterflybox','fr_moondrop','fr_rosechandelier','set_milktea','set_obsidian','set_thundercrest','set_sunmoon','atm_strawberry','atm_devil','atm_unicorn','atm_peacock','atm_swan','atm_pearl','atm_clock','atm_starry','atm_wafuu','fr_gtsubaki','fr_gnemo','fr_gkinmoku','fr_hichigo','fr_hshiro','fr_hinu','fr_hhitsuji','fr_hkuma','fr_hrisu','fr_hpengin','fr_hmacaron','bub_yume','bub_lace','bub_neon','bub_sakurayo','ct_moon','ct_sugar','ct_rose','ct_wafu'], 3:['rb_tearoom','rb_opera','rb_yozakura','chipwafuu','chipgalaxy','chipaurora','fxconfetti','plateamethyst','plateblackgold','t_fortune','t_reader','t_queenknight','t_kingblade','themegalaxy','themerose','themeice','fxrainbow','set_spade','set_jewelbox','set_bear','set_harp','set_emerald','fr_cat','fr_heart','fr_melody','fr_mystic','fr_fox','fr_passion','fr_oath','fr_crystal','fr_wonder','fr_cage_gold','fr_sakura','fr_lovearrow','fr_butterfly','fr_lovewreath','fr_fatearrow','fr_sweet_m','fr_roseprince','t_legendreader','plateblackrose','fxbolt','fxpearl','chipblackdia','chipicewhite','set_deeppalace','set_clocktower','fr_thunder','fr_deeppearl','fr_phoenixwing','fr_auroracrystal','fr_clockgear','set_jam','set_pearlbox','set_tearose','set_startower','set_mooncafe','atm_angel','atm_egypt','atm_thunder','atm_aurora','atm_gorgeous','atm_space','fr_gkocho','fr_ghigan','fr_gdahlia','fr_hkingyo','fr_hningyo','fr_hsuna','fr_hhachi','fr_hgekka','fr_htenma','fr_hshika','fr_hpiano','ct_jewel','ct_aurora','ct_pearl'], 4:['rb_galaxy','rb_phoenix','rb_unicorn','chipgold','chipmidnight','aurora','fxfire','platerose','platecrown','plateaurora','t_ruler','t_favorite','themegold','fxjackpot','fxaurora','set_rose','set_moon','set_chandelier','set_mirror','set_crown','set_aurora','set_unicorn','set_castle','set_watch','set_gold','set_royal','fr_bear','fr_autumn_f','fr_autumn_m','fr_salvation','fr_candy','fr_palace','fr_palace_f','fr_memorial','fr_tiger','fr_sweet_f','t_emperor','t_judge','t_eternal','fxgoldrain','themegalaxypalace','themetemple','thememoonpalace','chipplatinum','chiprainbowopal','chipkingdom','fr_suncrown','fr_goddess','fr_worldtree','fr_dragonorb','fr_hagoromo','fr_eternalrose','fr_starcrown','fr_goldpeacock','fr_skypalace','fr_fatethread','atm_gem','atm_phoenix','atm_dragon','atm_crown','fr_gglass','fr_gharp','fr_gbird','fr_gfairy','fr_gchand','fr_gruby','fr_gfruit','fr_gwolf','fr_gcat','fr_gknight','fr_goiran','fr_gbotan','fr_ghasu','ct_gold','ct_constellation','ct_festival']};
 const GOLD_BOX = [[100,30],[300,30],[500,20],[1000,12],[3000,6],[5000,2]];
 const MISSION_DEFS = [
   {id:'tieHit', name:'タイ的中', target:1, reward:{prem:1}, rname:'プレミアム券×1'},
@@ -12850,13 +12891,40 @@ const CHAT_BG_DEFS = [
   ['peach', 'ピーチ'], ['night', '星空'], ['rose', 'ローズ'], ['gold', 'ゴールド']
 ];
 function chatBgVal(){ return (typeof S !== 'undefined' && S && S.chatBg) ? S.chatBg : ''; }
+const CT_VARS = ['--ct-bg', '--ct-me', '--ct-them', '--ct-txt', '--ct-send', '--ct-inbg', '--ct-inbd', '--ct-head', '--ct-head-a'];
+/* テーマ色（#RRGGBB）を半透明の rgba 文字列にする（review407：ヘッダーと入力行は絵が透けて見える濃さにする） */
+function ctRgba(hex, a){ const n = parseInt(String(hex).slice(1), 16); if(isNaN(n)) return hex; return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; }
 function applyChatBg(){
   const v = chatBgVal();
   ['chatPanel', 'gchatPanel', 'grpPanel', 'officialPanel', 'sysPanel'].forEach(pid => {
     const el = $(pid); if(!el) return;
-    CHAT_BG_DEFS.forEach(([val]) => el.classList.remove('bgtheme-' + val));
+    /* bgtheme-* は付けたものを全部外してから付け直す（review406：着せ替えの val は定義一覧に無いため、付けっぱなしにならないように） */
+    Array.from(el.classList).forEach(c => { if(c.indexOf('bgtheme-') === 0) el.classList.remove(c); });
     if(v) el.classList.add('bgtheme-' + v);
   });
+  /* 着せ替え（review406）：背景イラスト付きの着せ替えは、会話画面（個人・グループ・全チャット）だけに
+     色一式を CSS 変数で効かせる。自分の画面だけの見た目で、装着情報は公開しない */
+  const d = v ? decoByVal('chatbg', v) : null;
+  const ct = (d && d.img && IMG[d.img]) ? d : null;
+  ['chatPanel', 'gchatPanel', 'grpPanel'].forEach(pid => {
+    const el = $(pid); if(!el) return;
+    el.classList.toggle('ctheme', !!ct);
+    CT_VARS.forEach(k => el.style.removeProperty(k));
+    if(ct){
+      el.style.setProperty('--ct-bg', 'url(' + IMG[ct.img] + ')');
+      el.style.setProperty('--ct-me', ct.me); el.style.setProperty('--ct-them', ct.them);
+      el.style.setProperty('--ct-txt', ct.txt); el.style.setProperty('--ct-send', ct.send);
+      el.style.setProperty('--ct-inbg', ct.inBg); el.style.setProperty('--ct-inbd', ct.inBd);
+      el.style.setProperty('--ct-head', ct.head);
+      el.style.setProperty('--ct-head-a', ctRgba(ct.head, .78));
+    }
+  });
+}
+/* 着せ替えの色一式を、プレビュー用のインラインスタイル文字列にする（review406） */
+function ctStyle(d){
+  return '--ct-bg:url(' + IMG[d.img] + ');--ct-me:' + d.me + ';--ct-them:' + d.them + ';--ct-txt:' + d.txt +
+    ';--ct-send:' + d.send + ';--ct-inbg:' + d.inBg + ';--ct-inbd:' + d.inBd + ';--ct-head:' + d.head +
+    ';--ct-head-a:' + ctRgba(d.head, .78);
 }
 function useChatBg(id){
   const d = DECO[id]; if(!d || d.type !== 'chatbg') return;
@@ -12867,14 +12935,14 @@ function useChatBg(id){
 function openChatBgPicker(){
   const owned = Object.keys(DECO).filter(id => DECO[id].type === 'chatbg' && S.owned[id]);
   let h = '<div id="chatBgRoot"><h2>トークの着せ替え</h2>' +
-    '<p><span class="frNote">チャット画面の背景です。トークガチャで増えます</span></p><div class="bgPickGrid">' +
+    '<p><span class="frNote">チャット画面の着せ替えです。装飾ガチャとトークガチャで増えます</span></p><div class="bgPickGrid">' +
     '<button type="button" class="bgPick' + (!chatBgVal() ? ' on' : '') + '" onclick="pickChatBg(\'\')"><span class="bgPickSw bgprev-default"></span><span>デフォルト</span></button>';
   owned.forEach(id => {
     const d = DECO[id];
-    h += '<button type="button" class="bgPick' + (chatBgVal() === d.val ? ' on' : '') + '" onclick="pickChatBg(\'' + id + '\')"><span class="bgPickSw bgprev-' + d.val + '"></span><span>' + mpEsc(decoShortName(d)) + '</span></button>';
+    h += '<button type="button" class="bgPick' + (chatBgVal() === d.val ? ' on' : '') + '" onclick="pickChatBg(\'' + id + '\')">' + (d.img && IMG[d.img] ? '<span class="bgPickSw" style="background-image:url(' + IMG[d.img] + ');background-size:cover;background-position:center"></span>' : '<span class="bgPickSw bgprev-' + d.val + '"></span>') + '<span>' + mpEsc(decoShortName(d)) + '</span></button>';
   });
   h += '</div>';
-  if(!owned.length) h += '<p style="margin-top:10px">まだ着せ替えを持っていません。トークガチャで当てると選べます</p>';
+  if(!owned.length) h += '<p style="margin-top:10px">まだ着せ替えを持っていません。ガチャで当てると選べます</p>';
   h += '</div>';
   openModal(h);
 }
@@ -12886,12 +12954,32 @@ function pickChatBg(id){
 function showChatbgPreview(id){
   const d = DECO[id]; if(!d || d.type !== 'chatbg') return;
   const owned = !!S.owned[id];
-  let html = '<h2>トーク着せ替え プレビュー</h2>' +
-    '<div class="bgPrevStage bgprev-' + d.val + '"><div class="bgPrevBubble them">こんにちは！</div><div class="bgPrevBubble me">よろしくね</div></div>' +
-    '<div style="text-align:center;margin-top:10px">' + decoNameHtml(d) + '</div><div class="rarity r' + d.rarity + '" style="text-align:center">' + RARITY_NAMES[d.rarity] + '</div>';
-  if(owned && chatBgVal() !== d.val) html += '<p style="margin-top:10px;text-align:center"><button class="claimBtn" type="button" onclick="useChatBg(\'' + id + '\');closeModal()">着せ替えに使う</button></p>';
-  if(owned && chatBgVal() === d.val) html += '<p style="margin-top:10px;text-align:center">使用中です</p>';
-  if(!owned) html += '<p style="margin-top:10px;text-align:center">トークガチャで当てると使えます</p>';
+  let html;
+  if(d.img && IMG[d.img]){
+    /* 着せ替え（review406）：テーマを付けたチャット画面そのままの見え方（ヘッダー・背景・
+       吹き出し・入力欄・送信ボタン）で見せる。部品と色変数は実画面と共用 */
+    html = '<h2>トーク着せ替え プレビュー</h2>' +
+      '<div class="ctStage ctheme" style="' + ctStyle(d) + '">' +
+      '<div class="ctStageHead">チャットの相手</div>' +
+      '<div class="chatBgArea ctStageMsgs">' +
+      '<div class="chatRow them"><div class="chatBubble them">こんにちは！</div><div class="chatTime">12:00</div></div>' +
+      '<div class="chatRow me"><div class="chatBubble me">よろしくね</div></div>' +
+      '</div>' +
+      '<div class="ctStageInput"><span class="ctStageIn">メッセージを入力</span><span class="ctStageSend">送信</span></div>' +
+      '</div>' +
+      '<div style="text-align:center;margin-top:10px">' + decoNameHtml(d) + '</div><div class="rarity r' + d.rarity + '" style="text-align:center">' + RARITY_NAMES[d.rarity] + '</div>';
+    if(owned){ const rt = decoExpRemainText(id); if(rt) html += '<p style="text-align:center;margin-top:6px">期限 ' + rt + '</p>'; }
+    if(owned && chatBgVal() !== d.val) html += '<p style="margin-top:10px;text-align:center"><button class="claimBtn" type="button" onclick="useChatBg(\'' + id + '\');closeModal()">着せ替えに使う</button></p>';
+    if(owned && chatBgVal() === d.val) html += '<p style="margin-top:10px;text-align:center">使用中です</p>';
+    if(!owned) html += '<p style="margin-top:10px;text-align:center">装飾ガチャで当てると使えます</p>';
+  } else {
+    html = '<h2>トーク着せ替え プレビュー</h2>' +
+      '<div class="bgPrevStage bgprev-' + d.val + '"><div class="bgPrevBubble them">こんにちは！</div><div class="bgPrevBubble me">よろしくね</div></div>' +
+      '<div style="text-align:center;margin-top:10px">' + decoNameHtml(d) + '</div><div class="rarity r' + d.rarity + '" style="text-align:center">' + RARITY_NAMES[d.rarity] + '</div>';
+    if(owned && chatBgVal() !== d.val) html += '<p style="margin-top:10px;text-align:center"><button class="claimBtn" type="button" onclick="useChatBg(\'' + id + '\');closeModal()">着せ替えに使う</button></p>';
+    if(owned && chatBgVal() === d.val) html += '<p style="margin-top:10px;text-align:center">使用中です</p>';
+    if(!owned) html += '<p style="margin-top:10px;text-align:center">トークガチャで当てると使えます</p>';
+  }
   openModal(html);
 }
 
@@ -15958,6 +16046,13 @@ function showEquipList(who){
       row('<div class="eqThemeDef">背景なし</div>', defName('プロフィール背景'), null);
     }
   }
+  /* トーク着せ替え（review406）：自分の画面だけの見た目で公開されないため、自分の分だけ行を出す */
+  if(who === 'me'){
+    const cd = S.chatBg ? decoByVal('chatbg', S.chatBg) : null;
+    if(cd && cd.img && IMG[cd.img]) row('<img class="eqCth" src="' + IMG[cd.img] + '" alt="">', decoNameHtml(cd), cd);
+    else if(cd) row('<span class="pzTile chatBgTile bgprev-' + cd.val + '"></span>', decoNameHtml(cd), cd);
+    else row('<div class="eqThemeDef">デフォルト</div>', defName('トーク着せ替え'), null);
+  }
   /* ATMスキン（デフォルトは「質素」の絵） */
   if(has('atm')){
     if(eq.atm && eq.atm !== 'default'){
@@ -16733,10 +16828,11 @@ function dupShardGain(id){
    スタンプ・トーク着せ替え・券・お給料UPなどには付けない。
    期限は3日間。かぶると期限が＋3日間延びる（かぶり補償は期限延長のみ。かけら補償は review188 で廃止）。
    期限切れは起動時と画面表示時に整理し、装備中だったものはデフォルトへ戻す。
+   review406：着せ替えの新20種だけは、個別フラグ（term）で同じ期限ルールの対象にする（従来の着せ替え8種は対象外のまま）。
    review189 の初回読み込みでは、既存の所持品すべてに「その時点＋3日間」の期限を付け直す（S.decoExp3d フラグで1回だけ） */
 const DECO_TERM_MS = 3 * 24 * 60 * 60 * 1000; /* 装飾の期限は3日間（review189・本人決定。当初 review187 では7日間だった） */
 const DECO_EXP_TYPES = {frame:1, cardset:1, chip:1, plate:1, title:1, theme:1, winfx:1, bubble:1, atm:1, roombg:1, profbg:1};
-function decoExpTarget(id){ const d = DECO[id]; return !!(d && !d.perm && DECO_EXP_TYPES[d.type]); }   /* perm＝ずっと使える（review293） */
+function decoExpTarget(id){ const d = DECO[id]; return !!(d && !d.perm && (DECO_EXP_TYPES[d.type] || d.term)); }   /* perm＝ずっと使える（review293） */
 function decoExpRemainText(id){
   const exp = S.decoExp && S.decoExp[id];
   if(!exp) return '';
@@ -17274,6 +17370,12 @@ function sweepDecoExp(){
     if(typeof exp !== 'number' || !exp){ S.decoExp[id] = now + DECO_TERM_MS; changed = true; return; }
     if(exp <= now){ if(extRenew(id)){ changed = true; return; } if(isEquipped(id)) expiredEq = true; expiredNames.push(decoShortName(DECO[id])); delete S.owned[id]; delete S.decoExp[id]; changed = true; }
   });
+  /* 着せ替え（review406）：使用中の着せ替えの所持が無くなっていたら外す。
+     定義が DECO にあるものだけを対象にする（限定装飾の定義待ちで誤って外さないため） */
+  if(S.chatBg){
+    const cbId = decoIdByVal('chatbg', S.chatBg);
+    if(cbId && !S.owned[cbId]){ S.chatBg = ''; if(typeof applyChatBg === 'function') applyChatBg(); changed = true; }
+  }
   /* 所持していない装飾の期限レコードは掃除する */
   Object.keys(S.decoExp).forEach(id => { if(!S.owned[id] || !decoExpTarget(id)){ delete S.decoExp[id]; changed = true; } });
   if(expiredNames.length) sysPush('decoexp_' + now, 'deco', '期限が切れたので「' + expiredNames.join('」「') + '」がなくなりました' + (expiredEq ? '（つけていた装飾は元に戻りました）' : ''));   /* review362 */
@@ -17748,7 +17850,7 @@ function pzDecoThumb(d){
   if(ik){
     /* WIN演出は review154 で全20種とも新規イラスト（額縁なし・全面イラスト）に
        差し替えたため、拡大切り取りはやめ、全種とも絵全体を表示する */
-    return '<img class="' + (d.type === 'roombg' ? 'pzRb' : d.type === 'cardset' ? 'cbThumb' : (d.type === 'plate' ? 'pzPlate' + (d.prem ? ' pzPlateP' : '') : (d.type === 'winfx' ? 'pzIcon' : (d.type === 'profbg' ? 'pzPbg' : '')))) + '" src="' + IMG[ik] + '" alt="">';
+    return '<img class="' + (d.type === 'roombg' ? 'pzRb' : d.type === 'cardset' ? 'cbThumb' : (d.type === 'plate' ? 'pzPlate' + (d.prem ? ' pzPlateP' : '') : (d.type === 'winfx' ? 'pzIcon' : (d.type === 'profbg' ? 'pzPbg' : (d.type === 'chatbg' ? 'pzCth' : ''))))) + '" src="' + IMG[ik] + '" alt="">';
   }
   if(d.type === 'theme'){ const fk = 'felt_' + d.val; if(IMG[fk]) return '<span class="pzSwatch themeSw tv-' + d.val + ' feltTile"><img class="feltThumb" src="' + IMG[fk] + '" alt=""></span>'; return '<span class="pzSwatch themeSw tv-' + d.val + '"></span>'; }
   if(d.type === 'bubble') return '<span class="pzTile bbTile bbkOn bbk-' + d.val + '">' + bbFrHtml() + '<span class="bbTx">あ</span></span>';
@@ -19946,15 +20048,15 @@ function renderSettings(){
       const thumbHtml = d.type === 'bubble'
         ? '<span class="pzTile bbTile bbkOn bbk-' + d.val + '">' + bbFrHtml() + '<span class="bbTx">あ</span></span>'
         : (d.type === 'chatbg'
-        ? '<span class="pzTile chatBgTile bgprev-' + d.val + '"></span>'
+        ? (d.img && IMG[d.img] ? '<img class="cthThumb" src="' + IMG[d.img] + '" alt="">' : '<span class="pzTile chatBgTile bgprev-' + d.val + '"></span>')
         : (thumbKey
         ? '<img class="' + (d.type === 'cardset' ? 'cbThumb' : (d.type === 'plate' ? 'plThumb' : (d.type === 'profbg' ? 'pbgThumb' : ''))) + '" src="' + IMG[thumbKey] + '" alt="">'
         : (d.type === 'theme' && IMG['felt_' + d.val] ? '<img class="feltSetImg" src="' + IMG['felt_' + d.val] + '" alt="">' : '')));
       let inner = thumbHtml +
         '<div>' + decoNameHtml(d) + '</div><div class="rarity r' + d.rarity + '">' + RARITY_NAMES[d.rarity] + '</div>';
-      if(isEquipped(id)) inner += '<div class="eq">装着中</div>';
+      if(d.type !== 'chatbg' && isEquipped(id)) inner += '<div class="eq">装着中</div>';
       /* 装飾の期限（review187）：対象の装飾には残り時間を表示する */
-      if(DECO_EXP_TYPES[type]){ const rt = DECO[id].vip ? 'VIPのあいだ' : DECO[id].perm ? 'ずっと' : decoExpRemainText(id); if(rt) inner += '<div class="decoExpRemain">' + rt + '</div>'; }
+      if(DECO_EXP_TYPES[type] || d.term){ const rt = DECO[id].vip ? 'VIPのあいだ' : DECO[id].perm ? 'ずっと' : decoExpRemainText(id); if(rt) inner += '<div class="decoExpRemain">' + rt + '</div>'; }
       if(ATM_SKIN_PANELS[id]) inner += '<div class="decoPanelNote">専用パネル付き</div>';
       if(d.type === 'chatbg' && (S.chatBg || '') === d.val) inner += '<div class="eq">使用中</div>';
       if(d.type === 'frame'){ div.style.cursor = 'pointer'; div.onclick = () => showFramePreview(id); }
@@ -20100,6 +20202,7 @@ function ownedOfType(type){ return Object.keys(DECO).filter(id => DECO[id].type 
 function isEquipped(id){
   const d = DECO[id];
   if(d.type === 'roombg'){ const r = VC.rooms && VC.rooms[MP.clientId]; return !!r && r.bg === d.val; }   /* 自分のルームで使っている背景 */
+  if(d.type === 'chatbg') return (S.chatBg || '') === d.val;   /* 着せ替えの使用中は S.chatBg で判定（review406） */
   if(d.type === 'frame') return S.equip.frame === id;
   if(d.type === 'title') return S.equip.title === d.val;
   if(d.type === 'plate') return S.equip.plate === d.val;
@@ -20429,7 +20532,7 @@ function rulePanelsHtml(){
     '<h3>トークの固定</h3><p>トーク一覧で相手やグループを長押しすると、一覧の上に固定できます。固定は自分の画面だけのもので、もう一度長押しすると外せます。</p>' +
     '<h3>自分の固定（アナウンス）</h3><p>チャットの中でメッセージを長押しすると、その発言を画面の上に固定できます。固定が見えるのは自分だけで、相手や他の人には見えません。個人・グループ・全チャットで使えて、固定は各チャットに1件までです。固定バーをタップすると全文が見られます。</p>' +
     (vcSee() ? '<h3>ボイスルーム</h3><p>「ボイス」のタブから、声で話せるルームに入れます。自分のルームは 500,000 ゴールドで作れます（作ったルームは消えず、作成費用は戻りません）。<br>席に座ると話せて、右上の下向きの矢印を押すと、ルームに入ったままほかの画面を使えます。</p>' : '') +
-    '<h3>スタンプと着せ替え</h3><p>スタンプはセット単位です。猫のスタンプセットは、最初から全員が持っています。新しいセットや、トーク画面の着せ替え（背景）は、トークガチャ（準備中）で手に入る予定です。</p><h3>吹き出し</h3><p>「吹き出し」を当てると、トークと全チャットで自分の吹き出しの見た目を変えられます。相手にも同じ見た目で表示されます。吹き出しは装飾ガチャで手に入りますが、ウルトラレアとレジェンドの6種はプレミアムガチャ限定です。設定の装飾から「吹き出し」を選んで装着します。期限はほかの装飾と同じ3日間で、かぶると延びます。プレミアム限定を75個全部集めると「虹色のチャットフレーム」が使えるようになり、設定のプロフィールで切り替えます。</p></div>';
+    '<h3>スタンプ</h3><p>スタンプはセット単位です。猫のスタンプセットは、最初から全員が持っています。新しいセットは、トークガチャ（準備中）で手に入る予定です。</p><h3>チャットの着せ替え</h3><p>「トーク着せ替え」を使うと、個人・グループ・全チャットの画面で、背景の絵・吹き出しの色・送信ボタンや入力欄の色がまとめて変わります。変わるのは自分の画面だけで、相手の画面は変わりません。吹き出しの装飾（絵フレーム）を付けている発言は、その見た目が優先されます。新しい着せ替えは装飾ガチャで手に入ります。期限はほかの装飾と同じ3日間で、かぶると延びます。設定の装飾から「着せ替え」を選ぶか、チャットの＋メニューの「着せ替え」から付け替えます。</p><h3>吹き出し</h3><p>「吹き出し」を当てると、トークと全チャットで自分の吹き出しの見た目を変えられます。相手にも同じ見た目で表示されます。吹き出しは装飾ガチャで手に入りますが、ウルトラレアとレジェンドの6種はプレミアムガチャ限定です。設定の装飾から「吹き出し」を選んで装着します。期限はほかの装飾と同じ3日間で、かぶると延びます。プレミアム限定を75個全部集めると「虹色のチャットフレーム」が使えるようになり、設定のプロフィールで切り替えます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="chat">' +
     '<h3>全チャット</h3><p>盤面の上の細い帯に、いつも最新の1行が出ています。帯をタップすると全チャットが開いて、誰でもメッセージを送れます。写真やスタンプも送れます。</p>' +
     '<p>全チャットの中の「かけている人」ボタンで、今ベットしている人の一覧も見られます。</p>' +
@@ -20767,7 +20870,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '405';
+const APP_VER = '407';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -22394,6 +22497,48 @@ window.__mpLoadFirebase();
 .bgPrevBubble{max-width:70%;padding:9px 12px;border-radius:14px;font-size:15px}
 .bgPrevBubble.them{background:#FFF6DF;color:#2a1a08;align-self:flex-start}
 .bgPrevBubble.me{background:linear-gradient(180deg,#F5C542,#dfa91f);color:#2a1a08;align-self:flex-end}
+/* チャット着せ替え（review406：装飾ガチャの20種。背景イラストと色一式を自分の画面だけに適用する。
+   色はテーマごとの CSS 変数（--ct-*）で渡す。吹き出しスキン（.bbkOn）と VIP の豪華吹き出し
+   （.vb2〜.vb4 は !important 指定）が付いた発言には効かない */
+/* review407：背景イラストはメッセージ欄だけに敷くと、欄の縦横比が絵（941×1672）と違って上下が切れる。
+   パネル全体（ヘッダー上端〜入力欄下端）に敷くと画面の縦横比とほぼ一致し、cover のまま絵全体が収まる。
+   ヘッダーと入力行はテーマ色の半透明（--ct-head-a）にし、絵の上下の飾りが透けて見えるようにする */
+.ctheme{background-image:var(--ct-bg);background-size:cover;background-position:center}
+.ctheme .chatBgArea{background:transparent}
+.ctheme #chatHead,.ctheme #gchatHead,.ctheme #grpHead{background:var(--ct-head-a,var(--ct-head));border-bottom:2px solid rgba(0,0,0,.10)}
+.ctheme #chatPeerName,.ctheme #gchatTitle,.ctheme #grpTitle{color:#3a2a20}
+.ctheme #chatPeerSub,.ctheme #gchatSub,.ctheme #grpSub{color:rgba(58,42,32,.62)}
+.ctheme #gPresenceBtn{background:rgba(255,255,255,.55);color:#3a2a20;border-color:rgba(0,0,0,.16)}
+.ctheme .chatBubble.me:not(.bbkOn){background:var(--ct-me);color:var(--ct-txt)}
+.ctheme .chatBubble.them:not(.bbkOn){background:var(--ct-them);color:var(--ct-txt)}
+.ctheme .chatDate span{background:rgba(60,40,20,.55);color:#fff;border-color:transparent}
+.ctheme .chatTime{color:var(--ct-txt);opacity:.72}
+.ctheme .gName{color:var(--ct-txt);opacity:.88}
+.ctheme .chatRead{color:var(--ct-txt);opacity:.78}
+.ctheme .chatEmpty{color:var(--ct-txt)}
+.ctheme .chatSys span{background:rgba(255,255,255,.78);color:#6b4e12;border-color:rgba(0,0,0,.12)}
+.ctheme .chatUnsend span{background:rgba(255,255,255,.65);color:#5a4632;border-color:rgba(0,0,0,.12)}
+.ctheme #gchatPinBar,.ctheme .myPinBar,.ctheme .replyBar{background:var(--ct-head);border-color:rgba(0,0,0,.10);color:#3a2a20}
+.ctheme #gchatPinBar .pinName,.ctheme #gchatPinBar .pinText{color:#3a2a20}
+.ctheme #gchatPinBar .pinX{background:rgba(255,255,255,.55);color:#3a2a20;border-color:rgba(0,0,0,.16)}
+.ctheme #chatInputRow,.ctheme #gchatInputRow,.ctheme #grpInputRow{background:var(--ct-head-a,var(--ct-head));border-top:1px solid rgba(0,0,0,.10)}
+.ctheme #chatInput,.ctheme #gchatInput,.ctheme #grpInput{background:var(--ct-inbg);border-color:var(--ct-inbd);color:#333}
+.ctheme #chatInput::placeholder,.ctheme #gchatInput::placeholder,.ctheme #grpInput::placeholder{color:rgba(0,0,0,.38)}
+.ctheme #chatSend,.ctheme #gchatSend,.ctheme #grpSend{background:var(--ct-send);color:#fff;border-color:rgba(255,255,255,.55)}
+.ctheme .chatToolBtn{background:var(--ct-inbg);border-color:var(--ct-inbd)}
+.ctheme .chatMenu{background:var(--ct-head);border-top-color:rgba(0,0,0,.10)}
+.ctheme .cmItem{background:rgba(255,255,255,.55);color:#3a2a20;border-color:rgba(0,0,0,.12)}
+/* 着せ替えプレビューのステージ（実際のチャット画面と同じ部品と色変数で見せる） */
+/* review407：プレビューは絵の比率（941×1672）のままの縦長にして、背景が上から下まで全部見える形にする */
+.ctStage{border-radius:14px;overflow:hidden;border:1px solid rgba(0,0,0,.20);text-align:left;width:min(252px,72cqw);margin:0 auto;aspect-ratio:941/1672;display:flex;flex-direction:column}
+.ctStageHead{background:var(--ct-head-a,var(--ct-head));padding:9px 12px;font-weight:bold;font-size:14px;color:#3a2a20;flex:none}
+.ctStageMsgs{padding:14px 10px;min-height:0;flex:1}
+.ctStageInput{display:flex;gap:8px;align-items:center;padding:9px 10px;background:var(--ct-head-a,var(--ct-head));flex:none}
+.ctStageIn{flex:1;background:var(--ct-inbg);border:1px solid var(--ct-inbd);border-radius:999px;padding:7px 13px;color:rgba(0,0,0,.4);font-size:13px}
+.ctStageSend{background:var(--ct-send);color:#fff;border-radius:999px;padding:7px 15px;font-weight:bold;font-size:13px;flex:none}
+.pzCth{width:64px;height:86px;object-fit:cover;border-radius:10px}
+.cthThumb{width:64px;height:86px;object-fit:cover;border-radius:10px}
+.eqCth{width:64px;height:86px;object-fit:cover;border-radius:10px}
 /* フレンドタブの未読合計バッジ（数値・赤） */
 #tabbar .tabBadge{position:absolute;top:3px;right:calc(50% - 34px);min-width:19px;height:19px;border-radius:999px;
   background:#e5323e;color:#fff;font-size:11.5px;font-weight:bold;line-height:19px;text-align:center;
