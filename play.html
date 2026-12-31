@@ -10459,8 +10459,8 @@ function vcGiftSheet(cid){
   vcSheet('ギフトを贈る', '<div class="vcWal"><img src="' + IMG.goldcoin + '" alt=""><span><small>所持ゴールド</small><b>' + vcG(S.gold) + '</b></span><span class="af' + (left < 0 ? ' ng' : '') + '"><small>' + (left < 0 ? 'あと' : '贈ったあと') + '</small><b>' + vcG(Math.abs(left)) + '</b></span></div>' +
     '<div class="vcTo">' + ms.map(m => '<button type="button" data-va="gto" data-c="' + m.cid + '" class="' + (m.cid === vcGiftTo ? 'on' : '') + '">' + vcAva(m, 40, false) + '<b>' + (m.cid === MP.clientId ? '自分' : vcNm(m)) + '</b></button>').join('') + '</div>' +
     '<div class="vcGC"><button type="button" data-va="gc" data-i="-1" class="' + (vcGCat < 0 ? 'on' : '') + '">すべて</button>' + VC_GCAT.map((c, i) => '<button type="button" data-va="gc" data-i="' + i + '" class="' + (vcGCat === i ? 'on' : '') + '">' + c + '</button>').join('') + '</div>' +
-    '<div class="vcGifts">' + VC_GO.filter(i => vcGCat < 0 || VC_GIFT[i].c === vcGCat).map(i => { const x = VC_GIFT[i]; return '<button type="button" data-va="gi" data-i="' + i + '" class="t' + vcGT(i) + (i === vcGiftI ? ' on' : '') + (S.gold < x.p ? ' po' : '') + '">' + (x.s !== undefined ? '<em' + (x.o ? ' class="o"' : '') + '>' + (x.o ? '大型' : 'シーン') + '</em>' : '') + '<img src="' + IMG['vg_' + i] + '" alt=""><b>' + x.n + '</b><small>' + vcShort(x.p) + '</small></button>'; }).join('') + '</div>' +
-    '<div class="vcGFoot"><input id="vcGM" class="vcInp" maxlength="30" placeholder="' + mpEsc(g.t) + '" value="' + mpEsc(vcGMsg) + '" oninput="vcGMsg=this.value" aria-label="いっしょに送るメッセージ"><p><span>' + (me ? '自分' : 'もらう人') + 'への還元</span><b>' + (nr ? 'なし' : '最大 ' + vcShort(g.p * 4) + ' G') + '</b><small>' + (nr ? '始めたばかりの人からは、還元がつきません' : '80%でゴールド（1〜値段の400%）、20%で装飾。高いギフトほどレアが出やすい') + '</small></p><button type="button" class="vcGo" data-va="gsend"' + (left < 0 ? ' disabled' : '') + '>' + (left < 0 ? 'ゴールドが足りません' : vcG(g.p) + ' G で贈る') + '</button></div>');
+    '<div class="vcGifts">' + VC_GO.filter(i => vcGCat < 0 || VC_GIFT[i].c === vcGCat).map(i => { const x = VC_GIFT[i]; return '<button type="button" data-va="gi" data-i="' + i + '" class="t' + vcGT(i) + (i === vcGiftI ? ' on' : '') + (S.gold < x.p ? ' po' : '') + '">' + (x.s !== undefined ? '<em' + (x.o ? ' class="o"' : '') + '>' + (x.o ? '大型' : 'シーン') + '</em>' : '') + '<img src="' + IMG['vg_' + i] + '" alt=""><b>' + x.n + '</b><small>' + vcG(x.p) + '</small></button>'; }).join('') + '</div>' +
+    '<div class="vcGFoot"><input id="vcGM" class="vcInp" maxlength="30" placeholder="' + mpEsc(g.t) + '" value="' + mpEsc(vcGMsg) + '" oninput="vcGMsg=this.value" aria-label="いっしょに送るメッセージ"><p><span>' + (me ? '自分' : 'もらう人') + 'への還元</span><b>' + (nr ? 'なし' : '最大 ' + vcG(g.p * 4) + ' G') + '</b><small>' + (nr ? '始めたばかりの人からは、還元がつきません' : '80%でゴールド（1〜値段の400%）、20%で装飾。高いギフトほどレアが出やすい') + '</small></p><button type="button" class="vcGo" data-va="gsend"' + (left < 0 ? ' disabled' : '') + '>' + (left < 0 ? 'ゴールドが足りません' : vcG(g.p) + ' G で贈る') + '</button></div>');
   const t = document.querySelector('#vcSheetB .vcTo'); if(t) t.scrollLeft = sx; document.querySelector('#vcSheetB .vcGC').scrollLeft = cx; $('vcSheetB').scrollTop = sy; vcPre(vcGiftI);
 }
 function vcGiftSend(){
@@ -10482,7 +10482,7 @@ function vcGiftDo(gi, m, msg, n){
 let vcCb = null;
 function vcCombo(gi, m, msg, n){
   vcComboEnd(); const e = $('vcCombo'); vcCb = {gi: gi, m: m, msg: msg, n: n, t: setTimeout(vcComboEnd, 5000)};
-  e.innerHTML = '<button type="button" class="go" data-va="combo"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="37"/></svg><b>コンボ</b><small>' + vcShort(VC_GIFT[gi].p) + '</small></button><button type="button" class="x" data-va="comboX" aria-label="やめる">×</button>'; e.classList.add('on');
+  e.innerHTML = '<button type="button" class="go" data-va="combo"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="37"/></svg><b>コンボ</b><small>' + vcG(VC_GIFT[gi].p) + '</small></button><button type="button" class="x" data-va="comboX" aria-label="やめる">×</button>'; e.classList.add('on');
 }
 function vcComboEnd(){ if(vcCb) clearTimeout(vcCb.t); vcCb = null; const e = $('vcCombo'); e.classList.remove('on'); e.innerHTML = ''; }
 function vcComboTap(){ const c = vcCb; if(c && !vcGiftBusy) vcGiftDo(c.gi, c.m, '', c.n + 1); }
@@ -21128,7 +21128,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '415';
+const APP_VER = '416';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -22496,7 +22496,7 @@ window.__mpLoadFirebase();
 .vcThs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.vcThs button{height:64px;border-radius:12px;background-size:cover!important;background-position:center top!important;display:flex;align-items:flex-end;justify-content:center;overflow:hidden}.vcThs b{width:100%;font-size:14px;line-height:22px;background:rgba(0,0,0,.55);white-space:nowrap}.vcThs .on{box-shadow:0 0 0 3px #FFD968}
 #vcSheetB .vcSeg{margin:0}.vcOpt{display:grid;grid-template-columns:1fr 1fr;gap:8px}.vcOpt button{padding:11px 12px!important;border-radius:14px;background:rgba(255,255,255,.1)!important;text-align:left;vertical-align:top}.vcOpt .on{box-shadow:0 0 0 2.5px #7fe0b0}.vcOpt b,.vcOpt small{display:block}.vcOpt small{font-size:14px;line-height:1.4;color:#e3cfee}
 .vcTo{display:flex;gap:10px;overflow-x:auto;padding:4px 2px}.vcTo button{width:66px;flex:none;padding:6px 0!important;border-radius:12px}.vcTo b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vcTo .on,.vcGifts .on{background:rgba(255,217,104,.2)!important;box-shadow:0 0 0 2px #FFD968}
-.vcGifts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.vcGifts button{display:flex;flex-direction:column;align-items:center;padding:8px 2px!important;border-radius:14px;background:rgba(255,255,255,.08)!important}.vcGifts img{width:56px;height:56px;object-fit:cover;border-radius:50%;margin-bottom:4px}.vcGifts b{font-size:15px;white-space:nowrap}.vcGifts small{font-size:14px;color:#FFE3A0}
+.vcGifts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.vcGifts button{display:flex;flex-direction:column;align-items:center;padding:8px 2px!important;border-radius:14px;background:rgba(255,255,255,.08)!important}.vcGifts img{width:56px;height:56px;object-fit:cover;border-radius:50%;margin-bottom:4px}.vcGifts b{font-size:15px;white-space:nowrap}.vcGifts small{font-size:15px;font-weight:bold;letter-spacing:-.01em;font-variant-numeric:tabular-nums;color:#FFE3A0}
 .vcEmos{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.vcEmos img{border-radius:14px;width:100%;aspect-ratio:1;object-fit:contain;display:block}
 .vcIvs{display:flex;flex-direction:column;gap:7px}.vcIv{display:flex!important;align-items:center;gap:11px;padding:7px 12px!important;border-radius:14px;background:rgba(255,255,255,.08)!important;text-align:left}.vcIv>span:nth-child(2){flex:1;min-width:0}.vcIv b,.vcIv small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vcIv small{font-size:14px;color:#e3cfee}.vcIv>i{width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(255,255,255,.45)}.vcIv.on>i{background:#2fae7b;box-shadow:inset 0 0 0 5px #fff}.vcGi{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#7b4c91;flex:none}
 #vcSheetB .vcGo{position:sticky;bottom:0}
