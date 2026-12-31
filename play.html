@@ -2999,6 +2999,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
   </div>
   <div id="gwRoot"><div id="gwHd"><button type="button" data-gw="back" aria-label="もどる"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4l-8 8 8 8"/></svg></button><b id="gwT">プレゼント</b><button type="button" data-gw="help" aria-label="せつめい"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.4a2.8 2.8 0 1 1 4 2.6c-.9.5-1.3 1-1.3 2M12 17.2v.1"/></svg></button></div><div id="gwScroll"><div id="gwB"></div></div><div id="gwPop"><div id="gwPopB"></div><button type="button" id="gwPopX" data-gw="close" aria-label="閉じる">×</button></div></div>
   <input type="file" id="vcIconFile" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;left:0;top:0" tabindex="-1" aria-hidden="true">
+  <div id="giFx"></div>
   <div id="vcMini"></div><button type="button" id="gmMini"></button>
   <div id="vcSheet"><div id="vcSheetP"><div id="vcSheetH"><b id="vcSheetT"></b><button type="button" onclick="vcSheetClose()">閉じる</button></div><div id="vcSheetB"></div></div></div>
 
@@ -3928,9 +3929,9 @@ function missionEx(){
 }
 function permBump(k, n){ permFix(); if(!S.perm.counts) S.perm.counts = {}; S.perm.counts[k] = (S.perm.counts[k] || 0) + n; }
 function permDay(k){ const t = ecoTodayStr(); permFix(); if(S.perm.counts[k + 'L'] === t) return; S.perm.counts[k + 'L'] = t; permBump(k, 1); }
-/* ルームのギフトを、ほかの人に贈った。g＝値段。ゴールドの譲渡は数えない（本人指示） */
+/* ギフトを贈った（自分あてはVIPのキープだけに数える）。g＝値段。ゴールドの譲渡は数えない（本人指示） */
 function giftCounted(cid, g){
-  if(!cid || cid === MP.clientId) return; rolloverIfNeeded(); const d = S.daily;
+  if(!cid) return; if(cid === MP.clientId){ goldSpent(g); vipK('gift', 1); return; } rolloverIfNeeded(); const d = S.daily;
   d.gfN = (d.gfN || 0) + 1; d.gfG = (d.gfG || 0) + g; d.gfP = d.gfP || []; if(d.gfP.indexOf(cid) < 0) d.gfP.push(cid);
   permBump('gfN', 1); permBump('gfG', g); permDay('gfD'); goldSpent(g); vipK('gift', 1); missionEx();
 }
@@ -4031,9 +4032,9 @@ const PERM_MISSION_DEFS = [
   {id:'p_gf5', name:'ギフトを贈る 5個', target:5, reward:{coin:5000}, rname:'ゴールド 5,000'},
   {id:'p_gf20', name:'ギフトを贈る 20個', target:20, reward:{deco:1}, rname:'装飾券×1'},
   {id:'p_gf50', name:'ギフトを贈る 50個', target:50, reward:{prem:1}, rname:'プレミアム券×1'},
-  {id:'p_gg100000', name:'ルームのギフトで使った 100,000G', target:100000, reward:{coin:10000}, rname:'ゴールド 10,000'},
-  {id:'p_gg500000', name:'ルームのギフトで使った 500,000G', target:500000, reward:{deco:1}, rname:'装飾券×1'},
-  {id:'p_gg1000000', name:'ルームのギフトで使った 1,000,000G', target:1000000, reward:{prem:1}, rname:'プレミアム券×1'},
+  {id:'p_gg100000', name:'ギフトで使った 100,000G', target:100000, reward:{coin:10000}, rname:'ゴールド 10,000'},
+  {id:'p_gg500000', name:'ギフトで使った 500,000G', target:500000, reward:{deco:1}, rname:'装飾券×1'},
+  {id:'p_gg1000000', name:'ギフトで使った 1,000,000G', target:1000000, reward:{prem:1}, rname:'プレミアム券×1'},
   {id:'p_gd3', name:'ギフトを贈った日 3日', target:3, reward:{coin:5000}, rname:'ゴールド 5,000'},
   {id:'p_gd7', name:'ギフトを贈った日 7日', target:7, reward:{deco:1}, rname:'装飾券×1'},
   {id:'p_gd14', name:'ギフトを贈った日 14日', target:14, reward:{prem:1}, rname:'プレミアム券×1'},
@@ -4089,7 +4090,7 @@ const PERM_SERIES = [
   {k: 'gain', nm: n => '累計で増えた分 ' + permMan(n), ids: ['p_gain50000'], next: next125, rw: [R1.deco, R1.prem]},
   {k: 'wing', nm: n => '総勝ちゴールド ' + permMan(n), ids: ['p_wingold100k', 'p_wingold500k'], next: next125, rw: [R1.deco, R1.prem]},
   {k: 'gfN', grp: 'gift', nm: n => 'ギフトを贈る ' + fmtCnt(n) + '個', ids: ['p_gf5', 'p_gf20', 'p_gf50'], next: t => t + 50, rw: [R1.deco, R1.prem]},
-  {k: 'gfG', grp: 'gift', nm: n => 'ルームのギフトで使った ' + permMan(n) + 'G', ids: ['p_gg100000', 'p_gg500000', 'p_gg1000000'], next: t => next125(t), rw: [R1.deco, R1.prem]},
+  {k: 'gfG', grp: 'gift', nm: n => 'ギフトで使った ' + permMan(n) + 'G', ids: ['p_gg100000', 'p_gg500000', 'p_gg1000000'], next: t => next125(t), rw: [R1.deco, R1.prem]},
   {k: 'gfD', grp: 'gift', nm: n => 'ギフトを贈った日 ' + fmtCnt(n) + '日', ids: ['p_gd3', 'p_gd7', 'p_gd14'], next: t => t + 7, rw: [R1.deco, R1.prem]},
   {k: 'gmN', grp: 'game', nm: n => 'ミニゲームで遊ぶ ' + fmtCnt(n) + '回', ids: ['p_gm5', 'p_gm20', 'p_gm50'], next: t => t + 50, rw: [R1.deco, R1.prem]},
   {k: 'gmDay', grp: 'game', nm: n => 'ミニゲームで遊んだ日 ' + fmtCnt(n) + '日', ids: ['p_ga3', 'p_ga7', 'p_ga14'], next: t => t + 7, rw: [R1.deco, R1.prem]},
@@ -7832,7 +7833,7 @@ function chatItemsFor(cid){
   const msgs = (MP._chatMsgs && MP._chatMsgs[mpChatPairKey(cid)]) || {};
   Object.keys(msgs).forEach(mid => {
     const m = msgs[mid];
-    if(m && m.from && (m.text != null || m.img || m.stamp || m.del)) items.push({kind: 'msg', mid: mid, from: m.from, text: m.text != null ? String(m.text) : null, img: m.img || null, stamp: m.stamp || null, vr: m.vr || null, gi: m.gi || null, del: !!m.del, rep: m.rep || null, repDel: !!(m.rep && msgs[m.rep.mid] && msgs[m.rep.mid].del), ts: m.ts || 0});
+    if(m && m.from && (m.text != null || m.img || m.stamp || m.del)) items.push({kind: 'msg', mid: mid, from: m.from, text: m.text != null ? String(m.text) : null, img: m.img || null, stamp: m.stamp || null, vr: m.vr || null, gi: m.gi || null, gv: m.gv || null, del: !!m.del, rep: m.rep || null, repDel: !!(m.rep && msgs[m.rep.mid] && msgs[m.rep.mid].del), ts: m.ts || 0});
   });
   /* 譲渡のシステムメッセージ：自分の譲渡履歴からその相手の分を混ぜる */
   const info = friendPlayerInfo(cid);
@@ -7884,14 +7885,15 @@ function renderChatMsgs(stick){
     } else if(it.from === MP.clientId){
       const peerRead = (MP._peerRead && MP._peerRead[chatOpenCid]) || 0;
       const rd = (it.ts && peerRead >= it.ts) ? '<span class="chatRead">既読</span>' : '';
-      h += '<div class="chatRow me"><div class="chatSide">' + rd + '<div class="chatTime">' + chatTimeLabel(it.ts) + '</div></div><div class="chatBubble me' + ((it.img || it.stamp || it.vr || it.gi) ? ' media' : bubCls(bubValMine())) + '" data-mid="' + it.mid + '">' + bbWrap(replyQuoteHtml(it.rep, it.repDel) + chatMsgBody(it), (it.img || it.stamp || it.vr || it.gi) ? null : bubValMine()) + '</div></div>';
+      h += '<div class="chatRow me"><div class="chatSide">' + rd + '<div class="chatTime">' + chatTimeLabel(it.ts) + '</div></div><div class="chatBubble me' + ((it.img || it.stamp || it.vr || it.gi || it.gv) ? ' media' : bubCls(bubValMine())) + '" data-mid="' + it.mid + '">' + bbWrap(replyQuoteHtml(it.rep, it.repDel) + chatMsgBody(it), (it.img || it.stamp || it.vr || it.gi || it.gv) ? null : bubValMine()) + '</div></div>';
     } else {
-      h += '<div class="chatRow them">' + peerAva + '<div class="chatBubble them' + ((it.img || it.stamp || it.vr || it.gi) ? ' media' : bubCls(bubValOf(chatOpenCid))) + '" data-mid="' + it.mid + '">' + bbWrap(replyQuoteHtml(it.rep, it.repDel) + chatMsgBody(it), (it.img || it.stamp || it.vr || it.gi) ? null : bubValOf(chatOpenCid)) + '</div><div class="chatTime">' + chatTimeLabel(it.ts) + '</div></div>';
+      h += '<div class="chatRow them">' + peerAva + '<div class="chatBubble them' + ((it.img || it.stamp || it.vr || it.gi || it.gv) ? ' media' : bubCls(bubValOf(chatOpenCid))) + '" data-mid="' + it.mid + '">' + bbWrap(replyQuoteHtml(it.rep, it.repDel) + chatMsgBody(it), (it.img || it.stamp || it.vr || it.gi || it.gv) ? null : bubValOf(chatOpenCid)) + '</div><div class="chatTime">' + chatTimeLabel(it.ts) + '</div></div>';
     }
   });
   box.innerHTML = h;
   bbFitTall(box);
   if(stick || nearBottom) talkToEnd(box);
+  giSeen(items);
   /* 開いている間に相手から届いた分は、その場で既読にする */
   const meta = MP._chatMeta && MP._chatMeta[chatOpenCid];
   if(meta && meta.from === chatOpenCid && (meta.ts || 0) > ((MP._chatRead && MP._chatRead[chatOpenCid]) || 0)) mpChatMarkRead(chatOpenCid);
@@ -8856,6 +8858,7 @@ function chatMsgBody(it){
   if(it.stamp) return stampTileHtml(it.stamp);
   if(it.vr) return vcInvCard(it.vr) || mpEsc(it.text || '');
   if(it.gi) return gmInvCard(it.gi) || mpEsc(it.text || '');
+  if(it.gv) return giCard(it.gv, it.mid) || mpEsc(it.text || '');
   return mpEsc(it.text || '');
 }
 /* パネルで表示中のセット（LINEのようにセット単位で切り替える） */
@@ -9040,8 +9043,8 @@ function renderGchatMsgs(stick){
   items.forEach(m => {
     const dl = chatDateLabel(m.ts || 0);
     if(dl !== lastDay){ lastDay = dl; h += '<div class="chatDate"><span>' + dl + '</span></div>'; }
-    const gimg = m.img || (m.imgr && !m.del ? picGet('gimg/' + m.mid, '1') : null), media = (gimg || m.stamp || m.vr || m.gi) ? ' media' : '';
-    const body = (m.rep ? replyQuoteHtml(m.rep, !!((MP._gchat || {})[m.rep.mid] || {}).del) : '') + (m.imgr && !gimg ? '📷 写真を読みこみ中…' : chatMsgBody({img: gimg, stamp: m.stamp || null, vr: m.vr || null, gi: m.gi || null, text: m.text != null ? String(m.text) : null}));
+    const gimg = m.img || (m.imgr && !m.del ? picGet('gimg/' + m.mid, '1') : null), media = (gimg || m.stamp || m.vr || m.gi || m.gv) ? ' media' : '';
+    const body = (m.rep ? replyQuoteHtml(m.rep, !!((MP._gchat || {})[m.rep.mid] || {}).del) : '') + (m.imgr && !gimg ? '📷 写真を読みこみ中…' : chatMsgBody({img: gimg, stamp: m.stamp || null, vr: m.vr || null, gi: m.gi || null, gv: m.gv || null, mid: m.mid, text: m.text != null ? String(m.text) : null}));
     if(m.kind === 'legend' && !m.del){
       h += '<div class="legendRow" onclick="openProfileByCid(\'' + (/^[\w-]+$/.test(m.from) ? m.from : '') + '\')"><b>' + ncSpan(m.ncolor, mpEsc(mpNickName(m.from, m.name))) + '</b>さんが<br>' + mpEsc(String(m.text || '')) + '</div>';
     } else if(m.del){
@@ -9060,6 +9063,7 @@ function renderGchatMsgs(stick){
   });
   box.innerHTML = h;
   bbFitTall(box);
+  giSeen(items);
   if(stick || nearBottom) talkToEnd(box);
 }
 
@@ -10402,9 +10406,54 @@ function vcGDeco(gi, id){
 function vcGBack(g, id){ return Math.min(g.p * 4, Math.max(1, Math.floor(g.p * vcGPct(id) / 100))); }
 function vcGOk(i){ return Number.isInteger(i) && i >= 0 && i < VC_GIFT.length && !VC_GIFT[i].w; }
 function vcG(n){ return Math.floor(n).toLocaleString('ja-JP'); }
+/* ================= チャットからギフト（review413・本人指示） =================
+   個人チャット・全チャットで相手のアイコン→プロフィール→「ギフトを贈る」。しくみ（値段・還元・ウォール）はルームと同じ。
+   チャットに gv＝{g, to, tn, ms, nr} つきの発言を1つ残す（古い版では、ふつうの文として読める）。発言の番号がギフトの番号。
+   演出は、チャットを開いている時に、贈った人ともらった人にだけ出す。還元は演出が終わってから見せる */
+let vcGx = null, giBusy = {};   /* vcGx＝チャットから贈る時の {k:'dm'|'all', c:相手} */
+function giPlace(cid){ return chatOpenCid ? (chatOpenCid === cid ? 'dm' : '') : gchatOpen ? 'all' : ''; }
+function giBtnHtml(cid){ return cid && giPlace(cid) && vcId(cid) ? '<button class="claimBtn giBtn" style="width:100%;margin-top:10px" onclick="giOpen(\'' + cid + '\')"><img src="' + IMG.vg_5 + '" alt="">ギフトを贈る</button>' : ''; }
+function giOpen(cid){
+  const k = giPlace(cid); if(!k) return; if(!vcFb()){ toast('通信できません。少し待ってからためしてね'); return; }
+  if(k === 'dm' && !mpIsFriend(cid)){ toast('フレンドではないため贈れません'); return; }
+  if(k === 'all' && gchatNewbieLeftMs() > 0){ toast(gchatNewbieNote()); return; }
+  closeModal(); vcGx = {k: k, c: cid}; vcGiftSheet(cid);
+}
+function giMembers(){ return [vcGx.c, MP.clientId].map(c => gwWho(c)); }
+function giSend(gx, gi, m, msg){
+  const g = VC_GIFT[gi], me = MP.clientId; if(vcGiftBusy) return; if(S.gold < g.p){ toast('ゴールドが足りません'); return; }
+  const nr = m.cid !== me && g.p > mpGiftable(), id = mpChatNewId(), ts = vcNow(), tn = String(m.n || 'プレイヤー').slice(0, 24);
+  const text = '🎁「' + g.n + '」を' + (m.cid === me ? '自分' : tn + 'さん') + 'に贈りました' + (msg ? '「' + msg + '」' : ''), gv = {g: gi, to: m.cid, tn: tn, ms: msg || null, nr: nr ? 1 : null, me: m.cid === me ? 1 : null};
+  const base = {from: me, ts: ts, text: text, gv: gv}, v = gx.k === 'dm' ? base : Object.assign({name: S.profile.name || 'プレイヤー', ncolor: myNameColor() || null, vip: vipRank() || null}, base);
+  const key = gx.k === 'dm' ? mpChatPairKey(gx.c) : '', p = gx.k === 'dm' ? 'chats/' + key : 'gchat';
+  vcGiftBusy = true; S.gold -= g.p; save(); renderGold();
+  vcSet(p + '/' + id, v).then(() => {
+    giBusy[id] = 1; giFx(id, v);
+    if(gx.k === 'dm'){
+      const meta = {ts: ts, from: me, text: text}; mpChatWrite(MP_NS + '/chatmeta/' + me + '/' + gx.c, meta); mpChatWrite(MP_NS + '/chatmeta/' + gx.c + '/' + me, meta);
+      const a = MP._chatMsgs = MP._chatMsgs || {}; (a[key] = a[key] || {})[id] = v; (MP._chatMeta = MP._chatMeta || {})[gx.c] = meta; if(chatOpenCid === gx.c) renderChatMsgs(true);
+    } else { (MP._gchat = MP._gchat || {})[id] = v; gchatPrune(); renderGchatTicker(); if(gchatOpen) renderGchatMsgs(true); }
+    giftCounted(m.cid, g.p); gwAdd(m, gi, id); if(!nr) vcPut('vgift/' + m.cid + '/' + id, {g: gi, f: me, n: S.profile.name, ts: vcNow()});
+  }, () => { S.gold += g.p; save(); renderGold(); toast('贈れませんでした。ゴールドは戻しました'); }).then(() => { vcGiftBusy = false; });
+}
+function giFx(id, v){ vcGiftFx({out: 1, id: id, g2: v.gv.g, f: v.from, n: v.name || (v.from === MP.clientId ? S.profile.name : friendPlayerInfo(v.from).name), to: v.gv.to, tn: v.gv.tn, ms: v.gv.ms}); }
+/* 演出が終わったら、還元の行を出す */
+function giToast(t){ const t0 = Date.now(), f = () => { if((vcFxOn || Date.now() - t0 < 900) && Date.now() - t0 < 20000) setTimeout(f, 300); else toast(t); }; f(); }
+function giDone(m){ if(!m || !m.out) return; delete giBusy[m.id]; if(chatOpenCid) renderChatMsgs(false); else if(gchatOpen) renderGchatMsgs(false); }
+/* 自分あての、まだ見ていないギフト：チャットを開いた時に演出を出す（1日以内・新しい3つまで） */
+function giSeen(list){
+  if(!M || document.hidden) return; const me = MP.clientId, s = Array.isArray(M.giSeen) ? M.giSeen : [], now = vcNow();
+  const a = list.filter(x => x.gv && x.gv.to === me && x.from !== me && !x.del && vcGOk(x.gv.g) && now - x.ts < 86400000 && s.indexOf(x.mid) < 0); if(!a.length) return;
+  M.giSeen = s.concat(a.map(x => x.mid)).slice(-100); mpSaveState(); a.slice(-3).forEach(x => { giBusy[x.mid] = 1; giFx(x.mid, x); }); 
+}
+function giCard(v, id){
+  if(!v || !vcGOk(v.g)) return ''; const g = VC_GIFT[v.g], me = MP.clientId, to = v.me ? '自分' : v.to === me ? 'あなた' : mpEsc(mpNickDisp(v.to, String(v.tn || 'プレイヤー').slice(0, 24))) + 'さん'; let b = '';
+  if(!giBusy[id] && !v.nr){ const d = vcGDeco(v.g, id); b = d ? '還元：装飾「' + vcDn(d) + '」' : '還元：' + vcG(vcGBack(g, id)) + ' G'; }
+  return '<div class="giC t' + vcGT(v.g) + '"><img src="' + IMG['vg_' + v.g] + '" alt=""><div><small>' + to + 'へ</small><b>' + g.n + '</b>' + (v.ms ? '<em>' + mpEsc(String(v.ms).slice(0, 30)) + '</em>' : '') + (b ? '<small class="bk">' + b + '</small>' : '') + '</div></div>';
+}
 let vcGiftTo = null, vcGiftI = 0, vcGiftBusy = false, vcGCat = -1, vcGMsg = '';
 function vcGiftSheet(cid){
-  const ms = vcMembers(VC.rid); if(!ms.length) return;
+  const ms = vcGx ? giMembers() : vcMembers(VC.rid); if(!ms.length) return;
   vcGiftTo = ms.some(m => m.cid === cid) ? cid : ms.some(m => m.cid === vcGiftTo) ? vcGiftTo : (ms.find(m => m.cid !== MP.clientId) || ms[0]).cid;
   const old = document.querySelector('#vcSheetB .vcTo'), sx = old ? old.scrollLeft : 0, oc = document.querySelector('#vcSheetB .vcGC'), cx = oc ? oc.scrollLeft : 0, sy = $('vcSheetB').scrollTop, g = VC_GIFT[vcGiftI], me = vcGiftTo === MP.clientId, left = S.gold - g.p, nr = !me && g.p > mpGiftable();
   vcSheet('ギフトを贈る', '<div class="vcWal"><img src="' + IMG.goldcoin + '" alt=""><span><small>所持ゴールド</small><b>' + vcG(S.gold) + '</b></span><span class="af' + (left < 0 ? ' ng' : '') + '"><small>' + (left < 0 ? 'あと' : '贈ったあと') + '</small><b>' + vcG(Math.abs(left)) + '</b></span></div>' +
@@ -10415,9 +10464,9 @@ function vcGiftSheet(cid){
   const t = document.querySelector('#vcSheetB .vcTo'); if(t) t.scrollLeft = sx; document.querySelector('#vcSheetB .vcGC').scrollLeft = cx; $('vcSheetB').scrollTop = sy; vcPre(vcGiftI);
 }
 function vcGiftSend(){
-  const gi = vcGiftI, g = VC_GIFT[gi], m = vcMembers(VC.rid).find(x => x.cid === vcGiftTo); if(!m || vcGiftBusy) return;
+  const gi = vcGiftI, g = VC_GIFT[gi], gx = vcGx, m = (gx ? giMembers() : vcMembers(VC.rid)).find(x => x.cid === vcGiftTo); if(!m || vcGiftBusy) return;
   if(S.gold < g.p){ toast('ゴールドが足りません'); return; }
-  const go = () => { vcSheetClose(); vcGiftDo(gi, m, vcGMsg.trim().slice(0, 30), 1); vcGMsg = ''; };
+  const go = () => { vcSheetClose(); const t = vcGMsg.trim().slice(0, 30); if(gx) giSend(gx, gi, m, t); else vcGiftDo(gi, m, t, 1); vcGMsg = ''; };
   if(g.p >= 100000) askConfirm(vcG(g.p) + 'ゴールドを使って「' + g.n + '」を贈りますか？', go); else go();
 }
 function vcGiftDo(gi, m, msg, n){
@@ -10458,8 +10507,8 @@ function vcGiftIn(){
       vcPut('vgift/' + me + '/' + id, null);
     });
     const seen = VC.rid && !VC.min && !document.hidden;   /* 部屋ではチャットに出るので、小さいお知らせは出さない */
-    if(got){ save(); renderSettings(); if(!sum && !seen) toast('装飾「' + vcDn(got) + '」をもらいました（' + decoExpRemainText(got) + '）'); }
-    if(sum){ save(); renderGold(); if(VC.rid && !VC.min) VC.back = sum; if(!seen) toast((hit ? '大当たり！ ' : '') + 'ギフトの還元 ＋' + vcG(sum) + ' ゴールド' + (got ? ' と、装飾「' + vcDn(got) + '」' : '')); }
+    if(got){ save(); renderSettings(); if(!sum && !seen) giToast('装飾「' + vcDn(got) + '」をもらいました（' + decoExpRemainText(got) + '）'); }
+    if(sum){ save(); renderGold(); if(VC.rid && !VC.min) VC.back = sum; if(!seen) giToast((hit ? '大当たり！ ' : '') + 'ギフトの還元 ＋' + vcG(sum) + ' ゴールド' + (got ? ' と、装飾「' + vcDn(got) + '」' : '')); }
   }, () => { VC.gin = null; });
 }
 setInterval(vcGiftIn, 4000);
@@ -10554,14 +10603,14 @@ function gwBack(){ if(GW.tab === 'sent'){ GW.tab = 'wall'; gwDraw(); $('gwScroll
 function gwDraw(){
   if(!GW.cid) return; const me = GW.cid === MP.clientId, w = gwWho(GW.cid), q = gwSum(), sent = GW.tab === 'sent';
   $('gwT').textContent = sent ? '贈ったプレゼント' : 'プレゼント';
-  if(sent){ const a = (M.gwSent || []).slice().reverse(); vcPutHTML('gwB', '<div class="gwList solo">' + (a.length ? gwList(a, true) : '<p class="gwE">まだ贈っていません。ボイスルームのギフトボタンから贈れます。</p>') + '</div>'); return; }
+  if(sent){ const a = (M.gwSent || []).slice().reverse(); vcPutHTML('gwB', '<div class="gwList solo">' + (a.length ? gwList(a, true) : '<p class="gwE">まだ贈っていません。ボイスルームのギフトボタンか、チャットの相手のアイコンから贈れます。</p>') + '</div>'); return; }
   let h = '<div class="gwMe">' + vcAva(w, 46, false) + '<b>' + ncSpan(w.nc, gwName(GW.cid)) + '</b>' + (me ? '<button type="button" data-gw="sent">贈呈履歴</button>' : gwInRoom() ? '<button type="button" data-gw="give">ギフトを贈る</button>' : '') + '</div>' +
     '<div class="gwSum"><div class="gwN"><span><b>' + q.k + '</b> / ' + VC_GO.length + '<small>プレゼント</small></span><span><b>' + q.st + '</b> / ' + VC_GO.length * 3 + '<small>星</small></span></div>' +
     '</div>' +
     '<div class="gwP"><div class="gwTb" role="tablist"><button type="button" role="tab" aria-selected="' + (GW.tab === 'wall') + '" class="' + (GW.tab === 'wall' ? 'on' : '') + '" data-gw="wall">プレゼントウォール</button><button type="button" role="tab" aria-selected="' + (GW.tab === 'new') + '" class="' + (GW.tab === 'new' ? 'on' : '') + '" data-gw="new">最近のプレゼント</button></div>';
   if(!GW.d) h += '<p class="gwE">読みこんでいます…</p>';
   else if(GW.tab === 'wall') h += '<div class="gwG">' + q.L.map(gwCard).join('') + '</div>';
-  else { const r = GW.d.r || {}, a = Object.keys(r).map(k => r[k]).filter(x => x && !mpCidIsMasked(x.f)).sort((x, y) => y.ts - x.ts).slice(0, 50); h += '<div class="gwList">' + (a.length ? gwList(a) : '<p class="gwE">まだありません。ボイスルームでギフトをもらうと、ここにならびます。</p>') + '</div>'; }
+  else { const r = GW.d.r || {}, a = Object.keys(r).map(k => r[k]).filter(x => x && !mpCidIsMasked(x.f)).sort((x, y) => y.ts - x.ts).slice(0, 50); h += '<div class="gwList">' + (a.length ? gwList(a) : '<p class="gwE">まだありません。ルームやチャットでギフトをもらうと、ここにならびます。</p>') + '</div>'; }
   vcPutHTML('gwB', h + '</div>'); if(GW.pick >= 0) gwPick(GW.pick);
 }
 /* カードを大きく見る */
@@ -10578,7 +10627,7 @@ function gwPick(i){
 }
 function gwHelp(){
   GW.pick = -1; const r = ['5万未満', '5万〜25万未満', '25万〜100万未満', '100万以上'];
-  vcPutHTML('gwPopB', '<div class="gwH"><h3>プレゼントウォール</h3><p>ボイスルームでもらったギフトが、カードになって飾られます。右上のアイコンは、いちばん贈ってくれた人です。</p><h4>星がふえる個数</h4><table>' + r.map((n, t) => '<tr class="t' + t + '"><th><i>' + GW_SUIT[t] + '</i>' + n + '</th>' + GW_STAR[t].map(k => '<td>' + k + '個</td>').join('') + '</tr>').join('') + '</table></div>');
+  vcPutHTML('gwPopB', '<div class="gwH"><h3>プレゼントウォール</h3><p>ルームやチャットでもらったギフトが、カードになって飾られます。右上のアイコンは、いちばん贈ってくれた人です。</p><h4>星がふえる個数</h4><table>' + r.map((n, t) => '<tr class="t' + t + '"><th><i>' + GW_SUIT[t] + '</i>' + n + '</th>' + GW_STAR[t].map(k => '<td>' + k + '個</td>').join('') + '</tr>').join('') + '</table></div>');
   $('gwPop').classList.add('open');
 }
 function gwPopClose(){ GW.pick = -1; $('gwPop').classList.remove('open'); $('gwPopB')._h = null; $('gwPopB').innerHTML = ''; }
@@ -10586,7 +10635,7 @@ $('gwRoot').addEventListener('click', e => {
   const b = e.target.closest('[data-gw]'); if(!b){ if(e.target.closest('#gwPop') && !e.target.closest('.gwC,.gwH')) gwPopClose(); return; }
   const a = b.dataset.gw;
   if(a === 'card') gwPick(+b.dataset.i); else if(a === 'back') gwBack(); else if(a === 'help') gwHelp(); else if(a === 'close') gwPopClose();
-  else if(a === 'give'){ const c = GW.cid; if(b.dataset.i !== undefined){ vcGiftI = +b.dataset.i; vcGCat = -1; } gwPopClose(); gwClose(); closeModal(); vcOpenRoom(); vcGiftSheet(c); const o = document.querySelector('.vcGifts .on'); if(o) o.scrollIntoView({block: 'center'}); }
+  else if(a === 'give'){ const c = GW.cid; if(b.dataset.i !== undefined){ vcGiftI = +b.dataset.i; vcGCat = -1; } gwPopClose(); gwClose(); closeModal(); vcGx = null; vcOpenRoom(); vcGiftSheet(c); const o = document.querySelector('.vcGifts .on'); if(o) o.scrollIntoView({block: 'center'}); }
   else { GW.tab = a; gwDraw(); if(a === 'sent') $('gwScroll').scrollTop = 0; }
 });
 /* 部屋のチャットは新しい40件だけ残す（写真で重くならないように） */
@@ -10628,15 +10677,17 @@ async function vcFxVid(m, b){
   await new Promise(done => {
     const t0 = Date.now(), len = (v.duration || 7) * 1000, iv = setInterval(() => {
       if(v.duration - v.currentTime < .5){ v.classList.remove('on'); if(dm) dm.classList.remove('go'); }
-      if(v.ended || !v.isConnected || !VC.rid || VC.min || Date.now() - t0 > len + 1500){ clearInterval(iv); done(); } }, 100);
+      if(v.ended || !v.isConnected || vcFxOff(m) || Date.now() - t0 > len + 1500){ clearInterval(iv); done(); } }, 100);
   });
   kill(); return true;
 }
-function vcGiftFx(m){ if(VC.min || document.hidden || vcFxQ.length > (m.cb ? 2 : 5)) return; vcFxQ.push(m); vcPre(m.g2); if(!vcFxOn) vcFxNext(); }
-function vcFxEnd(){ vcFxOn = false; const b = $('vcFx'); b.innerHTML = ''; b.classList.remove('on'); $('vcRoom').classList.remove('fx'); }
+/* m.out＝チャットのギフト。演出を出せない（部屋を出た・チャットを閉じた）なら true */
+function vcFxOff(m){ return m.out ? !(chatOpenCid || gchatOpen) : !VC.rid || VC.min; }
+function vcGiftFx(m){ if(vcFxOff(m) || document.hidden || vcFxQ.length > (m.cb ? 2 : 5)){ giDone(m); return; } vcFxQ.push(m); vcPre(m.g2); if(!vcFxOn) vcFxNext(); }
+function vcFxEnd(){ vcFxOn = false; ['vcFx', 'giFx'].forEach(k => { const b = $(k); b.innerHTML = ''; b.classList.remove('on'); }); $('vcRoom').classList.remove('fx'); }
 async function vcFxNext(){
-  const m = vcFxQ.shift(); if(!m || !VC.rid || VC.min){ vcFxQ = []; vcFxEnd(); return; } vcFxOn = true;
-  const g = VC_GIFT[m.g2], b = $('vcFx'); b.classList.add('on'); $('vcRoom').classList.add('fx');
+  let m = vcFxQ.shift(); while(m && vcFxOff(m)){ giDone(m); m = vcFxQ.shift(); } if(!m){ vcFxEnd(); return; } if(vcFxOn) vcFxEnd(); vcFxOn = true;
+  const g = VC_GIFT[m.g2], b = $(m.out ? 'giFx' : 'vcFx'); b.classList.add('on'); if(!m.out) $('vcRoom').classList.add('fx');
   const who = mpEsc(vrName({cid: m.f, n: m.n})), to = m.f === m.to ? '自分' : mpEsc(vrName({cid: m.to, n: m.tn})), msg = m.ms ? mpEsc(String(m.ms).slice(0, 30)) : '';
   b.innerHTML = '<div class="dim' + (g.o ? ' lt' : '') + '"></div>' + (g.s !== undefined && !g.o ? '<div class="scb"' + (g.v ? '' : ' style="background-image:url(rb/sc' + g.s + 'b.webp)"') + '></div>' : '') + '<canvas></canvas>' + (vcGT(m.g2) > 0
     ? '<div class="rib t' + vcGT(m.g2) + '"><img src="' + IMG['vg_' + m.g2] + '" alt=""><div><p><b>' + who + '</b> が <b>' + to + '</b> に <b>' + g.n + '</b> を贈りました' + (msg ? '　<em>メッセージ：' + msg + '</em>' : '') + '</p></div></div>'
@@ -10644,16 +10695,16 @@ async function vcFxNext(){
   const rp = b.querySelector('.rib p'); if(rp){ const over = rp.scrollWidth - rp.parentElement.clientWidth; if(over > 0){ rp.style.setProperty('--mv', -over - 14 + 'px'); rp.classList.add('mv'); } }
   if(g.v){
     let vidOk = false; try{ vidOk = await vcFxVid(m, b); }catch(e){}   /* review362：動画の読み込みで失敗しても演出が止まらないように */
-    if(vidOk){ if(!VC.rid || VC.min){ vcFxQ = []; vcFxEnd(); } else setTimeout(vcFxNext, 120); return; }
+    if(vidOk){ giDone(m); setTimeout(vcFxNext, vcFxOff(m) ? 0 : 120); return; }
     const bg = b.querySelector('.scb'); if(bg) bg.style.backgroundImage = 'url(rb/sc' + g.s + 'b.webp)';
   }
   const im = await Promise.race([vcGPre(m.g2)._p, new Promise(ok => setTimeout(() => ok(null), 4000))]);
-  const cv = b.querySelector('canvas'); if(!cv){ vcFxEnd(); return; } const dm = b.querySelector('.dim'); if(dm) dm.classList.add('go');   /* review362：演出中フラグを戻し忘れない */
+  const cv = b.querySelector('canvas'); if(!cv){ giDone(m); vcFxEnd(); return; } const dm = b.querySelector('.dim'); if(dm) dm.classList.add('go');   /* review362：演出中フラグを戻し忘れない */
   const W = b.clientWidth, H = b.clientHeight; cv.width = W * 2; cv.height = H * 2; const x = cv.getContext('2d'), P = [], A = {W: W, H: H, x: x, P: P, im: im, D: g.d, i: m.g2, sc: g.s, bg: b.querySelector('.scb'), st: {}};
   let t0 = 0, last = 0;
   const tick = t => {
     if(!t0) t0 = last = t; const e = t - t0, dt = Math.min(.05, (t - last) / 1000); last = t;
-    if(e >= g.d || !cv.isConnected || !VC.rid || VC.min){ setTimeout(vcFxNext, 120); if(!VC.rid || VC.min) vcFxEnd(); return; }
+    if(e >= g.d || !cv.isConnected || vcFxOff(m)){ giDone(m); setTimeout(vcFxNext, vcFxOff(m) ? 0 : 120); return; }
     x.setTransform(2, 0, 0, 2, 0, 0); x.clearRect(0, 0, W, H); x.globalAlpha = 1;
     try{ if(A.sc !== undefined) fxScene(A, e, dt); else fxRun(A, e, dt); }catch(err){}
     cv.style.opacity = Math.min(1, (g.d - e) / 450); if(dm && g.d - e < 450) dm.classList.remove('go');
@@ -10996,7 +11047,7 @@ function vcSay(){
 }
 /* ---- 下から出るシート ---- */
 function vcSheet(t, h){ $('vcSheetT').textContent = t; const b = $('vcSheetB'); b._h = null; b.innerHTML = h; $('vcSheet').classList.add('open'); }
-function vcSheetClose(){ $('vcSheet').classList.remove('open'); $('vcSheetB').innerHTML = ''; }
+function vcSheetClose(){ vcGx = null; $('vcSheet').classList.remove('open'); $('vcSheetB').innerHTML = ''; }
 const vcRow = (a, ic, t, d, c) => '<button type="button" class="vcRow ' + (c || '') + '" data-va="' + a + '" ' + (d || '') + '>' + (ic ? vcI(ic, 20) : '') + '<span>' + t + '</span></button>';
 function vcMemSheet(cid){
   const m = vcMembers(VC.rid).find(x => x.cid === cid); if(!m) return; const me = MP.clientId, d = 'data-c="' + cid + '"';
@@ -11178,7 +11229,7 @@ function vcAct(a, b){
   else if(a === 'bgs') vcBgSheet(); else if(a === 'bgv') vcBgView(d.k); else if(a === 'bgb') vcBgSet(null, +d.i); else if(a === 'bgset') vcBgSet(d.k);
   else if(a === 'smute'){ const r = vcRoom(), i = +d.i; vcPut('vrooms/' + VC.rid + '/sm/' + i, r.sm && r.sm[i] ? null : 1); vcSheetClose(); }
   else if(a === 'emo'){ if(VC.me){ vcPost({st: d.i}); if(VC.me.seat >= 0){ VC.me.e = {i: d.i, ts: vcNow()}; vcPush(); vcDraw(); setTimeout(vcDraw, 4100); } } vcSheetClose(); }
-  else if(a === 'gift') vcGiftSheet(c); else if(a === 'gto'){ vcGiftSheet(c); } else if(a === 'gi'){ vcGiftI = +d.i; vcGiftSheet(vcGiftTo); } else if(a === 'gsend') vcGiftSend();
+  else if(a === 'gift'){ vcGx = null; vcGiftSheet(c); } else if(a === 'gto'){ vcGiftSheet(c); } else if(a === 'gi'){ vcGiftI = +d.i; vcGiftSheet(vcGiftTo); } else if(a === 'gsend') vcGiftSend();
   else if(a === 'prof'){ vcSheetClose(); if(c === MP.clientId) showPlayerProfile('me'); else openProfileByCid(c); } else if(a === 'talk'){ vcMinimize(); openChat(c); }
   else if(a === 'quiet'){ vcQuiet(c, !VC.quiet[c]); vcSheetClose(); } else if(a === 'report') vcReport(c);
   else if(a === 'cmute' || a === 'cunmute' || a === 'cdown' || a === 'ccall'){ vcCtl(c, a.slice(1)); vcSheetClose(); toast(a === 'ccall' ? '席に呼びました' : '伝えました'); }
@@ -15948,7 +15999,7 @@ function showPlayerProfile(who){
   const pbgOpen = pbgUrl ? '<div class="framePrev hasPbg" style="--pbgF:url(' + pbgParts.f + ');--pbgT:url(' + pbgParts.t + ');--pbgB:url(' + pbgParts.b + ');--pbgL:url(' + pbgParts.l + ');--pbgR:url(' + pbgParts.r + ')"><div class="pbgFr"></div><div class="pbgIn">' : '<div class="framePrev">';
   const html = '<h2>プロフィール</h2>' + remarkBtnHtml + pbgOpen + '<div class="fpAva">' + ava + '</div>' + titleHtml + nameHtml + vipProfHtml(who, targetCid) +
     (targetCid
-      ? (mpIsFriend(targetCid) ? '<button class="claimBtn" style="width:100%;margin-top:12px" onclick="openGiftModal(\'' + targetCid + '\')">ゴールドを渡す</button>' : '') + friendButtonsHtml(targetCid, who) : '') + adminBanButtonHtml(who, targetCid) +
+      ? (mpIsFriend(targetCid) ? '<button class="claimBtn" style="width:100%;margin-top:12px" onclick="openGiftModal(\'' + targetCid + '\')">ゴールドを渡す</button>' : '') + giBtnHtml(targetCid) + friendButtonsHtml(targetCid, who) : '') + adminBanButtonHtml(who, targetCid) +
     '<button class="claimBtn" style="width:100%;margin-top:10px" onclick="showEquipList(\'' + who + '\')">装着中の装飾を見る</button>' +
     '<div class="profRecH"><b>記録</b>' + (who === 'me' || targetCid ? '<button type="button" class="gwBtn" onclick="openGiftWall(\'' + (who === 'me' ? MP.clientId : targetCid) + '\')"><img src="' + IMG.vg_5 + '" alt="">プレゼントウォール</button>' : '') + '</div>' +
     '<div class="profStats">' + statsRows + '</div>' +
@@ -17210,7 +17261,7 @@ function vipPay(){
    2週間ごとに、いまのランクのキープ条件6つを全部クリアしないと1つ下がる（VIPの装飾と特典も下のランクのものになる）。シルバーは会員終了。
    ・一度なったことのあるランク（v.best まで）へは、そのランクのキープ条件をクリアした瞬間に戻る。はじめてのランクは今までどおりポイントと課題
    ・v.k＝{end: 期限, spent, round, bet, hit, gift, game}。どれも2週間の合計で、1日ごとの決まりはない。数えるのは会員のあいだだけ。お休み中も期限は進む
-   ・「使ったゴールド」はガチャ・ルームのギフト（自分あては除く）・装飾の延長・名前の変更・ルーム作成。賭け・譲渡・会費は入れない */
+   ・「使ったゴールド」はガチャ・ルームとチャットのギフト（自分あてもふくむ）・装飾の延長・名前の変更・ルーム作成。賭け・譲渡・会費は入れない */
 const VIP_TERM = 14 * 86400000;
 const VIP_KEEP = [['spent', '使ったゴールド', [0, 100000, 500000, 2000000, 5000000], 'G'], ['round', '賭けた局数', [0, 50, 150, 300, 600], '局'], ['bet', '賭けた合計', [0, 100000, 1000000, 5000000, 20000000], 'G'],
   ['hit', '的中した局', [0, 20, 60, 120, 200], '回'], ['gift', '贈ったギフト', [0, 3, 10, 20, 40], '個'], ['game', 'ミニゲーム', [0, 2, 5, 10, 20], '回']];
@@ -17227,7 +17278,7 @@ function vipKNew(v){
 const VIP_KEEP_FROM = Date.UTC(2026, 11, 30, 15, 10);
 function vipKPast(v){
   const n = x => Math.max(0, Math.floor(+x || 0)), st = S.stats || {}, from = v.since, sum = a => a.reduce((t, x) => t + n(x), 0);
-  const gf = ((typeof M !== 'undefined' && M && Array.isArray(M.gwSent)) ? M.gwSent : []).filter(x => x && x.ts >= from && x.c !== MP.clientId && VC_GIFT[x.g]);
+  const gf = ((typeof M !== 'undefined' && M && Array.isArray(M.gwSent)) ? M.gwSent : []).filter(x => x && x.ts >= from && VC_GIFT[x.g]);
   const gl = (Array.isArray(S.gachaLog) ? S.gachaLog : []).filter(x => x && x.t >= from && (x.b === 'deco' || x.b === 'talk')), db = (S.bank.debits || []).filter(x => x && x.id !== 'vip' && x.at >= from);
   v.k.round = n(st.rounds); v.k.bet = n(st.totalBet); v.k.hit = n(st.hitRounds); v.k.gift = gf.length;
   v.k.spent = sum(gf.map(x => VC_GIFT[x.g].p)) + Math.max(sum(gl.map(x => gachaPrice(x.b))), Math.max(0, n(v.c.gacha) - n(v.c.prem)) * n(gachaPrice('deco'))) + sum(db.map(x => x.amt));
@@ -17283,7 +17334,7 @@ function vipKeepView(r){
   $('modalPanel').classList.add('vipOpen');
   openModal('<div class="vipBox"><div class="vipHd">' + VIP_NAMES[r] + (up ? (r <= v.best ? 'に戻る条件' : 'のキープ条件') : 'をキープする条件') + '</div><div class="vipTabs">' + [1, 2, 3, 4].map(n => '<button type="button" class="v' + n + (n === r ? ' on' : '') + '" onclick="vipKeepView(' + n + ')">' + VIP_NAMES[n] + '<small>' + (n === v.rank ? 'いま' : vipKN(n) + '/' + VIP_KEEP.length) + '</small></button>').join('') + '</div><div class="vipKs">' +
     VIP_KEEP.map(x => { const c = v.k[x[0]], t = x[2][r], ok = c >= t; return '<div class="' + (ok ? 'ok' : '') + '"><span>' + (ok ? '✓ ' : '') + x[1] + '</span><b>' + vipKVal(Math.min(c, t), x[3]) + ' / ' + vipKVal(t, x[3]) + '</b><i><u style="width:' + Math.min(100, c / t * 100) + '%"></u></i></div>'; }).join('') +
-    '</div><p class="vipNote">' + bkDate(v.k.end, true) + ' までの合計で、6つ全部。' + (r === 1 ? '<br>届かないと、会員が終わります' : up ? (r <= v.best ? '<br>クリアすると、すぐに戻れます' : '') : '<br>届かないと「' + VIP_NAMES[r - 1] + '」に下がります') + '</p><p class="vipNote" style="font-size:13px">使ったゴールド：ガチャ・ギフト・装飾の延長など（賭け・譲渡・会費は入りません）<br>ギフト：ルームでほかの人に贈ったギフト（譲渡は入りません）<br>ミニゲーム：1ゲーム終わると1回。途中で抜けると数えません（狐面遊戯・深層採掘局はまだ対象外）</p><div class="vipBtns"><button type="button" class="vipMain" onclick="renderVip()">もどる</button></div></div>');
+    '</div><p class="vipNote">' + bkDate(v.k.end, true) + ' までの合計で、6つ全部。' + (r === 1 ? '<br>届かないと、会員が終わります' : up ? (r <= v.best ? '<br>クリアすると、すぐに戻れます' : '') : '<br>届かないと「' + VIP_NAMES[r - 1] + '」に下がります') + '</p><p class="vipNote" style="font-size:13px">使ったゴールド：ガチャ・ギフト・装飾の延長など（賭け・譲渡・会費は入りません）<br>ギフト：ルームやチャットで贈ったギフト（自分あてもOK。譲渡は入りません）<br>ミニゲーム：1ゲーム終わると1回。途中で抜けると数えません（狐面遊戯・深層採掘局はまだ対象外）</p><div class="vipBtns"><button type="button" class="vipMain" onclick="renderVip()">もどる</button></div></div>');
 }
 /* ---- ポイントと課題 ---- */
 function vipAdd(n){ const v = vipData(); if(!v || !vipActive()) return; v.pts += n; vipUp(); }
@@ -19314,7 +19365,7 @@ function missionFill(box, rows, head){
     box.appendChild(el);
   });
   const sh = rows.filter(x => x.def.shard), ot = rows.filter(x => !x.def.shard && !x.def.grp);
-  const grp = () => [['gift', '🎁 ギフトのミッション', 'ルームで贈ると進むよ'], ['game', '🎮 ミニゲームのミッション', '1ゲーム終わると1回。途中で抜けると数えないよ']].forEach(g => { const h = document.createElement('div'); h.className = 'msHead plain'; h.innerHTML = '<div><b>' + g[1] + '</b><small>' + g[2] + '</small></div>'; box.appendChild(h); put(rows.filter(x => x.def.grp === g[0])); if(g[0] === 'game') missionLocked().forEach(e => box.appendChild(e)); });
+  const grp = () => [['gift', '🎁 ギフトのミッション', 'ルームやチャットで、ほかの人に贈ると進むよ'], ['game', '🎮 ミニゲームのミッション', '1ゲーム終わると1回。途中で抜けると数えないよ']].forEach(g => { const h = document.createElement('div'); h.className = 'msHead plain'; h.innerHTML = '<div><b>' + g[1] + '</b><small>' + g[2] + '</small></div>'; box.appendChild(h); put(rows.filter(x => x.def.grp === g[0])); if(g[0] === 'game') missionLocked().forEach(e => box.appendChild(e)); });
   if(!sh.length){ const n = document.createElement('div'); n.className = 'msHead plain'; n.innerHTML = '<div><b>くり返しミッション</b><small>達成するたびに目標が上がって、ずっと続くよ</small></div>'; box.appendChild(n); put(ot); grp(); return; }   /* 常設は券とゴールドだけ（review298） */
   const h = document.createElement('div'); h.className = 'msHead'; h.innerHTML = '<img src="' + IMG.shard + '" alt=""><div><b>かけらミッション</b><small>' + head + '</small></div>'; box.appendChild(h);
   put(sh);
@@ -21069,7 +21120,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '412';
+const APP_VER = '413';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -21147,7 +21198,6 @@ function init(){
   const chHd = $('chatHeadMain'); if(chHd) chHd.onclick = () => {
     if(!chatOpenCid) return;
     const who = friendProfileWho(friendPlayerInfo(chatOpenCid));
-    closeChat();
     if(who) showPlayerProfile(who);
   };
   /* 上の履歴バーは全体タップでトレンド画面を開く（2026-12-18 本人追加指示、review76）。
@@ -22420,10 +22470,11 @@ window.__mpLoadFirebase();
 #vcBar{display:flex;align-items:flex-end;gap:7px;padding:7px 10px 10px}#vcBar form{flex:1;min-width:0;display:flex;align-items:center;height:44px;border-radius:99px;background:rgba(255,255,255,.15)}#vcIn{flex:1;min-width:0;height:100%;border:0;background:none;color:#fff;font:inherit;font-size:16px;padding:0 0 0 15px;outline:none}#vcIn::placeholder{color:#d8c4e4}
 #vcBar form button{width:38px;height:44px;display:grid;place-items:center}#vcBar>button{width:40px;height:44px;display:grid;place-items:center;flex:none}
 .vcMicW{display:flex;flex-direction:column;align-items:center;flex:none;font-size:13px;line-height:1.1;gap:3px;margin-top:-14px}#vcRoom #vcMic{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:#6d5b78;box-shadow:0 0 0 3px rgba(255,255,255,.2)}#vcRoom #vcMic.on{background:linear-gradient(160deg,#5fe0a4,#1f9a69);box-shadow:0 0 0 3px rgba(160,255,210,.5)}
-#vcFx{position:absolute;inset:0;z-index:6;display:grid;place-items:center;pointer-events:none}#vcFx>div{position:relative;display:flex;flex-direction:column;align-items:center;padding:12px 26px;animation:vcPop .35s cubic-bezier(.3,1.4,.6,1);text-shadow:0 2px 6px #000}#vcFx img{position:relative;width:120px;height:120px;object-fit:contain;-webkit-mask-image:radial-gradient(#000 48%,transparent 70%);mask-image:radial-gradient(#000 48%,transparent 70%)}#vcFx .big img{width:200px;height:200px}#vcFx b{position:relative;font-size:22px;color:#FFE3A0}#vcFx small{position:relative;font-size:16px}
-#vcFx .ray{position:absolute;left:50%;top:44%;width:360px;height:360px;margin:-180px;border-radius:50%;background:radial-gradient(rgba(20,6,30,.88),rgba(20,6,30,.55) 45%,transparent 70%)}#vcFx .big .ray{background:radial-gradient(rgba(255,214,110,.5),rgba(60,20,70,.8) 38%,transparent 70%);width:480px;height:480px;margin:-240px}
+:is(#vcFx,#giFx){position:absolute;inset:0;z-index:6;display:grid;place-items:center;pointer-events:none}:is(#vcFx,#giFx)>div{position:relative;display:flex;flex-direction:column;align-items:center;padding:12px 26px;animation:vcPop .35s cubic-bezier(.3,1.4,.6,1);text-shadow:0 2px 6px #000}:is(#vcFx,#giFx) img{position:relative;width:120px;height:120px;object-fit:contain;-webkit-mask-image:radial-gradient(#000 48%,transparent 70%);mask-image:radial-gradient(#000 48%,transparent 70%)}:is(#vcFx,#giFx) .big img{width:200px;height:200px}:is(#vcFx,#giFx) b{position:relative;font-size:22px;color:#FFE3A0}:is(#vcFx,#giFx) small{position:relative;font-size:16px}
+:is(#vcFx,#giFx) .ray{position:absolute;left:50%;top:44%;width:360px;height:360px;margin:-180px;border-radius:50%;background:radial-gradient(rgba(20,6,30,.88),rgba(20,6,30,.55) 45%,transparent 70%)}:is(#vcFx,#giFx) .big .ray{background:radial-gradient(rgba(255,214,110,.5),rgba(60,20,70,.8) 38%,transparent 70%);width:480px;height:480px;margin:-240px}
 #vcMini{position:absolute;z-index:55;display:none;align-items:center;gap:2px;padding:3px;border-radius:99px;background:rgba(38,18,52,.92);box-shadow:0 0 0 1.5px rgba(255,217,104,.65),0 5px 16px rgba(0,0,0,.5);touch-action:none;user-select:none;-webkit-user-select:none}#vcMini.on{display:flex}
 #vcMini .vcRI{border-radius:50%;box-shadow:none}#vcMini>button{position:relative;display:block}#vcMini .vcRing{left:18px;top:18px;width:44px;height:44px;margin:-22px}#vcMini i{position:absolute;right:-3px;top:-3px;min-width:20px;height:20px;line-height:20px;text-align:center;border-radius:99px;background:#2fae7b;color:#fff;font-style:normal;font-size:13px;font-weight:bold}#vcMini .m{width:34px;height:36px;display:grid;place-items:center;color:#cbb6d6}#vcMini .m.on{color:#8ff5c4}
+#giFx{z-index:56!important}#giFx:not(.on){display:none!important}.giBtn{display:flex;align-items:center;justify-content:center;gap:8px}.giBtn img{width:26px;height:26px;object-fit:contain}.giC{display:grid;grid-template-columns:72px 1fr;gap:10px;align-items:center;width:246px;box-sizing:border-box;padding:9px 12px 9px 8px;border-radius:16px;background:linear-gradient(135deg,#5a3a86,#31204f);color:#fff;text-align:left;border:1.5px solid #c9a7f0}.giC.t1{background:linear-gradient(135deg,#7a3a78,#40204c);border-color:#f0a7d4}.giC.t2{background:linear-gradient(135deg,#a32a68,#4f1538);border-color:#ffb0cf}.giC.t3{background:linear-gradient(135deg,#a86a12,#4d2a06);border-color:#ffe08a}.giC>img{width:72px;height:72px;object-fit:contain}.giC>div{min-width:0}.giC small,.giC b,.giC em{display:block;line-height:1.35}.giC small{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f3e4ff}.giC b{font-size:16px;color:#ffe9a8}.giC em{font-style:normal;font-size:14px;word-break:break-all}.giC .bk{white-space:normal;color:#ffe9a8;margin-top:2px}
 #vcSheet{position:absolute;inset:0;z-index:55;display:none;flex-direction:column;justify-content:flex-end;background:rgba(10,3,16,.6);color:#fff;font-size:16px}#vcSheet.open{display:flex}
 #vcSheetP{display:flex;flex-direction:column;max-height:86%;border-radius:22px 22px 0 0;background:linear-gradient(#4a2a58,#2b1638);box-shadow:inset 0 1.5px 0 rgba(255,217,104,.6);animation:sheetIn .22s ease-out}
 #vcSheetH{display:flex;align-items:center;padding:12px 12px 6px 18px}#vcSheetH b{flex:1;font-size:19px;color:#FFE3A0}#vcSheetH button{padding:8px 14px;border-radius:99px;background:rgba(255,255,255,.14)}
@@ -22470,20 +22521,20 @@ window.__mpLoadFirebase();
 #vcRoom{text-shadow:0 0 2px rgba(20,6,32,.9),0 1px 4px rgba(20,6,32,.85)}#vcRoom .vcLvP,#vcRoom #vcNew,#vcRoom .vcSnd,#vcRoom .vcA{text-shadow:none}
 #vcRoom .vcSeat>b,#vcRoom .vcSeat.no>b{color:#fff;text-shadow:0 0 2px rgba(20,6,32,.95),0 1px 4px rgba(20,6,32,.9)}#vcRoom .vcSeat.no{opacity:1}#vcRoom .vcSeat.no .vcHole{background:rgba(30,14,46,.46)}#vcRoom #vcAud small{color:#fff;padding:2px 10px;border-radius:12px;background:rgba(22,10,34,.4)}
 #vcMsgs p{background:rgba(22,10,34,.56)}#vcMsgs p.s{background:rgba(22,10,34,.4);padding:2px 10px;color:#fff}#vcMsgs .gf>p,#vcMsgs .gf>small{background:rgba(22,10,34,.58)}#vcMsgs p.me{background:none}
-#vcFx.on .dim{animation:none!important}#vcFx .dim{opacity:0;transition:opacity .4s}#vcFx .dim.go{opacity:1}
-#vcFx .gv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .4s}#vcFx .gv.on{opacity:1}
-#vcFx .scb{position:absolute!important;inset:-2px;background-size:cover;background-position:center;opacity:0;-webkit-mask-image:linear-gradient(transparent,#000 13%,#000 84%,transparent);mask-image:linear-gradient(transparent,#000 13%,#000 84%,transparent)}
-#vcFx.on .dim{position:absolute;inset:0;background:radial-gradient(rgba(16,6,34,.45),rgba(8,3,18,.8));animation:viewIn .3s ease-out}#vcFx .dim.lt{background:radial-gradient(rgba(16,6,34,.12),rgba(8,3,18,.45))!important}#vcFx canvas{position:absolute;inset:0;width:100%;height:100%}
+:is(#vcFx,#giFx).on .dim{animation:none!important}:is(#vcFx,#giFx) .dim{opacity:0;transition:opacity .4s}:is(#vcFx,#giFx) .dim.go{opacity:1}
+:is(#vcFx,#giFx) .gv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .4s}:is(#vcFx,#giFx) .gv.on{opacity:1}
+:is(#vcFx,#giFx) .scb{position:absolute!important;inset:-2px;background-size:cover;background-position:center;opacity:0;-webkit-mask-image:linear-gradient(transparent,#000 13%,#000 84%,transparent);mask-image:linear-gradient(transparent,#000 13%,#000 84%,transparent)}
+:is(#vcFx,#giFx).on .dim{position:absolute;inset:0;background:radial-gradient(rgba(16,6,34,.45),rgba(8,3,18,.8));animation:viewIn .3s ease-out}:is(#vcFx,#giFx) .dim.lt{background:radial-gradient(rgba(16,6,34,.12),rgba(8,3,18,.45))!important}:is(#vcFx,#giFx) canvas{position:absolute;inset:0;width:100%;height:100%}
 /* 上に流れるリボン（5万Gから）と、左から出る札（それより小さいギフト） */
-#vcFx .rib{position:absolute!important;left:10px;right:10px;top:58px;height:46px;display:flex!important;flex-direction:row!important;align-items:center;padding:0 12px 0 60px!important;border-radius:8px;background:linear-gradient(90deg,#4c22b8,#8d4cf0 50%,#4c22b8);box-shadow:0 0 0 1.5px #ffe08a,0 0 18px rgba(160,100,255,.7);animation:vcRib .55s cubic-bezier(.2,.9,.3,1)!important}#vcFx .rib.t2{background:linear-gradient(90deg,#a81f6b,#ff6fae 50%,#a81f6b)}#vcFx .rib.t3{background:linear-gradient(90deg,#9a5a08,#f0b93e 50%,#9a5a08);box-shadow:0 0 0 1.5px #fff3c4,0 0 24px rgba(255,205,90,.9)}@keyframes vcRib{from{transform:translateX(108%)}}
-#vcFx .rib img{position:absolute!important;left:-2px;top:-9px;width:62px!important;height:62px!important;object-fit:contain;-webkit-mask-image:none!important;mask-image:none!important;filter:drop-shadow(0 2px 5px rgba(0,0,0,.5))}#vcFx .rib div{flex:1;min-width:0;overflow:hidden}#vcFx .rib p{margin:0;width:max-content;font-size:16px;line-height:46px;white-space:nowrap;color:#fff}#vcFx .rib b{font-size:16px;color:#fff0a8}#vcFx .rib em{font-style:normal;color:#fff0a8}#vcFx .rib p.mv{animation:vcMv 4.6s linear .9s both}@keyframes vcMv{to{transform:translateX(var(--mv))}}
-#vcFx .gchip{position:absolute!important;left:0;bottom:80px;display:flex!important;flex-direction:row!important;align-items:center;gap:6px;padding:6px 8px 6px 14px!important;border-radius:0 99px 99px 0;background:linear-gradient(90deg,rgba(112,50,170,.95),rgba(70,120,220,.85));animation:vcChip .4s ease-out!important}@keyframes vcChip{from{transform:translateX(-105%)}}#vcFx .gchip b,#vcFx .gchip small,#vcFx .gchip em{display:block;font-size:16px;line-height:1.3;font-style:normal}#vcFx .gchip b{color:#ffe58a}#vcFx .gchip small{font-size:15px}#vcFx .gchip em{font-size:14px;color:#ffd9ef}#vcFx .gchip img{width:48px!important;height:48px!important;-webkit-mask-image:none!important;mask-image:none!important;object-fit:contain}#vcFx .gchip i{font-size:25px;font-weight:bold;color:#ffd968;text-shadow:0 2px 0 #7a3d00;font-style:italic;padding-right:8px}
+:is(#vcFx,#giFx) .rib{position:absolute!important;left:10px;right:10px;top:58px;height:46px;display:flex!important;flex-direction:row!important;align-items:center;padding:0 12px 0 60px!important;border-radius:8px;background:linear-gradient(90deg,#4c22b8,#8d4cf0 50%,#4c22b8);box-shadow:0 0 0 1.5px #ffe08a,0 0 18px rgba(160,100,255,.7);animation:vcRib .55s cubic-bezier(.2,.9,.3,1)!important}:is(#vcFx,#giFx) .rib.t2{background:linear-gradient(90deg,#a81f6b,#ff6fae 50%,#a81f6b)}:is(#vcFx,#giFx) .rib.t3{background:linear-gradient(90deg,#9a5a08,#f0b93e 50%,#9a5a08);box-shadow:0 0 0 1.5px #fff3c4,0 0 24px rgba(255,205,90,.9)}@keyframes vcRib{from{transform:translateX(108%)}}
+:is(#vcFx,#giFx) .rib img{position:absolute!important;left:-2px;top:-9px;width:62px!important;height:62px!important;object-fit:contain;-webkit-mask-image:none!important;mask-image:none!important;filter:drop-shadow(0 2px 5px rgba(0,0,0,.5))}:is(#vcFx,#giFx) .rib div{flex:1;min-width:0;overflow:hidden}:is(#vcFx,#giFx) .rib p{margin:0;width:max-content;font-size:16px;line-height:46px;white-space:nowrap;color:#fff}:is(#vcFx,#giFx) .rib b{font-size:16px;color:#fff0a8}:is(#vcFx,#giFx) .rib em{font-style:normal;color:#fff0a8}:is(#vcFx,#giFx) .rib p.mv{animation:vcMv 4.6s linear .9s both}@keyframes vcMv{to{transform:translateX(var(--mv))}}
+:is(#vcFx,#giFx) .gchip{position:absolute!important;left:0;bottom:80px;display:flex!important;flex-direction:row!important;align-items:center;gap:6px;padding:6px 8px 6px 14px!important;border-radius:0 99px 99px 0;background:linear-gradient(90deg,rgba(112,50,170,.95),rgba(70,120,220,.85));animation:vcChip .4s ease-out!important}@keyframes vcChip{from{transform:translateX(-105%)}}:is(#vcFx,#giFx) .gchip b,:is(#vcFx,#giFx) .gchip small,:is(#vcFx,#giFx) .gchip em{display:block;font-size:16px;line-height:1.3;font-style:normal}:is(#vcFx,#giFx) .gchip b{color:#ffe58a}:is(#vcFx,#giFx) .gchip small{font-size:15px}:is(#vcFx,#giFx) .gchip em{font-size:14px;color:#ffd9ef}:is(#vcFx,#giFx) .gchip img{width:48px!important;height:48px!important;-webkit-mask-image:none!important;mask-image:none!important;object-fit:contain}:is(#vcFx,#giFx) .gchip i{font-size:25px;font-weight:bold;color:#ffd968;text-shadow:0 2px 0 #7a3d00;font-style:italic;padding-right:8px}
 #vcCombo{display:none;position:absolute!important;right:12px;bottom:74px;z-index:7}#vcCombo.on{display:block}#vcRoom #vcCombo .go{position:relative;width:80px;height:80px;border-radius:50%;background:radial-gradient(circle at 35% 28%,#ff8fa6,#f23d68 70%);color:#fff;box-shadow:0 5px 16px rgba(0,0,0,.5)}#vcCombo .go:active{transform:scale(.93)}#vcCombo b{display:block;font-size:18px;line-height:1.2}#vcCombo small{font-size:14px}#vcCombo svg{position:absolute;inset:0;transform:rotate(-90deg)}#vcCombo circle{fill:none;stroke:#fff;stroke-width:4;stroke-dasharray:233;animation:vcCb 5s linear forwards!important}@keyframes vcCb{to{stroke-dashoffset:233}}#vcRoom #vcCombo .x{position:absolute;right:-7px;top:-9px;width:30px;height:30px;border-radius:50%;background:rgba(20,8,30,.85);color:#fff;font-size:17px}
 /* ギフトの記録 */
 #vcMsgs .gf{width:fit-content;max-width:94%;margin-top:9px}#vcMsgs .gf .hd{display:flex;align-items:center;gap:6px;margin-bottom:3px;font-size:15px}#vcMsgs .gf>p{display:flex;align-items:center;gap:9px;max-width:none;margin:0;border-radius:14px 14px 0 0;background:rgba(0,0,0,.42)}#vcMsgs .gf>p img{width:46px;height:46px;object-fit:contain;flex:none}#vcMsgs .gf>p b{margin:0;color:#ffe0a3}#vcMsgs .gf>small{display:block;padding:6px 12px 7px;border-radius:0 0 14px 14px;background:rgba(0,0,0,.42);border-top:1px solid rgba(255,255,255,.16);font-size:14px;color:#e9dff2}#vcMsgs .gf>p:last-child{border-radius:14px}#vcMsgs .gf em{font-style:normal;font-weight:bold;color:#ffd968}#vcMsgs .gf.t2>*:not(.hd){background:linear-gradient(90deg,rgba(150,40,110,.72),rgba(90,40,140,.6))}#vcMsgs .gf.t3>*:not(.hd){background:linear-gradient(90deg,rgba(176,112,16,.85),rgba(120,50,40,.7))}
 .tg{display:inline-block;font-style:normal;font-size:12px;font-weight:bold;line-height:1;padding:4px 7px;border-radius:6px;background:#2f8fd8;color:#fff;margin-right:7px;vertical-align:1px}.tg.o{background:#e39a24}.gf .tg{margin:0}
 .vcGC{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;margin:8px -16px 0;padding:0 16px}.vcGC button{flex:none;padding:7px 14px!important;border-radius:99px;background:rgba(255,255,255,.1)!important;white-space:nowrap}.vcGC .on{background:#FFD968!important;color:#40230a!important;font-weight:bold!important}.vcGifts em{position:absolute;left:5px;top:5px;z-index:1;font-style:normal;font-size:12px;font-weight:bold;line-height:1;padding:4px 7px;border-radius:6px;background:#7a3fe2;color:#fff}.vcGifts em.o{background:#e23f78}.vcGFoot .vcInp{margin:0 0 9px!important}
-@media (prefers-reduced-motion: reduce){#vcFx .dim,#vcFx .rib,#vcFx .gchip{animation-duration:.4s!important}#vcFx .rib p.mv{animation-duration:4.6s!important}}
+@media (prefers-reduced-motion: reduce){:is(#vcFx,#giFx) .dim,:is(#vcFx,#giFx) .rib,:is(#vcFx,#giFx) .gchip{animation-duration:.4s!important}:is(#vcFx,#giFx) .rib p.mv{animation-duration:4.6s!important}}
 .vcGifts{grid-template-columns:repeat(3,minmax(0,1fr))!important}.vcGFoot{z-index:3}.vcBgT>span{background-position:top center!important}
 .pzItem img.pzRb,.decoItem img.pzRb{width:78px!important;height:104px!important;object-fit:cover!important;border-radius:11px}
 #vcRoom.fx #vcMsgs .gf{visibility:hidden}#gwRoot{position:absolute;inset:0;z-index:59;display:none;flex-direction:column;background:#160a22;color:#fff;font-size:16px;overflow:hidden}#gwRoot.open{display:flex;animation:viewIn .2s ease-out}
