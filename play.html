@@ -17181,7 +17181,7 @@ const VIP_PERKS = ['',
 function normVip(o){
   const nk = o.k && typeof o.k === 'object' && o.k.end > 0 ? Object.assign({end: +o.k.end}, ...['spent', 'round', 'bet', 'hit', 'gift', 'game'].map(x => ({[x]: Math.max(0, Math.floor(+o.k[x] || 0))}))) : null, rk = Math.min(4, Math.max(1, Math.floor(+o.rank || 1)));
   const n = (x, d) => Math.max(0, Math.floor(+x || d || 0)), c = o.c && typeof o.c === 'object' ? o.c : {};
-  return {k: nk, best: Math.min(4, Math.max(rk, n(o.best))), out: o.out ? 1 : 0, weeks: n(o.weeks), until: n(o.until), auto: !!o.auto, since: n(o.since), rank: Math.min(4, Math.max(1, n(o.rank, 1))), pts: n(o.pts), c: {st: n(c.st), cur: n(c.cur), gacha: n(c.gacha), prem: n(c.prem), tie: n(c.tie)},
+  return {k: nk, an: o.an ? 1 : 0, best: Math.min(4, Math.max(rk, n(o.best))), out: o.out ? 1 : 0, weeks: n(o.weeks), until: n(o.until), auto: !!o.auto, since: n(o.since), rank: Math.min(4, Math.max(1, n(o.rank, 1))), pts: n(o.pts), c: {st: n(c.st), cur: n(c.cur), gacha: n(c.gacha), prem: n(c.prem), tie: n(c.tie)},
     gifts: Array.isArray(o.gifts) ? o.gifts.filter(x => VIP_GIFT[x]).slice(-20) : [], party: Array.isArray(o.party) ? o.party.filter(x => VIP_PARTY[x]) : [], gn: n(o.gn), ld: String(o.ld || ''), dd: String(o.dd || ''), dn: n(o.dn), champ: n(o.champ), msg: Math.floor(+o.msg || 0), own: String(o.own || '').slice(0, 15)};
 }
 function vipData(){ return (S && S.bank && S.bank.vip) || null; }
@@ -17200,7 +17200,7 @@ function vipPay(){
   const now = ecoNow(), pr = vipPayRank(); if(!pr) return false;
   if(!vipData()) S.bank.vip = normVip({since: now, rank: 1});
   const v = vipData(); if(v.out){ v.out = 0; v.k = null; } const was = v.rank; bankDebit(VIP_FEES[pr], 'vip', now);
-  if(pr < was){ v.rank = pr; vipKNew(v); vipSwap(was, pr); }   /* 払えるランクまで下がる。キープの2週間も新しく始める（前の分ですぐ戻れないように） */
+  if(pr < was){ v.rank = pr; if(v.k) VIP_KEEP.forEach(x => { v.k[x[0]] = Math.min(v.k[x[0]], x[2][pr]); }); vipSwap(was, pr); }   /* 払えるランクまで下がる。期限はそのまま。数えた分は下がったランクの量まで残す（前の分ですぐ上に戻れないように） */
   v.weeks++; v.until = now + VIP_WEEK; v.auto = true; v.gifts.push(v.rank);
   vipJudge(); vipAdd(VIP_PT.week); vipDaily(); vipSync(0);
   if(pr < was) sysPush('vipfee_' + now, 'bank', VIP_NAMES[was] + 'VIPの会費（' + fmtGold(VIP_FEES[was]) + ' ゴールド）にATMの残高が足りなかったので、「' + VIP_NAMES[pr] + '」になりました。' + VIP_NAMES[was] + 'のキープ条件をクリアすると戻れます');
@@ -17214,7 +17214,24 @@ function vipPay(){
 const VIP_TERM = 14 * 86400000;
 const VIP_KEEP = [['spent', '使ったゴールド', [0, 100000, 500000, 2000000, 5000000], 'G'], ['round', '賭けた局数', [0, 50, 150, 300, 600], '局'], ['bet', '賭けた合計', [0, 100000, 1000000, 5000000, 20000000], 'G'],
   ['hit', '的中した局', [0, 20, 60, 120, 200], '回'], ['gift', '贈ったギフト', [0, 3, 10, 20, 40], '個'], ['game', 'ミニゲーム', [0, 2, 5, 10, 20], '回']];
-function vipKNew(v){ v.k = {end: ecoNow() + VIP_TERM, spent: 0, round: 0, bet: 0, hit: 0, gift: 0, game: 0}; }
+/* review409（本人指示）：2週間はVIPに入った時から数える。期限は「入った時＋2週間×n」で、開いた日やランクが変わった日ではずれない。
+   前からVIPの人も、今回の期限から判定する（本人指示）。特別扱いはなし */
+function vipKNew(v){
+  const now = ecoNow(), b = v.k ? v.k.end : (v.an || !v.since || v.since > now) ? now + VIP_TERM : v.since + VIP_TERM;
+  const old = !v.an && v.since > 0 && v.since < VIP_KEEP_FROM; v.an = 1; v.k = {end: b + (now < b ? 0 : (Math.floor((now - b) / VIP_TERM) + 1) * VIP_TERM), spent: 0, round: 0, bet: 0, hit: 0, gift: 0, game: 0};
+  if(old) vipKPast(v);
+}
+/* キープの条件ができる前からVIPの人の、1回目だけ（本人指示：今までにクリアした分も数える）。
+   局数・賭けた合計・的中は今までの合計、ギフト・ガチャ・装飾の延長はVIPに入ってからの記録。ガチャは券とゴールドの区別が残っていないので、券でしか引けないプレミアムのほかはゴールドとみなす（履歴は50回分までなので、VIPになってからの回数とくらべて多いほう）。
+   ミニゲームは記録がなかったので0から（本人指示：特別扱いなし） */
+const VIP_KEEP_FROM = Date.UTC(2026, 11, 30, 15, 10);
+function vipKPast(v){
+  const n = x => Math.max(0, Math.floor(+x || 0)), st = S.stats || {}, from = v.since, sum = a => a.reduce((t, x) => t + n(x), 0);
+  const gf = ((typeof M !== 'undefined' && M && Array.isArray(M.gwSent)) ? M.gwSent : []).filter(x => x && x.ts >= from && x.c !== MP.clientId && VC_GIFT[x.g]);
+  const gl = (Array.isArray(S.gachaLog) ? S.gachaLog : []).filter(x => x && x.t >= from && (x.b === 'deco' || x.b === 'talk')), db = (S.bank.debits || []).filter(x => x && x.id !== 'vip' && x.at >= from);
+  v.k.round = n(st.rounds); v.k.bet = n(st.totalBet); v.k.hit = n(st.hitRounds); v.k.gift = gf.length;
+  v.k.spent = sum(gf.map(x => VC_GIFT[x.g].p)) + Math.max(sum(gl.map(x => gachaPrice(x.b))), Math.max(0, n(v.c.gacha) - n(v.c.prem)) * n(gachaPrice('deco'))) + sum(db.map(x => x.amt));
+}
 function vipKMet(r){ const v = vipData(); return !!(v && v.k && VIP_KEEP.every(x => v.k[x[0]] >= x[2][r])); }
 function vipKN(r){ const v = vipData(); return v && v.k ? VIP_KEEP.filter(x => v.k[x[0]] >= x[2][r]).length : 0; }
 function vipKVal(n, u){ return (u === 'G' ? fmtMs(n) : fmtGold(n)) + (u === 'G' ? '' : u); }
@@ -17230,10 +17247,11 @@ function vipSwap(from, r){
   if(S.profile.nameColor === 'vip' + from) S.profile.nameColor = 'vip' + r;
 }
 function goldSpent(n){ vipK('spent', n); }
-/* 期限の判定。開いていなかったあいだに2週間がいくつも過ぎていたら、その回数だけ下がる。次の2週間は、開いた時から */
+/* 期限の判定。開いていなかったあいだに2週間がいくつも過ぎていたら、その回数だけ下がる。次の期限も「VIPに入った時＋2週間×n」 */
 function vipJudge(){
   const v = vipData(); if(!v || v.out) return false; const now = ecoNow();
   if(!v.k){ if(!vipActive() && v.rank < 2) return false; vipKNew(v); return true; }
+  if(!v.an){ const c = v.k; v.k = null; vipKNew(v); VIP_KEEP.forEach(x => { v.k[x[0]] = Math.max(v.k[x[0]], c[x[0]]); }); return true; }   /* 408で「更新した日から」始まっていた人：数えた分はそのまま、期限だけ直す */
   if(now < v.k.end){
     if(vipActive() && v.k.end - now < 3 * 86400000 && !vipKMet(v.rank)){
       const left = VIP_KEEP.filter(x => v.k[x[0]] < x[2][v.rank]).map(x => x[1] + ' あと' + vipKVal(x[2][v.rank] - v.k[x[0]], x[3]));
@@ -17275,7 +17293,7 @@ function vipUp(){
   if(v.out) return; const nw = [];
   while(v.rank < 4 && (v.rank < v.best ? vipKMet(v.rank + 1) : vipMet(v.rank + 1))){ v.rank++; up = true; if(v.rank > v.best){ v.best = v.rank; nw.push(v.rank); if(VIP_PARTY[v.rank]) v.party.push(v.rank); } }
   if(!up) return;
-  const now = v.rank; if(nw.length) vipKNew(v);   /* はじめてのランク：キープの2週間を新しく始める */
+  const now = v.rank; if(nw.length && !v.k) vipKNew(v);   /* 途中で上がっても、期限も数えた分もそのまま。期限に新しいランクの条件で判定する（本人指示：特別扱いなし） */
   /* お知らせは最後にまとめて（出すたびに保存が走って、データが差しかわるため） */
   nw.forEach(n => sysPush('viprank_' + n, 'bank', '👑 VIPランクが「' + VIP_NAMES[n] + '」になりました！できることが増えたよ。お祝いも届いています'));
   if(!nw.length) sysPush('vipback_' + ecoNow(), 'bank', '👑 VIPランクが「' + VIP_NAMES[now] + '」に戻りました！');
@@ -17357,7 +17375,7 @@ function renderVip(){
 }
 function vipJoin(){
   const pr = vipPayRank(); if(!pr){ closeModal(); openBank(); atmPanelGo('deposit'); return; }
-  askConfirm('VIP会員になりますか？（' + VIP_NAMES[pr] + '）\nATMから ' + fmtGold(VIP_FEES[pr]) + ' ゴールドを払います。\n1週間ごとに自動で引き落とされます（いつでもやめられます）\nランクが上がると、会費も上がります\n2週間ごとに、キープの条件があります', () => {
+  askConfirm('VIP会員になりますか？（' + VIP_NAMES[pr] + '）\nATMから ' + fmtGold(VIP_FEES[pr]) + ' ゴールドを払います。\n1週間ごとに自動で引き落とされます（いつでもやめられます）\nランクが上がると、会費も上がります\n今日から2週間ごとに、キープの条件があります', () => {
     if(vipActive() || !vipPay()){ renderVip(); return; }
     vipTab = vipRank(); save(); renderBank(); vipWear(true); vipQueue.push({me: true, join: true, r: vipRank(), name: S.profile.name || 'あなた', msg: vipMsg()}); vipNext();
   });
@@ -20702,7 +20720,7 @@ function rulePanelsHtml(){
     '<h3>目標と自動定期預金</h3><p>目標金額を決めると、貯まった割合がバーで見られます。自動定期預金を設定すると、勝った局の純利益から選んだ割合（10%／20%／30%）が自動でATMに入ります。</p>' +
     '<h3>自動引き落とし（VIP会員だけ）</h3><p>VIP会員は、つけている装飾を、期限が切れるときに自動で3日のばせます。料金はATMの残高から引かれます（ノーマル3,000／レア6,000／スーパーレア12,000／ウルトラレア25,000／レジェンドレア50,000。3日ごと。VIPのランクが上がると割引になります）。装飾ごとにオン・オフできて、手数料とレートはかかりません。残高が足りないときは引かれず、装飾の期限が切れます。外している装飾からは引かれません。</p>' +
     (!jobSee() ? '' : '<h3>バイト</h3><p>ゴールドがなくなったら、バイトでかせげます（設定の「バイト」）。働けるのは、所持ゴールドが1,000以下で、ATMの残高が10,000以下のときです。1日5回までで、1回働いた日は、所持とATMの合計が50,000を超えるまで続けて働けます。バイト代は、うまさで1回3,000〜8,000ゴールドです。5回働くとゴールド券1枚がもらえます。バイト代も普通のゴールドと同じように、ベット・ガチャ・譲渡などに使えます。</p>') +
-    '<h3>VIP会員</h3><p>会費は1週間ごとに、シルバー100,000／ゴールド200,000／プラチナ500,000／ブラック1,000,000ゴールド（ATMの残高から自動で引かれます）。VIPだけのテーブル・フレーム・称号・名前の色・VIPカードが使え、毎週プレミアム券・装飾券・かけらがもらえて、ATMの手数料が無料になります。会員のあいだに遊ぶとVIPポイントが貯まり（ベットした局1pt、デイリーミッション1個5pt、ログイン1日10pt、会員1週100pt）、ポイントと課題の両方をクリアするとランクが上がって、できることが増えます。ランクが上がると、毎週もらえる券も増えます。いつでもやめられて、払った分の期限までは使えます。残高が足りないときは、払えるランクまで下がります。シルバーの分も足りないときは、引かれずに終わります。もう一度入ると、ランク・ポイントの続きから始まります。</p><p>【キープの条件】2週間ごとに、いまのランクの条件6つ（使ったゴールド・賭けた局数・賭けた合計・的中した局・贈ったギフト・ミニゲーム。どれも2週間の合計で、譲渡は入りません）を全部クリアすると、ランクをキープできます。届かないと1つ下がり、VIPの装飾と特典も下のランクのものになります。シルバーで届かないと、会員が終わります。前になったことのあるランクへは、そのランクのキープ条件をクリアすると、すぐに戻れます。お休みのあいだも期限は進みます。条件と進み具合は、VIPの画面の「キープの条件」で見られます。</p>' +
+    '<h3>VIP会員</h3><p>会費は1週間ごとに、シルバー100,000／ゴールド200,000／プラチナ500,000／ブラック1,000,000ゴールド（ATMの残高から自動で引かれます）。VIPだけのテーブル・フレーム・称号・名前の色・VIPカードが使え、毎週プレミアム券・装飾券・かけらがもらえて、ATMの手数料が無料になります。会員のあいだに遊ぶとVIPポイントが貯まり（ベットした局1pt、デイリーミッション1個5pt、ログイン1日10pt、会員1週100pt）、ポイントと課題の両方をクリアするとランクが上がって、できることが増えます。ランクが上がると、毎週もらえる券も増えます。いつでもやめられて、払った分の期限までは使えます。残高が足りないときは、払えるランクまで下がります。シルバーの分も足りないときは、引かれずに終わります。もう一度入ると、ランク・ポイントの続きから始まります。</p><p>【キープの条件】VIPに入った日から2週間ごとに、いまのランクの条件6つ（使ったゴールド・賭けた局数・賭けた合計・的中した局・贈ったギフト・ミニゲーム。どれも2週間の合計で、譲渡は入りません）を全部クリアすると、ランクをキープできます。届かないと1つ下がり、VIPの装飾と特典も下のランクのものになります。シルバーで届かないと、会員が終わります。前になったことのあるランクへは、そのランクのキープ条件をクリアすると、すぐに戻れます。お休みのあいだも期限は進みます。2週間の途中でランクが上がった時は、期限の日に、上がったランクの条件で判定します。条件と進み具合は、VIPの画面の「キープの条件」で見られます。</p>' +
     '<h3>ATMの見た目</h3><p>ATMの絵は、装飾ガチャで手に入る「ATM」スキンで変えられます。設定の「装飾」から装着できます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="talk">' +
     '<h3>フレンド</h3><p>申請して、相手が承認するとフレンドになります。探し方は、名前の一部で検索するか、5桁のID（完全一致）で検索。自分のIDは設定の「フレンド」で見られます。</p>' +
@@ -21051,7 +21069,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '408';
+const APP_VER = '409';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
