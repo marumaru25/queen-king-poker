@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>ホールデムカジノ</title>
 <!-- トーク関連のフォント（review163）：LINE Seed JP を CDN から読み込む（読めない環境ではヒラギノ角ゴ系にフォールバック） -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2185,7 +2185,6 @@ body.mpLive #mpClockVeil{display:none}
    拡大・縮小して中央に置く。余った部分は背景だけを広げる。
    端末の高さ・幅ごとに配置を変える指定は使わない（見た目を直すときは1か所だけ直す） */
 let appScale = 1;
-const PL = {t: 0, y: 0, tm: 0, was: 0, z: 0};   /* 画面の置き場所（下の place）。t＝最後に入力らんを開いた／閉じた時刻、y＝ずらしている量 */
 function fitTyping(less){
   let e = document.activeElement;
   if(e && e.tagName === 'IFRAME'){ let d = null; try{ d = e.contentDocument; }catch(x){} if(!d) return less > 120; e = d.activeElement; }   /* 別のサイトのゲームは中が見えないので、減った高さで見分ける */
@@ -2203,11 +2202,6 @@ function fitApp(){
   if(!zoomed){ ws.push(b.width); hs.push(b.height); }
   if(v && Math.abs(v.scale - 1) < .02){ ws.push(v.width); hs.push(v.height); }
   const wf = ws.filter(x => x > 200), hf = hs.filter(x => x > 200), p = {width: wf.length ? Math.min.apply(null, wf) : 0, height: hf.length ? Math.min.apply(null, hf) : 0};
-  /* 縦持ちで、端末の画面の幅より広く測られた時は、同じ割合で縮める（起動画面が1.4倍に大きく出ていた） */
-  const sw = window.screen ? Math.min(screen.width, screen.height) : 0; if(sw > 200 && p.height > p.width && p.width > sw * 1.03 && navigator.maxTouchPoints > 0){ p.height *= sw / p.width; p.width = sw; }
-  const vl = document.getElementById('mpClockVeil'); if(vl && !document.body.classList.contains('mpLive') && p.width && p.height){ vl.style.width = p.width + 'px'; vl.style.height = p.height + 'px'; vl.style.right = vl.style.bottom = 'auto'; }
-  /* 高さが急に減った時は、キーボードのことがほとんど。3秒たっても減ったまま（画面を分けた時など）の時だけ合わせる */
-  if(fitApp.w === p.width && fitApp.h - p.height > 120){ if(!fitApp.dn) fitApp.dn = Date.now(); if(Date.now() - PL.t < 3000 || Date.now() - fitApp.dn < 3000){ placeSoon(600); return; } } else fitApp.dn = 0;
   /* 文字入力中はキーボードで高さが変わる端末があるので、大きさを変えない（中のゲームで打っている時も。review360） */
   if(fitApp.w === p.width && p.height < fitApp.h && fitTyping(fitApp.h - p.height)) return;
   if(!p.width || !p.height) return;
@@ -2226,67 +2220,13 @@ fitApp();
    pageshow・visibilitychange での測り直しは従来から下にある */
 window.addEventListener('load', fitApp);
 document.addEventListener('DOMContentLoaded', () => { [300, 1000, 2000].forEach(ms => setTimeout(fitApp, ms)); });
-/* ---- 画面の置き場所（review411・本人指示：根本から直す） ----
-   iPhoneはキーボードを出すとページごと上へずらし、閉じても戻しきらないことがある。戻るのを待たず、「今見えている範囲」（visualViewport）を測って、いつもそこへ合わせる。
-   ・ふだん：画面の上のはし＝見えている範囲の上のはし
-   ・文字を打っている時：入力らんの下にすき間を作らない。入力らんが隠れたら見える所まで上げる
-   ・拡大されたら元の大きさに戻す
-   ここ以外でページの位置は触らない */
-function placeSoon(ms){ clearTimeout(PL.tm); PL.tm = setTimeout(place, ms); }
-function placeY(y){ y = Math.round(y); if(y === PL.y) return; PL.y = y; document.getElementById('app').style.translate = y ? '0 ' + y + 'px' : ''; }
-function placeScroll0(){
-  const d = document.documentElement, b = document.body;
+/* 画面のずれを直す（review361）：ページは動かさない作りなので、動いていたら元の位置に戻す。文字を打っている間だけは、キーボードに合わせた動きを残す */
+function pageHome(){
+  if(fitTyping(999)) return; const d = document.documentElement, b = document.body;
   if(window.scrollX || window.scrollY) window.scrollTo(0, 0); [d, b, document.getElementById('app')].forEach(e => { if(e && (e.scrollLeft || e.scrollTop)){ e.scrollLeft = 0; e.scrollTop = 0; } });
 }
-/* キーボードを閉じたあと1回だけ：ほんの少し動かして戻し、iPhoneに位置を計算し直させる */
-function placeKick(){ const d = document.documentElement, b = document.body; d.style.overflow = b.style.overflow = 'visible'; b.style.height = 'calc(100% + 4px)'; window.scrollTo(0, 2); window.scrollTo(0, 0); d.style.overflow = b.style.overflow = b.style.height = ''; }
-function unzoom(){
-  if(Date.now() - PL.z < 1000) return; PL.z = Date.now(); const m = document.querySelector('meta[name=viewport]'), c = m.content;
-  m.content = 'width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.01, user-scalable=no'; setTimeout(() => { m.content = c; }, 60);
-}
-/* 打っている入力らんの、画面の中での上と下。中のゲーム（同じサイトのもの）の入力らんも見る */
-function placeInput(){
-  let e = document.activeElement; if(!e) return null; const ok = x => x && /^(INPUT|TEXTAREA)$/.test(x.tagName);
-  if(ok(e)){ const r = e.getBoundingClientRect(); return {t: r.top, b: r.bottom}; }
-  if(e.tagName !== 'IFRAME') return null; let d = null; try{ d = e.contentDocument; }catch(x){} if(!d || !ok(d.activeElement)) return null;
-  const f = e.getBoundingClientRect(), k = e.clientWidth ? f.width / e.clientWidth : 1, r = d.activeElement.getBoundingClientRect(); return {t: f.top + r.top * k, b: f.top + r.bottom * k};
-}
-function place(){
-  const v = window.visualViewport, now = Date.now(); if(!v){ if(!fitTyping(999)) placeScroll0(); return; }
-  if(Math.abs(v.scale - 1) >= .02){ unzoom(); placeSoon(500); return; }
-  const kb = (fitApp.h || 0) - v.height > 120, typing = fitTyping(999), since = now - PL.t;
-  if(kb && (typing || since < 1200)){
-    PL.was = 1; const i = placeInput(); if(!i){ if(!typing) placeSoon(400); return; }
-    const top = v.offsetTop + PL.y, end = document.getElementById('app').getBoundingClientRect().bottom - top, a = i.t - top, b = i.b - top;
-    /* iPhoneは入力らんを「見えている範囲」の真ん中に置く。高さを大きめに答える端末でも隠れないよう、その2倍を上限にする */
-    const vis = Math.min(v.height, Math.max(a + b, b + 8));
-    placeY(end < vis - 4 ? vis - end : b > v.height ? v.height - b - 8 : 0); return;
-  }
-  if(typing && since < 1500){ placeSoon(500); return; }   /* キーボードが出てくる途中 */
-  if(since < 300){ placeSoon(300); return; }
-  if(kb) fitApp();   /* 打っていないのに低いまま：キーボードではなく、画面の大きさが変わったのかもしれない */
-  placeScroll0(); if(PL.was){ PL.was = 0; placeKick(); fitApp(); placeSoon(300); }
-  placeY(v.offsetTop > 1 ? v.offsetTop : 0);   /* それでも戻らない時は、ずれた分だけこちらを動かして合わせる */
-}
-function pageHome(){ place(); }
-function placeWatch(d){   /* d＝このページか、中のゲームのページ */
-  d.addEventListener('focusin', () => { PL.t = Date.now(); placeSoon(500); });
-  d.addEventListener('focusout', () => { PL.t = Date.now(); placeSoon(400); });
-  d.addEventListener('touchend', () => placeSoon(350), {passive: true});
-  ['gesturestart', 'gesturechange'].forEach(k => d.addEventListener(k, e => e.preventDefault()));
-}
-placeWatch(document);
-const placeScroll = () => { if(Date.now() - PL.t > 1500 && !fitTyping(999)) place(); else placeSoon(150); };
-window.addEventListener('scroll', placeScroll, {passive: true}); document.addEventListener('scroll', e => { if(e.target === document || e.target === document.body || e.target.id === 'app') placeScroll(); }, {passive: true, capture: true});
-if(window.visualViewport) ['resize', 'scroll'].forEach(k => window.visualViewport.addEventListener(k, () => placeSoon(150)));
-['load', 'pageshow'].forEach(k => window.addEventListener(k, () => placeSoon(50)));
-document.addEventListener('visibilitychange', () => { if(!document.hidden) placeSoon(100); });
-setInterval(() => { if(!document.hidden) place(); }, 1500);
-/* 中のゲームの「入力を閉じた」「指を離した」は、こちらのページには届かないので、中にも同じしかけを付ける。own＝中の画面もスクロールしない作りのゲーム（大富豪） */
-function gmHook(f, own){
-  let d = null; try{ d = f.contentDocument; }catch(e){} if(!d || !d.body || d.__qkHome) return; d.__qkHome = 1; placeWatch(d);
-  if(own) ['focusout', 'touchend'].forEach(k => d.addEventListener(k, () => setTimeout(() => { if(/^(INPUT|TEXTAREA)$/.test((d.activeElement || {}).tagName || '')) return; [d.documentElement, d.body, d.getElementById('game-container')].forEach(e => { if(e && (e.scrollTop || e.scrollLeft)){ e.scrollTop = 0; e.scrollLeft = 0; } }); }, 400), {passive: true}));
-}
+window.addEventListener('scroll', pageHome, {passive: true}); document.addEventListener('scroll', e => { if(e.target === document || e.target === document.body || e.target.id === 'app') pageHome(); }, {passive: true, capture: true});
+['focusout', 'touchend'].forEach(k => document.addEventListener(k, () => setTimeout(pageHome, 350), {passive: true}));
 /* ページのスクロールは禁止（本人指示）。動くのは、チャット欄や一覧など、中に続きがある所だけ。
    端まで行ったら、その先へ引っぱってもページは動かない。文字を打っている間も同じ */
 (function(){
@@ -4026,7 +3966,7 @@ function gameDone(g){
   d.gmN = (d.gmN || 0) + 1; d.gmK = d.gmK || []; if(d.gmK.indexOf(g) < 0) d.gmK.push(g); permBump('gmN', 1); permDay('gmDay'); permBump('gmx_' + g, 1);
   d['gmx_' + g] = (d['gmx_' + g] || 0) + 1; vipK('game', 1); missionEx();
 }
-setInterval(() => { if(!gmOpen) return; try{ gmCheck(); }catch(e){} }, 2000);
+setInterval(() => { if(gmOpen) try{ gmCheck(); }catch(e){} }, 2000);
 addEventListener('message', e => {
   if(e.data !== 'qk-game-end' || !gmOpen) return; const g = GAMES.find(x => x.id === gmOpen), f = $('gameF').firstChild; if(!g || !f || e.source !== f.contentWindow || !/^https:/.test(g.url || '')) return;
   if(Date.now() - Math.max(gmMsgAt, gmAt) < 60000) return; gmMsgAt = Date.now(); gameDone(gmOpen);
@@ -9846,7 +9786,7 @@ function gameOpen(i){
   try{ localStorage.setItem('qk_gm_recent', JSON.stringify([i].concat(gmRecent().filter(x => x !== i)).slice(0, 6))); }catch(e){}
   $('gameT').textContent = g.t; $('gameT').style.display = ''; $('gmbBtn').style.display = 'none'; gmAt = Date.now(); gmName(g); const f = document.createElement('iframe'); f.title = g.t; f.setAttribute('allow', 'autoplay; clipboard-write'); f.src = g.url || 'games/' + i + '.html?v=' + APP_VER;
   /* 通話中は、中のゲームの音を鳴らさない（iPhoneで声が途切れるため。別のサイトのゲームには効かない） */
-  f.onload = () => { gmHook(f, i === 'daifugo'); if(VC.rid) try{ const w = f.contentWindow; w.AudioContext = w.webkitAudioContext = function(){ throw new Error('quiet'); }; }catch(e){} }; $('gameF').replaceChildren(f); $('gameBox').classList.add('on');
+  f.onload = () => { if(VC.rid) try{ const w = f.contentWindow; w.AudioContext = w.webkitAudioContext = function(){ throw new Error('quiet'); }; }catch(e){} }; $('gameF').replaceChildren(f); $('gameBox').classList.add('on');
 }
 function gameClose(ok){
   if(!gmOpen) return; try{ gmCheck(); }catch(e){} const g = GAMES.find(x => x.id === gmOpen);
@@ -9854,7 +9794,7 @@ function gameClose(ok){
   const n = gameNet(gmOpen);
   if(n.room() && !ok){ askConfirm(n.room() === 'solo' ? 'ゲームをやめますか？\n途中の対戦は終わります。' : 'ゲームをやめますか？\n部屋から出ます。' + n.bet.warn(), () => gameClose(true)); return; }
   try{ const w = $('gameF').firstChild.contentWindow; w.__lv = 1; if(n.room() && w.leaveRoom) w.leaveRoom(true); }catch(e){}
-  try{ n.exit(); }catch(e){} try{ n.on(null); }catch(e){} gmOpen = ''; gmBack(); $('gameBox').classList.remove('on'); $('gameF').replaceChildren(); renderGames();
+  n.exit(); n.on(null); gmOpen = ''; gmBack(); $('gameBox').classList.remove('on'); $('gameF').replaceChildren(); renderGames();
 }
 /* ATMはメインの右上のボタンから（review354） */
 function openBank(){ bankBack(); $('betStartFx').classList.remove('on'); $('view-main').classList.remove('active'); $('view-bank').classList.add('active'); renderBank(); }
@@ -21129,7 +21069,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '411';
+const APP_VER = '412';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
