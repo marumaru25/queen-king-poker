@@ -4522,6 +4522,20 @@ function mpDealSet(n, key){
   }
   mpDealChanged(n);
 }
+/* review417：サーバーの配札キーをいつも正とする。つながる前に端末の中だけで決めたキーが残り、
+   その端末だけ違うカード・違う履歴になっていた（精算もそのカードで行われていた）。
+   精算済みの局のゴールドは動かさず、表示だけサーバーの結果にそろえる */
+function mpDealTruth(n, key){
+  if(mpDeals[n] === key) return;
+  if(typeof mpDeals[n] === 'number'){ delete mpDeals[n]; if(M && M.deals) delete M.deals[n]; if(G && G.roundNo === n && !G.settled) G.dealt = false; }
+  mpDealSet(n, key);
+}
+/* 読み終えた範囲で、サーバーに無いのに手元にだけある局のキーを捨てる（直近は、書き込みの行きちがいがあるので触らない） */
+function mpDealDropLocal(v, lo, hi){
+  let hit = false;
+  Object.keys(mpDeals).forEach(k => { const n = Number(k); if(n >= lo && n <= hi && !mpDealValid(n, v[k])){ delete mpDeals[n]; if(M && M.deals) delete M.deals[n]; mpOutcomeCache.delete(n); hit = true; } });
+  if(hit) dotsSyncedKey = '';
+}
 let mpDealPumpTimer = null;
 function mpDealChanged(n){
   mpOutcomeCache.delete(n);
@@ -4542,7 +4556,7 @@ function mpDealApply(){
   renderBattle(false);
 }
 function mpDealDeny(){
-  if(mpDealDenied) return;
+  if(mpDealDenied || (M && M.fbOk)) return; /* 一度でも配札を受け取れた端末は、待って取り直す */
   mpDealDenied = true;
   console.warn('配札キーを書き込めないため、従来の配り方で続けます（サーバーのルールを確認してください）');
   mpDealChanged(0);
@@ -4565,7 +4579,7 @@ function mpDealRequest(n){
     const F = MP._fb;
     try{
       F.runTransaction(F.ref(F.db, MP_NS + MP_DEAL_PATH + n), cur => mpDealValid(n, cur) ? undefined : fresh, {applyLocally: false})
-        .then(res => { const v = res && res.snapshot && res.snapshot.val(); if(mpDealValid(n, v)) mpDealSet(n, v.amt); })
+        .then(res => { const v = res && res.snapshot && res.snapshot.val(); if(mpDealValid(n, v)) mpDealTruth(n, v.amt); })
         .catch(e => { if(/permission/i.test(String((e && (e.code || e.message)) || e))) mpDealDeny(); });
     }catch(e){}
   } else if(MP.mode === 'local'){
@@ -4574,7 +4588,7 @@ function mpDealRequest(n){
     mpDealTry[n] = Date.now();
     MP._localSend(p, fresh, false);
     mpDealSet(n, fresh.amt);
-  } else if(Date.now() - mpBootAt > 12000){
+  } else if(Date.now() - mpBootAt > 12000 && !(M && (M.fbOk || MP.granted))){
     /* 開いた直後の接続待ちでは決めない。つながらないまま遊ぶときだけ端末内で決める */
     mpDealSet(n, fresh.amt); save();
   }
@@ -4597,7 +4611,8 @@ function mpDealBackfill(){
   try{
     F.get(F.query(F.ref(F.db, MP_NS + '/claims/deal'), F.orderByKey(), F.startAt(String(lo)), F.endAt(String(hi)))).then(s => {
       const v = (s && s.val()) || {};
-      Object.keys(v).forEach(k => { const n = Number(k); if(n >= lo && n <= hi && typeof mpDeals[n] !== 'number' && mpDealValid(n, v[k])){ mpDeals[n] = v[k].amt; mpOutcomeCache.delete(n); } });
+      Object.keys(v).forEach(k => { const n = Number(k); if(n >= lo && n <= hi && mpDeals[n] !== v[k].amt && mpDealValid(n, v[k])){ mpDeals[n] = v[k].amt; mpOutcomeCache.delete(n); } });
+      mpDealDropLocal(v, lo, hi);
       if(lo < mpDealCoveredLo) mpDealCoveredLo = lo;
       mpDealFillAt = 0; dotsSyncedKey = '';
       if(mpStarted){ syncDots(); renderDots(); }
@@ -4614,7 +4629,7 @@ function mpDealSubscribe(F){
       mpDealRangeHi = cur;
       const base = F.ref(F.db, MP_NS + '/claims/deal');
       const q = (F.query && F.orderByKey && F.startAt) ? F.query(base, F.orderByKey(), F.startAt(String(lo))) : base;
-      mpDealUnsub = F.onValue(q, s => { const v = s.val() || {}; if(lo < mpDealCoveredLo){ mpDealCoveredLo = lo; dotsSyncedKey = ''; } Object.keys(v).forEach(k => { const n = Number(k); if(mpDealValid(n, v[k])) mpDealSet(n, v[k].amt); }); }, () => {});
+      mpDealUnsub = F.onValue(q, s => { const v = s.val() || {}; if(lo < mpDealCoveredLo){ mpDealCoveredLo = lo; dotsSyncedKey = ''; } Object.keys(v).forEach(k => { const n = Number(k); if(mpDealValid(n, v[k])) mpDealTruth(n, v[k].amt); }); if(!M.fbOk){ M.fbOk = 1; } mpDealDropLocal(v, lo, mpCurrentRound() - 2); }, () => {});
     }catch(e){}
   };
   sub();
@@ -15211,7 +15226,7 @@ let dotsSyncedKey = '', trendTimer = null;
 const DOT_ROUNDS = 7;
 function mpResultKnown(r, now){
   if(mpDealReady(r) || r < now - DOT_ROUNDS) return true;
-  return MP.mode === 'off' && Date.now() - mpBootAt > 12000; /* つながらないまま遊んでいるとき */
+  return MP.mode === 'off' && Date.now() - mpBootAt > 12000 && !(M && (M.fbOk || MP.granted)); /* つながらないまま遊んでいるとき */
 }
 /* トレンドを開いたままでも、新しい結果が出たら一覧を作り直す（見ている位置は保つ） */
 function trendRefresh(){
@@ -21128,7 +21143,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '416';
+const APP_VER = '417';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
