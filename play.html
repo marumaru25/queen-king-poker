@@ -2221,12 +2221,23 @@ fitApp();
 window.addEventListener('load', fitApp);
 document.addEventListener('DOMContentLoaded', () => { [300, 1000, 2000].forEach(ms => setTimeout(fitApp, ms)); });
 /* 画面のずれを直す（review361）：ページは動かさない作りなので、動いていたら元の位置に戻す。文字を打っている間だけは、キーボードに合わせた動きを残す */
+pageHome.t = 0;   /* 文字を打ち始めた時刻（キーボードが出きるまで待つ） */
 function pageHome(){
-  if(fitTyping(999)) return; const d = document.documentElement, b = document.body;
+  const v = window.visualViewport; if(fitTyping(999) && (!v || (fitApp.h || 0) - v.height > 100 || Date.now() - pageHome.t < 1500)) return; const d = document.documentElement, b = document.body;
   if(window.scrollX || window.scrollY) window.scrollTo(0, 0); [d, b, document.getElementById('app')].forEach(e => { if(e && (e.scrollLeft || e.scrollTop)){ e.scrollLeft = 0; e.scrollTop = 0; } });
 }
 window.addEventListener('scroll', pageHome, {passive: true}); document.addEventListener('scroll', e => { if(e.target === document || e.target === document.body || e.target.id === 'app') pageHome(); }, {passive: true, capture: true});
 ['focusout', 'touchend'].forEach(k => document.addEventListener(k, () => setTimeout(pageHome, 350), {passive: true}));
+document.addEventListener('focusin', () => { pageHome.t = Date.now(); });
+if(window.visualViewport) ['resize', 'scroll'].forEach(k => window.visualViewport.addEventListener(k, () => setTimeout(pageHome, 350)));
+/* 中のゲーム（review410）：ゲームの中の「入力を閉じた」「指を離した」は、こちらのページには届かない。そのせいで、ずれたまま「もどる」が画面の外に残っていたので、中にも同じしかけを付ける。
+   own＝中の画面もスクロールしない作りのゲーム（大富豪） */
+function gmHook(f, own){
+  let d = null; try{ d = f.contentDocument; }catch(e){} if(!d || !d.body || d.__qkHome) return; d.__qkHome = 1;
+  const inner = () => { if(!own || /^(INPUT|TEXTAREA)$/.test((d.activeElement || {}).tagName || '')) return; [d.documentElement, d.body, d.getElementById('game-container')].forEach(e => { if(e && (e.scrollTop || e.scrollLeft)){ e.scrollTop = 0; e.scrollLeft = 0; } }); };
+  d.addEventListener('focusin', () => { pageHome.t = Date.now(); });
+  ['focusout', 'touchend'].forEach(k => d.addEventListener(k, () => [350, 900].forEach(ms => setTimeout(() => { inner(); fitApp(); pageHome(); }, ms)), {passive: true}));
+}
 /* ページのスクロールは禁止（本人指示）。動くのは、チャット欄や一覧など、中に続きがある所だけ。
    端まで行ったら、その先へ引っぱってもページは動かない。文字を打っている間も同じ */
 (function(){
@@ -3966,7 +3977,7 @@ function gameDone(g){
   d.gmN = (d.gmN || 0) + 1; d.gmK = d.gmK || []; if(d.gmK.indexOf(g) < 0) d.gmK.push(g); permBump('gmN', 1); permDay('gmDay'); permBump('gmx_' + g, 1);
   d['gmx_' + g] = (d['gmx_' + g] || 0) + 1; vipK('game', 1); missionEx();
 }
-setInterval(() => { if(gmOpen) try{ gmCheck(); }catch(e){} }, 2000);
+setInterval(() => { if(!gmOpen) return; pageHome(); try{ gmCheck(); }catch(e){} }, 2000);
 addEventListener('message', e => {
   if(e.data !== 'qk-game-end' || !gmOpen) return; const g = GAMES.find(x => x.id === gmOpen), f = $('gameF').firstChild; if(!g || !f || e.source !== f.contentWindow || !/^https:/.test(g.url || '')) return;
   if(Date.now() - Math.max(gmMsgAt, gmAt) < 60000) return; gmMsgAt = Date.now(); gameDone(gmOpen);
@@ -9786,7 +9797,7 @@ function gameOpen(i){
   try{ localStorage.setItem('qk_gm_recent', JSON.stringify([i].concat(gmRecent().filter(x => x !== i)).slice(0, 6))); }catch(e){}
   $('gameT').textContent = g.t; $('gameT').style.display = ''; $('gmbBtn').style.display = 'none'; gmAt = Date.now(); gmName(g); const f = document.createElement('iframe'); f.title = g.t; f.setAttribute('allow', 'autoplay; clipboard-write'); f.src = g.url || 'games/' + i + '.html?v=' + APP_VER;
   /* 通話中は、中のゲームの音を鳴らさない（iPhoneで声が途切れるため。別のサイトのゲームには効かない） */
-  f.onload = () => { if(VC.rid) try{ const w = f.contentWindow; w.AudioContext = w.webkitAudioContext = function(){ throw new Error('quiet'); }; }catch(e){} }; $('gameF').replaceChildren(f); $('gameBox').classList.add('on');
+  f.onload = () => { gmHook(f, i === 'daifugo'); if(VC.rid) try{ const w = f.contentWindow; w.AudioContext = w.webkitAudioContext = function(){ throw new Error('quiet'); }; }catch(e){} }; $('gameF').replaceChildren(f); $('gameBox').classList.add('on');
 }
 function gameClose(ok){
   if(!gmOpen) return; try{ gmCheck(); }catch(e){} const g = GAMES.find(x => x.id === gmOpen);
@@ -9794,7 +9805,7 @@ function gameClose(ok){
   const n = gameNet(gmOpen);
   if(n.room() && !ok){ askConfirm(n.room() === 'solo' ? 'ゲームをやめますか？\n途中の対戦は終わります。' : 'ゲームをやめますか？\n部屋から出ます。' + n.bet.warn(), () => gameClose(true)); return; }
   try{ const w = $('gameF').firstChild.contentWindow; w.__lv = 1; if(n.room() && w.leaveRoom) w.leaveRoom(true); }catch(e){}
-  n.exit(); n.on(null); gmOpen = ''; gmBack(); $('gameBox').classList.remove('on'); $('gameF').replaceChildren(); renderGames();
+  try{ n.exit(); }catch(e){} try{ n.on(null); }catch(e){} gmOpen = ''; gmBack(); $('gameBox').classList.remove('on'); $('gameF').replaceChildren(); renderGames();
 }
 /* ATMはメインの右上のボタンから（review354） */
 function openBank(){ bankBack(); $('betStartFx').classList.remove('on'); $('view-main').classList.remove('active'); $('view-bank').classList.add('active'); renderBank(); }
@@ -21069,7 +21080,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '409';
+const APP_VER = '410';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
