@@ -17405,7 +17405,7 @@ function vipProfHtml(who, cid){
 function vipPill(){ const r = vipRank(), v = vipData(); return '<button type="button" class="vipPill v' + r + '" onclick="openVip()"><img src="' + IMG.crown + '" alt="">VIP' + (v && (v.gifts.length || v.party.length) ? '<i></i>' : '') + '</button>'; }
 function vipDebitRow(){
   const v = vipData(), on = vipActive() && v.auto;
-  return '<button type="button" class="bkExtRow' + (on ? ' on' : '') + '" onclick="openVip()"><span class="bkExtTh"><img src="' + IMG.crown + '" alt=""></span><span class="bkExtNm"><b>VIP会員</b><small>' + (vipActive() ? VIP_NAMES[vipRank()] + ' ' + bkDate(v.until) + 'まで' : '1週間ごと') + '</small></span><span class="bkExtPr">' + fmtGold(vipFee()) + '</span><span class="vipGo">›</span></button>';
+  return '<button type="button" class="bkExtRow' + (on ? ' on' : '') + '" onclick="openVip()"><span class="bkExtTh"><img src="' + IMG.crown + '" alt=""></span><span class="bkExtNm"><b>VIP会員</b><small>' + (vipActive() ? VIP_NAMES[vipRank()] + 'の会費・' + (v.auto ? '次は' + bkDate(v.until) : bkDate(v.until) + 'まで') : '会費・1週間ごと') + '</small></span><span class="bkExtPr">' + fmtGold(vipFee()) + '</span><span class="vipGo">›</span></button>';
 }
 /* ---- VIPの画面 ---- */
 let vipTab = 0;
@@ -17418,13 +17418,14 @@ function renderVip(){
     '<div class="vipProg"><b>' + fmtGold(pts) + 'pt</b><i><u style="width:' + (nx ? Math.min(100, Math.round(pts / nx.pts * 100)) : 100) + '%"></u></i><span>' + (!v ? '入るとシルバーから' : !nx ? '最高ランク' : pts >= nx.pts ? VIP_NAMES[rk + 1] + 'のポイント達成' : VIP_NAMES[rk + 1] + 'まで ' + fmtGold(nx.pts - pts) + 'pt') + '</span><button type="button" onclick="vipPtHelp()">？</button></div>';
   h += vipKeepRow();
   if(gifts || party.length) h += '<button type="button" class="vipGift" onclick="vipClaim()">🎁 ' + (party.length ? 'ランクアップのお祝い' + (gifts ? 'と贈り物' : '') : '今週の贈り物') + 'を受け取る</button>';
-  h += '<div class="vipTabs">' + [1, 2, 3, 4].map(n => '<button type="button" class="v' + n + (t === n ? ' on' : '') + '" onclick="vipTabSet(' + n + ')">' + VIP_NAMES[n] + '<small>' + (n <= rk && v ? '達成' : n === 1 ? '入ったら' : fmtGold(VIP_REQ[n].pts) + 'pt') + '</small></button>').join('') + '</div>' +
+  h += '<div class="vipTabs">' + [1, 2, 3, 4].map(n => '<button type="button" class="v' + n + (t === n ? ' on' : '') + '" onclick="vipTabSet(' + n + ')">' + VIP_NAMES[n] + '<small>' + (act && n === rk ? 'いま' : n <= rk && v ? '達成' : n === 1 ? '入ったら' : fmtGold(VIP_REQ[n].pts) + 'pt') + '</small></button>').join('') + '</div>' +
     '<div class="vipPane v' + t + '"><div class="vipShow"><span class="vipFelt"><img src="' + IMG['felt_vip' + t] + '" alt=""></span><span class="vipFr"><img src="' + IMG['ff_vip' + t] + '" alt=""></span></div><ul>' +
-    (t > 1 ? '<li class="all">' + VIP_NAMES[t - 1] + 'までの特典ぜんぶ</li>' : '') + VIP_PERKS[t].concat('会費 毎週 ' + fmtGold(VIP_FEES[t]) + ' ゴールド').map(x => '<li>' + x + '</li>').join('') + '</ul></div>';
+    (t > 1 ? '<li class="all">' + VIP_NAMES[t - 1] + 'までの特典ぜんぶ</li>' : '') + VIP_PERKS[t].map(x => '<li>' + x + '</li>').join('') + '</ul></div>' +
+    '<div class="vipFee v' + t + '"><span>' + (act && t === rk ? 'いまの会費' : VIP_NAMES[t] + 'の会費') + '<small>1週間ごと</small></span><b><img src="' + IMG.goldcoin + '" alt="">' + fmtGold(VIP_FEES[t]) + '</b></div>';
   if(q && !(v && rk >= t)) h += '<div class="vipReq"><b>' + VIP_NAMES[t] + 'の条件</b>' + [['pts', q.pts, 'pt']].concat(q.t).map(x => { const c = x[0] === 'pts' ? pts : v ? v.c[x[0]] : 0, ok = c >= x[1]; return '<span class="' + (ok ? 'ok' : '') + '">' + (ok ? '✓ ' : '') + (x[0] === 'pts' ? fmtGold(x[1]) + 'pt' : x[0] === 'st' ? x[2] : x[2] + ' ' + Math.min(c, x[1]) + '/' + x[1]) + '</span>'; }).join('') + '</div>';
   if(act){
-    if(r >= 2) h += '<div class="vipSay"><span>ひとこと</span><button type="button" onclick="vipSay()">' + mpEsc(vipMsg()) + '　›</button>' + (r >= 4 ? '<button type="button" class="ch" onclick="vipChamp()">' + (vipChampLeft() ? bkDate(vipData().champ + VIP_WEEK) + 'から' : 'シャンパン') + '</button>' : '') + '</div>';
-    h += '<div class="vipBtns"><button type="button" class="vipMain" onclick="vipWear()">' + VIP_NAMES[r] + 'をまとめて装着する</button></div><p class="vipNote">' + (v.auto ? '次は ' + bkDate(v.until) + ' に ' + fmtGold(vipFee()) + (bal < vipFee() ? '（残高が足りないよ）' : '') : bkDate(v.until) + 'まで使えるよ') + '　<button type="button" onclick="vipAuto()">' + (v.auto ? '自動をやめる' : '自動でのばす') + '</button></p>';
+    if(r >= 2 && t <= rk) h += '<div class="vipSay"><span>ひとこと</span><button type="button" onclick="vipSay()">' + mpEsc(vipMsg()) + '　›</button>' + (r >= 4 ? '<button type="button" class="ch" onclick="vipChamp()">' + (vipChampLeft() ? bkDate(vipData().champ + VIP_WEEK) + 'から' : 'シャンパン') + '</button>' : '') + '</div>';
+    h += (t <= rk ? '<div class="vipBtns"><button type="button" class="vipMain" onclick="vipWear()">' + VIP_NAMES[r] + 'をまとめて装着する</button></div>' : '') + '<p class="vipNote">' + (v.auto ? '次の引き落とし <b>' + bkDate(v.until) + ' に ' + fmtGold(vipFee()) + '</b>' + (bal < vipFee() ? '<br><span class="ng">ATMの残高が あと ' + fmtGold(vipFee() - bal) + ' 足りないよ</span>' : '') : bkDate(v.until) + 'まで使えるよ') + '　<button type="button" onclick="vipAuto()">' + (v.auto ? '自動をやめる' : '自動でのばす') + '</button></p>';
   } else {
     h += '<div class="vipBtns"><button type="button" class="vipMain" onclick="vipJoin()">' + (!vipPayRank() ? 'ATMにお金を入れる' : (v ? 'もう一度入る' : 'VIP会員になる')) + '</button></div><p class="vipNote">1週間 ' + fmtGold(VIP_FEES[vipPayRank() || 1]) + ' ゴールド（ATMから自動' + (v && vipPayRank() && vipPayRank() < v.rank ? '・' + VIP_NAMES[vipPayRank()] + 'VIPで再開' : '') + '）<br>ATMの残高 ' + fmtGold(bal) + (!vipPayRank() ? '　あと ' + fmtGold(VIP_FEES[1] - bal) + ' で入れるよ' : '　いつでもやめられるよ') + '</p>';
   }
@@ -21127,7 +21128,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '414';
+const APP_VER = '415';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -23302,6 +23303,7 @@ body.theme-vip1,.themeSw.tv-vip1{--th-bar:linear-gradient(90deg,#20252d,#525c6b,
 .vipShow{position:relative;flex:none;height:100%;max-height:172px;aspect-ratio:.62}.vipFelt{position:absolute;inset:0;border-radius:7px;overflow:hidden;box-shadow:0 0 0 1px var(--v1)}.vipFelt img{width:100%;height:100%;object-fit:cover;display:block}.vipFr{position:absolute;left:50%;top:50%;width:84%;transform:translate(-50%,-50%)}.vipFr img{width:100%;display:block}
 .vipPane ul{flex:1;letter-spacing:-.01em;min-width:0;list-style:none;padding:0;margin:0;font-size:14px;line-height:1.38}#modalPanel .vipPane ul{padding:0}#modalPanel .vipPane li{position:relative;font-size:14px;line-height:1.34;padding:1.5px 0 1.5px 15px}#modalPanel .vipPane li:nth-last-child(n+8),#modalPanel .vipPane li:nth-last-child(n+8)~li{padding-top:.4px;padding-bottom:.4px;line-height:1.3}.vipPane li::before{content:"";position:absolute;left:1px;top:9px;width:7px;height:7px;background:var(--v1);transform:rotate(45deg)}.vipPane li.all{color:var(--v2);font-weight:bold}
 .vipSay{flex:none;display:flex;align-items:center;gap:10px;font-size:14px;white-space:nowrap}.vipSay button{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-family:inherit;font-size:15px;height:36px;border-radius:8px;border:1px solid #6d5a3a;background:#241c17;color:#ffe7a8;cursor:pointer}
+.vipFee{flex:none;display:flex;justify-content:space-between;align-items:center;padding:5px 12px;border-radius:10px;background:var(--vb);color:var(--vk);box-shadow:inset 0 0 0 1px var(--v1);font-size:15px;font-weight:bold;line-height:1.2}.vipFee small{font-size:13px;font-weight:normal;margin-left:7px}.vipFee b{display:flex;align-items:center;gap:6px;font-size:21px;font-variant-numeric:tabular-nums}.vipFee img{width:26px;height:26px;object-fit:contain}#modalPanel .vipNote b{color:#ffe7a8;font-size:16px}.vipNote .ng{color:#ff9d9d}
 .vipBtns{flex:none;display:flex;gap:8px}#modalPanel .vipNote{flex:none;margin:0;text-align:center;font-size:14px;line-height:1.5;color:#d9ccb2}.vipNote button{font-family:inherit;font-size:14px;background:none;border:0;color:#ffd968;text-decoration:underline;padding:4px 0;cursor:pointer}
 .vipList{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:7px}.vipList>button{font-family:inherit;flex:none;height:46px;font-size:16px;border-radius:9px;border:1px solid #6d5a3a;background:#241c17;color:#f6ead0;cursor:pointer}.vipList>.on{background:linear-gradient(180deg,#ffeebb,#d9a02c);color:#2a1a05;font-weight:bold}
 .vipOwn{display:flex;gap:7px}.vipOwn input{flex:1;min-width:0;font-family:inherit;font-size:16px;height:46px;border-radius:9px;border:1px solid #d8a83a;background:#0c090a;color:#ffe7a8;padding:0 10px}.vipOwn button{font-family:inherit;font-size:16px;font-weight:bold;width:76px;border-radius:9px;border:0;background:#d9a02c;color:#2a1a05}
