@@ -10422,7 +10422,7 @@ function giOpen(cid){
 function giMembers(){ return [vcGx.c, MP.clientId].map(c => gwWho(c)); }
 function giSend(gx, gi, m, msg){
   const g = VC_GIFT[gi], me = MP.clientId; if(vcGiftBusy) return; if(S.gold < g.p){ toast('ゴールドが足りません'); return; }
-  const nr = m.cid !== me && g.p > mpGiftable(), id = mpChatNewId(), ts = vcNow(), tn = String(m.n || 'プレイヤー').slice(0, 24);
+  const nr = m.cid !== me && !!giftNewbie(), id = mpChatNewId(), ts = vcNow(), tn = String(m.n || 'プレイヤー').slice(0, 24);
   const text = '🎁「' + g.n + '」を' + (m.cid === me ? '自分' : tn + 'さん') + 'に贈りました' + (msg ? '「' + msg + '」' : ''), gv = {g: gi, to: m.cid, tn: tn, ms: msg || null, nr: nr ? 1 : null, me: m.cid === me ? 1 : null};
   const base = {from: me, ts: ts, text: text, gv: gv}, v = gx.k === 'dm' ? base : Object.assign({name: S.profile.name || 'プレイヤー', ncolor: myNameColor() || null, vip: vipRank() || null}, base);
   const key = gx.k === 'dm' ? mpChatPairKey(gx.c) : '', p = gx.k === 'dm' ? 'chats/' + key : 'gchat';
@@ -10455,7 +10455,7 @@ let vcGiftTo = null, vcGiftI = 0, vcGiftBusy = false, vcGCat = -1, vcGMsg = '';
 function vcGiftSheet(cid){
   const ms = vcGx ? giMembers() : vcMembers(VC.rid); if(!ms.length) return;
   vcGiftTo = ms.some(m => m.cid === cid) ? cid : ms.some(m => m.cid === vcGiftTo) ? vcGiftTo : (ms.find(m => m.cid !== MP.clientId) || ms[0]).cid;
-  const old = document.querySelector('#vcSheetB .vcTo'), sx = old ? old.scrollLeft : 0, oc = document.querySelector('#vcSheetB .vcGC'), cx = oc ? oc.scrollLeft : 0, sy = $('vcSheetB').scrollTop, g = VC_GIFT[vcGiftI], me = vcGiftTo === MP.clientId, left = S.gold - g.p, nr = !me && g.p > mpGiftable();
+  const old = document.querySelector('#vcSheetB .vcTo'), sx = old ? old.scrollLeft : 0, oc = document.querySelector('#vcSheetB .vcGC'), cx = oc ? oc.scrollLeft : 0, sy = $('vcSheetB').scrollTop, g = VC_GIFT[vcGiftI], me = vcGiftTo === MP.clientId, left = S.gold - g.p, nr = !me && !!giftNewbie();
   vcSheet('ギフトを贈る', '<div class="vcWal"><img src="' + IMG.goldcoin + '" alt=""><span><small>所持ゴールド</small><b>' + vcG(S.gold) + '</b></span><span class="af' + (left < 0 ? ' ng' : '') + '"><small>' + (left < 0 ? 'あと' : '贈ったあと') + '</small><b>' + vcG(Math.abs(left)) + '</b></span></div>' +
     '<div class="vcTo">' + ms.map(m => '<button type="button" data-va="gto" data-c="' + m.cid + '" class="' + (m.cid === vcGiftTo ? 'on' : '') + '">' + vcAva(m, 40, false) + '<b>' + (m.cid === MP.clientId ? '自分' : vcNm(m)) + '</b></button>').join('') + '</div>' +
     '<div class="vcGC"><button type="button" data-va="gc" data-i="-1" class="' + (vcGCat < 0 ? 'on' : '') + '">すべて</button>' + VC_GCAT.map((c, i) => '<button type="button" data-va="gc" data-i="' + i + '" class="' + (vcGCat === i ? 'on' : '') + '">' + c + '</button>').join('') + '</div>' +
@@ -10472,7 +10472,7 @@ function vcGiftSend(){
 function vcGiftDo(gi, m, msg, n){
   const g = VC_GIFT[gi], rid = VC.rid, me = MP.clientId; if(!rid || vcGiftBusy) return;
   if(S.gold < g.p){ toast('ゴールドが足りません'); vcComboEnd(); return; }
-  const nr = m.cid !== me && g.p > mpGiftable(), id = mpChatNewId();
+  const nr = m.cid !== me && !!giftNewbie(), id = mpChatNewId();
   vcGiftBusy = true; S.gold -= g.p; save(); renderGold();
   vcSet('vchat/' + rid + '/' + id, {k: 'g', f: me, n: S.profile.name, nc: myNameColor(), to: m.cid, tn: String(m.n || ''), g2: gi, ms: msg || null, cb: n > 1 ? n : null, nr: nr ? 1 : null, ts: vcNow()})
     .then(() => { giftCounted(m.cid, g.p); vcXpAdd(Math.floor(g.p / 100)); gwAdd(m, gi, id); if(!nr) vcPut('vgift/' + m.cid + '/' + id, {g: gi, f: me, n: S.profile.name, ts: vcNow()}); vcPrune(); if(g.p < 100000) vcCombo(gi, m, msg, n); }, () => { S.gold += g.p; save(); renderGold(); toast('贈れませんでした。ゴールドは戻しました'); })
@@ -17232,7 +17232,7 @@ const VIP_PERKS = ['',
 function normVip(o){
   const nk = o.k && typeof o.k === 'object' && o.k.end > 0 ? Object.assign({end: +o.k.end}, ...['spent', 'round', 'bet', 'hit', 'gift', 'game'].map(x => ({[x]: Math.max(0, Math.floor(+o.k[x] || 0))}))) : null, rk = Math.min(4, Math.max(1, Math.floor(+o.rank || 1)));
   const n = (x, d) => Math.max(0, Math.floor(+x || d || 0)), c = o.c && typeof o.c === 'object' ? o.c : {};
-  return {k: nk, an: o.an ? 1 : 0, best: Math.min(4, Math.max(rk, n(o.best))), out: o.out ? 1 : 0, weeks: n(o.weeks), until: n(o.until), auto: !!o.auto, since: n(o.since), rank: Math.min(4, Math.max(1, n(o.rank, 1))), pts: n(o.pts), c: {st: n(c.st), cur: n(c.cur), gacha: n(c.gacha), prem: n(c.prem), tie: n(c.tie)},
+  return {k: nk, an: o.an ? 1 : 0, sg: o.sg ? 1 : 0, best: Math.min(4, Math.max(rk, n(o.best))), out: o.out ? 1 : 0, weeks: n(o.weeks), until: n(o.until), auto: !!o.auto, since: n(o.since), rank: Math.min(4, Math.max(1, n(o.rank, 1))), pts: n(o.pts), c: {st: n(c.st), cur: n(c.cur), gacha: n(c.gacha), prem: n(c.prem), tie: n(c.tie)},
     gifts: Array.isArray(o.gifts) ? o.gifts.filter(x => VIP_GIFT[x]).slice(-20) : [], party: Array.isArray(o.party) ? o.party.filter(x => VIP_PARTY[x]) : [], gn: n(o.gn), ld: String(o.ld || ''), dd: String(o.dd || ''), dn: n(o.dn), champ: n(o.champ), msg: Math.floor(+o.msg || 0), own: String(o.own || '').slice(0, 15)};
 }
 function vipData(){ return (S && S.bank && S.bank.vip) || null; }
@@ -17270,7 +17270,13 @@ const VIP_KEEP = [['spent', '使ったゴールド', [0, 100000, 500000, 2000000
 function vipKNew(v){
   const now = ecoNow(), b = v.k ? v.k.end : (v.an || !v.since || v.since > now) ? now + VIP_TERM : v.since + VIP_TERM;
   const old = !v.an && v.since > 0 && v.since < VIP_KEEP_FROM; v.an = 1; v.k = {end: b + (now < b ? 0 : (Math.floor((now - b) / VIP_TERM) + 1) * VIP_TERM), spent: 0, round: 0, bet: 0, hit: 0, gift: 0, game: 0};
-  if(old) vipKPast(v);
+  v.sg = 1; if(old) vipKPast(v);
+}
+/* review414：自分あてのギフトを数えていなかった時の分を、1回だけ足す。今の2週間（前からの人の1回目はVIPに入ってから）に贈った数とくらべて、足りない分だけ＝二重には数えない */
+function vipKSelf(v){
+  v.sg = 1; const first = v.since > 0 && v.since < VIP_KEEP_FROM && v.k.end === v.since + (Math.floor((VIP_KEEP_FROM - v.since) / VIP_TERM) + 1) * VIP_TERM, from = first ? v.since : Math.max(v.since, v.k.end - VIP_TERM);
+  const a = ((typeof M !== 'undefined' && M && Array.isArray(M.gwSent)) ? M.gwSent : []).filter(x => x && x.ts >= from && VC_GIFT[x.g]), miss = a.length - v.k.gift;
+  if(miss > 0) a.filter(x => x.c === MP.clientId).slice(0, miss).forEach(x => { v.k.gift++; v.k.spent += VC_GIFT[x.g].p; });
 }
 /* キープの条件ができる前からVIPの人の、1回目だけ（本人指示：今までにクリアした分も数える）。
    局数・賭けた合計・的中は今までの合計、ギフト・ガチャ・装飾の延長はVIPに入ってからの記録。ガチャは券とゴールドの区別が残っていないので、券でしか引けないプレミアムのほかはゴールドとみなす（履歴は50回分までなので、VIPになってからの回数とくらべて多いほう）。
@@ -17303,6 +17309,7 @@ function vipJudge(){
   const v = vipData(); if(!v || v.out) return false; const now = ecoNow();
   if(!v.k){ if(!vipActive() && v.rank < 2) return false; vipKNew(v); return true; }
   if(!v.an){ const c = v.k; v.k = null; vipKNew(v); VIP_KEEP.forEach(x => { v.k[x[0]] = Math.max(v.k[x[0]], c[x[0]]); }); return true; }   /* 408で「更新した日から」始まっていた人：数えた分はそのまま、期限だけ直す */
+  if(!v.sg){ if(typeof M === 'undefined' || !M || !MP.clientId) return false; vipKSelf(v); vipUp(); return true; }
   if(now < v.k.end){
     if(vipActive() && v.k.end - now < 3 * 86400000 && !vipKMet(v.rank)){
       const left = VIP_KEEP.filter(x => v.k[x[0]] < x[2][v.rank]).map(x => x[1] + ' あと' + vipKVal(x[2][v.rank] - v.k[x[0]], x[3]));
@@ -17333,7 +17340,7 @@ function vipKeepView(r){
   if(!vipData()) return; vipJudge(); const v = vipData(); if(!v.k){ renderVip(); return; } r = r || v.rank; const up = r > v.rank;
   $('modalPanel').classList.add('vipOpen');
   openModal('<div class="vipBox"><div class="vipHd">' + VIP_NAMES[r] + (up ? (r <= v.best ? 'に戻る条件' : 'のキープ条件') : 'をキープする条件') + '</div><div class="vipTabs">' + [1, 2, 3, 4].map(n => '<button type="button" class="v' + n + (n === r ? ' on' : '') + '" onclick="vipKeepView(' + n + ')">' + VIP_NAMES[n] + '<small>' + (n === v.rank ? 'いま' : vipKN(n) + '/' + VIP_KEEP.length) + '</small></button>').join('') + '</div><div class="vipKs">' +
-    VIP_KEEP.map(x => { const c = v.k[x[0]], t = x[2][r], ok = c >= t; return '<div class="' + (ok ? 'ok' : '') + '"><span>' + (ok ? '✓ ' : '') + x[1] + '</span><b>' + vipKVal(Math.min(c, t), x[3]) + ' / ' + vipKVal(t, x[3]) + '</b><i><u style="width:' + Math.min(100, c / t * 100) + '%"></u></i></div>'; }).join('') +
+    VIP_KEEP.map(x => { const c = v.k[x[0]], t = x[2][r], ok = c >= t; return '<div class="' + (ok ? 'ok' : '') + '"><span>' + (ok ? '✓ ' : '') + x[1] + (x[0] === 'gift' ? '<small style="font-size:13px">（自分にもOK）</small>' : '') + '</span><b>' + vipKVal(Math.min(c, t), x[3]) + ' / ' + vipKVal(t, x[3]) + '</b><i><u style="width:' + Math.min(100, c / t * 100) + '%"></u></i></div>'; }).join('') +
     '</div><p class="vipNote">' + bkDate(v.k.end, true) + ' までの合計で、6つ全部。' + (r === 1 ? '<br>届かないと、会員が終わります' : up ? (r <= v.best ? '<br>クリアすると、すぐに戻れます' : '') : '<br>届かないと「' + VIP_NAMES[r - 1] + '」に下がります') + '</p><p class="vipNote" style="font-size:13px">使ったゴールド：ガチャ・ギフト・装飾の延長など（賭け・譲渡・会費は入りません）<br>ギフト：ルームやチャットで贈ったギフト（自分あてもOK。譲渡は入りません）<br>ミニゲーム：1ゲーム終わると1回。途中で抜けると数えません（狐面遊戯・深層採掘局はまだ対象外）</p><div class="vipBtns"><button type="button" class="vipMain" onclick="renderVip()">もどる</button></div></div>');
 }
 /* ---- ポイントと課題 ---- */
@@ -21120,7 +21127,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '413';
+const APP_VER = '414';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
