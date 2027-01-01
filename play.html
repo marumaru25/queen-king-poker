@@ -15292,6 +15292,10 @@ function trendRefresh(){
   if(!$('modalOverlay').classList.contains('open') || !document.querySelector('#modalBody .trendList')) return;
   const y = $('modalBody').scrollTop; showModal('trend'); $('modalBody').scrollTop = y;
 }
+/* review428（本人指示）：誰もいなかった局も、カードを配って数える。配札キーが書かれなかった局は、
+   局番号から決まる配り方（mpDeckFor のキーなし）で全員同じカードになる。直前の55局は、誰かが開いた時に
+   あとからキーが入るので、それより前の局だけをこの配り方で数える。精算はこれまでどおり、キーがある局だけ */
+const MP_EMPTY_AFTER = 56;
 function syncDots(){
   const n = mpCurrentRound(), off = mpRoundOffset();
   /* 配札が遅れている間は、今の局をまだ数えない（review267） */
@@ -15301,11 +15305,11 @@ function syncDots(){
   const known = x => mpResultKnown(x, n);
   /* review400：「○局なし」は本当の配札キーがある局だけで数える。キーがまだ手元にない古い局を
      仮のカードで数えると、更新したときにありもしない役が出たことになり、数が減って見えていた。
-     1＝数える、0＝飛ばす（まだ結果が出ていない局／サーバーにキーがない＝誰も遊んでいない局）、
+     1＝数える、0＝飛ばす（まだ結果が出ていない局／直前の局で、これからキーが入るもの）、
      -1＝ここから先はまだ読んでいない（そこで止めて、古いキーを読みに行く） */
   const fbDeals = MP.mode === 'fb' && !mpDealDenied;
   let needOlder = false;
-  const cnt = r => { if(!known(r)) return 0; if(!fbDeals || typeof mpDeals[r] === 'number') return 1; if(r >= mpDealCoveredLo) return 0; needOlder = true; return -1; };
+  const cnt = r => { if(!known(r)) return 0; if(!fbDeals || typeof mpDeals[r] === 'number') return 1; if(r >= mpDealCoveredLo) return r < n - MP_EMPTY_AFTER ? 1 : 0; needOlder = true; return -1; };
   let key = holeUpTo + '/' + winUpTo;
   for(let x = Math.max(1, n - DOT_ROUNDS); x < n; x++) if(!known(x)){ key += '/' + x; mpDealRequest(x); }
   if(key === dotsSyncedKey) return;
@@ -21033,7 +21037,7 @@ function rulePanelsHtml(){
     '<h3>タイのとき</h3><p>「タイ x20」が的中します。さらに、タイになった役のゾーンも的中になります（例：両方ツーペアでタイなら、ツーペアのゾーンも配当あり）。</p>' +
     '<h3>ホールカード系の言葉</h3><ul><li>ペア：同じ数字が2枚</li><li>AA：Aが2枚</li><li>スーテッド：同じマークが2枚</li><li>コネクター：数字が続いた2枚</li><li>スーコネ：同じマークで、数字が続いた2枚</li></ul><p>女王・王のどちらかの手札が当てはまれば的中です。1つの手札が複数のゾーンに同時に入ることもあります（例：Aのペアは「AA」と「ペア」の両方）。</p>' +
     '<h3>ゾーンの中の数字</h3><p>ゾーンの中の2つの数字は、濃い金色が自分のベット額、淡い色が全員の合計です。</p>' +
-    '<h3>履歴のドット</h3><p>履歴ドットにある「○局なし」は、そのゾーンが○局続けて出ていないという記録です。長く出ていないからといって、次に出やすくなるわけではありません。</p></div>';
+    '<h3>履歴のドット</h3><p>履歴ドットにある「○局なし」は、そのゾーンが○局続けて出ていないという記録です。誰もいない時間の局も、カードを配って数えています。長く出ていないからといって、次に出やすくなるわけではありません。</p></div>';
   h += '<div class="rulePanel" data-rpanel="bonus">' +
     '<h3>BONUSプール</h3><p>プールは全プレイヤー共通です。みんながベットしたゴールドの1%が、少しずつ貯まっていきます。</p>' +
     '<h3>強い役賞（その場で決算）</h3><p>勝者に10,000以上ベットしていて、勝者の役が…</p><ul><li>ロイヤルフラッシュ：プールの20%</li><li>ストレートフラッシュ：プールの10%</li><li>フォーカード：プールの5%</li></ul><p>条件を満たすと、その割合のゴールドがその場でもらえます（プールが300万を超えているときは、300万として計算します）。役のゾーンへのベットは数えません。</p>' +
@@ -21405,7 +21409,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '427';
+const APP_VER = '428';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
