@@ -3914,6 +3914,7 @@ const EX_DAILY = [
   ['fm_1', '今日ミニゲームで1回遊ぶ', 1, {shards: 1}, 'かけら×1', 'gmN', 'game'], ['fm_3', '今日ミニゲームで3回遊ぶ', 3, {coin: 5000}, 'ゴールド 5,000', 'gmN', 'game'], ['fm_5', '今日ミニゲームで5回遊ぶ', 5, {shards: 3}, 'かけら×3', 'gmN', 'game'],
   ['fm_k2', '今日2種類のミニゲームで遊ぶ', 2, {coin: 5000}, 'ゴールド 5,000', 'gmK', 'game'], ['fm_k3', '今日3種類のミニゲームで遊ぶ', 3, {deco: 1}, '装飾券×1', 'gmK', 'game'], ['fm_df', '今日大富豪をする', 1, {coin: 3000}, 'ゴールド 3,000', 'gmx_daifugo', 'game'], ['fm_rj', '今日ロジコードをする', 1, {coin: 3000}, 'ゴールド 3,000', 'gmx_rojikodo', 'game'],
   ['fm_gi', '今日ギリギリランキングをする', 1, {coin: 3000}, 'ゴールド 3,000', 'gmx_giri', 'game'], ['fm_go', '今日ゴールへGO！をする', 1, {coin: 3000}, 'ゴールド 3,000', 'gmx_goal', 'game'],
+  ['fm_nu', '今日ヌリトルをする', 1, {coin: 3000}, 'ゴールド 3,000', 'gmx_nuri', 'game'], ['fm_nu3', '今日ヌリトルを3回', 3, {shards: 2}, 'かけら×2', 'gmx_nuri', 'game'],
   ['fm_df3', '今日大富豪を3回', 3, {shards: 2}, 'かけら×2', 'gmx_daifugo', 'game'], ['fm_rj3', '今日ロジコードを3回', 3, {shards: 2}, 'かけら×2', 'gmx_rojikodo', 'game'],
   ['fm_gi3', '今日ギリギリランキングを3回', 3, {shards: 2}, 'かけら×2', 'gmx_giri', 'game'], ['fm_go3', '今日ゴールへGO！を3回', 3, {shards: 2}, 'かけら×2', 'gmx_goal', 'game'], ['fm_10', '今日ミニゲームで10回遊ぶ', 10, {deco: 1}, '装飾券×1', 'gmN', 'game']
 ];
@@ -3944,6 +3945,7 @@ function gmState(){   /* 'play'＝対戦中、'end'＝最後まで終わった�
   try{
     if(gmOpen === 'daifugo') return w.eval("(()=>{const c=clientState,m=c.players.find(e=>e.id===me.id);if(!m||'spectator'===myRole||'spectator'===m.role||'abandoned'===m.status)return '';const t=c.rules.totalRounds;return 'RESULT'===c.phase&&(t&&999!==t?c.round>=t:c.round%3===0)?'end':'LOBBY'===c.phase?'':'play'})()");
     if(gmOpen === 'rojikodo'){ const n = w.TG.UI.current(); return n === 'result' ? 'end' : w.TG.App.session && n !== 'home' ? 'play' : ''; }
+    if(gmOpen === 'nuri'){ const q = w.nuri; if(!q) return ''; const n = q.save.games; if(w.__qkN === undefined) w.__qkN = n; if(n > w.__qkN){ w.__qkN = n; return 'end'; } return q.G.mode === 'game' || q.G.mode === 'judge' || !w.document.getElementById('res').hidden ? 'play' : ''; }
     if(gmOpen === 'giri'){ const e = w.document.querySelector('.screen.on'), id = e ? e.id : ''; return id === 'final' ? 'end' : /^(topic|pass|ready|pick|reveal|qres)$/.test(id) ? 'play' : ''; }
     if(gmOpen === 'goal'){   /* 中の変数は見えないので、画面で見分ける。勝ち負けがついた時だけ「🏆 〜の勝ち！」が出る（投了では出ない） */
       const d = w.document, q = id => d.getElementById(id), on = id => q(id) && q(id).classList.contains('show');
@@ -4056,6 +4058,9 @@ const PERM_MISSION_DEFS = [
   {id:'p_go3', name:'ゴールへGO！を3回する', target:3, reward:{coin:5000}, rname:'ゴールド 5,000'},
   {id:'p_go10', name:'ゴールへGO！を10回する', target:10, reward:{deco:1}, rname:'装飾券×1'},
   {id:'p_go30', name:'ゴールへGO！を30回する', target:30, reward:{prem:1}, rname:'プレミアム券×1'},
+  {id:'p_gn3', name:'ヌリトルを3回する', target:3, reward:{coin:5000}, rname:'ゴールド 5,000'},
+  {id:'p_gn10', name:'ヌリトルを10回する', target:10, reward:{deco:1}, rname:'装飾券×1'},
+  {id:'p_gn30', name:'ヌリトルを30回する', target:30, reward:{prem:1}, rname:'プレミアム券×1'},
   {id:'p_dw1', name:'大富豪の賭けで1位 1回', target:1, reward:{coin:10000}, rname:'ゴールド 10,000'},
   {id:'p_dw5', name:'大富豪の賭けで1位 5回', target:5, reward:{deco:1}, rname:'装飾券×1'},
   {id:'p_dw15', name:'大富豪の賭けで1位 15回', target:15, reward:{prem:1}, rname:'プレミアム券×1'}
@@ -4070,7 +4075,7 @@ const PERM_COUNT_SRC = {
   p_fh10:'fhWin', p_fh20:'fhWin', p_fh50:'fhWin',
   p_royal1:'royalWin',
   p_wingold100k:'stats.winGold', p_wingold500k:'stats.winGold',
-  p_gf5:'gfN', p_gf20:'gfN', p_gf50:'gfN', p_gg100000:'gfG', p_gg500000:'gfG', p_gg1000000:'gfG', p_gd3:'gfD', p_gd7:'gfD', p_gd14:'gfD', p_gm5:'gmN', p_gm20:'gmN', p_gm50:'gmN', p_ga3:'gmDay', p_ga7:'gmDay', p_ga14:'gmDay', p_df3:'gmx_daifugo', p_df10:'gmx_daifugo', p_df30:'gmx_daifugo', p_gr3:'gmx_rojikodo', p_gr10:'gmx_rojikodo', p_gr30:'gmx_rojikodo', p_gi3:'gmx_giri', p_gi10:'gmx_giri', p_gi30:'gmx_giri', p_go3:'gmx_goal', p_go10:'gmx_goal', p_go30:'gmx_goal', p_dw1:'dfW', p_dw5:'dfW', p_dw15:'dfW'
+  p_gf5:'gfN', p_gf20:'gfN', p_gf50:'gfN', p_gg100000:'gfG', p_gg500000:'gfG', p_gg1000000:'gfG', p_gd3:'gfD', p_gd7:'gfD', p_gd14:'gfD', p_gm5:'gmN', p_gm20:'gmN', p_gm50:'gmN', p_ga3:'gmDay', p_ga7:'gmDay', p_ga14:'gmDay', p_df3:'gmx_daifugo', p_df10:'gmx_daifugo', p_df30:'gmx_daifugo', p_gr3:'gmx_rojikodo', p_gr10:'gmx_rojikodo', p_gr30:'gmx_rojikodo', p_gi3:'gmx_giri', p_gi10:'gmx_giri', p_gi30:'gmx_giri', p_go3:'gmx_goal', p_go10:'gmx_goal', p_go30:'gmx_goal', p_gn3:'gmx_nuri', p_gn10:'gmx_nuri', p_gn30:'gmx_nuri', p_dw1:'dfW', p_dw5:'dfW', p_dw15:'dfW'
 };
 /* 常設のシリーズ（review303・本人指示「達成したら目標の量を増やして、くり返しもらえる」）。
    ids＝もとからある段（小さい順。受け取り済みの記録はそのまま生きる）。全部終わったら next で目標を増やし続け、rw を順番にくり返す。
@@ -4098,6 +4103,7 @@ const PERM_SERIES = [
   {k: 'gmx_rojikodo', grp: 'game', nm: n => 'ロジコードを' + fmtCnt(n) + '回する', ids: ['p_gr3', 'p_gr10', 'p_gr30'], next: t => t + 30, rw: [R1.deco, R1.prem]},
   {k: 'gmx_giri', grp: 'game', nm: n => 'ギリギリランキングを' + fmtCnt(n) + '回する', ids: ['p_gi3', 'p_gi10', 'p_gi30'], next: t => t + 30, rw: [R1.deco, R1.prem]},
   {k: 'gmx_goal', grp: 'game', nm: n => 'ゴールへGO！を' + fmtCnt(n) + '回する', ids: ['p_go3', 'p_go10', 'p_go30'], next: t => t + 30, rw: [R1.deco, R1.prem]},
+  {k: 'gmx_nuri', grp: 'game', nm: n => 'ヌリトルを' + fmtCnt(n) + '回する', ids: ['p_gn3', 'p_gn10', 'p_gn30'], next: t => t + 30, rw: [R1.deco, R1.prem]},
   {k: 'dfW', grp: 'game', nm: n => '大富豪の賭けで1位 ' + fmtCnt(n) + '回', ids: ['p_dw1', 'p_dw5', 'p_dw15'], next: t => t + 10, rw: [R1.deco, R1.prem]}
 ];
 function permMan(n){ return fmtMs(n); }   /* review362：丸め方をほかの金額表示とそろえる */
@@ -9522,7 +9528,8 @@ function reqTyping(box){ const e = document.activeElement; return !!(e && box.co
    url があるものは、そのゲームのページをそのまま開く（元のページを直せば、ここも新しくなる）。nm＝名前を入れておく場所（空のときだけ） */
 const GAMES = [
   {id: 'daifugo', n: '大富豪', c: '#ff9a5f,#e8416f', net: 1},
-  {id: 'kitsune', n: '狐面<br>遊戯', c: '#3f9a78,#123f3a', url: 'https://yoi-no-akari-table.peppy-bowl-1233.chatgpt.site/'},
+  {id: 'nuri', n: 'ヌリトル', lg: 2, c: '#ffbe2e,#ee7414', url: '/nuritoru/', nm: ['nuritoru-v1', 'name']},
+  {id: 'kitsune', n: '狐面遊戯', lg: 2, c: '#3f9a78,#123f3a', url: 'https://yoi-no-akari-table.peppy-bowl-1233.chatgpt.site/'},
   {id: 'rojikodo', n: 'ロジ<br>コード', c: '#5b9bff,#3b45c4', url: '/rojikodo/', nm: ['tagiron.settings.v1', 'name']},
   {id: 'giri', n: 'ギリギリ<br>ランキング', lg: 1, c: '#b06bff,#5a2bb0', url: '/girigiri-ranking/', nm: ['giri_onName']},
   {id: 'goal', n: 'ゴールへ<br>GO！', c: '#3fc6e8,#1f6fd0', url: '/goal-go/?v=4', nm: ['quoridor_name']},
@@ -9732,6 +9739,7 @@ function gmRoom(){
   const d = gmDoc(); if(!d) return ''; let t = '';
   if(g.id === 'giri') t = d.body.classList.contains('onl') ? d.getElementById('rpCode').textContent : '';
   else if(g.id === 'goal'){ const e = d.getElementById('lbCode'); t = e && e.offsetWidth ? e.textContent : ''; }
+  else if(g.id === 'nuri'){ const q = d.defaultView.nuri; t = q && q.NET.code || ''; }
   else if(g.id === 'rojikodo') t = [...d.querySelectorAll('.home-lobby-code .home-code-digit')].map(e => e.textContent).join('');
   return /^\d{4}$/.test(t = t.trim()) ? t : '';
 }
@@ -9763,6 +9771,7 @@ function gmEnter(g, r){
       if(g === 'daifugo'){ if(w.eval('me.id') !== MP.clientId || !w.eval('HCrypto.pub||!HCrypto.ok')) return; w.eval('roomCodeMap')[r] = w.generateShortCode(r); w.joinRoom(r, 'player'); }
       else if(g === 'giri'){   /* 画面が変わった直後のボタンは効かない作りなので、少し待ってから押す */
         if(gmRoom() === r || /^⚠/.test($d('onMsg').textContent)){ clearInterval(iv); return; } if(!st){ st = 1; at = Date.now() - 1800; $d('goOnline').click(); return; } if(Date.now() - at < 3000) return; at = Date.now(); put($d('onCode'), r); $d('onJoin').click(); return; }
+      else if(g === 'nuri'){ if(!w.nuri || !$d('ld').hidden) return; const nm = w.nuri.save.name; if(!w.nuri.save.how){ w.nuri.save.how = true; } $d('net').click(); put($d('nm'), nm); put($d('cd'), r); if(nm) $d('join').click(); }
       else if(g === 'goal'){ d.querySelector('#playSeg [data-m=online]').click(); put($d('inCode'), r); $d('bJoin').click(); }
       else if(g === 'rojikodo'){ if(!st){ w.TG.UI.show('setup', {mode: 'online'}); st = 1; } const e = d.querySelector('.home-code-input'); if(!e) return; put(e, r); e.parentNode.querySelector('.home-secondary').click(); }
       clearInterval(iv);
@@ -9795,7 +9804,7 @@ function gmRecent(){ try{ return JSON.parse(localStorage.getItem('qk_gm_recent')
 function renderGames(){
   const rc = gmRecent();
   $('gmRecent').innerHTML = rc.length ? '<span>最近のプレイ</span>' + rc.map(i => { const g = GAMES.find(x => x.id === i); return '<button type="button" onclick="gameOpen(\'' + g.id + '\')"><img src="rb/' + g.img + '.webp" alt="">' + g.t + '</button>'; }).join('') : '';
-  $('gmGrid').innerHTML = GAMES.map(g => '<button type="button" class="gmC' + (g.lg ? ' lg' : '') + '" onclick="gameOpen(\'' + g.id + '\')"><i style="background:linear-gradient(105deg,' + g.c + ')"></i><img src="rb/' + g.img + '.webp" alt=""><b>' + g.n + '</b><small id="gmW_' + g.id + '"></small></button>').join('');
+  $('gmGrid').innerHTML = GAMES.map(g => '<button type="button" class="gmC' + (g.lg === 2 ? ' l2' : g.lg ? ' lg' : '') + '" onclick="gameOpen(\'' + g.id + '\')"><i style="background:linear-gradient(105deg,' + g.c + ')"></i><img src="rb/' + g.img + '.webp" alt=""><b>' + g.n + '</b><small id="gmW_' + g.id + '"></small></button>').join('');
   if(vcFb()) GAMES.filter(g => g.net).forEach(g => gameNet(g.id).list().then(a => { const n = a.filter(r => !r.priv && Date.now() / 1000 - r.create_time < 3600).length, e = $('gmW_' + g.id); if(e) e.textContent = n ? '募集中 ' + n : ''; }, () => {}));
 }
 function gameOpen(i){
@@ -21143,7 +21152,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '417';
+const APP_VER = '418';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -22439,7 +22448,7 @@ window.__mpLoadFirebase();
 .gmC i{position:absolute;inset:0;border-radius:18px 44px 18px 44px;box-shadow:inset 0 0 0 1.5px rgba(255,236,190,.6),inset 0 -18px 26px -14px rgba(90,10,50,.45),0 6px 14px rgba(0,0,0,.38)}
 .gmC img{position:absolute;right:-2px;bottom:0;height:110px;width:54%;object-fit:contain;object-position:right bottom;filter:drop-shadow(0 4px 5px rgba(80,10,40,.4))}
 .gmC b{position:relative;z-index:1;display:block;max-width:66%;font-size:19px;line-height:1.25;letter-spacing:.03em;text-shadow:0 1px 3px rgba(110,16,50,.65)}
-.gmC.lg{padding-left:12px}.gmC.lg b{max-width:62%;font-size:17px;letter-spacing:0}.gmC.lg img{width:48%;height:92px}.gmC small{position:absolute;left:10px;top:-9px;padding:2px 10px;border-radius:99px;background:#FFD968;color:#4a240a;font-size:14px;font-weight:bold;box-shadow:0 2px 5px rgba(0,0,0,.3)}.gmC small:empty{display:none}
+.gmC.l2{padding-left:12px}.gmC.l2 b{font-size:17px;letter-spacing:0;white-space:nowrap}.gmC.l2 img{width:53%}.gmC.lg{padding-left:12px}.gmC.lg b{max-width:62%;font-size:17px;letter-spacing:0}.gmC.lg img{width:48%;height:92px}.gmC small{position:absolute;left:10px;top:-9px;padding:2px 10px;border-radius:99px;background:#FFD968;color:#4a240a;font-size:14px;font-weight:bold;box-shadow:0 2px 5px rgba(0,0,0,.3)}.gmC small:empty{display:none}
 #gameBox{position:absolute;inset:0;z-index:52;display:none;flex-direction:column;background:#153818}#gameBox.on{display:flex;animation:viewIn .2s ease-out}#gameF{flex:1;min-height:0}#gameF iframe{display:block;width:100%;height:100%;border:0}
 .gbH{flex:none;display:flex;align-items:center;gap:7px;height:48px;padding:0 8px;background:linear-gradient(#2a1838,#1d1029);box-shadow:0 1px 0 rgba(255,217,104,.45);color:#FFE3A0;font-size:18px}.gbH .setBackBtn{padding:7px 14px;font-size:16px}
 #gameT{white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}#gameBox.min{visibility:hidden;pointer-events:none;animation:none!important}#gmMn{margin-left:auto;flex:none;position:relative;width:34px;height:34px;padding:0;border-radius:50%;border:1px solid #b394d6;background:#2a1a3e;cursor:pointer}#gmMn::after{content:'';position:absolute;left:9px;right:9px;top:15px;height:3px;border-radius:2px;background:#fff}#gmMini{position:absolute;z-index:56;display:none;width:50px;height:50px;padding:3px;border:0;border-radius:50%;background:rgba(38,18,52,.92);box-shadow:0 0 0 1.5px rgba(255,217,104,.65),0 5px 16px rgba(0,0,0,.5);touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}#gmMini.on{display:block}#gmMini img{display:block;width:44px;height:44px;border-radius:50%;object-fit:cover;pointer-events:none}#gmMini i{display:none;position:absolute;left:0;bottom:-11px;padding:1px 7px;border-radius:99px;background:#e8416f;color:#fff;font:bold 12px/18px inherit;font-family:inherit;font-style:normal;white-space:nowrap}#gmMini.r i{left:auto;right:0}#gmMini.turn i{display:block}#gmMini.turn{box-shadow:0 0 0 3px #ff7aa0,0 0 16px rgba(255,90,140,.9)}#gmIv{flex:none;font-family:inherit;font-size:14px;font-weight:bold;padding:7px 13px;border-radius:99px;padding:7px 11px!important;border:1px solid #9fe3b8;background:linear-gradient(#4c9473,#2f6b4c);color:#fff;white-space:nowrap;cursor:pointer}.gmIvI{width:46px;height:46px;border-radius:12px;object-fit:cover;display:block}.gbH .setBackBtn{flex:none;padding:7px 11px}#gmbBtn{min-width:0;font-family:inherit;font-size:14px;font-weight:bold;padding:7px 9px;border-radius:99px;border:1px solid #d8a83a;background:#1a1026;color:#ffe7a8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}#gmbBtn.go{background:linear-gradient(#ffe08a,#e0a52e);color:#3a2205;border-color:#fff0bd}
