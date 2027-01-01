@@ -1931,6 +1931,7 @@ table.rank tr.rkSep td{text-align:center;color:#a68a54;border-bottom:none;paddin
 #gachaResult .rname{font-size:var(--fs-lg);font-weight:bold;color:#FFD968;margin-top:6px}
 .rarity{font-weight:bold}
 .r0{color:#cfd8dc}.r1{color:#7fd4ff}.r2{color:#d99aff}.r3{color:#ffb35c}.r4{color:#ff6b9d}
+.prNm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.prBet{flex:none;margin-left:auto;padding:2px 10px;border-radius:99px;background:#2f7d57;color:#fff;font-style:normal;font-size:14px}
 .presenceItem{display:flex;align-items:center;gap:var(--sp-sm);padding:5px 0;font-size:var(--fs-base)}
 /* ===== フレームとアイコンの重ね（2026-12-18 review62 で方式変更）=====
    アイコンとフレームは同じボックス（.fstage）・同じ座標系で重ねる。
@@ -2665,7 +2666,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
       <div id="gchatHead">
         <button class="chatBackBtn" type="button" onclick="closeGchat()">‹ 戻る</button>
         <div><div id="gchatTitle">全チャット</div><div id="gchatSub">みんなで話せる場所です</div></div>
-        <button id="gPresenceBtn" type="button" onclick="openPresencePopup()">かけている人</button>
+        <button id="gPresenceBtn" type="button" onclick="openPresencePopup()">オンライン</button>
       </div>
       <div id="gchatPinBar" style="display:none"></div>
       <div id="gchatMyPinBar" class="myPinBar" style="display:none"></div>
@@ -5140,7 +5141,7 @@ const MP = {
       mpGiftOutboxFlush();
       hqSweep();
       F.onValue(F.ref(F.db, MP_NS + '/pich'), s => { PIC.h = s.val() || {}; picDraw(); if(mpCanPublish()) picPublish(); }, () => {});
-      F.onValue(F.ref(F.db, MP_NS + '/presence'), s => { MP.others = picHyd(s.val()); vipWatch(); renderPlayers(); if(friendModalOpen) refreshFriendModal(); mpChatPump(); });
+      F.onValue(F.ref(F.db, MP_NS + '/presence'), s => { MP.others = picHyd(s.val()); vipWatch(); renderPlayers(); renderPresence(); if(friendModalOpen) refreshFriendModal(); mpChatPump(); });
       F.onValue(F.ref(F.db, MP_NS + '/ranking'), s => { MP.rankings = picHyd(s.val()); mpRankingsUpdated(); renderPlayers(); if(friendModalOpen) refreshFriendModal(); });
       try{ F.onValue(F.ref(F.db, MP_NS + '/created/' + MP.clientId), s => { MP._createdRec = s.val() || null; }); }catch(e){}   /* 作った日時（review288） */
       F.onValue(F.ref(F.db, MP_NS + '/gifts/' + MP.clientId), s => { MP._giftInbox = s.val() || {}; mpGiftPump(); });
@@ -9048,7 +9049,7 @@ function closeGchat(){
 }
 /* 今賭けている人（review167：設定から全チャット内の小ボタン→ポップアップへ移転） */
 function openPresencePopup(){
-  openModal('<h2>今賭けている人</h2>' +
+  openModal('<h2>今オンラインの人<span id="presenceN" style="font-size:16px;margin-left:8px"></span></h2>' +
     '<p class="frCardNote">タップするとプロフィールが開きます。フレンド申請もプロフィールからできます</p>' +
     '<div id="presenceList"></div>');
   renderPresence();
@@ -20727,25 +20728,27 @@ function renderPresence(){
   list.innerHTML = '';
   const now = Date.now();
   const items = [];
-  if(now - S.lastBetAt < 5 * 60 * 1000 && S.lastBetAt > 0) items.push({name: S.profile.name + '（あなた）', color: S.profile.color, ncolor: (S.profile && ncValid(S.profile.nameColor)) || null, photo: S.profile.photo, me: true});
-  /* 直近5分以内にベットしたオンラインの実プレイヤーも出す（review118） */
+  items.push({bet: now - S.lastBetAt < 5 * 60 * 1000 && S.lastBetAt > 0, name: S.profile.name + '（あなた）', color: S.profile.color, ncolor: (S.profile && ncValid(S.profile.nameColor)) || null, photo: S.profile.photo, me: true});
+  /* オンラインの実プレイヤーを全員出す。フレンドでなくても出る（review419・本人指示）。直近5分以内に賭けた人には「賭け中」 */
   const snow = MP.serverNow();
   MP.othersList().forEach(o => {
-    if(MP.bettors[o.cid] && snow - MP.bettors[o.cid] < 5 * 60 * 1000)
-      items.push({name: mpNickName(o.cid, o.name || 'プレイヤー'), color: o.color || '#888888', ncolor: o.ncolor || null, photo: o.photo || null, me: false, cid: o.cid}); /* review262 */
+    items.push({bet: MP.bettors[o.cid] > 0 && snow - MP.bettors[o.cid] < 5 * 60 * 1000, name: mpNickName(o.cid, o.name || 'プレイヤー'), color: o.color || '#888888', ncolor: o.ncolor || null, photo: o.photo || null, me: false, cid: o.cid}); /* review262 */
   });
+  const me0 = items.shift(); items.sort((a, b) => (b.bet ? 1 : 0) - (a.bet ? 1 : 0)); items.unshift(me0);   /* 自分→賭け中→そのほか */
+  const pn = $('presenceN'); if(pn) pn.textContent = MP.mode === 'off' ? '' : items.length + '人';
+  if(MP.mode === 'off') items.length = 0;
   /* みんな版はボットなし（review111）：参加者表示は実プレイヤーだけ */
   if(!items.length) list.innerHTML = '<p>' + (MP.mode === 'off' ? '接続できていません（オフラインの仮動作中です）' : '誰もいません') + '</p>';   /* review362 */
   items.forEach(it => {
     const d = document.createElement('div'); d.className = 'presenceItem';
     const faceStyle = 'width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;color:#fff;flex:none;' +
       (it.photo ? 'background-image:url(' + it.photo + ');background-size:cover;background-position:center' : 'background:' + it.color);
-    let nameHtml = '<span>' + ncSpan(it.ncolor, it.name) + '</span>';
+    let nameHtml = '<span class="prNm">' + ncSpan(it.ncolor, mpEsc(it.name)) + '</span>';
     if(it.me){
       const pId = Object.keys(DECO).find(x => DECO[x].type === 'plate' && DECO[x].val === S.equip.plate);
-      if(pId && DECO[pId].img && IMG[DECO[pId].img]) nameHtml = '<span class="plateName' + (DECO[pId].pd ? ' plateDark' : '') + (DECO[pId].prem ? ' platePrem' : '') + '" style="background-image:url(' + IMG[DECO[pId].img] + ');' + (ncValid(it.ncolor) && !ncFx(it.ncolor) ? ncStyleAttr(it.ncolor) : ('color:' + (DECO[pId].pc || '#E9CA91'))) + '">' + (it.ncFx(ncolor) ? ncSpan(ncolor, it.name) : it.name) + '</span>';
+      if(pId && DECO[pId].img && IMG[DECO[pId].img]) nameHtml = '<span class="plateName' + (DECO[pId].pd ? ' plateDark' : '') + (DECO[pId].prem ? ' platePrem' : '') + '" style="background-image:url(' + IMG[DECO[pId].img] + ');' + (ncValid(it.ncolor) && !ncFx(it.ncolor) ? ncStyleAttr(it.ncolor) : ('color:' + (DECO[pId].pc || '#E9CA91'))) + '">' + (ncFx(it.ncolor) ? ncSpan(it.ncolor, mpEsc(it.name)) : mpEsc(it.name)) + '</span>';
     }
-    d.innerHTML = '<div class="face0" style="' + faceStyle + '">' + (it.photo ? '' : it.name[0]) + '</div>' + nameHtml;
+    d.innerHTML = '<div class="face0" style="' + faceStyle + '">' + (it.photo ? '' : mpEsc(it.name[0])) + '</div>' + nameHtml + (it.bet ? '<em class="prBet">賭け中</em>' : '');
     /* タップでプロフィールが開く（フレンド申請はプロフィールから。review144追加指示） */
     d.style.cursor = 'pointer';
     d.onclick = () => showPlayerProfile(it.me ? 'me' : 'net:' + it.cid);
@@ -20817,7 +20820,7 @@ function rulePanelsHtml(){
     '<h3>スタンプ</h3><p>スタンプはセット単位です。猫のスタンプセットは、最初から全員が持っています。新しいセットは、トークガチャ（準備中）で手に入る予定です。</p><h3>チャットの着せ替え</h3><p>「トーク着せ替え」を使うと、個人・グループ・全チャットの画面で、背景の絵・吹き出しの色・送信ボタンや入力欄の色がまとめて変わります。変わるのは自分の画面だけで、相手の画面は変わりません。吹き出しの装飾（絵フレーム）を付けている発言は、その見た目が優先されます。新しい着せ替えは装飾ガチャで手に入ります。期限はほかの装飾と同じ3日間で、かぶると延びます。設定の装飾から「着せ替え」を選ぶか、チャットの＋メニューの「着せ替え」から付け替えます。</p><h3>吹き出し</h3><p>「吹き出し」を当てると、トークと全チャットで自分の吹き出しの見た目を変えられます。相手にも同じ見た目で表示されます。吹き出しは装飾ガチャで手に入りますが、ウルトラレアとレジェンドの6種はプレミアムガチャ限定です。設定の装飾から「吹き出し」を選んで装着します。期限はほかの装飾と同じ3日間で、かぶると延びます。プレミアム限定を75個全部集めると「虹色のチャットフレーム」が使えるようになり、設定のプロフィールで切り替えます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="chat">' +
     '<h3>全チャット</h3><p>盤面の上の細い帯に、いつも最新の1行が出ています。帯をタップすると全チャットが開いて、誰でもメッセージを送れます。写真やスタンプも送れます。</p>' +
-    '<p>全チャットの中の「かけている人」ボタンで、今ベットしている人の一覧も見られます。</p>' +
+    '<p>全チャットの中の「オンライン」ボタンで、今オンラインの人の一覧が見られます。フレンドでない人も出ます。5分以内に賭けた人には「賭け中」と付きます。</p>' +
     '<h3>返信</h3><p>メッセージを長押し（PCでは右クリック）すると、そのメッセージへの「返信」ができます。返信には引用が付いて、どの発言への返事か分かります。</p>' +
     '<h3>全体の固定（アナウンス）</h3><p>運営が大事な発言を全チャットの上に固定することがあります。固定された発言は、全員の画面に表示されます。固定バーをタップすると全文が見られます。</p>' +
     '<h3>自分の固定</h3><p>メッセージを長押しすると、その発言を自分の画面だけに固定できます。全体の固定とは別に付けられて、両方あるときは両方とも上に表示されます（全体の固定が上）。</p>' +
@@ -21152,7 +21155,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '418';
+const APP_VER = '419';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
