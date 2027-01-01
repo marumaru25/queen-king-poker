@@ -9256,7 +9256,7 @@ function renderSysMsgs(){
   box.innerHTML = h;
   box.scrollTop = 0;
 }
-function sysCheck(){ salaryPay(); gmbSweep(); jobCheck(); if(S && S.owned && S.bank) sweepDecoExp(); mpBanCheckNow(); mpWarnCheckNow(); sysCheckBroke(); try{ mpXmasMaybeShow(); }catch(e){} try{ ev26MaybeShow(); }catch(e){} try{ vipGiftMaybeShow(); }catch(e){} try{ popPump(); }catch(e){} }
+function sysCheck(){ salaryPay(); gmbSweep(); jobCheck(); if(S && S.owned && S.bank) sweepDecoExp(); mpBanCheckNow(); mpWarnCheckNow(); sysCheckBroke(); try{ mpXmasMaybeShow(); }catch(e){} try{ ev26MaybeShow(); }catch(e){} try{ vipUpMaybeShow(); }catch(e){} try{ vipSorryMaybeShow(); }catch(e){} try{ vipGiftMaybeShow(); }catch(e){} try{ popPump(); }catch(e){} }
 
 /* ---------- 復活ルーレット（review204・本人指示） ----------
    破産（所持ゴールドが50以下）や大負け（1局の純損失が大きい）のときに、
@@ -17396,6 +17396,7 @@ function vipUp(){
   nw.forEach(n => sysPush('viprank_' + n, 'bank', '👑 VIPランクが「' + VIP_NAMES[n] + '」になりました！できることが増えたよ。お祝いも届いています'));
   if(!nw.length) sysPush('vipback_' + ecoNow(), 'bank', '👑 VIPランクが「' + VIP_NAMES[now] + '」に戻りました！');
   vipSync(was); applyEquip(); save(); MP.publishPresence(); renderBank(); vipDot();
+  S.vipUpP = {r: now, f: S.vipUpP && S.vipUpP.f || was}; save(); setTimeout(vipUpMaybeShow, 5500);
   vipQueue.push({me: true, up: true, r: now, name: S.profile.name || 'あなた', msg: 'できることが増えたよ'}); setTimeout(vipNext, 600);
 }
 /* 1局の決算。win＝当たり、tie＝タイ的中、plus＝プラスで終わった（連勝） */
@@ -17419,7 +17420,7 @@ function vipTick(){
   /* review421：報酬が「シルバーまでの特典ぜんぶ」の文より少なかったおわび。今ゴールド以上の人に、1週間分の差を1回だけ */
   if(!S.vipAp && typeof M !== 'undefined' && M){
     S.vipAp = 1; ap = true; const k = vipActive() && v.weeks > 0 && VIP_SORRY[v.rank];
-    if(k){ S.tickets.prem += k[0]; S.tickets.deco += k[1]; sysPush('vipap', 'bank', 'VIPの毎週の報酬が、画面の説明より少なくなっていました。ごめんなさい。おわびに、足りなかった1週間分（プレミアム券' + k[0] + '枚・装飾券' + k[1] + '枚）をお送りしました。次の贈り物から、' + VIP_NAMES[v.rank] + 'は プレミアム券' + VIP_GIFT[v.rank][0] + '枚・装飾券' + VIP_GIFT[v.rank][1] + '枚・かけら' + VIP_GIFT[v.rank][2] + '個になります'); v = vipData(); }
+    if(k){ S.vipApK = [k[0], k[1]]; sysPush('vipap', 'bank', 'VIPの毎週の報酬が、画面の説明より少なくなっていました。ごめんなさい。おわびに、足りなかった1週間分（プレミアム券' + k[0] + '枚・装飾券' + k[1] + '枚）を用意しました。開いた時の画面か、VIPの画面の「おわびを受け取る」から受け取れます。次の贈り物から、' + VIP_NAMES[v.rank] + 'は プレミアム券' + VIP_GIFT[v.rank][0] + '枚・装飾券' + VIP_GIFT[v.rank][1] + '枚・かけら' + VIP_GIFT[v.rank][2] + '個になります'); v = vipData(); }
   }
   if(!v) return ap;
   const jd = vipJudge(); v = vipData();
@@ -17463,7 +17464,8 @@ function renderVip(){
   let h = '<div class="vipBox"><div class="vipHd">VIP会員</div>' + vipCard(rk, S.profile.name || 'あなた', M && M.pid) +
     '<div class="vipProg"><b>' + fmtGold(pts) + 'pt</b><i><u style="width:' + (nx ? Math.min(100, Math.round(pts / nx.pts * 100)) : 100) + '%"></u></i><span>' + (!v ? '入るとシルバーから' : !nx ? '最高ランク' : pts >= nx.pts ? VIP_NAMES[rk + 1] + 'のポイント達成' : VIP_NAMES[rk + 1] + 'まで ' + fmtGold(nx.pts - pts) + 'pt') + '</span><button type="button" onclick="vipPtHelp()">？</button></div>';
   h += vipKeepRow();
-  if(gifts || party.length) h += '<button type="button" class="vipGift" onclick="vipClaim()">🎁 ' + (party.length ? 'ランクアップのお祝い' + (gifts ? 'と贈り物' : '') : '今週の贈り物') + 'を受け取る</button>';
+  if(S.vipApK) h += '<button type="button" class="vipGift" onclick="if(vipSorryClaim()) renderVip()">🎁 おわびを受け取る</button>';
+  else if(gifts || party.length) h += '<button type="button" class="vipGift" onclick="vipClaim()">🎁 ' + (party.length ? 'ランクアップのお祝い' + (gifts ? 'と贈り物' : '') : '今週の贈り物') + 'を受け取る</button>';
   h += '<div class="vipTabs">' + [1, 2, 3, 4].map(n => '<button type="button" class="v' + n + (t === n ? ' on' : '') + '" onclick="vipTabSet(' + n + ')">' + VIP_NAMES[n] + '<small>' + (act && n === rk ? 'いま' : n <= rk && v ? '達成' : n === 1 ? '入ったら' : fmtGold(VIP_REQ[n].pts) + 'pt') + '</small></button>').join('') + '</div>' +
     '<div class="vipPane v' + t + '"><div class="vipShow"><span class="vipFelt"><img src="' + IMG['felt_vip' + t] + '" alt=""></span><span class="vipFr"><img src="' + IMG['ff_vip' + t] + '" alt=""></span></div><ul>' +
     (t > 1 ? '<li class="all">' + VIP_NAMES[t - 1] + 'までの特典ぜんぶ</li>' : '') + VIP_PERKS[t].map(x => '<li>' + x + '</li>').join('') + '</ul></div>' +
@@ -17523,7 +17525,7 @@ function vipGiftMaybeShow(){
   if(typeof S === 'undefined' || !S || !S.bank) return;
   if(typeof M === 'undefined' || !M || M.profileSetup !== true) return;
   if(typeof MP !== 'undefined' && MP && MP.banned) return;
-  const v = vipData(); if(!v) return;
+  const v = vipData(); if(!v || S.vipUpP) return;   /* ランクアップの画面でまとめて見せる */
   const t = vipGiftTotals();
   if(!t){ if(v.gn){ v.gn = 0; save(); } return; }
   if(t.n <= (v.gn || 0)) return;   /* 通知済み */
@@ -17542,6 +17544,49 @@ function vipGiftMaybeShow(){
   const mp = $('modalPanel'); if(mp) mp.classList.add('vipOpen');
   popBegin('vip');
   openModal(h);
+}
+/* ---- ランクアップの画面（review422・本人指示） ----
+   S.vipUpP＝まだ見せていないランクアップ。閉じている間に上がった分も、次に開いた時に出る */
+let vipUpTm = 0;
+function vipUpMaybeShow(){
+  if(typeof S === 'undefined' || !S || !S.vipUpP || typeof M === 'undefined' || !M || M.profileSetup !== true || MP.banned) return;
+  const u = S.vipUpP, r = vipRank(), v = vipData();
+  if(!v || r < 2 || r < u.r){ S.vipUpP = null; save(); return; }
+  if(popActive || popUiBlocked()){ popEnqueue('vipUp', vipUpMaybeShow); return; }
+  /* 盤面を見ている時は、その局の結果が出てから */
+  if(vipShowing || ($('view-main').classList.contains('active') && !(G && G.settled)) || (typeof VC !== 'undefined' && VC.rid && !VC.min) || (typeof gmOpen !== 'undefined' && gmOpen)){ clearTimeout(vipUpTm); vipUpTm = setTimeout(vipUpMaybeShow, 1000); return; }
+  S.vipUpP = null; const t = vipGiftTotals(); if(t) v.gn = t.n; save();
+  const gift = t ? [['プレミアム券', t.prem], ['装飾券', t.deco], ['かけら', t.shard]].filter(x => x[1] > 0).map(x => x[0] + '×' + x[1]).join('・') : '';
+  $('modalPanel').classList.add('vipOpen'); popBegin('vipUp');
+  openModal('<div class="vipBox vipUpB"><div class="vipHd">👑 ランクアップ！</div>' +
+    '<div class="vipUpT"><span>' + VIP_NAMES[u.f] + '</span><i>▶</i><b>' + VIP_NAMES[r] + '</b></div>' + vipCard(r, S.profile.name || 'あなた', M.pid) +
+    '<div class="vipUpL"><b>新しくできること</b><ul>' + VIP_PERKS[r].filter(x => x.indexOf('お祝い') < 0).map(x => '<li>' + x + '</li>').join('') + '</ul></div>' +
+    '<div class="vipFee v' + r + '"><span>' + (v.auto ? bkDate(v.until) + 'からの会費' : VIP_NAMES[r] + 'の会費') + '<small>1週間ごと</small></span><b><img src="' + IMG.goldcoin + '" alt="">' + fmtGold(VIP_FEES[r]) + '</b></div>' +
+    '<p class="vipNote">キープの条件も、' + VIP_NAMES[r] + 'に変わります</p>' +
+    (gift ? '<div class="vipUpG">🎁 お祝い　' + gift + '</div>' : '') +
+    '<div class="vipBtns"><button type="button" class="vipMain" onclick="vipUpOk(1)">' + (gift ? '受け取って装着する' : '装飾をつける') + '</button></div>' +
+    '<div class="vipBtns"><button type="button" class="vipMain sub" onclick="vipUpOk(0)">' + (gift ? '受け取るだけ' : '閉じる') + '</button></div></div>');
+}
+function vipUpOk(wear){ vipClaimCore(); if(wear){ vipTab = vipRank(); vipWear(true); } closeModal(); }
+/* ---- おわびのポップアップ（review422・本人指示） ---- */
+let vipSorryOff = false;   /* 受け取らずに閉じたら、次に開いた時にまた出す */
+function vipSorryClaim(){
+  const k = S.vipApK; if(!Array.isArray(k)) return false;
+  S.vipApK = null; S.vipApP = 1; S.tickets.prem += k[0]; S.tickets.deco += k[1];
+  save(); renderTickets(); toast('🎁 プレミアム券×' + k[0] + '・装飾券×' + k[1] + ' を受け取りました'); return true;
+}
+function vipSorryMaybeShow(){
+  if(typeof S === 'undefined' || !S || S.vipApP || !S.vipAp || vipSorryOff || typeof M === 'undefined' || !M || M.profileSetup !== true || MP.banned) return;
+  const m = (M.sysMsgs || []).find(x => x && x.key === 'vipap'), wait = Array.isArray(S.vipApK), t = !wait && m && /プレミアム券(\d+)枚・装飾券(\d+)枚/.exec(m.text), k = wait ? S.vipApK : t ? [t[1], t[2]] : null; if(!k) return;
+  if(popActive || popUiBlocked()){ popEnqueue('vipSorry', vipSorryMaybeShow); return; }
+  vipSorryOff = true; if(!wait) S.vipApP = 1; if(m) m.read = true; save(); renderTabBadges();
+  const r = vipRank(), g = VIP_GIFT[r];
+  $('modalPanel').classList.add('vipOpen'); popBegin('vipSorry');
+  openModal('<div class="vipBox"><div class="vipHd" style="padding-right:100px">VIPの報酬のおわび</div>' +
+    '<p class="vipNote" style="text-align:left;line-height:1.6">毎週の報酬が、画面の説明より少なくなっていました。ごめんなさい。<br>足りなかった1週間分です。' + (wait ? '' : '更新した時に、もう入っています。') + '</p>' +
+    '<div class="vipHelp"><div><span>プレミアム券</span><b>×' + k[0] + '</b></div><div><span>装飾券</span><b>×' + k[1] + '</b></div></div>' +
+    '<div class="vipBtns">' + (wait ? '<button type="button" class="vipMain" onclick="if(vipSorryClaim()) closeModal()">受け取る</button>' : '<button type="button" class="vipMain" onclick="closeModal()">わかった</button>') + '</div>' +
+    (r >= 2 ? '<div class="vipHd" style="font-size:17px">これからの毎週の報酬（' + VIP_NAMES[r] + '）</div><div class="vipHelp"><div><span>プレミアム券</span><b>×' + g[0] + '</b></div><div><span>装飾券</span><b>×' + g[1] + '</b></div><div><span>かけら</span><b>×' + g[2] + '</b></div></div>' : '') + '</div>');
 }
 function vipGiftPopClaim(){ if(vipClaimCore()) closeModal(); }
 function vipGiftPopLater(){ closeModal(); }
@@ -21176,7 +21221,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '421';
+const APP_VER = '422';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -23352,6 +23397,7 @@ body.theme-vip1,.themeSw.tv-vip1{--th-bar:linear-gradient(90deg,#20252d,#525c6b,
 .vipShow{position:relative;flex:none;height:100%;max-height:172px;aspect-ratio:.62}.vipFelt{position:absolute;inset:0;border-radius:7px;overflow:hidden;box-shadow:0 0 0 1px var(--v1)}.vipFelt img{width:100%;height:100%;object-fit:cover;display:block}.vipFr{position:absolute;left:50%;top:50%;width:84%;transform:translate(-50%,-50%)}.vipFr img{width:100%;display:block}
 .vipPane ul{flex:1;letter-spacing:-.01em;min-width:0;list-style:none;padding:0;margin:0;font-size:14px;line-height:1.38}#modalPanel .vipPane ul{padding:0}#modalPanel .vipPane li{position:relative;font-size:14px;line-height:1.34;padding:1.5px 0 1.5px 15px}#modalPanel .vipPane li:nth-last-child(n+8),#modalPanel .vipPane li:nth-last-child(n+8)~li{padding-top:.4px;padding-bottom:.4px;line-height:1.3}.vipPane li::before{content:"";position:absolute;left:1px;top:9px;width:7px;height:7px;background:var(--v1);transform:rotate(45deg)}.vipPane li.all{color:var(--v2);font-weight:bold}
 .vipSay{flex:none;display:flex;align-items:center;gap:10px;font-size:14px;white-space:nowrap}.vipSay button{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-family:inherit;font-size:15px;height:36px;border-radius:8px;border:1px solid #6d5a3a;background:#241c17;color:#ffe7a8;cursor:pointer}
+.vipUpT{display:flex;align-items:center;justify-content:center;gap:12px;font-size:18px;color:#cdbb9a}.vipUpT i{font-style:normal;font-size:14px;color:#ffe7a8}.vipUpT b{font-size:26px;color:#ffe7a8}.vipUpL{padding:9px 13px;border-radius:10px;border:1px solid rgba(255,231,168,.3);font-size:16px;line-height:1.45}.vipUpL b{color:#ffe7a8}.vipUpL ul{margin:3px 0 0;padding-left:20px}.vipUpG{text-align:center;font-size:16px;font-weight:bold;color:#ffe7a8}
 .vipFee{flex:none;display:flex;justify-content:space-between;align-items:center;padding:5px 12px;border-radius:10px;background:var(--vb);color:var(--vk);box-shadow:inset 0 0 0 1px var(--v1);font-size:15px;font-weight:bold;line-height:1.2}.vipFee small{font-size:13px;font-weight:normal;margin-left:7px}.vipFee b{display:flex;align-items:center;gap:6px;font-size:21px;font-variant-numeric:tabular-nums}.vipFee img{width:26px;height:26px;object-fit:contain}#modalPanel .vipNote b{color:#ffe7a8;font-size:16px}.vipNote .ng{color:#ff9d9d}
 .vipBtns{flex:none;display:flex;gap:8px}#modalPanel .vipNote{flex:none;margin:0;text-align:center;font-size:14px;line-height:1.5;color:#d9ccb2}.vipNote button{font-family:inherit;font-size:14px;background:none;border:0;color:#ffd968;text-decoration:underline;padding:4px 0;cursor:pointer}
 .vipList{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:7px}.vipList>button{font-family:inherit;flex:none;height:46px;font-size:16px;border-radius:9px;border:1px solid #6d5a3a;background:#241c17;color:#f6ead0;cursor:pointer}.vipList>.on{background:linear-gradient(180deg,#ffeebb,#d9a02c);color:#2a1a05;font-weight:bold}
