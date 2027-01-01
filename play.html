@@ -14968,6 +14968,7 @@ function mpSetupRound(n){
     if(MP.syncedRound === n || MP.mode === 'off') showdown();
     else G.pendingSettle = true;
   }
+  if(off < MP_PH.betEnd) betToastClear();
   if(off <= 1500 && off < MP_PH.betEnd) showBetStartFx();   /* ベット開始の瞬間だけ合図を出す（review229） */
   tickTimer();
 }
@@ -15106,6 +15107,7 @@ function placeBet(who, zone, amount){
    ため、「ゾーンから外れる」はポインタの座標で判定する。pointerup が
    届かない割り込みに備え、画面が隠れた・フォーカスが外れた時も止める */
 let lbTimer = null, lbZoneEl = null, lbCount = 0, lbSuppressUntil = 0;
+let lbWait = false;   /* ベットが始まる前から押している */
 let lbPointerId = null, lbLastX = null, lbLastY = null;
 const LB_HOLD_MS = 200, LB_REPEAT_MS = 70;
 function lbClearTimer(){ if(lbTimer){ clearTimeout(lbTimer); clearInterval(lbTimer); lbTimer = null; } }
@@ -15115,9 +15117,20 @@ function lbPointerInside(){
   const r = lbZoneEl.getBoundingClientRect();
   return lbLastX >= r.left && lbLastX <= r.right && lbLastY >= r.top && lbLastY <= r.bottom;
 }
+/* いまベットを受け付けているか／次の受付を待っている間か（review420） */
+function betIsOpen(){ return !!G && G.phase === 'bet' && Date.now() >= (G.betOpenAt || 0) && Date.now() < G.deadline; }
+function betIsBefore(){ return !G || G.phase !== 'bet' || Date.now() < (G.betOpenAt || 0); }
+const BET_WAIT_MSG = '次のベットまで待ってね';
+/* 次の局が始まったら、前の局の「待ってね」「ベット終了」を消す（始まったのに終了と出て見えるため） */
+function betToastClear(){
+  const old = m => m === BET_WAIT_MSG || m === 'ベット終了';
+  toastQueue = toastQueue.filter(q => !old(q.m));
+  if(toastShowing && old(toastNow)) $('toast').classList.remove('open');
+}
 function lbPressStart(z, e){
   if(!S || !S.longBet) return;
-  lbClearTimer();
+  lbClearTimer(); lbWait = false;
+  const early = betIsBefore();   /* 始まる前に押した時だけ待つ。前の局で賭けたまま押し続けても、次の局には賭けない */
   lbCount = 0; lbZoneEl = z;
   lbPointerId = e ? e.pointerId : null;
   lbLastX = e ? e.clientX : null; lbLastY = e ? e.clientY : null;
@@ -15125,6 +15138,7 @@ function lbPressStart(z, e){
     const step = () => {
       if(lbZoneEl !== z){ lbPressEnd(); return; }
       if(!lbPointerInside()){ lbPressEnd(); return; }
+      if(early && lbCount === 0 && !betIsOpen() && betIsBefore()){ lbWait = true; return; }
       if(placeBet('player', z.dataset.zone, selectedChip)) lbCount++;
       else lbPressEnd();
     };
@@ -15136,7 +15150,8 @@ function lbPressEnd(){
   if(!lbZoneEl && !lbTimer) return;
   lbClearTimer();
   /* 長押しで賭けた分は、離した直後のクリックでもう1回賭けない */
-  if(lbCount > 0) lbSuppressUntil = Date.now() + 500;
+  if(lbCount > 0 || lbWait) lbSuppressUntil = Date.now() + 500;   /* 待っていただけの長押しも、離した時にお知らせを出さない */
+  lbWait = false;
   lbZoneEl = null; lbCount = 0; lbPointerId = null; lbLastX = lbLastY = null;
 }
 /* 終了系イベントは、追跡中のポインタのものだけに反応する（review239） */
@@ -21155,7 +21170,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '419';
+const APP_VER = '420';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -21261,7 +21276,8 @@ function init(){
   });
   document.querySelectorAll('.zone').forEach(z => z.onclick = () => {
     if(Date.now() < lbSuppressUntil){ lbSuppressUntil = 0; return; } /* 長押しベット直後のクリックは数えない */
-    if(!G || G.phase !== 'bet' || Date.now() >= G.deadline){ toast('ベット終了', 'quick'); return; }
+    if(!G || G.phase !== 'bet'){ toast(BET_WAIT_MSG, 'quick'); return; }
+    if(Date.now() >= G.deadline){ toast('ベット終了', 'quick'); return; }
     if(Date.now() < (G.betOpenAt || 0)) return; /* カットイン中はまだ受け付けない（review235） */
     if(!placeBet('player', z.dataset.zone, selectedChip)){ if(S.gold < selectedChip && jobCan()) jobAsk(); else toast(S.gold < selectedChip ? 'ゴールド不足' : 'ベット終了', 'quick'); }
   });
