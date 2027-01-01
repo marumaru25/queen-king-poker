@@ -17259,16 +17259,16 @@ const JOB_RUN = {
    ランクが上がる（やめてもランクとポイントは残る）。賭けた金額はポイントに入れない（お金持ちだけが早くならないように）。
    何週も開いていなかったときも、引くのは1回分だけ（開いた時から7日）。残高が足りなければ引かずに終わる */
 const VIP_FEES = [0, 100000, 200000, 500000, 1000000], VIP_WEEK = 7 * 86400000, VIP_NAMES = ['', 'シルバー', 'ゴールド', 'プラチナ', 'ブラック'];
-const VIP_EXT_OFF = [0, 0, .2, .5, .7], VIP_GIFT = [null, [5, 10, 10], [6, 15, 10], [8, 20, 10], [10, 30, 10]], VIP_PARTY = {2: 3, 3: 5, 4: 10};
+const VIP_EXT_OFF = [0, 0, .2, .5, .7], VIP_GIFT = [null, [5, 10, 10], [11, 25, 10], [19, 45, 10], [20, 75, 10]], VIP_SORRY = {2: [5, 10], 3: [11, 25], 4: [10, 45]}, VIP_PARTY = {2: 3, 3: 5, 4: 10};
 const VIP_PT = {round: 1, daily: 5, login: 10, week: 100};
 /* ランクの条件：ポイント＋課題［数える種類, 目標, 文字］ */
 const VIP_REQ = [null, null, {pts: 1000, t: [['st', 4, '4連勝'], ['gacha', 20, 'ガチャ']]}, {pts: 3000, t: [['st', 6, '6連勝'], ['prem', 20, 'プレミアムガチャ']]}, {pts: 7000, t: [['st', 8, '8連勝'], ['prem', 60, 'プレミアムガチャ'], ['tie', 10, 'タイ的中']]}];
 const VIP_MSGS = ['ご来店です', '今日もよろしくね', '勝ちにきたよ', 'みんなと遊びにきたよ', '女王さまに会いにきた', '王さまに会いにきた', '今日はツイてる気がする'];
 const VIP_PERKS = ['',
   ['銀のテーブル・フレーム・称号', '光る名前・王冠・VIPカード', '来店をみんなにお知らせ', '装飾の自動延長が使える', 'ATMの手数料が無料', '毎週 プレミアム券5・装飾券10', '毎週 かけら10'],
-  ['金のテーブル・フレーム一式', '全チャの吹き出しが金色に', '来店のひとことが選べる', '装飾の延長が20%オフ', '毎週 プレミアム券6・装飾券15', 'お祝いにプレミアム券3枚'],
-  ['白銀の翼のフレームなど一式', 'きのうのATMレートも使える', 'プレミアムの天井が50回に', '装飾の延長が半額', '毎週 プレミアム券8・装飾券20', 'お祝いにプレミアム券5枚'],
-  ['黒薔薇のフレームなど一式', '全画面の来店＋ひとこと自由', 'シャンパンタワー（週1回）', '天井40回・延長70%オフ', '毎週 プレミアム券10・装飾券30', 'お祝いにプレミアム券10枚']];
+  ['金のテーブル・フレーム一式', '全チャの吹き出しが金色に', '来店のひとことが選べる', '装飾の延長が20%オフ', '毎週の合計 プレミアム券11', '毎週 装飾券25・かけら10', 'お祝いにプレミアム券3枚'],
+  ['白銀の翼のフレームなど一式', 'きのうのATMレートも使える', 'プレミアムの天井が50回に', '装飾の延長が半額', '毎週の合計 プレミアム券19', '毎週 装飾券45・かけら10', 'お祝いにプレミアム券5枚'],
+  ['黒薔薇のフレームなど一式', '全画面の来店＋ひとこと自由', 'シャンパンタワー（週1回）', '天井40回・延長70%オフ', '毎週の合計 プレミアム券20', '毎週 装飾券75・かけら10', 'お祝いにプレミアム券10枚']];
 function normVip(o){
   const nk = o.k && typeof o.k === 'object' && o.k.end > 0 ? Object.assign({end: +o.k.end}, ...['spent', 'round', 'bet', 'hit', 'gift', 'game'].map(x => ({[x]: Math.max(0, Math.floor(+o.k[x] || 0))}))) : null, rk = Math.min(4, Math.max(1, Math.floor(+o.rank || 1)));
   const n = (x, d) => Math.max(0, Math.floor(+x || d || 0)), c = o.c && typeof o.c === 'object' ? o.c : {};
@@ -17415,10 +17415,16 @@ function vipDaily(){
 }
 /* 期限が来たら次の週を払う。払えない・やめているときは終わる */
 function vipTick(){
-  let v = vipData(); if(!v) return false;
+  let v = vipData(), ap = false;
+  /* review421：報酬が「シルバーまでの特典ぜんぶ」の文より少なかったおわび。今ゴールド以上の人に、1週間分の差を1回だけ */
+  if(!S.vipAp && typeof M !== 'undefined' && M){
+    S.vipAp = 1; ap = true; const k = vipActive() && v.weeks > 0 && VIP_SORRY[v.rank];
+    if(k){ S.tickets.prem += k[0]; S.tickets.deco += k[1]; sysPush('vipap', 'bank', 'VIPの毎週の報酬が、画面の説明より少なくなっていました。ごめんなさい。おわびに、足りなかった1週間分（プレミアム券' + k[0] + '枚・装飾券' + k[1] + '枚）をお送りしました。次の贈り物から、' + VIP_NAMES[v.rank] + 'は プレミアム券' + VIP_GIFT[v.rank][0] + '枚・装飾券' + VIP_GIFT[v.rank][1] + '枚・かけら' + VIP_GIFT[v.rank][2] + '個になります'); v = vipData(); }
+  }
+  if(!v) return ap;
   const jd = vipJudge(); v = vipData();
   if(!S.vipFeeN && v.auto && v.until > ecoNow() && v.rank > 1){ S.vipFeeN = 1; sysPush('vipfeeN', 'bank', 'VIPの会費が、ランクごとに変わりました（1週間：シルバー ' + VIP_FEES.slice(1).map((x, i) => (i ? VIP_NAMES[i + 1] + ' ' : '') + fmtGold(x)).join('、') + '）。' + VIP_NAMES[v.rank] + 'は、次の ' + bkDate(v.until) + ' から ' + fmtGold(VIP_FEES[v.rank]) + ' ゴールドです'); v = vipData(); }
-  if(v.until > ecoNow() || !v.until){ const p = v.pts; vipDaily(); return vipSync(0) || jd || v.pts !== p; }
+  if(v.until > ecoNow() || !v.until){ const p = v.pts; vipDaily(); return vipSync(0) || jd || ap || v.pts !== p; }
   const pf = VIP_FEES[vipPayRank()];
   if(v.auto && vipPay()){ sysPush('vip_' + vipData().until, 'bank', 'VIP会員を1週間のばしました（ATMから ' + fmtGold(pf) + ' ゴールド）。今週の贈り物が届いています'); return true; }
   sysPush('vipend_' + v.until, 'bank', v.out ? 'VIP会員が終わりました。もう一度入ると、シルバーから始まります' : v.auto ? 'ATMの残高が足りなくて、VIP会員が終わりました。もう一度入ると、ランクの続きから始まります（お休みのあいだも、キープの期限は進みます）' : 'VIP会員の期限が終わりました。もう一度入ると、ランクの続きから始まります（お休みのあいだも、キープの期限は進みます）');
@@ -21170,7 +21176,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '420';
+const APP_VER = '421';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
