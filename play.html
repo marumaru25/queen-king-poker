@@ -7305,6 +7305,13 @@ function friendButtonsHtml(cid, who){
     return '<button class="claimBtn frSub" style="width:100%;margin-top:8px" onclick="friendAct(\'cancel\',\'' + cid + '\',\'' + who + '\')">フレンド申請を取り消す</button>';
   return '<button class="claimBtn" style="width:100%;margin-top:8px" onclick="friendAct(\'send\',\'' + cid + '\',\'' + who + '\')">フレンド申請を送る</button>';
 }
+/* フォローボタン（review429）：その人のルームのファンになる／やめる。片方向・承認なし */
+function followBtnHtml(cid, who){
+  if(!cid || cid === MP.clientId) return '';
+  vcFollowInit();
+  const on = vcIsFollowing(cid);
+  return '<button class="claimBtn' + (on ? ' frSub' : '') + '" style="width:100%;margin-top:8px" onclick="vcFollowToggle(\'' + cid + '\',function(){showPlayerProfile(\'' + who + '\')})">' + (on ? 'フォロー中（タップでやめる）' : 'フォローする') + '</button>';
+}
 /* 相手の表示用情報：オンライン中はプレゼンス、なければランキング公開データ、
    どちらも無ければローカルの控え（フレンド名・申請先の名前） */
 /* ================= 除外対象名の全表示除外（review215／review220） =================
@@ -7531,6 +7538,7 @@ function friendRowHtml(info, btnsHtml, lastLine){
     '<div class="frBtns">' + btnsHtml + '</div></div>';
 }
 function renderFriendModal(){
+  vcFollowInit();
   const myPid = (M && M.pid) || '-----';
   let h = '<div id="friendModalRoot"><h2>フレンド</h2>' +
     '<p>あなたのID：<b>' + myPid + '</b><br><span class="frNote">名前か5桁の数字IDで検索して、フレンド申請を送れます</span></p>';
@@ -7557,7 +7565,8 @@ function renderFriendModal(){
     .forEach(info => {
       h += friendRowHtml(info,
         '<button type="button" class="frMiniBtn" onclick="event.stopPropagation();openGiftModal(\'' + info.cid + '\')">渡す</button>' +
-        '<button type="button" class="frMiniBtn sub" onclick="event.stopPropagation();friendAct(\'remove\',\'' + info.cid + '\',null)">解除</button>');
+        '<button type="button" class="frMiniBtn sub" onclick="event.stopPropagation();friendAct(\'remove\',\'' + info.cid + '\',null)">解除</button>' +
+        '<button type="button" class="frMiniBtn sub" onclick="event.stopPropagation();vcFollowToggle(\'' + info.cid + '\')">' + (vcIsFollowing(info.cid) ? 'フォロー中' : 'フォロー') + '</button>');
     });
   /* 申請中 */
   const oCids = (M ? Object.keys(M.friendOut || {}) : []).filter(cid => !mpCidIsMasked(cid)); /* review215／review220。review227：非表示名も出さない */
@@ -9864,6 +9873,8 @@ function bankBack(){ document.querySelector('#tabbar button[data-view="main"]').
    - vctl/{rid}/{cid} = 運営役からの指示（ミュート・席から下ろす・退出・席に呼ぶ）
    - vsig/{rid}/{to}/{from}/{id} = 音声をつなぐための合図（読んだら消す）
    - vchat/{rid}/{id} = 部屋のチャット（部屋がからになったら次の人が消す）
+   - vfollow/{自分のcid}/{相手cid} = フォローした相手の控え {name, icon, ts}（review429）
+   - vfans/{相手cid}/{自分のcid} = その人のファンの控え {name, icon, ts}（review429）
    音声は、参加者どうしを直接つなぐ WebRTC。サーバーは合図だけに使う。
    少なくとも片方が席にいる組だけをつなぐ（聞くだけの人どうしはつながない） */
 /* 全員に公開ずみ（review334）。false にすると、試す人だけに見える */
@@ -9874,7 +9885,7 @@ function vcSee(){ return VC_OPEN || vcTester(MP.clientId, typeof M !== 'undefine
 function vcTab(){ const b = document.querySelector('#tabbar button[data-view="voice"]'), d = vcSee() ? '' : 'none'; if(b && b.style.display !== d) b.style.display = d; }
 const VC_COST = 500000, VC_MAX = 12, VC_SEATS = 10, VC_STALE = 100000, VC_BEAT = 25000;
 const VC_ICE = [{urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302']}, {urls: 'stun:stun.cloudflare.com:3478'}];
-const VC = {rid: null, sid: '', me: null, rooms: {}, mem: {}, peers: {}, subs: [], lobby: false, loaded: false, mic: null, ctx: null, chat: [], lines: [], quiet: {}, min: false, joinAt: 0, hm: false, seen: {}, ctlAt: 0, hq: false, view: 'all', lv: {}};
+const VC = {rid: null, sid: '', me: null, rooms: {}, mem: {}, peers: {}, subs: [], lobby: false, loaded: false, mic: null, ctx: null, chat: [], lines: [], quiet: {}, min: false, joinAt: 0, hm: false, seen: {}, ctlAt: 0, hq: false, view: 'follow', lv: {}, following: {}, myFans: {}, fansCache: {}, folSub: false, folLoaded: false, infoRid: null, fansRid: null};
 try{ VC.hq = localStorage.getItem('qk_vc_hq') === '1'; VC.mix = localStorage.getItem('qk_vc_mix') === '1'; }catch(e){}
 /* 音の出し方（iPhone）：ルームの外では、ほかのアプリの音を止めない「ambient」にする。
    ルームの中は、マイクを使う間は通話用、「いっしょに聞く」のときは ambient、ふつうはおまかせ（マナーモードでも声が出る） */
@@ -9913,6 +9924,7 @@ function vcIsMod(cid, rid){ const r = vcRoom(rid); rid = rid || VC.rid; return !
 /* ---- 一覧の購読（ボイスのタブを開いたとき・招待を押したときから） ---- */
 function vcLobby(){
   const F = vcFb(); if(VC.lobby || !F) return; VC.lobby = true;
+  vcFollowInit();
   F.onValue(vcRef('vrooms'), s => { VC.rooms = s.val() || {}; VC.loaded = true; vcRbSync(); vcOnRooms(); }, () => { VC.lobby = false; });
   F.onValue(vcRef('vmem'), s => { VC.mem = s.val() || {}; vcOnMem(); }, () => {});
 }
@@ -9920,6 +9932,107 @@ function vcWaitLobby(ms){
   vcLobby(); const t = Date.now();
   return new Promise(ok => { const f = () => { if(VC.loaded || Date.now() - t > ms) ok(VC.loaded); else setTimeout(f, 80); }; f(); });
 }
+/* ---- フォロー（ファン）（review429・本人指示） ----
+   その人をフォローする＝その人のルームのファンになる（ルームは1人1つ・片方向・承認なし）。
+   保存は両方向： vfollow/{自分}/{相手}（自分のフォロー一覧）と vfans/{相手}/{自分}（相手のファン一覧）。
+   どちらも {name, icon, ts} の控えを持ち、描くときは presence／ランキングの新しい情報で補正する。
+   除外名・非表示名（mpNameIsMasked）の相手はフォローできないし、ファン一覧にも出さない。自分はフォローできない */
+function vcFollowInit(){
+  const F = vcFb(); if(!F || !MP.clientId || VC.folSub || MP.banned) return; VC.folSub = true;
+  F.onValue(vcRef('vfollow/' + MP.clientId), s => { VC.following = s.val() || {}; VC.folLoaded = true; vcDraw(); if(typeof friendModalOpen !== 'undefined' && friendModalOpen) refreshFriendModal(true); }, () => { VC.folSub = false; });
+  F.onValue(vcRef('vfans/' + MP.clientId), s => { VC.myFans = s.val() || {}; }, () => {});
+}
+setInterval(vcFollowInit, 4000);
+function vcIsFollowing(cid){ return !!(cid && VC.following && VC.following[cid]); }
+function vcFollowName(cid){
+  const i = friendPlayerInfo(cid);
+  if(i && i.name && i.name !== 'プレイヤー') return i.name;
+  const f = VC.following[cid]; if(f && f.name) return f.name;
+  const r = vcRoom(cid); return r ? String(r.on || '') : '';
+}
+/* after は終わったあとの画面の戻し先（プロフィール・シートなど） */
+function vcFollowToggle(cid, after){
+  if(!cid || cid === MP.clientId || !vcId(cid)) return;
+  if(!vcFb()){ toast('つながっていないので、いまはできません'); return; }
+  vcFollowInit();
+  const done = () => { vcDraw(); if(typeof friendModalOpen !== 'undefined' && friendModalOpen) refreshFriendModal(true); if(after) after(); };
+  const go = () => {
+    if(vcIsFollowing(cid)){
+      askConfirm(vcFollowName(cid) + 'さんのフォローをやめますか？', () => {
+        delete VC.following[cid];
+        vcPut('vfollow/' + MP.clientId + '/' + cid, null); vcPut('vfans/' + cid + '/' + MP.clientId, null);
+        toast('フォローをやめました'); done();
+      });
+      return;
+    }
+    const nm = vcFollowName(cid);
+    if(!nm || mpNameIsMasked(nm)){ toast('この人はフォローできません'); return; }
+    const info = friendPlayerInfo(cid), theirIcon = info && typeof info.photo === 'string' && info.photo.length < 60000 ? info.photo : null;
+    vcMakeThumb().then(myIcon => {
+      const ts = vcNow(), rec = {name: nm, icon: theirIcon, ts: ts};
+      VC.following[cid] = rec;
+      vcPut('vfollow/' + MP.clientId + '/' + cid, rec);
+      vcPut('vfans/' + cid + '/' + MP.clientId, {name: S.profile.name, icon: myIcon || null, ts: ts});
+      toast(nm + 'さんをフォローしました'); done();
+    });
+  };
+  if(VC.folLoaded) go();
+  else gwOnce('vfollow/' + MP.clientId).then(v => { VC.following = v || {}; VC.folLoaded = true; go(); }, go);
+}
+/* フォローのあと、開いているシートを同じ内容で開き直す */
+function vcFollowSheetBack(c){
+  const k = ($('vcSheet').dataset.k || '');
+  if(k.indexOf('info:') === 0) vcRoomInfo(k.slice(5));
+  else if(VC.rid && vcMembers(VC.rid).some(x => x.cid === c)) vcMemSheet(c);
+  else vcSheetClose();
+}
+/* ファンの控え：自分の分は購読ずみ（VC.myFans）、ほかの人は開いたときに読む */
+function vcFansOf(rid){ return rid === MP.clientId ? (VC.myFans || {}) : (VC.fansCache[rid] || null); }
+function vcFansLoad(rid){
+  if(rid === MP.clientId || VC.fansCache[rid]) return;
+  VC.fansCache[rid] = {};
+  gwOnce('vfans/' + rid).then(v => {
+    VC.fansCache[rid] = v || {};
+    const k = $('vcSheet').dataset.k || '';
+    if(k === 'info:' + rid) vcRoomInfo(rid); else if(k === 'fans:' + rid) vcFansSheet(rid);
+  }, () => {});
+}
+function vcFanList(rid){
+  const fans = vcFansOf(rid) || {};
+  return Object.keys(fans).filter(c => vcId(c)).map(c => {
+    const s = fans[c] || {}, i = friendPlayerInfo(c);
+    const nm = i && i.name && i.name !== 'プレイヤー' ? i.name : (s.name || 'プレイヤー');
+    return {c: c, ts: s.ts || 0, nm: nm, a: {cid: c, n: nm, nc: i ? i.ncolor : null, c: i ? i.color : '#888', p: vcPic(i && i.photo) || vcPic(s.icon)}};
+  }).filter(x => !mpNameIsMasked(x.nm)).sort((a, b) => b.ts - a.ts);
+}
+/* ルーム情報シート（review429）：オーナーと管理人を一段に並べ、ファンの人数とフォローを出す */
+function vcRoomInfo(rid){
+  const r = vcRoom(rid); if(!r) return;
+  VC.infoRid = rid;
+  const me = MP.clientId, f = friendPlayerInfo(rid), o = r.op || {}, ms = vcMembers(rid);
+  const owner = ms.find(m => m.cid === rid) || {cid: rid, n: r.on || f.name, nc: o.nc || f.ncolor, c: o.c || f.color, p: vcPic(o.p) || vcPic(f.photo), f: o.f};
+  const mods = Object.keys(r.mods || {}).filter(c => vcId(c) && c !== rid).map(c => ms.find(m => m.cid === c) || (() => { const i = friendPlayerInfo(c); return {cid: c, n: typeof r.mods[c] === 'string' ? r.mods[c] : i.name, nc: i.ncolor, c: i.color, p: vcPic(i.photo)}; })());
+  const person = (m, badge, cls) => '<button type="button" class="vcOwnP" data-va="prof" data-c="' + m.cid + '">' + vcAva(m, 56) + '<b>' + vcNm(m) + '</b><em class="vcBd ' + cls + '">' + badge + '</em></button>';
+  const fans = vcFansOf(rid), fn = fans ? vcFanList(rid).length : null;
+  let h = '<div class="vcRoomTop">' + vcRIcon(r, 54) + '<span class="vcInfo"><b>' + mpEsc(vcRName(r)) + '</b><small>' + mpEsc(mpNickName(rid, String(r.on || '')) || 'プレイヤー') + (r.lock && r.lock !== 'open' ? '<em>' + vcI(VI.lock, 13) + VC_LOCK[r.lock] + '</em>' : '') + '</small></span></div>';
+  h += '<h4>オーナー・管理人</h4><div class="vcOwnRow">' + person(owner, 'ルームオーナー', 'o') + mods.map(m => person(m, '管理人', '')).join('') + '</div>';
+  h += '<button type="button" class="vcRow fan" data-va="fans" data-r="' + rid + '">' + vcI(VI.people, 20) + '<span>ファン</span><b class="vcFanN">' + (fn === null ? '読みこみ中…' : fn + '人') + '</b></button>';
+  if(rid !== me) h += '<button type="button" class="vcGo" data-va="follow" data-c="' + rid + '">' + (vcIsFollowing(rid) ? 'フォロー中（タップでやめる）' : 'フォローする') + '</button>';
+  vcSheet('ルーム情報', h);
+  $('vcSheet').classList.add('lt');
+  $('vcSheet').dataset.k = 'info:' + rid;
+  vcFansLoad(rid);
+}
+/* ファン一覧シート（review429） */
+function vcFansSheet(rid){
+  VC.fansRid = rid;
+  const L = vcFanList(rid);
+  vcSheet('ファン ' + L.length + '人', '<div class="vcIvs">' + (L.length ? L.map(x => '<button type="button" class="vcIv" data-va="prof" data-c="' + x.c + '">' + vcAva(x.a, 42, false) + '<span><b>' + mpEsc(mpNickName(x.c, x.nm)) + '</b><small>' + (x.c === MP.clientId ? '自分' : (friendPlayerInfo(x.c).online ? 'オンライン' : 'オフライン')) + '</small></span></button>').join('') : '<p class="vrP">まだファンはいません。</p>') + '</div>');
+  $('vcSheet').classList.add('lt');
+  $('vcSheet').dataset.k = 'fans:' + rid;
+  vcFansLoad(rid);
+}
+
 function vcOnRooms(){ if(VC.me && !VC.me.m && vcSM()){ VC.me.m = 1; vcMicApply(); vcPush(); toast('この席は発言禁止になりました'); }
   if(VC.rid && VC.loaded && !vcRoom()){ vcLeave('ルームがなくなりました'); return; } vcDraw(); if(VC.rid) vcOnChat(); }
 function vcOnMem(){
@@ -10281,7 +10394,8 @@ const VI = {
   photo: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4 4 3 3-3 4 4"/>', grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>', deaf: '<path d="M4 10v4h3l6 4V6l-6 4zM17 10l4 4M21 10l-4 4"/>', minus: '<path d="M5 12h14"/>', pic: '<rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M4 16l5-5 4 4 2-2 5 5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', ear: '<path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z"/>',
   gear: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
-  send: '<path d="M4 12l16-8-5 16-4-6z"/>', crown: '<path d="M4 18h16l1-10-5 4-4-7-4 7-5-4z"/>', note: '<path d="M4 10v4h3l6 4V6l-6 4zM17 9a4 4 0 0 1 0 6"/>', people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 19c.5-3.5 3-5.5 6.5-5.500s6 2 6.5 5.500M16 5a3.5 3.5 0 0 1 0 6.500M18 14c2 .8 3.2 2.5 3.5 5"/>'
+  send: '<path d="M4 12l16-8-5 16-4-6z"/>', crown: '<path d="M4 18h16l1-10-5 4-4-7-4 7-5-4z"/>', note: '<path d="M4 10v4h3l6 4V6l-6 4zM17 9a4 4 0 0 1 0 6"/>', people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 19c.5-3.5 3-5.5 6.5-5.500s6 2 6.5 5.500M16 5a3.5 3.5 0 0 1 0 6.500M18 14c2 .8 3.2 2.5 3.5 5"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 10.8V16M12 7.6v.2" stroke-width="2.6"/>'
 };
 const VC_TH = [['夜空', 'galaxy'], ['月の宮殿', 'moonpalace'], ['桜', 'sakura'], ['海', 'ocean'], ['薔薇', 'rose'], ['紫陽花', 'ajisai'], ['王宮', 'royal'], ['お菓子', 'candy']];
 
@@ -11008,12 +11122,12 @@ function vcDrawList(){
   if(!VC.loaded){ vcPutHTML('vcList', '<div class="vcEmpty">読みこみ中…</div>'); return; }
   let all = 0;
   const L = Object.keys(VC.rooms).filter(k => vcId(k) && VC.rooms[k] && !mpNameIsMasked(VC.rooms[k].on)).map(k => { const ms = vcMembers(k); all += ms.length; return {k: k, r: VC.rooms[k], ms: ms}; })
-    .filter(x => x.k !== me && (VC.view !== 'friend' || mpIsFriend(x.k) || x.ms.some(m => mpIsFriend(m.cid))))
+    .filter(x => x.k !== me && (VC.view === 'friend' ? (mpIsFriend(x.k) || x.ms.some(m => mpIsFriend(m.cid))) : vcIsFollowing(x.k)))
     .sort((a, b) => b.ms.length - a.ms.length || (b.r.ts || 0) - (a.r.ts || 0));
   let h = mine ? vcCard({k: me, r: mine, ms: vcMembers(me)}, true)
     : '<button type="button" class="vcMake" data-va="make"><span class="vcPl">' + vcI(VI.plus, 26) + '</span><span><b>自分のルームを作る</b><small>' + (M.vcOwn ? '購入ずみ。もう一度作れるよ' : fmt(VC_COST) + ' ゴールド。ずっと使えるよ') + '</small></span></button>';
-  h += '<div class="vcSeg"><button type="button" data-va="view" data-v="all" class="' + (VC.view === 'all' ? 'on' : '') + '">みんな</button><button type="button" data-va="view" data-v="friend" class="' + (VC.view === 'friend' ? 'on' : '') + '">フレンド</button></div>';
-  h += L.length ? L.map(x => vcCard(x, false)).join('') : '<div class="vcEmpty">' + (VC.view === 'friend' ? 'フレンドがいるルームは、まだありません。' : 'ほかのルームは、まだありません。') + '</div>';
+  h += '<div class="vcSeg"><button type="button" data-va="view" data-v="follow" class="' + (VC.view === 'follow' ? 'on' : '') + '">フォロー</button><button type="button" data-va="view" data-v="friend" class="' + (VC.view === 'friend' ? 'on' : '') + '">フレンド</button></div>';
+  h += L.length ? L.map(x => vcCard(x, false)).join('') : '<div class="vcEmpty">' + (VC.view === 'friend' ? 'フレンドがいるルームは、まだありません。' : 'フォローしている人のルームは、まだありません。') + '</div>';
   vcPutHTML('vcList', h); $('vcAll').textContent = all + '人';
 }
 function vcCard(x, mine){
@@ -11049,7 +11163,7 @@ function vcDrawRoom(){
   const lv = vcLv(r.xp || 0);
   vcAmb(vcBgId(r) ? VC_RB[vcBgId(r)].a || '' : '');
   vcPutHTML('vcHead', vcRIcon(r, 40) + '<span class="vcInfo"><b>' + mpEsc(vcRName(r)) + '</b><small><button type="button" class="vcLvP" data-va="lv">Lv.' + lv.l + '<u><i style="width:' + (lv.n ? Math.round(lv.x / lv.n * 100) : 100) + '%"></i></u></button><button type="button" class="n" data-va="who" aria-label="いまいる人">' + vcI(VI.people, 15) + ms.length + '</button>' + (r.lock && r.lock !== 'open' ? vcI(VI.lock, 15) : '') + '</small></span>' +
-    '<button type="button" data-va="invite" aria-label="招待する">' + vcI(VI.add) + '</button><button type="button" data-va="min" aria-label="小さくする">' + vcI(VI.minus) + '</button><button type="button" data-va="leave" aria-label="退出する">' + vcI(VI.out) + '</button>');
+    '<button type="button" data-va="info" aria-label="ルーム情報">' + vcI(VI.info) + '</button><button type="button" data-va="invite" aria-label="招待する">' + vcI(VI.add) + '</button><button type="button" data-va="min" aria-label="小さくする">' + vcI(VI.minus) + '</button><button type="button" data-va="leave" aria-label="退出する">' + vcI(VI.out) + '</button>');
   vcPutHTML('vcNote', VC.blocked ? '<button type="button" class="vcSnd" data-va="sound">タップして音を出す</button>' : '');
   let h = '<div class="vcHost">' + vcSeatHTML(0, by[0], r, 62) + VC_WAVE + vcSeatHTML(9, by[9], r, 62) + '</div><div class="vcGrid">'; for(let i = 1; i < 9; i++) h += vcSeatHTML(i, by[i], r, 50) + (i % 2 ? VC_WAVE : '');
   vcPutHTML('vcSeats', h + '</div>');
@@ -11105,8 +11219,8 @@ function vcSay(){
   i.value = ''; vcInBtn(); vcSet('vchat/' + VC.rid + '/' + mpChatNewId(), {k: 't', f: MP.clientId, n: S.profile.name, nc: myNameColor(), t: t.slice(0, 100), ts: vcNow()}).catch(() => { i.value = t; vcInBtn(); toast('送れませんでした'); }).then(vcPrune);
 }
 /* ---- 下から出るシート ---- */
-function vcSheet(t, h){ $('vcSheetT').textContent = t; const b = $('vcSheetB'); b._h = null; b.innerHTML = h; $('vcSheet').classList.add('open'); }
-function vcSheetClose(){ vcGx = null; $('vcSheet').classList.remove('open'); $('vcSheetB').innerHTML = ''; }
+function vcSheet(t, h){ $('vcSheet').classList.remove('lt'); $('vcSheet').dataset.k = ''; $('vcSheetT').textContent = t; const b = $('vcSheetB'); b._h = null; b.innerHTML = h; $('vcSheet').classList.add('open'); }
+function vcSheetClose(){ vcGx = null; $('vcSheet').classList.remove('open'); $('vcSheet').classList.remove('lt'); $('vcSheetB').innerHTML = ''; }
 const vcRow = (a, ic, t, d, c) => '<button type="button" class="vcRow ' + (c || '') + '" data-va="' + a + '" ' + (d || '') + '>' + (ic ? vcI(ic, 20) : '') + '<span>' + t + '</span></button>';
 function vcMemSheet(cid){
   const m = vcMembers(VC.rid).find(x => x.cid === cid); if(!m) return; const me = MP.clientId, d = 'data-c="' + cid + '"';
@@ -11116,6 +11230,7 @@ function vcMemSheet(cid){
   }
   else {
     h += '<div class="vcTwo">' + vcRow('gift', VI.gift, 'ギフト', d) + vcRow('prof', VI.people, 'プロフィール', d) + (mpIsFriend(cid) ? vcRow('talk', VI.send, 'チャット', d) : '') + vcRow('quiet', VC.quiet[cid] ? VI.note : VI.off, VC.quiet[cid] ? '声を聞く' : '声を消す', d) + '</div>';
+    h += vcRow('follow', VI.add, vcIsFollowing(cid) ? 'フォロー中（タップでやめる）' : 'フォローする', d);
     if(vcIsMod(me) && cid !== VC.rid && (me === VC.rid || !vcIsMod(cid))) h += '<h4>ルームの管理</h4><div class="vcTwo">' + (m.seat >= 0 ? vcRow(m.hm ? 'cunmute' : 'cmute', m.hm ? VI.mic : VI.off, m.hm ? 'ミュート解除' : 'ミュートする', d) + vcRow('cdown', VI.down, '席から下ろす', d) : vcRow('ccall', VI.add, '席に呼ぶ', d)) + vcRow('ckick', VI.out, '退出させる', d, 'red') + (me === VC.rid ? vcRow('mod', VI.shield, vcIsMod(cid) ? '管理人を外す' : '管理人にする', d) : '') + '</div>';
     h += vcRow('report', VI.note, '運営に通報する', d, 'red');
   }
@@ -11284,6 +11399,7 @@ function vcAct(a, b){
   else if(a === 'seat') vcSeatTap(+d.i); else if(a === 'sit'){ vcSheetClose(); vcSit(+d.i); } else if(a === 'mem') vcMemSheet(c);
   else if(a === 'stand'){ vcSheetClose(); vcDown(); }
   else if(a === 'lseat'){ const r = vcRoom(), i = +d.i; vcPut('vrooms/' + VC.rid + '/ls/' + i, r.ls && r.ls[i] ? null : 1); vcSheetClose(); }
+  else if(a === 'info') vcRoomInfo(VC.rid); else if(a === 'fans') vcFansSheet(d.r || VC.rid); else if(a === 'follow') vcFollowToggle(c, () => vcFollowSheetBack(c));
   else if(a === 'say') vcSay(); else if(a === 'photo') pickChatPhoto('voice'); else if(a === 'spk') vcDeaf(); else if(a === 'lv') vcLvSheet(); else if(a === 'who') vcWhoSheet(); else if(a === 'gc'){ vcGCat = +d.i; vcGiftSheet(vcGiftTo); } else if(a === 'combo') vcComboTap(); else if(a === 'comboX') vcComboEnd();
   else if(a === 'bgs') vcBgSheet(); else if(a === 'bgv') vcBgView(d.k); else if(a === 'bgb') vcBgSet(null, +d.i); else if(a === 'bgset') vcBgSet(d.k);
   else if(a === 'smute'){ const r = vcRoom(), i = +d.i; vcPut('vrooms/' + VC.rid + '/sm/' + i, r.sm && r.sm[i] ? null : 1); vcSheetClose(); }
@@ -16078,7 +16194,7 @@ function showPlayerProfile(who){
   const pbgOpen = pbgUrl ? '<div class="framePrev hasPbg" style="--pbgF:url(' + pbgParts.f + ');--pbgT:url(' + pbgParts.t + ');--pbgB:url(' + pbgParts.b + ');--pbgL:url(' + pbgParts.l + ');--pbgR:url(' + pbgParts.r + ')"><div class="pbgFr"></div><div class="pbgIn">' : '<div class="framePrev">';
   const html = '<h2>プロフィール</h2>' + remarkBtnHtml + pbgOpen + '<div class="fpAva">' + ava + '</div>' + titleHtml + nameHtml + vipProfHtml(who, targetCid) +
     (targetCid
-      ? (mpIsFriend(targetCid) ? '<button class="claimBtn" style="width:100%;margin-top:12px" onclick="openGiftModal(\'' + targetCid + '\')">ゴールドを渡す</button>' : '') + giBtnHtml(targetCid) + friendButtonsHtml(targetCid, who) : '') + adminBanButtonHtml(who, targetCid) +
+      ? (mpIsFriend(targetCid) ? '<button class="claimBtn" style="width:100%;margin-top:12px" onclick="openGiftModal(\'' + targetCid + '\')">ゴールドを渡す</button>' : '') + giBtnHtml(targetCid) + friendButtonsHtml(targetCid, who) + followBtnHtml(targetCid, who) : '') + adminBanButtonHtml(who, targetCid) +
     '<button class="claimBtn" style="width:100%;margin-top:10px" onclick="showEquipList(\'' + who + '\')">装着中の装飾を見る</button>' +
     '<div class="profRecH"><b>記録</b>' + (who === 'me' || targetCid ? '<button type="button" class="gwBtn" onclick="openGiftWall(\'' + (who === 'me' ? MP.clientId : targetCid) + '\')"><img src="' + IMG.vg_5 + '" alt="">プレゼントウォール</button>' : '') + '</div>' +
     '<div class="profStats">' + statsRows + '</div>' +
@@ -18686,21 +18802,17 @@ function confirmAnswer(ok){
   const cb = confirmCb; confirmCb = null;
   if(ok && cb) cb();
 }
-/* 引く（ボタン／ダイヤル共通）：支払い→抽選→ダイヤル演出→カプセル落下 */
-function gachaPull(count, pay, confirmed){
+/* 引く（ボタン／ダイヤル共通）：支払い→抽選→ダイヤル演出→カプセル落下。
+   確認ダイアログは挟まない（review431・本人指示「ガチャの確認画面はなしにして！
+   連続で引きやすいように！」）：ゴールド払い（装飾ガチャ）でも押したらそのまま引く。
+   足りないときの「引けない」表示は従来どおり */
+function gachaPull(count, pay){
   if(!gachaAnim || (gachaAnim.phase !== 'idle' && gachaAnim.phase !== 'revealed')) return;
   const box = selGachaBox;
   if(box === 'talk' && TALK_GACHA_SOON){ toast('トークガチャは coming soon（準備中）です'); return; }
   if(!pay) pay = gachaAnyPay(box, count);
   if(!pay || !gachaCanPay(box, count, pay)){
     toast(box === 'deco' ? 'ゴールドも装飾券も足りません' : (box === 'talk' ? 'ゴールドが足りません' : GACHA_BOX_SUB[box].tname + 'が足りません'));
-    return;
-  }
-  /* ゴールド払いは必ず確認を挟む（review102・項目2）：券が足りないときに
-     無確認でゴールド払いへ切り替わってしまうのを防ぐ */
-  if(pay === 'gold' && !confirmed){
-    askConfirm(fmt(gachaPrice(box) * count) + 'ゴールドで ' + count + '回 引きますか？\n（所持ゴールド ' + fmtGold(S.gold) + '）',
-      () => gachaPull(count, 'gold', true));
     return;
   }
   gachaTimers.forEach(clearTimeout); gachaTimers = [];
@@ -21409,7 +21521,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '428';
+const APP_VER = '431';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -22767,10 +22879,25 @@ window.__mpLoadFirebase();
 #giFx{z-index:56!important}#giFx:not(.on){display:none!important}.giBtn{display:flex;align-items:center;justify-content:center;gap:8px}.giBtn img{width:26px;height:26px;object-fit:contain}.giC{display:grid;grid-template-columns:72px 1fr;gap:10px;align-items:center;width:246px;box-sizing:border-box;padding:9px 12px 9px 8px;border-radius:16px;background:linear-gradient(135deg,#5a3a86,#31204f);color:#fff;text-align:left;border:1.5px solid #c9a7f0}.giC.t1{background:linear-gradient(135deg,#7a3a78,#40204c);border-color:#f0a7d4}.giC.t2{background:linear-gradient(135deg,#a32a68,#4f1538);border-color:#ffb0cf}.giC.t3{background:linear-gradient(135deg,#a86a12,#4d2a06);border-color:#ffe08a}.giC>img{width:72px;height:72px;object-fit:contain}.giC>div{min-width:0}.giC small,.giC b,.giC em{display:block;line-height:1.35}.giC small{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f3e4ff}.giC b{font-size:16px;color:#ffe9a8}.giC em{font-style:normal;font-size:14px;word-break:break-all}.giC .bk{white-space:normal;color:#ffe9a8;margin-top:2px}
 #vcSheet{position:absolute;inset:0;z-index:55;display:none;flex-direction:column;justify-content:flex-end;background:rgba(10,3,16,.6);color:#fff;font-size:16px}#vcSheet.open{display:flex}
 #vcSheetP{display:flex;flex-direction:column;max-height:86%;border-radius:22px 22px 0 0;background:linear-gradient(#4a2a58,#2b1638);box-shadow:inset 0 1.5px 0 rgba(255,217,104,.6);animation:sheetIn .22s ease-out}
+#vcSheet.lt{color:#3b3342}
+#vcSheet.lt #vcSheetP{background:linear-gradient(#ffffff,#f3eff6)}
+#vcSheet.lt #vcSheetH b{color:#3b3342}
+#vcSheet.lt #vcSheetH button{background:rgba(74,42,88,.08);color:#3b3342}
+#vcSheet.lt #vcSheetB h4{color:#6f6279}
+#vcSheet.lt button:focus-visible{outline-color:#d9a92c}
+#vcSheet.lt .vcInfo b{color:#332b3a}
+#vcSheet.lt .vcInfo small{color:#7d7288}
+#vcSheet.lt .vcInfo em{color:#a87b12}
+#vcSheet.lt .vcRow{background:rgba(74,42,88,.06)!important}
+#vcSheet.lt .vcRow.fan .vcFanN{color:#b8860b}
+#vcSheet.lt .vcIv{background:rgba(74,42,88,.05)!important}
+#vcSheet.lt .vcIv small{color:#7d7288}
+#vcSheet.lt .vcIv>i{box-shadow:inset 0 0 0 2px rgba(74,42,88,.25)}
+#vcSheet.lt .vrP{color:#5a5066}
 #vcSheetH{display:flex;align-items:center;padding:12px 12px 6px 18px}#vcSheetH b{flex:1;font-size:19px;color:#FFE3A0}#vcSheetH button{padding:8px 14px;border-radius:99px;background:rgba(255,255,255,.14)}
 #vcSheetB{overflow-y:auto;padding:4px 16px 20px;min-height:0}#vcSheetB h4{margin:15px 0 7px;font-size:16px;color:#e9d5f2}
 .vcRow{display:flex!important;width:100%;align-items:center;gap:10px;min-height:48px;padding:0 14px!important;margin-top:8px!important;border-radius:14px;background:rgba(255,255,255,.1)!important;text-align:left}.vcRow.red{color:#ffb3b3!important}.vcTwo{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
-.vcWhoTop{display:flex;flex-direction:column;align-items:center;padding:14px 0 6px}.vcWhoTop b{margin-top:16px;font-size:19px}.vcWhoTop small{font-size:15px;color:#e3cfee}
+.vcRoomTop{display:flex;align-items:center;gap:12px;padding:2px 0 4px}.vcOwnRow{display:flex;gap:16px;overflow-x:auto;padding:8px 2px 12px}.vcOwnP{display:flex!important;flex-direction:column;align-items:center;gap:6px;min-width:84px;padding:0!important;background:none!important}.vcOwnP b{font-size:16px;max-width:110px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vcBd{font-style:normal;font-size:14px;font-weight:bold;padding:3px 10px;border-radius:99px;background:#5b4a75;color:#e9dcff;white-space:nowrap}.vcBd.o{background:linear-gradient(180deg,#ffd968,#e0a02e);color:#40230a}.vcRow.fan .vcFanN{margin-left:auto;font-size:17px;color:#ffe07a}.vcWhoTop{display:flex;flex-direction:column;align-items:center;padding:14px 0 6px}.vcWhoTop b{margin-top:16px;font-size:19px}.vcWhoTop small{font-size:15px;color:#e3cfee}
 .vcGo{display:block!important;width:100%;min-height:50px;margin-top:16px!important;border-radius:99px;background:linear-gradient(#ffe48f,#e0a02e)!important;color:#40230a!important;font-weight:bold!important;font-size:17px!important}
 .vrP{margin:10px 0 0;line-height:1.6;color:#f0e2f6}.vrP.big{font-size:18px;overflow-wrap:anywhere}.vcUl{margin:4px 0 0;padding-left:20px;line-height:1.6}.vcUl li{margin-top:8px}
 .vcInp{display:block;width:100%;box-sizing:border-box;height:46px;margin-top:5px;border-radius:12px;border:1.5px solid rgba(255,255,255,.28);background:rgba(0,0,0,.3);color:#fff;font:inherit;font-size:16px;padding:0 13px}.vcInp.c{margin-top:10px;text-align:center;letter-spacing:.3em;font-size:20px}.vcInp::placeholder{color:#bca8c6;letter-spacing:0;font-size:16px}
@@ -23711,3 +23838,180 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}   /* 端末の「文�
   if(window.ResizeObserver) new ResizeObserver(() => { if(box.offsetWidth === w && box.offsetHeight === h) return; w = box.offsetWidth; h = box.offsetHeight; fit(); }).observe(box);
 })();
 </script>
+<style>
+/* ===== review430 試作（未公開）：メイン画面以外を淡い白基調に =====
+   review431：テーマ装飾のガードを外した（下記の土台・フレームの注記参照）。
+   ・土台と共有フレーム（上メニュー／下タブ）は「メイン以外のビューが表示中」のときだけ差し替える
+     （#app:has(...) 条件。メイン＝盤面が表示中は一切効かないので、盤面・ベットまわりは無変更）。
+   ・各ビューの中身はビュー単位で差し替える（ビューは表示中以外は非表示のため、メインには影響しない）。
+   ・モーダル／シート／チャット（着せ替えテーマなし）は画面を問わず対象。
+   ・金などのアクセント色、装飾の絵・フレーム、チャットの着せ替えテーマ、吹き出しフレームは変更しない。 */
+
+/* ---- 土台・フレーム ----
+   review431（本人指示）：430で入れていた「テーマ装飾を付けているときは土台差し替えを効かせない」
+   ガードは外した。テーマ装飾を付けていても、メイン以外の画面では淡い白基調が効く。
+   テーマ装飾そのものの描画（メイン画面の盤面背景など、テーマが本来効く場所）は従来どおり。 */
+#app:has(>#views>.view.active:not(#view-main)){background:linear-gradient(180deg,#fffefb 0%,#f7f3ea 60%,#f0eadd 100%);color:#3d3122}
+#app:has(>#views>.view.active:not(#view-main)) #topmenu button{background:linear-gradient(180deg,#ffffff,#f2ead9);color:#5a4632;border-color:rgba(168,123,18,.45)}
+#app:has(>#views>.view.active:not(#view-main)) #tabbar{background:rgba(255,254,249,.96);border-top-color:rgba(122,90,40,.28)}
+#app:has(>#views>.view.active:not(#view-main)) #tabbar button{color:#8a7a5f}
+#app:has(>#views>.view.active:not(#view-main)) #tabbar button.on{color:#a87b12}
+
+/* ---- 設定 ---- */
+#view-settings .setMenuGroup{background:#ffffff;border-color:rgba(168,123,18,.35);box-shadow:0 1px 5px rgba(90,60,20,.10)}
+#view-settings .setRow{color:#3d3122;border-bottom-color:rgba(122,90,40,.14)}
+#view-settings .setRowIco{background:rgba(168,123,18,.10)}
+#view-settings .setPageHead{color:#3d3122}
+
+/* ---- ガチャ ---- */
+#view-gacha .gTab:not(.on){background:#ffffff;color:#7d6f59;border-color:rgba(168,123,18,.40)}
+#view-gacha .gPullBtn{background:linear-gradient(180deg,#ffe48f,#e6b34d);color:#40230a;border-color:rgba(168,123,18,.5)}
+#view-gacha .excOpenBtn{background:#ffffff;color:#5a4632;border-color:rgba(168,123,18,.55)}
+#view-gacha .gArrow{background:#ffffff;color:#a87b12;border-color:rgba(168,123,18,.45)}
+#view-gacha .prizeMini{background:rgba(122,90,40,.06)}
+#view-gacha .pmGo{color:#b8860b}
+#view-gacha .ticketCnt{color:#b8860b}
+#view-gacha small{color:#7d6f59}
+#view-gacha #selBoxDesc{color:#7d6f59}
+#view-gacha .haveRow{color:#5a4632}
+#view-gacha .pmLabel{color:#5a4632}
+#view-gacha .gMsg{color:#5a4632}
+#view-gacha .gPullBtn:disabled{opacity:.62}
+
+/* ---- フレンド（トーク一覧） ---- */
+#view-friend .talkRow{border-bottom-color:rgba(122,90,40,.16)}
+#view-friend .talkName{color:#3d3122}
+#view-friend .talkLast{color:#8a7a5f}
+#view-friend .fvLast{color:#8a7a5f}
+#view-friend .talkRoundBtn{background:linear-gradient(180deg,#ffffff,#f2ead9);border-color:rgba(168,123,18,.55)}
+
+/* ---- ミニゲーム ---- */
+#view-game h2{color:#8a6410}
+#view-game #gmRecent{color:#8a7a5f}
+
+/* ---- ミッション ---- */
+#view-mission .mtab:not(.on){background:#ffffff;color:#7d6f59;border-color:rgba(168,123,18,.40)}
+#view-mission .msHead.plain{background:linear-gradient(90deg,#f7e8c8,#eedcae);color:#5a4632;border-color:rgba(168,123,18,.5)}
+#view-mission .msHead.plain small{color:#7d6f59}
+
+/* ---- ボイスルーム（ロビー） ---- */
+#view-voice h2{color:#8a6410}
+#view-voice .vcHd small{color:#8a7a5f}
+#view-voice .vcHd span{color:#8a7a5f}
+#view-voice .vcHd span b{color:#a87b12}
+#view-voice .vcSeg{background:#ffffff;box-shadow:inset 0 0 0 1px rgba(122,90,40,.22)}
+#view-voice .vcSeg button{color:#7d6f59!important}
+#view-voice .vcSeg button.on{color:#40230a!important}
+#view-voice .vcCard{background:linear-gradient(135deg,#ffffff,#f8f4ec);box-shadow:inset 0 0 0 1px rgba(122,90,40,.20),0 1px 4px rgba(90,60,20,.08);color:#3d3122}
+#view-voice .vcCard .vcInfo b{color:#332b3a}
+#view-voice .vcCard .vcInfo small{color:#7d6f59}
+#view-voice .vcCard .vcInfo em{color:#a87b12}
+#view-voice .vcCard .vcWho b{color:#3d3122}
+#view-voice .vcCnt{color:#7d6f59}
+#view-voice .vcMake{background:#fff8e7;color:#8a6410;border-color:rgba(168,123,18,.55)}
+#view-voice .vcEmpty{color:#8a7a5f}
+
+/* ---- ボイスのシート類（全シートを淡い白に。429の .lt 指定と同じ内容を常時適用） ---- */
+#vcSheet{color:#3b3342}
+#vcSheet #vcSheetP{background:linear-gradient(#ffffff,#f3eff6)}
+#vcSheet #vcSheetH b{color:#3b3342}
+#vcSheet #vcSheetH button{background:rgba(74,42,88,.08);color:#3b3342}
+#vcSheet #vcSheetB h4{color:#6f6279}
+#vcSheet button:focus-visible{outline-color:#d9a92c}
+#vcSheet .vcInfo b{color:#332b3a}
+#vcSheet .vcInfo small{color:#7d7288}
+#vcSheet .vcInfo em{color:#a87b12}
+#vcSheet .vcRow{background:rgba(74,42,88,.06)!important}
+#vcSheet .vcRow.fan .vcFanN{color:#b8860b}
+#vcSheet .vcIv{background:rgba(74,42,88,.05)!important}
+#vcSheet .vcIv small{color:#7d7288}
+#vcSheet .vcIv>i{box-shadow:inset 0 0 0 2px rgba(74,42,88,.25)}
+#vcSheet .vrP{color:#5a5066}
+#vcSheet .vcOpt button{background:rgba(74,42,88,.06)!important}
+#vcSheet .vcOpt small{color:#7d7288}
+#vcSheet .vcWhoTop small{color:#7d7288}
+#vcSheet .vcSeg{background:rgba(74,42,88,.07)}
+#vcSheet input,#vcSheet textarea{background:#ffffff;color:#3b3342;border-color:rgba(122,90,140,.4)}
+
+/* ---- モーダル／シート類（汎用） ---- */
+#modalPanel,#cropPanel,#excPanel{background:linear-gradient(180deg,#ffffff,#f6f1e8);color:#3d3122}
+#modalPanel h2,#cropPanel h2,#excPanel h2{background:#f7ecd4;color:#8a6410}
+#modalPanel .mHead,#cropPanel .mHead,#excPanel .mHead{background:#f7ecd4}
+#modalPanel .mHead h2,#cropPanel .mHead h2,#excPanel .mHead h2{background:none;color:#8a6410}
+#modalPanel #modalBody>.mHead{background:#f7ecd4}
+#modalPanel:not(.atmLcdOpen):not(.atmSkin) #modalBody>h2:first-child,
+#modalPanel:not(.atmLcdOpen):not(.atmSkin) #modalBody>div:first-child:not(.mHead)>h2:first-child{background:#f7ecd4;color:#8a6410}
+#modalPanel #modalBody p b[style*="#FFD968"]{color:#a87b12!important}
+#modalPanel .profStat{background:rgba(122,90,40,.05);border-color:rgba(168,123,18,.40)}
+#modalPanel .psLabel{color:#8a7a5f}
+#modalPanel .psVal{color:#a87b12}
+#modalPanel .profMyPid{color:#8a7a5f}
+#modalPanel .frSub{background:linear-gradient(180deg,#efe9db,#e3dac6);color:#5a4632}
+#modalPanel input,#excPanel input,#cropPanel input,#modalPanel textarea,#excPanel textarea{background:#ffffff;color:#3d3122;border-color:rgba(168,123,18,.5)}
+#modalPanel .histItem{border-bottom-color:rgba(122,90,40,.16)}
+#modalPanel table.rank th,#modalPanel table.rank td{border-color:rgba(122,90,40,.18)}
+#confirmPanel{background:linear-gradient(180deg,#ffffff,#f6f1e8);color:#3d3122}
+#setupPanel{background:linear-gradient(170deg,#ffffff,#f7f2e7);color:#3d3122}
+#setupPanel .setupNote{color:#7d6f59}
+#setupPanel .setupLead{color:#5a4632}
+
+/* ---- チャット（着せ替えテーマを付けていないときだけ） ---- */
+#chatOverlay:has(>#chatPanel:not(.ctheme):not([class*="bgtheme-"])),
+#gchatOverlay:has(>#gchatPanel:not(.ctheme):not([class*="bgtheme-"])),
+#grpOverlay:has(>#grpPanel:not(.ctheme):not([class*="bgtheme-"])),
+#officialOverlay:has(>#officialPanel:not(.ctheme):not([class*="bgtheme-"])),
+#sysOverlay:has(>#sysPanel:not(.ctheme):not([class*="bgtheme-"])){background:#f4f0e7}
+#chatPanel:not(.ctheme):not([class*="bgtheme-"]),
+#gchatPanel:not(.ctheme):not([class*="bgtheme-"]),
+#grpPanel:not(.ctheme):not([class*="bgtheme-"]),
+#officialPanel:not(.ctheme):not([class*="bgtheme-"]),
+#sysPanel:not(.ctheme):not([class*="bgtheme-"]){color:#3d3122}
+#chatPanel:not(.ctheme):not([class*="bgtheme-"]) #chatHead,
+#gchatPanel:not(.ctheme):not([class*="bgtheme-"]) #gchatHead,
+#grpPanel:not(.ctheme):not([class*="bgtheme-"]) #grpHead,
+#officialPanel:not(.ctheme):not([class*="bgtheme-"]) #officialHead,
+#sysPanel:not(.ctheme):not([class*="bgtheme-"]) #sysHead{background:linear-gradient(180deg,#ffffff,#f3ecdd);color:#3d3122;border-bottom:2px solid rgba(122,90,40,.18)}
+#chatPanel:not(.ctheme):not([class*="bgtheme-"]) #chatInputRow,
+#gchatPanel:not(.ctheme):not([class*="bgtheme-"]) #gchatInputRow,
+#grpPanel:not(.ctheme):not([class*="bgtheme-"]) #grpInputRow,
+#officialPanel:not(.ctheme):not([class*="bgtheme-"]) #officialInputRow,
+#sysPanel:not(.ctheme):not([class*="bgtheme-"]) #sysInputRow{background:linear-gradient(180deg,#ffffff,#f6f1e8);border-top:1px solid rgba(122,90,40,.18)}
+#chatPanel:not(.ctheme):not([class*="bgtheme-"]) textarea,
+#gchatPanel:not(.ctheme):not([class*="bgtheme-"]) textarea,
+#grpPanel:not(.ctheme):not([class*="bgtheme-"]) textarea,
+#officialPanel:not(.ctheme):not([class*="bgtheme-"]) textarea,
+#sysPanel:not(.ctheme):not([class*="bgtheme-"]) textarea{background:#ffffff;color:#3d3122;border-color:rgba(168,123,18,.5)}
+#chatPanel:not(.ctheme):not([class*="bgtheme-"]) .chatToolBtn,
+#gchatPanel:not(.ctheme):not([class*="bgtheme-"]) .chatToolBtn,
+#grpPanel:not(.ctheme):not([class*="bgtheme-"]) .chatToolBtn,
+#officialPanel:not(.ctheme):not([class*="bgtheme-"]) .chatToolBtn,
+#sysPanel:not(.ctheme):not([class*="bgtheme-"]) .chatToolBtn{background:rgba(122,90,40,.08);border-color:rgba(168,123,18,.5)}
+#chatPanel:not(.ctheme):not([class*="bgtheme-"]) .replyBar,
+#gchatPanel:not(.ctheme):not([class*="bgtheme-"]) .replyBar,
+#grpPanel:not(.ctheme):not([class*="bgtheme-"]) .replyBar,
+#officialPanel:not(.ctheme):not([class*="bgtheme-"]) .replyBar,
+#sysPanel:not(.ctheme):not([class*="bgtheme-"]) .replyBar{background:rgba(122,90,40,.08);color:#3d3122}
+#chatPanel:not(.ctheme):not([class*="bgtheme-"]) .stampPanel,
+#gchatPanel:not(.ctheme):not([class*="bgtheme-"]) .stampPanel,
+#grpPanel:not(.ctheme):not([class*="bgtheme-"]) .stampPanel,
+#officialPanel:not(.ctheme):not([class*="bgtheme-"]) .stampPanel,
+#sysPanel:not(.ctheme):not([class*="bgtheme-"]) .stampPanel{background:#ffffff}
+#chatPanel:not(.ctheme):not([class*="bgtheme-"]) .chatMenu,
+#gchatPanel:not(.ctheme):not([class*="bgtheme-"]) .chatMenu,
+#grpPanel:not(.ctheme):not([class*="bgtheme-"]) .chatMenu,
+#officialPanel:not(.ctheme):not([class*="bgtheme-"]) .chatMenu,
+#sysPanel:not(.ctheme):not([class*="bgtheme-"]) .chatMenu{background:#ffffff;color:#3d3122}
+#chatPanel:not(.ctheme):not([class*="bgtheme-"]) .chatBgArea,
+#gchatPanel:not(.ctheme):not([class*="bgtheme-"]) .chatBgArea,
+#grpPanel:not(.ctheme):not([class*="bgtheme-"]) .chatBgArea,
+#officialPanel:not(.ctheme):not([class*="bgtheme-"]) .chatBgArea,
+#sysPanel:not(.ctheme):not([class*="bgtheme-"]) .chatBgArea{background:#f4f0e7}
+#gchatPanel:not(.ctheme):not([class*="bgtheme-"]) #gchatPinBar,
+#grpPanel:not(.ctheme):not([class*="bgtheme-"]) #grpPinBar,
+#chatPanel:not(.ctheme):not([class*="bgtheme-"]) #chatPinBar{background:#f7ecd4;color:#3d3122}
+#chatPanel:not(.ctheme):not([class*="bgtheme-"]) .frOn,
+#gchatPanel:not(.ctheme):not([class*="bgtheme-"]) .frOn,
+#grpPanel:not(.ctheme):not([class*="bgtheme-"]) .frOn,
+#officialPanel:not(.ctheme):not([class*="bgtheme-"]) .frOn,
+#sysPanel:not(.ctheme):not([class*="bgtheme-"]) .frOn{color:#2f9e44}
+</style>
