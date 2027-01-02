@@ -578,7 +578,7 @@ body.chip-img .chip.sel{filter:drop-shadow(0 3px 5px rgba(0,0,0,.55))}
 /* 受け取れる時だけ金枠で目立たせる（2026-12-17 レビュー項目19）。枠の太さは変えず大きさは不変 */
 #salaryBtn.ready,.claimBtn.ready{border-color:#FFD968;box-shadow:0 0 0 2px rgba(255,217,104,.45),0 0 12px rgba(255,217,104,.7)}
 /* 下タブの小さな金色の丸印（受け取れるものがある時だけ。点滅なし、項目19） */
-#tabbar .tabDot{position:absolute;top:5px;right:calc(50% - 30px);width:10px;height:10px;border-radius:50%;
+#tabbar .tabDot{position:relative;top:-4px;margin-left:3px;vertical-align:top;width:10px;height:10px;border-radius:50%;
   background:#FFD968;box-shadow:0 0 6px rgba(255,217,104,.85);display:none;pointer-events:none}
 /* ミッションタブの通知は赤（2026-12-18 本人指示：ログイン報酬の未受け取りも知らせる） */
 /* ミッション入口（上部メニュー）の赤ドット（review193 でミッションタブから移転） */
@@ -2484,6 +2484,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
           <button type="button" class="setRow" onclick="setPageOpen('gift')"><span class="setRowIco">📜</span><span class="setRowName">譲渡の履歴</span><span class="setRowChev">›</span></button>
         </div>
         <div class="setMenuGroup">
+          <button type="button" class="setRow" onclick="setPageOpen('bgset')"><span class="setRowIco">🎨</span><span class="setRowName">背景</span><span class="setRowChev">›</span></button>
           <button type="button" class="setRow" onclick="setPageOpen('notify')"><span class="setRowIco">🔔</span><span class="setRowName">通知</span><span class="setRowChev">›</span></button>
           <button type="button" class="setRow" onclick="openRequests()"><span class="setRowIco">📮</span><span class="setRowName">要望BOX</span><span class="setRowDot" id="reqRowDot" style="display:none"></span><span class="setRowChev">›</span></button>
           <button type="button" class="setRow" id="adminRow" style="display:none" onclick="openPassGate()"><span class="setRowIco">⚙</span><span class="setRowName">運営メニュー</span><span class="setRowChev">›</span></button>
@@ -2579,6 +2580,19 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
 <div class="setCard">
         <h3>ゴールド譲渡の履歴</h3>
         <div id="giftHistory"></div>
+      </div>
+        </div>
+        <div class="setPane" data-pane="bgset">
+<div class="setCard">
+        <h3>メイン以外の画面の背景</h3>
+        <p class="frCardNote">メイン画面以外の画面（設定・ガチャ・トーク・ボイスルームなど）の背景の色を選べます。メイン画面と、テーマや着せ替えなどの装飾の見た目は今まで通りです。濃い色を選んだときは、文字が見やすいように白い文字に自動で切り替わります</p>
+        <div class="ltBgOpts">
+          <button type="button" class="ltBgOpt" data-lbg="white" onclick="ltBgSet('white')"><b>淡い白</b><span>今まで通りの基調</span></button>
+          <button type="button" class="ltBgOpt" data-lbg="theme" onclick="ltBgSet('theme')"><b>テーマの色</b><span>装着中のテーマの色合いに合わせる</span></button>
+          <button type="button" class="ltBgOpt" data-lbg="custom" onclick="ltBgSet('custom')"><b>自由に選ぶ</b><span>好きな色を1色選べる</span></button>
+        </div>
+        <p class="ltBgPickRow"><label>色を選ぶ <input type="color" id="ltBgColor" value="#bcd8ff" oninput="ltBgPick(this.value)"></label></p>
+        <p class="frCardNote" id="ltBgState" style="margin-top:8px"></p>
       </div>
         </div>
         <div class="setPane" data-pane="notify">
@@ -3073,6 +3087,7 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
     <button data-view="gacha">ガチャ<span class="tabDot"></span></button>
     <button data-view="settings">設定<span class="tabDot"></span></button>
   </nav>
+  <div id="chatBanner"></div>
 </div>
 
 <script>
@@ -9225,7 +9240,7 @@ function sysList(){
      （review220で『あさんから』『削除さんから』も対象に追加。文面は
      「名前＋さんから」で始まるため、部分一致の別名には誤って一致しない）。
      review227：非表示名（「運営さんから」で始まる文面）も同じく対象から外す */
-  return a.filter(m => !(m && m.kind === 'gift' && typeof m.text === 'string' && MP_EXCLUDED_NAMES.concat(MP_HIDDEN_NAMES).some(n => mpNormalizeName(m.text).indexOf(n + 'さんから') === 0)));
+  return a.filter(m => !(m && m.kind === 'gift' && typeof m.key === 'string' && m.key.indexOf('vg') === 0) && !(m && m.kind === 'gift' && typeof m.text === 'string' && MP_EXCLUDED_NAMES.concat(MP_HIDDEN_NAMES).some(n => mpNormalizeName(m.text).indexOf(n + 'さんから') === 0)));
 }
 function sysUnreadCount(){ return sysList().filter(m => m && !m.read).length; }
 function sysPush(key, kind, text, extra){
@@ -10672,11 +10687,11 @@ function vcGiftIn(){
       M.vcGot.push(id); M.vcGot = M.vcGot.slice(-200);
       const dc = vcGDeco(x.g, id); if(dc){
         giveDeco(dc); got = dc;
-        sysPush('vg' + id, 'gift', (x.f === me ? '自分' : mpEsc(mpNickDisp(x.f, String(x.n || '').slice(0, 24))) + 'さん') + 'からの「' + VC_GIFT[x.g].n + '」で、装飾「' + vcDn(dc) + '」（' + RARITY_NAMES[DECO[dc].rarity] + '）をもらいました');
+        /* review433（本人指示）：プレゼントのシステムメッセージは作らない（受け取り処理はそのまま） */
         vcPut('vgift/' + me + '/' + id, null); return;
       }
       const b = vcGBack(VC_GIFT[x.g], id); if(b >= VC_GIFT[x.g].p) hit = 1; S.gold += b; sum += b;
-      sysPush('vg' + id, 'gift', (x.f === me ? '自分' : mpEsc(mpNickDisp(x.f, String(x.n || '').slice(0, 24))) + 'さん') + 'からの「' + VC_GIFT[x.g].n + '」で、' + vcG(b) + ' ゴールド還元されました');
+      /* review433（本人指示）：プレゼントのシステムメッセージは作らない */
       vcPut('vgift/' + me + '/' + id, null);
     });
     const seen = VC.rid && !VC.min && !document.hidden;   /* 部屋ではチャットに出るので、小さいお知らせは出さない */
@@ -13362,8 +13377,9 @@ function checkNotify(){
   const prev = notifySnap;
   notifySnap = snap;
   if(!prev) return; /* 初回は基準だけ作る */
-  if(!notifyEnabled() || !('Notification' in window) || Notification.permission !== 'granted') return;
-  if(!document.hidden) return; /* 画面を見ている間は出さない */
+  if(!notifyEnabled()) return;
+  if(!document.hidden){ chatBannerCheck(prev, snap); return; }   /* review433：画面を開いている間はOS通知ではなくバナーで知らせる */
+  if(!('Notification' in window) || Notification.permission !== 'granted') return;
   if(Date.now() - lastNotifyAt < 3000) return;
   const fire = (title, body) => {
     try{
@@ -13393,6 +13409,71 @@ function checkNotify(){
     fire('全チャット', mpNickName(gLast.from, gLast.name || 'プレイヤー') + '：' + (gLast.img ? '📷 写真' : (gLast.stamp ? 'スタンプ「' + stampPhrase(gLast.stamp) + '」' : String(gLast.text || ''))));
   }
 }
+/* ---------- チャット新着バナー（review433・本人指示） ----------
+   画面を開いている間に個人チャット・グループチャットへ新着が来たら、
+   iPhoneの通知のように上からスライドして出て、数秒で上へ消える。
+   上へスワイプしても消せる。タップでそのチャットを開く。
+   今開いているチャットと、全チャット・公式チャットは対象外。
+   通知設定（S.notifyOn）がオフのときは出さない */
+let chatBannerTimer = null, chatBannerTarget = null, chatBannerSwiped = false;
+function chatBannerCheck(prev, snap){
+  for(const cid of Object.keys(snap.dm)){
+    if(snap.dm[cid] > (prev.dm[cid] || 0)){
+      if(chatOpenCid === cid) return;
+      const meta = (MP._chatMeta || {})[cid];
+      const info = friendPlayerInfo(cid);
+      chatBannerShow('dm', cid, mpNickName(cid, info.name) || 'フレンド', meta ? String(meta.text || '') : '新しいメッセージ', info);
+      return;
+    }
+  }
+  for(const gid of Object.keys(snap.grp)){
+    if(snap.grp[gid] > (prev.grp[gid] || 0)){
+      if(grpOpenGid === gid) return;
+      const meta = (MP._gMeta || {})[gid];
+      const g = groupInfo(gid);
+      chatBannerShow('grp', gid, (g && g.name) || 'グループ', meta ? ((meta.fromName ? mpNickName(meta.from, meta.fromName) : '') + '：' + String(meta.text || '')) : '新しいメッセージ', null);
+      return;
+    }
+  }
+}
+function chatBannerShow(kind, id, title, body, info){
+  chatBannerBind();
+  const el = $('chatBanner'); if(!el) return;
+  chatBannerTarget = {kind: kind, id: id};
+  const ava = info && info.photo ? '<span class="cbAva"><img src="' + info.photo + '" alt=""></span>'
+    : '<span class="cbAva" style="background:' + ((info && info.color) || '#7a6a8a') + '">' + mpEsc(String(title || 'あ').slice(0, 1)) + '</span>';
+  el.innerHTML = ava + '<span class="cbMain"><span class="cbName">' + mpEsc(title) + '</span><span class="cbText">' + mpEsc(body) + '</span></span>';
+  el.style.transition = ''; el.style.transform = '';
+  el.classList.add('on');
+  if(chatBannerTimer) clearTimeout(chatBannerTimer);
+  chatBannerTimer = setTimeout(chatBannerHide, 4200);
+}
+function chatBannerHide(){
+  const el = $('chatBanner'); if(!el) return;
+  if(chatBannerTimer){ clearTimeout(chatBannerTimer); chatBannerTimer = null; }
+  el.style.transition = ''; el.style.transform = '';
+  el.classList.remove('on');
+  chatBannerTarget = null;
+}
+let chatBannerBound = false;
+function chatBannerBind(){
+  if(chatBannerBound) return;
+  const el = $('chatBanner'); if(!el) return;
+  chatBannerBound = true;
+  el.addEventListener('click', () => {
+    if(chatBannerSwiped){ chatBannerSwiped = false; return; }
+    const t = chatBannerTarget; chatBannerHide();
+    if(!t) return;
+    if(t.kind === 'dm') openChat(t.id); else openGroupChat(t.id);
+  });
+  let sy = null, dy = 0;
+  el.addEventListener('pointerdown', e => { sy = e.clientY; dy = 0; el.style.transition = 'none'; try{ el.setPointerCapture(e.pointerId); }catch(x){} });
+  el.addEventListener('pointermove', e => { if(sy === null || e.buttons === 0) return; dy = Math.min(0, e.clientY - sy); el.style.transform = 'translateY(' + dy + 'px)'; });
+  const end = () => { if(sy === null) return; const up = dy < -28; sy = null; el.style.transition = ''; el.style.transform = ''; if(up){ chatBannerSwiped = true; chatBannerHide(); setTimeout(() => { chatBannerSwiped = false; }, 50); } };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+}
+
 /* ホーム画面アイコンのバッジ（対応環境のみ。単一ファイル構成のため
    manifest が無く、インストール済みPWAでない環境では API 自体が無い） */
 function updateAppBadge(total){
@@ -19561,10 +19642,10 @@ function renderTabBadges(){
     md.style.display = ready ? 'block' : 'none';
   }
   const gd = document.querySelector('#tabbar button[data-view="gacha"] .tabDot');
-  if(gd) gd.style.display = (S.tickets.gold + S.tickets.deco + S.tickets.prem) > 0 ? 'block' : 'none';
+  if(gd) gd.style.display = (S.tickets.gold + S.tickets.deco + S.tickets.prem) > 0 ? 'inline-block' : 'none';
   /* フレンド申請が届いている間は設定タブにも赤い丸を出す（review134。ミッションと同じ流儀） */
   const fd = document.querySelector('#tabbar button[data-view="settings"] .tabDot');
-  if(fd) fd.style.display = (mpFriendPendingCount() > 0 || (typeof reqReplyAnyUnreadForMe === 'function' && (reqReplyAnyUnreadForMe() > 0 || reqStAnyNews()))) ? 'block' : 'none';
+  if(fd) fd.style.display = (mpFriendPendingCount() > 0 || (typeof reqReplyAnyUnreadForMe === 'function' && (reqReplyAnyUnreadForMe() > 0 || reqStAnyNews()))) ? 'inline-block' : 'none';
   /* 要望への運営返信が未読の間は、設定の要望BOX行にも赤い丸を出す（review175） */
   const rqd = $('reqRowDot');
   if(rqd) rqd.style.display = (typeof reqReplyAnyUnreadForMe === 'function' && (reqReplyAnyUnreadForMe() > 0 || reqStAnyNews())) ? 'block' : 'none';
@@ -20425,6 +20506,55 @@ function redeemServerCode(show, inp, hit){
 /* ================= 設定描画 ================= */
 const THEME_VALS = ['vip1','vip2','vip3','vip4','vip','night','royal','sakura','ocean','emerald','sunset','candy','galaxy','wafuu','rose','ice','gold','morning','port','mintgarden','camp','ajisai','galaxypalace','temple','moonpalace'];
 const CF_VALS = ['pqueen','plion','sakura','clover','cloud','fluffstar','teacup','macaron','sky','blue','lily','heart','pearl','perfume','parasol','pointe','mint','peach','rose','spade','butterfly','sheep','jewelbunny','swan','jewelbox','lavender','moon','bear','chandelier','harp','mirror','emerald','crown','aurora','unicorn','castle','watch','gold','royal'];
+/* ---------- メイン以外の画面の背景（review434・本人指示） ----------
+   淡い白（従来）／テーマの色／自由に選ぶ の3つから選べて、端末に保存される。
+   色が決まったら #app に .lbgc（＋濃い色なら .lbgd）を付け、CSS変数で地の色と
+   文字色をまとめて差し替える。装飾（テーマの盤面・着せ替え等）には触らない */
+const THEME_BG = {night:'#2b3350', vip:'#503018', royal:'#6e2a3a', sakura:'#f7c8d8', ocean:'#14406b', emerald:'#0f5c46', sunset:'#e8875a', candy:'#f6a8c9', galaxy:'#232048', wafuu:'#2e4a6b', rose:'#a02c4a', ice:'#bfe3f2', gold:'#caa53d', morning:'#d9b98f', port:'#d97b4f', mintgarden:'#a8dcc0', camp:'#27355c', ajisai:'#8d9fd6', galaxypalace:'#2c2350', temple:'#8a6420', moonpalace:'#3a4470'};
+function ltBgCfg(){ const c = (typeof S !== 'undefined' && S && S.ltBg) || null; return { m: (c && c.m) || 'white', c: (c && /^#[0-9a-f]{6}$/i.test(c.c || '')) ? c.c : '#bcd8ff' }; }
+function ltBgColor(){
+  const cfg = ltBgCfg();
+  if(cfg.m === 'custom') return cfg.c;
+  if(cfg.m === 'theme'){
+    const v = (typeof S !== 'undefined' && S && S.equip && S.equip.theme) || 'default';
+    if(v && v !== 'default'){ if(THEME_BG[v]) return THEME_BG[v]; if(String(v).indexOf('vip') === 0) return THEME_BG.vip; }
+    return null;   /* テーマ未装着は淡い白と同じ */
+  }
+  return null;
+}
+function ltBgRgb(hex){ const n = parseInt(hex.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function ltBgMix(hex, hex2, t){ const a = ltBgRgb(hex), b = ltBgRgb(hex2); return 'rgb(' + a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',') + ')'; }
+function ltBgLum(hex){ const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; const c = ltBgRgb(hex); return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); }
+function applyLtBg(){
+  const app = document.getElementById('app'); if(!app) return;
+  const col = ltBgColor();
+  app.classList.remove('lbgc', 'lbgd');
+  if(!col){ ['--lbg','--lbg-panel','--lbg-head','--lbg-inp','--lbg-text','--lbg-sub','--lbg-acc','--lbg-line'].forEach(v => app.style.removeProperty(v)); renderLtBgPane(); return; }
+  const dark = ltBgLum(col) < 0.30;
+  app.style.setProperty('--lbg', col);
+  app.style.setProperty('--lbg-panel', ltBgMix(col, '#ffffff', dark ? 0.10 : 0.85));
+  app.style.setProperty('--lbg-head', ltBgMix(col, '#ffffff', dark ? 0.18 : 0.55));
+  app.style.setProperty('--lbg-inp', dark ? ltBgMix(col, '#ffffff', 0.22) : '#ffffff');
+  app.style.setProperty('--lbg-text', dark ? '#ffffff' : '#3d3122');
+  app.style.setProperty('--lbg-sub', dark ? 'rgba(255,255,255,.74)' : 'rgba(61,49,34,.64)');
+  app.style.setProperty('--lbg-acc', dark ? '#ffd968' : '#a87b12');
+  app.style.setProperty('--lbg-line', dark ? 'rgba(255,255,255,.34)' : 'rgba(122,90,40,.30)');
+  app.classList.add('lbgc'); if(dark) app.classList.add('lbgd');
+  renderLtBgPane();
+}
+function ltBgSet(m){ if(typeof S === 'undefined' || !S) return; const cfg = ltBgCfg(); S.ltBg = { m: m, c: cfg.c }; save(); applyLtBg(); }
+function ltBgPick(v){ if(typeof S === 'undefined' || !S) return; S.ltBg = { m: 'custom', c: v }; save(); applyLtBg(); }
+function renderLtBgPane(){
+  const cfg = ltBgCfg();
+  document.querySelectorAll('.ltBgOpt').forEach(b => b.classList.toggle('on', b.dataset.lbg === cfg.m));
+  const ci = $('ltBgColor'); if(ci) ci.value = cfg.c;
+  const st = $('ltBgState'); if(!st) return;
+  const col = ltBgColor();
+  st.textContent = cfg.m === 'white' ? 'いまは「淡い白」です'
+    : cfg.m === 'theme' ? (col ? 'いまは装着中のテーマの色（' + col + '）です' : 'テーマを装着していないので「淡い白」になっています')
+    : 'いまは選んだ色（' + cfg.c + '）です';
+}
+
 function applyEquip(){
   THEME_VALS.forEach(v => document.body.classList.remove('theme-' + v));
   CF_VALS.forEach(v => document.body.classList.remove('cf-' + v));
@@ -20435,6 +20565,7 @@ function applyEquip(){
   const feltKey = (S.equip.theme && S.equip.theme !== 'default') ? 'felt_' + S.equip.theme : null;
   if(feltKey && IMG[feltKey]) document.body.style.setProperty('--feltimg', 'url("' + IMG[feltKey] + '")');
   else document.body.style.removeProperty('--feltimg');
+  if(typeof applyLtBg === 'function') applyLtBg();   /* review434：テーマの色モードのとき背景も追従 */
   /* カードセットの表面：装備中のセットに表面の絵があれば地にし、数字・スート色と縁色も合わせる。
      その側の絵が無い（絵待ち）セットでは従来のCSS表面のまま（デフォルトは変更しない） */
   /* （旧コメント）カード表面の装飾：装備中の絵を表面の地にし、数字・スート色と縁色もテーマに合わせる。
@@ -20508,7 +20639,7 @@ let setDecoKind = 'all';
 /* 設定の一覧→個別ページ方式（review168）：トップはメニュー一覧、行タップで個別ページ、戻るで一覧へ。
    setPage が null のとき一覧、キーが入っているときはそのページだけを表示する。再描画でも状態は保持される */
 let setPage = null;
-const SET_PAGE_TITLES = {profile:'プロフィール', friend:'フレンド', deco:'装飾', salary:'給料', code:'コード入力', gift:'譲渡の履歴', notify:'通知', request:'要望BOX', admin:'運営メニュー'};
+const SET_PAGE_TITLES = {profile:'プロフィール', friend:'フレンド', deco:'装飾', salary:'給料', code:'コード入力', gift:'譲渡の履歴', notify:'通知', bgset:'背景', request:'要望BOX', admin:'運営メニュー'};
 function setPageOpen(key){ setPage = key; applySetPage(); const p = $('setPanes'); if(p) p.scrollTop = 0; }
 function setPageBack(){ setPage = null; applySetPage(); }
 function applySetPage(){
@@ -21521,7 +21652,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '431';
+const APP_VER = '434';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -22894,10 +23025,11 @@ window.__mpLoadFirebase();
 #vcSheet.lt .vcIv small{color:#7d7288}
 #vcSheet.lt .vcIv>i{box-shadow:inset 0 0 0 2px rgba(74,42,88,.25)}
 #vcSheet.lt .vrP{color:#5a5066}
+#vcSheet.lt .vcOwnP b{background:rgba(59,44,20,.13);border-radius:99px;padding:1px 9px;box-sizing:border-box;max-width:118px}
 #vcSheetH{display:flex;align-items:center;padding:12px 12px 6px 18px}#vcSheetH b{flex:1;font-size:19px;color:#FFE3A0}#vcSheetH button{padding:8px 14px;border-radius:99px;background:rgba(255,255,255,.14)}
 #vcSheetB{overflow-y:auto;padding:4px 16px 20px;min-height:0}#vcSheetB h4{margin:15px 0 7px;font-size:16px;color:#e9d5f2}
 .vcRow{display:flex!important;width:100%;align-items:center;gap:10px;min-height:48px;padding:0 14px!important;margin-top:8px!important;border-radius:14px;background:rgba(255,255,255,.1)!important;text-align:left}.vcRow.red{color:#ffb3b3!important}.vcTwo{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
-.vcRoomTop{display:flex;align-items:center;gap:12px;padding:2px 0 4px}.vcOwnRow{display:flex;gap:16px;overflow-x:auto;padding:8px 2px 12px}.vcOwnP{display:flex!important;flex-direction:column;align-items:center;gap:6px;min-width:84px;padding:0!important;background:none!important}.vcOwnP b{font-size:16px;max-width:110px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vcBd{font-style:normal;font-size:14px;font-weight:bold;padding:3px 10px;border-radius:99px;background:#5b4a75;color:#e9dcff;white-space:nowrap}.vcBd.o{background:linear-gradient(180deg,#ffd968,#e0a02e);color:#40230a}.vcRow.fan .vcFanN{margin-left:auto;font-size:17px;color:#ffe07a}.vcWhoTop{display:flex;flex-direction:column;align-items:center;padding:14px 0 6px}.vcWhoTop b{margin-top:16px;font-size:19px}.vcWhoTop small{font-size:15px;color:#e3cfee}
+.vcRoomTop{display:flex;align-items:center;gap:12px;padding:2px 0 4px}.vcOwnRow{display:flex;gap:10px;overflow-x:auto;padding:8px 2px 12px}.vcOwnP{display:flex!important;flex-direction:column;align-items:center;gap:6px;flex:none;min-width:70px;padding:0!important;background:none!important}.vcOwnP b{font-size:16px;max-width:110px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vcBd{font-style:normal;font-size:14px;font-weight:bold;padding:3px 8px;border-radius:99px;background:#5b4a75;color:#e9dcff;white-space:nowrap}.vcBd.o{background:linear-gradient(180deg,#ffd968,#e0a02e);color:#40230a}.vcRow.fan .vcFanN{margin-left:auto;font-size:17px;color:#ffe07a}.vcWhoTop{display:flex;flex-direction:column;align-items:center;padding:14px 0 6px}.vcWhoTop b{margin-top:16px;font-size:19px}.vcWhoTop small{font-size:15px;color:#e3cfee}
 .vcGo{display:block!important;width:100%;min-height:50px;margin-top:16px!important;border-radius:99px;background:linear-gradient(#ffe48f,#e0a02e)!important;color:#40230a!important;font-weight:bold!important;font-size:17px!important}
 .vrP{margin:10px 0 0;line-height:1.6;color:#f0e2f6}.vrP.big{font-size:18px;overflow-wrap:anywhere}.vcUl{margin:4px 0 0;padding-left:20px;line-height:1.6}.vcUl li{margin-top:8px}
 .vcInp{display:block;width:100%;box-sizing:border-box;height:46px;margin-top:5px;border-radius:12px;border:1.5px solid rgba(255,255,255,.28);background:rgba(0,0,0,.3);color:#fff;font:inherit;font-size:16px;padding:0 13px}.vcInp.c{margin-top:10px;text-align:center;letter-spacing:.3em;font-size:20px}.vcInp::placeholder{color:#bca8c6;letter-spacing:0;font-size:16px}
@@ -23207,7 +23339,7 @@ window.__mpLoadFirebase();
 .cthThumb{width:64px;height:86px;object-fit:cover;border-radius:10px}
 .eqCth{width:64px;height:86px;object-fit:cover;border-radius:10px}
 /* フレンドタブの未読合計バッジ（数値・赤） */
-#tabbar .tabBadge{position:absolute;top:3px;right:calc(50% - 34px);min-width:19px;height:19px;border-radius:999px;
+#tabbar .tabBadge{position:relative;display:inline-block;vertical-align:top;top:-3px;margin-left:3px;min-width:19px;height:19px;border-radius:999px;
   background:#e5323e;color:#fff;font-size:11.5px;font-weight:bold;line-height:19px;text-align:center;
   padding:0 4px;box-sizing:border-box;border:1.5px solid #ffe9ea;pointer-events:none}
 /* 写真の拡大表示 */
@@ -23853,7 +23985,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}   /* 端末の「文�
    テーマ装飾そのものの描画（メイン画面の盤面背景など、テーマが本来効く場所）は従来どおり。 */
 #app:has(>#views>.view.active:not(#view-main)){background:linear-gradient(180deg,#fffefb 0%,#f7f3ea 60%,#f0eadd 100%);color:#3d3122}
 #app:has(>#views>.view.active:not(#view-main)) #topmenu button{background:linear-gradient(180deg,#ffffff,#f2ead9);color:#5a4632;border-color:rgba(168,123,18,.45)}
-#app:has(>#views>.view.active:not(#view-main)) #tabbar{background:rgba(255,254,249,.96);border-top-color:rgba(122,90,40,.28)}
+/* review432：淡い白基調のときは、下タブ両端の延長帯（box-shadow）も淡い白にそろえる（両端の暗い帯対策）。バッジとドットはラベルの直後へ流し込みに変更（文字被り・端での見切れ対策） */
+#app:has(>#views>.view.active:not(#view-main)) #tabbar{background:rgba(255,254,249,.96);border-top-color:rgba(122,90,40,.28);box-shadow:calc(var(--ox,390px) * -1) 0 0 rgba(255,254,249,.96),var(--ox,390px) 0 0 rgba(255,254,249,.96)}
 #app:has(>#views>.view.active:not(#view-main)) #tabbar button{color:#8a7a5f}
 #app:has(>#views>.view.active:not(#view-main)) #tabbar button.on{color:#a87b12}
 
@@ -24014,4 +24147,169 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}   /* 端末の「文�
 #grpPanel:not(.ctheme):not([class*="bgtheme-"]) .frOn,
 #officialPanel:not(.ctheme):not([class*="bgtheme-"]) .frOn,
 #sysPanel:not(.ctheme):not([class*="bgtheme-"]) .frOn{color:#2f9e44}
+/* review432：色つきの名前（金・淡色・金属グラデーション）が淡い白の面で読めるよう、色が付いている名前のときだけ下地を敷く。名前色の仕組み自体は変えない */
+.profMName:has(>span[style]){width:fit-content;margin-left:auto;margin-right:auto;background:rgba(59,44,20,.13);border-radius:99px;padding:1px 10px}
+.frName:has(>span[style]){width:fit-content;max-width:100%;background:rgba(59,44,20,.13);border-radius:99px;padding:1px 9px}
+.gName:has(>span[style]){width:fit-content;max-width:100%;background:rgba(59,44,20,.13);border-radius:99px;padding:0 7px}
+.talkName:has(>span[style]),#chatPeerName:has(>span[style]),.prNm:has(>span[style]){background:rgba(59,44,20,.13);border-radius:99px;padding:1px 8px}
+.rkNameTxt:has(>span[style]){flex:0 1 auto;background:rgba(59,44,20,.13);border-radius:99px;padding:1px 8px}
+#view-voice .vcCard .vcWho b:has(>span[style]){flex:none;background:rgba(59,44,20,.13);border-radius:99px;padding:0 8px}
+/* review432：フレンドモーダルの見出し・注記・オンライン表示が淡い白の上で薄かったのを濃くする */
+#modalPanel .frSec{color:#8a6410}
+#modalPanel .frCardNote,#modalPanel .frNote,.setCard .frCardNote{color:#7d6f59}
+#modalPanel .frOn{color:#2f9e44}
+/* review432：メンバーシートの通報ボタン（淡いピンク→読める赤）と、色つき名前の下地 */
+#vcSheet .vcRow.red{color:#c0392b!important}
+#vcSheet .vcWhoTop b:has(>span[style]){background:rgba(59,44,20,.13);border-radius:99px;padding:1px 9px}
+/* review433：チャット新着バナー（iPhoneの通知風・上から出て上へ消える） */
+#chatBanner{position:absolute;left:10px;right:10px;top:8px;z-index:56;display:flex;gap:10px;align-items:flex-start;background:rgba(252,252,253,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-radius:20px;box-shadow:0 12px 32px rgba(24,8,32,.30),inset 0 0 0 1px rgba(60,40,10,.08);padding:10px 12px;color:#26222b;transform:translateY(-130%);visibility:hidden;transition:transform .38s cubic-bezier(.32,.72,.35,1),visibility 0s linear .38s;cursor:pointer;touch-action:none;pointer-events:none}
+#chatBanner.on{transform:translateY(0);visibility:visible;transition:transform .38s cubic-bezier(.32,.72,.35,1);pointer-events:auto}
+#chatBanner .cbAva{flex:none;width:38px;height:38px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:bold;font-size:17px}
+#chatBanner .cbAva img{width:100%;height:100%;object-fit:cover}
+#chatBanner .cbMain{flex:1;min-width:0}
+#chatBanner .cbName{display:block;font-size:16px;font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#chatBanner .cbText{display:-webkit-box;font-size:15px;line-height:1.35;color:#4a4453;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all}
+/* ===== review434：メイン以外の画面の背景を自分で選べる（淡い白／テーマの色／自由に選ぶ） =====
+   色モードのときだけ #app.lbgc が付き、地の色は CSS変数（JSが明るさで文字色も決める）。
+   淡い白モードではこのブロックは一切効かない（従来どおり）。装飾の描画には触らない */
+/* 設定ページの選択肢 */
+.ltBgOpts{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.ltBgOpt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border-radius:12px;background:#ffffff;border:2px solid rgba(168,123,18,.35);color:#3d3122;font-size:16px;text-align:left;cursor:pointer}
+.ltBgOpt span{font-size:13px;color:#7d6f59}
+.ltBgOpt.on{border-color:#d9a92c;background:#fff8e7;box-shadow:0 0 0 2px rgba(217,169,44,.35)}
+.ltBgPickRow{margin-top:12px;font-size:16px;color:#3d3122}
+.ltBgPickRow input[type="color"]{width:56px;height:34px;border:1px solid rgba(168,123,18,.5);border-radius:8px;background:#ffffff;padding:2px;vertical-align:middle}
+#app.lbgc .ltBgOpt{background:var(--lbg-inp);color:var(--lbg-text);border-color:var(--lbg-line)}
+#app.lbgc .ltBgOpt span{color:var(--lbg-sub)}
+#app.lbgc .ltBgOpt.on{border-color:var(--lbg-acc);background:var(--lbg-head)}
+#app.lbgc .ltBgPickRow{color:var(--lbg-text)}
+/* 土台・フレーム */
+#app.lbgc:has(>#views>.view.active:not(#view-main)){background:var(--lbg);color:var(--lbg-text)}
+#app.lbgc:has(>#views>.view.active:not(#view-main)) #topmenu button{background:var(--lbg-panel);color:var(--lbg-text);border-color:var(--lbg-line)}
+#app.lbgc:has(>#views>.view.active:not(#view-main)) #tabbar{background:var(--lbg-panel);border-top-color:var(--lbg-line);box-shadow:calc(var(--ox,390px) * -1) 0 0 var(--lbg-panel),var(--ox,390px) 0 0 var(--lbg-panel)}
+#app.lbgc:has(>#views>.view.active:not(#view-main)) #tabbar button{color:var(--lbg-sub)}
+#app.lbgc:has(>#views>.view.active:not(#view-main)) #tabbar button.on{color:var(--lbg-acc)}
+/* 設定 */
+#app.lbgc #view-settings .setMenuGroup{background:var(--lbg-panel);border-color:var(--lbg-line)}
+#app.lbgc #view-settings .setRow{color:var(--lbg-text);border-bottom-color:var(--lbg-line)}
+#app.lbgc #view-settings .setRowIco{background:var(--lbg-head)}
+#app.lbgc #view-settings .setPageHead{color:var(--lbg-text)}
+#app.lbgc #view-settings .setCard{color:var(--lbg-text)}
+#app.lbgc #view-settings .setCard h3{color:var(--lbg-text)}
+#app.lbgc #view-settings .setCard .frCardNote{color:var(--lbg-sub)}
+/* ガチャ */
+#app.lbgc #view-gacha .gTab:not(.on){background:var(--lbg-panel);color:var(--lbg-sub);border-color:var(--lbg-line)}
+#app.lbgc #view-gacha .excOpenBtn{background:var(--lbg-panel);color:var(--lbg-text);border-color:var(--lbg-line)}
+#app.lbgc #view-gacha .gArrow{background:var(--lbg-panel);color:var(--lbg-acc);border-color:var(--lbg-line)}
+#app.lbgc #view-gacha .prizeMini{background:var(--lbg-head)}
+#app.lbgc #view-gacha .pmGo{color:var(--lbg-acc)}
+#app.lbgc #view-gacha .ticketCnt{color:var(--lbg-acc)}
+#app.lbgc #view-gacha small{color:var(--lbg-sub)}
+#app.lbgc #view-gacha #selBoxDesc{color:var(--lbg-sub)}
+#app.lbgc #view-gacha .haveRow{color:var(--lbg-text)}
+#app.lbgc #view-gacha .pmLabel{color:var(--lbg-text)}
+#app.lbgc #view-gacha .gMsg{color:var(--lbg-text)}
+/* フレンド（トーク一覧） */
+#app.lbgc #view-friend .talkRow{border-bottom-color:var(--lbg-line)}
+#app.lbgc #view-friend .talkName{color:var(--lbg-text)}
+#app.lbgc #view-friend .talkLast{color:var(--lbg-sub)}
+#app.lbgc #view-friend .fvLast{color:var(--lbg-sub)}
+#app.lbgc #view-friend .talkEmpty{color:var(--lbg-sub)}
+#app.lbgc #view-friend .talkRoundBtn{background:var(--lbg-panel);border-color:var(--lbg-line)}
+/* ミニゲーム・ミッション */
+#app.lbgc #view-game h2{color:var(--lbg-acc)}
+#app.lbgc #view-game #gmRecent{color:var(--lbg-sub)}
+#app.lbgc #view-mission .mtab:not(.on){background:var(--lbg-panel);color:var(--lbg-sub);border-color:var(--lbg-line)}
+#app.lbgc #view-mission .msHead.plain{background:var(--lbg-head);color:var(--lbg-text);border-color:var(--lbg-line)}
+#app.lbgc #view-mission .msHead.plain small{color:var(--lbg-sub)}
+/* ボイスルーム（ロビー） */
+#app.lbgc #view-voice h2{color:var(--lbg-acc)}
+#app.lbgc #view-voice .vcHd small{color:var(--lbg-sub)}
+#app.lbgc #view-voice .vcHd span{color:var(--lbg-sub)}
+#app.lbgc #view-voice .vcHd span b{color:var(--lbg-acc)}
+#app.lbgc #view-voice .vcSeg{background:var(--lbg-panel)}
+#app.lbgc #view-voice .vcSeg button{color:var(--lbg-sub)!important}
+#app.lbgc #view-voice .vcSeg button.on{color:var(--lbg-text)!important}
+#app.lbgc #view-voice .vcCard{background:var(--lbg-panel);color:var(--lbg-text)}
+#app.lbgc #view-voice .vcCard .vcInfo b{color:var(--lbg-text)}
+#app.lbgc #view-voice .vcCard .vcInfo small{color:var(--lbg-sub)}
+#app.lbgc #view-voice .vcCard .vcInfo em{color:var(--lbg-acc)}
+#app.lbgc #view-voice .vcCard .vcWho b{color:var(--lbg-text)}
+#app.lbgc #view-voice .vcCnt{color:var(--lbg-sub)}
+#app.lbgc #view-voice .vcMake{background:var(--lbg-head);color:var(--lbg-acc);border-color:var(--lbg-line)}
+#app.lbgc #view-voice .vcEmpty{color:var(--lbg-sub)}
+/* ボイスのシート類 */
+#app.lbgc #vcSheet{color:var(--lbg-text)}
+#app.lbgc #vcSheet #vcSheetP{background:var(--lbg-panel)}
+#app.lbgc #vcSheet #vcSheetH b{color:var(--lbg-text)}
+#app.lbgc #vcSheet #vcSheetH button{background:var(--lbg-head);color:var(--lbg-text)}
+#app.lbgc #vcSheet #vcSheetB h4{color:var(--lbg-sub)}
+#app.lbgc #vcSheet .vcInfo b{color:var(--lbg-text)}
+#app.lbgc #vcSheet .vcInfo small{color:var(--lbg-sub)}
+#app.lbgc #vcSheet .vcInfo em{color:var(--lbg-acc)}
+#app.lbgc #vcSheet .vcRow{background:var(--lbg-head)!important}
+#app.lbgc #vcSheet .vcIv{background:var(--lbg-head)!important}
+#app.lbgc #vcSheet .vcIv small{color:var(--lbg-sub)}
+#app.lbgc #vcSheet .vrP{color:var(--lbg-text)}
+#app.lbgc #vcSheet .vcOpt button{background:var(--lbg-head)!important}
+#app.lbgc #vcSheet .vcOpt small{color:var(--lbg-sub)}
+#app.lbgc #vcSheet .vcWhoTop small{color:var(--lbg-sub)}
+#app.lbgc #vcSheet .vcSeg{background:var(--lbg-head)}
+#app.lbgc #vcSheet input,#app.lbgc #vcSheet textarea{background:var(--lbg-inp);color:var(--lbg-text);border-color:var(--lbg-line)}
+/* モーダル／シート類（汎用） */
+#app.lbgc #modalPanel,#app.lbgc #cropPanel,#app.lbgc #excPanel{background:var(--lbg-panel);color:var(--lbg-text)}
+#app.lbgc #modalPanel h2,#app.lbgc #cropPanel h2,#app.lbgc #excPanel h2{background:var(--lbg-head);color:var(--lbg-acc)}
+#app.lbgc #modalPanel .mHead,#app.lbgc #cropPanel .mHead,#app.lbgc #excPanel .mHead{background:var(--lbg-head)}
+#app.lbgc #modalPanel .mHead h2,#app.lbgc #cropPanel .mHead h2,#app.lbgc #excPanel .mHead h2{background:none;color:var(--lbg-acc)}
+#app.lbgc #modalPanel #modalBody>.mHead{background:var(--lbg-head)}
+#app.lbgc #modalPanel .profStat{background:var(--lbg-head);border-color:var(--lbg-line)}
+#app.lbgc #modalPanel .psLabel{color:var(--lbg-sub)}
+#app.lbgc #modalPanel .psVal{color:var(--lbg-acc)}
+#app.lbgc #modalPanel .profMyPid{color:var(--lbg-sub)}
+#app.lbgc #modalPanel .frSub{background:var(--lbg-head);color:var(--lbg-text)}
+#app.lbgc #modalPanel .frSec{color:var(--lbg-acc)}
+#app.lbgc #modalPanel .frCardNote,#app.lbgc #modalPanel .frNote{color:var(--lbg-sub)}
+#app.lbgc #modalPanel input,#app.lbgc #excPanel input,#app.lbgc #cropPanel input,#app.lbgc #modalPanel textarea,#app.lbgc #excPanel textarea{background:var(--lbg-inp);color:var(--lbg-text);border-color:var(--lbg-line)}
+#app.lbgc #modalPanel .histItem{border-bottom-color:var(--lbg-line)}
+#app.lbgc #modalPanel table.rank th,#app.lbgc #modalPanel table.rank td{border-color:var(--lbg-line)}
+#app.lbgc #confirmPanel{background:var(--lbg-panel);color:var(--lbg-text)}
+#app.lbgc #setupPanel{background:var(--lbg-panel);color:var(--lbg-text)}
+#app.lbgc #setupPanel .setupNote{color:var(--lbg-sub)}
+#app.lbgc #setupPanel .setupLead{color:var(--lbg-text)}
+/* チャット（着せ替えなしのときだけ・着せ替え中は従来どおり着せ替え優先） */
+#app.lbgc #chatOverlay:has(>#chatPanel:not(.ctheme):not([class*="bgtheme-"])),
+#app.lbgc #gchatOverlay:has(>#gchatPanel:not(.ctheme):not([class*="bgtheme-"])),
+#app.lbgc #grpOverlay:has(>#grpPanel:not(.ctheme):not([class*="bgtheme-"])),
+#app.lbgc #officialOverlay:has(>#officialPanel:not(.ctheme):not([class*="bgtheme-"])),
+#app.lbgc #sysOverlay:has(>#sysPanel:not(.ctheme):not([class*="bgtheme-"])){background:var(--lbg)}
+#app.lbgc #chatPanel:not(.ctheme):not([class*="bgtheme-"]),
+#app.lbgc #gchatPanel:not(.ctheme):not([class*="bgtheme-"]),
+#app.lbgc #grpPanel:not(.ctheme):not([class*="bgtheme-"]),
+#app.lbgc #officialPanel:not(.ctheme):not([class*="bgtheme-"]),
+#app.lbgc #sysPanel:not(.ctheme):not([class*="bgtheme-"]){color:var(--lbg-text)}
+#app.lbgc #chatPanel:not(.ctheme):not([class*="bgtheme-"]) #chatHead,
+#app.lbgc #gchatPanel:not(.ctheme):not([class*="bgtheme-"]) #gchatHead,
+#app.lbgc #grpPanel:not(.ctheme):not([class*="bgtheme-"]) #grpHead,
+#app.lbgc #officialPanel:not(.ctheme):not([class*="bgtheme-"]) #officialHead,
+#app.lbgc #sysPanel:not(.ctheme):not([class*="bgtheme-"]) #sysHead{background:var(--lbg-panel);color:var(--lbg-text);border-bottom-color:var(--lbg-line)}
+#app.lbgc #chatPanel:not(.ctheme):not([class*="bgtheme-"]) #chatInputRow,
+#app.lbgc #gchatPanel:not(.ctheme):not([class*="bgtheme-"]) #gchatInputRow,
+#app.lbgc #grpPanel:not(.ctheme):not([class*="bgtheme-"]) #grpInputRow,
+#app.lbgc #officialPanel:not(.ctheme):not([class*="bgtheme-"]) #officialInputRow,
+#app.lbgc #sysPanel:not(.ctheme):not([class*="bgtheme-"]) #sysInputRow{background:var(--lbg-panel);border-top-color:var(--lbg-line)}
+#app.lbgc #chatPanel:not(.ctheme):not([class*="bgtheme-"]) textarea,
+#app.lbgc #gchatPanel:not(.ctheme):not([class*="bgtheme-"]) textarea,
+#app.lbgc #grpPanel:not(.ctheme):not([class*="bgtheme-"]) textarea,
+#app.lbgc #officialPanel:not(.ctheme):not([class*="bgtheme-"]) textarea,
+#app.lbgc #sysPanel:not(.ctheme):not([class*="bgtheme-"]) textarea{background:var(--lbg-inp);color:var(--lbg-text);border-color:var(--lbg-line)}
+#app.lbgc #chatPanel:not(.ctheme):not([class*="bgtheme-"]) .chatBgArea,
+#app.lbgc #gchatPanel:not(.ctheme):not([class*="bgtheme-"]) .chatBgArea,
+#app.lbgc #grpPanel:not(.ctheme):not([class*="bgtheme-"]) .chatBgArea,
+#app.lbgc #officialPanel:not(.ctheme):not([class*="bgtheme-"]) .chatBgArea,
+#app.lbgc #sysPanel:not(.ctheme):not([class*="bgtheme-"]) .chatBgArea{background:var(--lbg)}
+#app.lbgc #gchatPanel:not(.ctheme):not([class*="bgtheme-"]) #gchatPinBar,
+#app.lbgc #grpPanel:not(.ctheme):not([class*="bgtheme-"]) #grpPinBar,
+#app.lbgc #chatPanel:not(.ctheme):not([class*="bgtheme-"]) #chatPinBar{background:var(--lbg-head);color:var(--lbg-text)}
+/* 濃い色のとき：色つき名前の下地は明るくする（review432の下地の濃い色版） */
+#app.lbgd .profMName:has(>span[style]),#app.lbgd .frName:has(>span[style]),#app.lbgd .gName:has(>span[style]),#app.lbgd .talkName:has(>span[style]),#app.lbgd #chatPeerName:has(>span[style]),#app.lbgd .prNm:has(>span[style]),#app.lbgd .rkNameTxt:has(>span[style]),#app.lbgd #view-voice .vcCard .vcWho b:has(>span[style]),#app.lbgd #vcSheet .vcWhoTop b:has(>span[style]){background:rgba(255,255,255,.28)}
 </style>
