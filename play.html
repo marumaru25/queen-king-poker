@@ -2603,6 +2603,12 @@ document.addEventListener('focusout', () => setTimeout(fitApp, 300));
         <p id="notifyState" style="margin-top:8px;color:#c8ab72"></p>
         <p class="frCardNote" style="margin-top:10px">📱 iPhoneでは、ブラウザで開いている間は通知が届きません。届くようにするには：<br>① Safariでゲームを開く<br>② 共有ボタンから「ホーム画面に追加」<br>③ ホーム画面のアイコンから開いて、通知をオンにする</p>
       </div>
+<div class="setCard">
+        <h3>チャット通知バナー</h3>
+        <p class="frCardNote">オンにすると、ゲームを開いている間に個人・グループチャットへ新しいメッセージが来たら、画面の上にバナーで知らせます（送った人と内容が2行まで見えます）。上の「通知」（端末の通知）とは別の設定で、ブラウザの許可は要りません</p>
+        <p style="margin-top:10px"><button class="claimBtn" type="button" id="bannerToggleBtn" onclick="toggleBanner()">バナーをオフにする</button></p>
+        <p id="bannerState" style="margin-top:8px;color:#c8ab72"></p>
+      </div>
         </div>
         <div class="setPane" data-pane="request">
 <div class="setCard">
@@ -4270,6 +4276,7 @@ function defaultState(){
     rescue: {date: todayStr(), count: 0},  // 特別コード（あにゃさま〜・review69）の当日使用回数。日付が変われば0に戻る
     rescue2: {last: 0},       // 特別コード第2弾（あにゃさまほんとうに〜・review184）の最終使用時刻（ミリ秒）。30分に1回だけ使える
     longBet: false,           // 長押しベット（review238）のオンオフ。全チャット帯右端のトグルで切り替える
+    bannerOn: true,           // チャット通知バナー（review436案A・本人決定）：専用設定で初期値オン。OS通知（notifyOn）とは連動しない。保存に値が無い既存プレイヤーも defaultState の true が補われてオンになる
     bank: {deps: [], goal: 0, autoPct: 0, bonusDate: '', bonusPaid: 0},   // 貯金箱（review193）：預け入れ一覧／目標金額／自動貯金割合／ボーナスの日次上限管理
     live: null                // 対局中の保存（再読み込み時にその局を精算まで進めるため。精算後は null）
   };
@@ -7998,6 +8005,12 @@ function mpChatProcess(){
   if(chatOpenCid){ renderChatMsgs(false); mpChatHeadRender(); }
   const fv = $('view-friend');
   if(fv && fv.classList.contains('active')) renderFriendView();
+  /* review436：個人チャットの着信（chatmeta／chats／chatread の購読）は mpChatPump
+     経由でここにしか届かず、checkNotify は mpSocialProcess からしか呼ばれて
+     いなかったため、個人チャットの新着では通知バナーの判定自体が走らなかった。
+     着信のたびにここでも未読の増分を判定する（notifySnap の差分方式なので、
+     mpSocialProcess 側と二重に呼んでも二重通知にはならない） */
+  checkNotify();
 }
 function mpChatMarkRead(cid){
   if(!cid || !MP.clientId) return;
@@ -13585,6 +13598,22 @@ function toggleNotify(){
     renderNotifyCard();
   }).catch(() => { renderNotifyCard(); });
 }
+/* ---------- チャット通知バナーの専用設定（review436案A・本人決定） ----------
+   バナーは OS通知（上の notifyOn）から切り離した独立の設定 S.bannerOn で
+   判定する。初期値オン（defaultState で true）で、Notification API の
+   許可状態には一切連動しない。OS通知側の設定・挙動は従来のまま変えない */
+function bannerEnabled(){ return !!(typeof S !== 'undefined' && S && S.bannerOn); }
+function renderBannerCard(){
+  const btn = $('bannerToggleBtn'), st = $('bannerState');
+  if(!btn || !st) return;
+  const on = bannerEnabled();
+  btn.textContent = on ? 'バナーをオフにする' : 'バナーをオンにする';
+  st.textContent = on ? 'チャット通知バナーはオンです' : 'チャット通知バナーはオフです';
+}
+function toggleBanner(){
+  S.bannerOn = !bannerEnabled(); save(); renderBannerCard();
+  toast(S.bannerOn ? 'チャット通知バナーをオンにしました' : 'チャット通知バナーをオフにしました');
+}
 let notifySnap = null, lastNotifyAt = 0;
 function checkNotify(){
   /* 未読の増分を検知して通知する（mpSocialProcess から呼ばれる） */
@@ -13600,8 +13629,8 @@ function checkNotify(){
   const prev = notifySnap;
   notifySnap = snap;
   if(!prev) return; /* 初回は基準だけ作る */
+  if(!document.hidden){ chatBannerCheck(prev, snap); return; }   /* review433：画面を開いている間はOS通知ではなくバナーで知らせる。review436案A：バナーの可否は chatBannerCheck 内で専用設定 bannerOn だけを見て判定し、OS通知設定（notifyOn）には連動しない */
   if(!notifyEnabled()) return;
-  if(!document.hidden){ chatBannerCheck(prev, snap); return; }   /* review433：画面を開いている間はOS通知ではなくバナーで知らせる */
   if(!('Notification' in window) || Notification.permission !== 'granted') return;
   if(Date.now() - lastNotifyAt < 3000) return;
   const fire = (title, body) => {
@@ -13637,9 +13666,11 @@ function checkNotify(){
    iPhoneの通知のように上からスライドして出て、数秒で上へ消える。
    上へスワイプしても消せる。タップでそのチャットを開く。
    今開いているチャットと、全チャット・公式チャットは対象外。
-   通知設定（S.notifyOn）がオフのときは出さない */
+   review436案A（本人決定）：可否はバナー専用設定（S.bannerOn・初期値オン）
+   だけで判定し、OS通知設定（S.notifyOn）・ブラウザの通知許可とは連動しない */
 let chatBannerTimer = null, chatBannerTarget = null, chatBannerSwiped = false;
 function chatBannerCheck(prev, snap){
+  if(!bannerEnabled()) return;   /* バナー専用設定がオフのときは出さない（OS通知設定は見ない） */
   for(const cid of Object.keys(snap.dm)){
     if(snap.dm[cid] > (prev.dm[cid] || 0)){
       if(chatOpenCid === cid) return;
@@ -21058,6 +21089,7 @@ function renderSettings(){
   renderPresence();
   renderGiftHistory();
   renderNotifyCard();
+  renderBannerCard();
   renderFriendCard();
   renderSalary();
   renderBank();
@@ -21899,7 +21931,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '435';
+const APP_VER = '436';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
