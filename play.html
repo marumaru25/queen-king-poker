@@ -578,7 +578,7 @@ body.chip-img .chip.sel{filter:drop-shadow(0 3px 5px rgba(0,0,0,.55))}
 /* 受け取れる時だけ金枠で目立たせる（2026-12-17 レビュー項目19）。枠の太さは変えず大きさは不変 */
 #salaryBtn.ready,.claimBtn.ready{border-color:#FFD968;box-shadow:0 0 0 2px rgba(255,217,104,.45),0 0 12px rgba(255,217,104,.7)}
 /* 下タブの小さな金色の丸印（受け取れるものがある時だけ。点滅なし、項目19） */
-#tabbar .tabDot{position:relative;top:-4px;margin-left:3px;vertical-align:top;width:10px;height:10px;border-radius:50%;
+#tabbar .tabDot{position:absolute;top:5px;right:calc(50% - 30px);width:10px;height:10px;border-radius:50%;
   background:#FFD968;box-shadow:0 0 6px rgba(255,217,104,.85);display:none;pointer-events:none}
 /* ミッションタブの通知は赤（2026-12-18 本人指示：ログイン報酬の未受け取りも知らせる） */
 /* ミッション入口（上部メニュー）の赤ドット（review193 でミッションタブから移転） */
@@ -5643,6 +5643,7 @@ function mpPoolAddOnce(roundNo, delta){
 let mpBonusBusy = {};
 function mpBonusRegister(roundNo, pct, live){
   if(!M || !roundNo) return;
+  if(!mpRewardOkSelf()) return;   /* review435：受け取り条件を満たさない人は強い役賞の対象外（登録自体しない） */
   if(!M.pendingBonus || typeof M.pendingBonus !== 'object') M.pendingBonus = {};
   if(!M.pendingBonus[roundNo]) M.pendingBonus[roundNo] = {pct: pct, at: MP.serverNow()};
   save();
@@ -5664,14 +5665,23 @@ function mpBonusDeliver(roundNo, live){
   const rec = M.pendingBonus[roundNo];
   const showToast = !!live;
   mpBonusBusy[roundNo] = true;
-  mpClaimOnce('bonus/' + roundNo + '/' + MP.clientId, (st, amt) => {
-    if(st === 'busy'){ mpBonusBusy[roundNo] = false; return; } /* 別タブが処理中。受け取り待ちを残し次回再試行 */
-    if(st === 'done'){ mpBonusBusy[roundNo] = false; mpBonusGrant(roundNo, showToast, amt); return; }
-    mpPoolTakePct(rec.pct, award => {
-      mpBonusBusy[roundNo] = false;
-      if(award === null){ mpClaimRelease('bonus/' + roundNo + '/' + MP.clientId); return; } /* 取れなかった：印を外し、受け取り待ちを残して次回再試行 */
-      mpClaimDone('bonus/' + roundNo + '/' + MP.clientId, award);
-      mpBonusGrant(roundNo, showToast, award);
+  /* review435：端末ごとに1回（同じ端末の別アカウントで、同じ局の強い役賞は
+     重ねて受け取れない）。先に端末側の実行権を確認してから、従来のアカウント
+     単位の受け取りを進める */
+  const devKey = mpDevClaimKey('bonus/' + roundNo);
+  mpClaimOnce(devKey, dst => {
+    if(dst === 'busy'){ mpBonusBusy[roundNo] = false; return; } /* 別タブ・別アカウントが処理中。受け取り待ちを残し次回再試行 */
+    if(dst === 'done'){ mpBonusBusy[roundNo] = false; mpBonusGrant(roundNo, false, 0); return; } /* この端末では受け取り済み：黙って受け取り待ちだけ消す */
+    mpClaimOnce('bonus/' + roundNo + '/' + MP.clientId, (st, amt) => {
+      if(st === 'busy'){ mpBonusBusy[roundNo] = false; return; } /* 別タブが処理中。そのタブが端末側も完了させる */
+      if(st === 'done'){ mpBonusBusy[roundNo] = false; mpClaimDone(devKey, (typeof amt === 'number') ? amt : 0); mpBonusGrant(roundNo, showToast, amt); return; }
+      mpPoolTakePct(rec.pct, award => {
+        mpBonusBusy[roundNo] = false;
+        if(award === null){ mpClaimRelease('bonus/' + roundNo + '/' + MP.clientId); mpClaimRelease(devKey); return; } /* 取れなかった：印を外し、受け取り待ちを残して次回再試行 */
+        mpClaimDone('bonus/' + roundNo + '/' + MP.clientId, award);
+        mpClaimDone(devKey, award);
+        mpBonusGrant(roundNo, showToast, award);
+      });
     });
   });
 }
@@ -5706,21 +5716,33 @@ function mpEsc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
 /* 名前の色（review143 本人指示）：自分の名前の色を自由に変えられる。
    S.profile.nameColor に #RRGGBB で保存し、公開データにも ncolor として載せる。
    未設定（null）の人は従来どおりの表示色のまま（スタイルを付けない）。
-   色が選ばれた名前には、色の明るさに合わせた縁取りの影を付け、
-   背景に近い色を選んでも名前が読めるようにする（色の自由度は制限しない） */
+   review435（本人指示）：縁取りの影は原則なし。名前の色が背景と同化してしまう
+   色（とても明るい色＝淡い面で消える／とても暗い色＝暗い面で消える）のときだけ、
+   ncNeedsEdge の機械判定で縁取りを付ける。下地チップは付けない */
 function ncFx(c){ return c === 'rainbow' || /^vip[1-4]$/.test(c || ''); }   /* 1色ではなく、文字に模様をつける色 */
 function ncValid(c){ return ncFx(c) ? c : (typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c)) ? c.toLowerCase() : null; }   /* rainbow＝限定コンプリートの報酬（review293） */
 function myNameColor(){ return ncValid(S.profile && S.profile.nameColor); }
-const NC_METAL = g => 'background:linear-gradient(100deg,' + g + ');background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;text-shadow:none;animation:vipShine 3.6s steps(36) infinite;filter:drop-shadow(0 1px 1px rgba(0,0,0,.85))';
+const NC_METAL = g => 'background:linear-gradient(100deg,' + g + ');background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;text-shadow:none;animation:vipShine 3.6s steps(36) infinite';
 const NC_VIP = ['', NC_METAL('#aeb8c6,#eef2f8 25%,#ffffff 40%,#aeb8c6 60%,#e6ebf3 80%,#aeb8c6'), NC_METAL('#d9a02c,#ffe59a 25%,#fffbe0 40%,#d9a02c 60%,#ffd968 80%,#d9a02c'), NC_METAL('#8fc6f0,#e2f5ff 25%,#ffffff 40%,#8fc6f0 60%,#cfeaff 80%,#8fc6f0'), NC_METAL('#ffe7a8,#c78a22 18%,#fff6cf 34%,#ffd35a 50%,#a96d12 66%,#ffe7a8 84%,#c78a22')];
-const NC_RAINBOW = 'background:linear-gradient(100deg,rgba(255,255,255,0),rgba(255,255,255,.4) 26%,#fff 40%,rgba(255,255,255,.35) 50%,rgba(255,255,255,0) 60%,rgba(255,255,255,.5) 80%,rgba(255,255,255,0)) 0 0/220% 100%,linear-gradient(90deg,#ff4f8b,#ff9330,#f5cf1e,#2fce7c,#2ba6ff,#a45cff) 0 0/100% 100%;-webkit-background-clip:text;background-clip:text;animation:vipShine 3.6s steps(36) infinite;color:transparent;-webkit-text-fill-color:transparent;text-shadow:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.85))';
+const NC_RAINBOW = 'background:linear-gradient(100deg,rgba(255,255,255,0),rgba(255,255,255,.4) 26%,#fff 40%,rgba(255,255,255,.35) 50%,rgba(255,255,255,0) 60%,rgba(255,255,255,.5) 80%,rgba(255,255,255,0)) 0 0/220% 100%,linear-gradient(90deg,#ff4f8b,#ff9330,#f5cf1e,#2fce7c,#2ba6ff,#a45cff) 0 0/100% 100%;-webkit-background-clip:text;background-clip:text;animation:vipShine 3.6s steps(36) infinite;color:transparent;-webkit-text-fill-color:transparent;text-shadow:none';
 function ncShadow(c){
   const r = parseInt(c.slice(1,3),16), g = parseInt(c.slice(3,5),16), b = parseInt(c.slice(5,7),16);
   const lum = (0.299*r + 0.587*g + 0.114*b) / 255;
   const edge = lum < 0.45 ? 'rgba(255,244,214,.95)' : 'rgba(24,12,2,.88)';
   return '-1px 0 0 ' + edge + ',1px 0 0 ' + edge + ',0 -1px 0 ' + edge + ',0 1px 0 ' + edge + ',0 0 4px ' + edge;
 }
-function ncStyleAttr(c){ c = ncValid(c); if(ncFx(c)) return c === 'rainbow' ? NC_RAINBOW : NC_VIP[+c[3]]; return c ? ('color:' + c + ';text-shadow:' + ncShadow(c)) : ''; }
+/* 縁取りが要る色か（review435）：名前の色の明るさ（相対輝度）で機械的に判定する。
+   とても明るい色は淡い白の面で、ほぼ黒い色は暗い面で、それぞれ背景と同化して
+   見えなくなるため、その場合だけ縁取りを付ける。それ以外の色（濃い色も含む）は
+   縁取りなし */
+function ncNeedsEdge(c){
+  if(!c || typeof c !== 'string' || c[0] !== '#') return false;
+  const r = parseInt(c.slice(1,3),16), g = parseInt(c.slice(3,5),16), b = parseInt(c.slice(5,7),16);
+  if(isNaN(r) || isNaN(g) || isNaN(b)) return false;
+  const lum = (0.299*r + 0.587*g + 0.114*b) / 255;
+  return lum >= 0.86 || lum <= 0.05;
+}
+function ncStyleAttr(c){ c = ncValid(c); if(ncFx(c)) return c === 'rainbow' ? NC_RAINBOW : NC_VIP[+c[3]]; return c ? ('color:' + c + (ncNeedsEdge(c) ? ';text-shadow:' + ncShadow(c) : '')) : ''; }
 /* 名前テキストを色つき span で包む（色が無ければ中身をそのまま返す） */
 function ncSpan(c, inner){ const st = ncStyleAttr(c); return st ? '<span' + (ncFx(c) ? ' class="ncRb"' : '') + ' style="' + st + '">' + inner + '</span>' : inner; }
 /* 自分の純利益を「サーバー日」の当日分へ加算する。日が変わっていたら、
@@ -5780,6 +5802,7 @@ function mpRankPayload(){
     pid: (M && M.pid) || null, // フレンド検索用プレイヤーID（review134）
     giftOut: S.stats ? (S.stats.giftOut || 0) : 0,
     giftIn: S.stats ? (S.stats.giftIn || 0) : 0,
+    loginDays: (typeof mpLoginDaysCounted === 'function') ? mpLoginDaysCounted() : 0, // 通算ログイン日数（review435：ボーナス・イベントの受け取り条件の判定用）
     rounds: S.stats ? (S.stats.rounds || 0) : 0, // 累計ベット局数（review198：表示条件には使わないが公開データには残す）
     maxGold: S.stats ? (S.stats.maxGold || 0) : 0, // プロフィール表示用（review242）
     maxWin: S.stats ? (S.stats.maxWin || 0) : 0, // プロフィール表示用（review242）
@@ -6028,8 +6051,12 @@ function mpSettleDailyOnline(dateStr){
        まだ届いていないときは決算せずに次回また試す */
     if(all.length && !Object.keys(MP.rankings || {}).length){ mpSettling = false; return; }
     const enough = cid => { const n = mpRankRounds(cid); return n !== null && n >= RANK_MIN_ROUNDS;   /* review362：表示条件（対局数が分からない人は載せない）とそろえる */ };
-    const rows = all.filter(r => r.profit > 0 && !mpNameIsExcluded(r.name) && enough(r.cid))
-      .sort((a, b) => (b.profit - a.profit) || (a.cid < b.cid ? -1 : (a.cid > b.cid ? 1 : 0))).slice(0, 3);
+    const cands = all.filter(r => r.profit > 0 && !mpNameIsExcluded(r.name) && enough(r.cid))
+      .sort((a, b) => (b.profit - a.profit) || (a.cid < b.cid ? -1 : (a.cid > b.cid ? 1 : 0)));
+    /* review435：ボーナス受け取り条件（作成3日以上・ログイン3日分・対局50回・
+       総ベット30万）を満たさない人は決算から外し、順位を繰り上げる（除外名と
+       同じ扱い。全端末が同じ作成記録・公開データから同じ計算をする） */
+    mpPickRewardEligible(cands, 3, rows => {
     /* 母数は決算日ごとに確定した全員共通の値（review133。各自が読み直すと
        先に受け取った人の分だけ母数が減り、×20% が残高に繰り返しかかって
        順番依存になるため）。自分の取り分はプールから原子的に差し引いて
@@ -6071,6 +6098,7 @@ function mpSettleDailyOnline(dateStr){
         finish(0);
       }
     });
+    });
   });
 }
 /* 日次TOP3賞の受け取り（review224）：M.pendingSettle（受け取り待ち）をもとに、
@@ -6088,9 +6116,25 @@ function mpSettleDeliver(){
   if(mpSettling) return;
   mpSettling = true; mpSettlingAt = Date.now();
   const key = 'settle/' + p.date + '/' + MP.clientId;
+  /* review435：端末ごとに1回（同じ端末の別アカウントで、同じ日の決算賞は
+     重ねて受け取れない） */
+  const devKey = mpDevClaimKey('settle/' + p.date);
+  mpClaimOnce(devKey, dst => {
+    if(dst === 'busy'){ mpSettling = false; return; } /* 別タブ・別アカウントが処理中。受け取り待ちを残し次回再試行 */
+    if(dst === 'done'){
+      /* この端末では受け取り済み：黙って決算完了だけを記録する */
+      if(!M.dailySettled) M.dailySettled = {};
+      M.dailySettled[p.date] = {rank: p.rank, share: 0, base: p.base, top: p.top || []};
+      mpClearSettle(p.date);
+      M.pendingSettle = null;
+      save();
+      mpSettling = false;
+      return;
+    }
   mpClaimOnce(key, (st, amt) => {
     if(st === 'busy'){ mpSettling = false; return; }
     const grant = actual => {
+      mpClaimDone(devKey, actual);   /* review435：端末側も受け取り済みにする */
       if(!M.dailySettled) M.dailySettled = {};
       M.dailySettled[p.date] = {rank: p.rank, share: actual, base: p.base, top: p.top || []};
       mpClearSettle(p.date);
@@ -6107,10 +6151,11 @@ function mpSettleDeliver(){
     };
     if(st === 'done'){ grant((typeof amt === 'number') ? amt : p.share); return; }
     mpPoolTakeAmount(p.share, actual => {
-      if(actual === null){ mpClaimRelease(key); mpSettling = false; return; } // 取れなかったので決算済みにせず、次回また試す
+      if(actual === null){ mpClaimRelease(key); mpClaimRelease(devKey); mpSettling = false; return; } // 取れなかったので決算済みにせず、次回また試す
       mpClaimDone(key, actual);
       grant(actual);
     });
+  });
   });
 }
 /* ================= review404：通知ポップアップの待ち行列 =================
@@ -6402,8 +6447,11 @@ function mpSettleWeeklyOnline(weekKey){
        対局数がまだ分からないときは決算せずに次回また試す（日次と同じ） */
     if(all.length && !Object.keys(MP.rankings || {}).length){ mpWeekSettling = false; return; }
     const enough = cid => { const n = mpRankRounds(cid); return n !== null && n >= RANK_MIN_ROUNDS; };
-    const rows = all.filter(r => r.profit > 0 && !mpNameIsExcluded(r.name) && enough(r.cid))
-      .sort((a, b) => (b.profit - a.profit) || (a.cid < b.cid ? -1 : (a.cid > b.cid ? 1 : 0))).slice(0, 3);
+    const cands = all.filter(r => r.profit > 0 && !mpNameIsExcluded(r.name) && enough(r.cid))
+      .sort((a, b) => (b.profit - a.profit) || (a.cid < b.cid ? -1 : (a.cid > b.cid ? 1 : 0)));
+    /* review435：ボーナス受け取り条件（作成3日以上・ログイン3日分・対局50回・
+       総ベット30万）を満たさない人は決算から外し、順位を繰り上げる */
+    mpPickRewardEligible(cands, 3, rows => {
     let myRank = 0;
     rows.forEach((r, i) => { if(r.cid === MP.clientId) myRank = i + 1; });
     if(myRank > 0){
@@ -6420,6 +6468,7 @@ function mpSettleWeeklyOnline(weekKey){
       save();
       mpWeekSettling = false;
     }
+    });
   });
 }
 /* 週間TOP3賞の受け取り：
@@ -6439,7 +6488,22 @@ function mpWeekSettleDeliver(){
   const defState = (MP._limDefs || {})[p.week];
   if(defState === undefined) return;   /* 未到着：届いたとき・次回チェックで進める */
   const key = 'weeksettle/' + p.week + '/' + MP.clientId;
+  /* review435：端末ごとに1回（同じ端末の別アカウントで、同じ週の報酬は
+     重ねて受け取れない） */
+  const devKey = mpDevClaimKey('weeksettle/' + p.week);
+  const devSilentDone = () => {
+    /* この端末では別のアカウントが受け取り済み：黙って決算完了だけを記録する。
+       自分の2位の選択権が残っている場合はそちらを優先し、上書きしない */
+    if(!(M.pendingWeekChoice && M.pendingWeekChoice.week === p.week)){
+      if(!M.weeklySettled) M.weeklySettled = {};
+      M.weeklySettled[p.week] = {rank: p.rank, top: p.top || [], choice: 'dev'};
+    }
+    mpWeekClearSettle(p.week);
+    M.pendingWeekSettle = null;
+    save();
+  };
   const finishRank = (gotIds, note) => {
+    mpClaimDone(devKey, 0);   /* review435：端末側も受け取り済みにする */
     if(!M.weeklySettled) M.weeklySettled = {};
     M.weeklySettled[p.week] = {rank: p.rank, top: p.top || []};
     mpWeekClearSettle(p.week);
@@ -6457,8 +6521,12 @@ function mpWeekSettleDeliver(){
     save();
     mpWeekSettling = false;
   };
-  /* 2位：選択式。装飾はまだ渡さず、選択権だけを残す */
+  /* 2位：選択式。装飾はまだ渡さず、選択権だけを残す。
+     review435：端末ごとに1回を先に確認し、受け取り済みの端末では選択権を出さない */
   if(p.rank === 2){
+    mpClaimOnce(devKey, dst => {
+      if(dst === 'busy') return;   /* 判定できない・処理中：次回チェックで進める */
+      if(dst === 'done'){ devSilentDone(); return; }
     const uIds = mpLimUIds(p.week);
     if(!M.weeklySettled) M.weeklySettled = {};
     if(uIds.length){
@@ -6477,10 +6545,21 @@ function mpWeekSettleDeliver(){
       sysPush('weeksettle_' + p.week, 'settle', '先週の週間ランキングで 2位になりました！');
       save();
     }
+    mpClaimDone(devKey, 0);   /* 選択権の記録が済んでから、端末側も受け取り済みにする */
+    });
     return;
   }
   if(mpWeekSettling) return;
   mpWeekSettling = true; mpWeekSettlingAt = Date.now();
+  /* review435：端末ごとに1回（1位・3位）。受け取り済みの端末では黙って完了にする */
+  mpClaimOnce(devKey, dst => {
+    if(dst === 'busy'){ mpWeekSettling = false; return; }
+    if(dst === 'done'){ devSilentDone(); mpWeekSettling = false; return; }
+    mpWeekSettleDeliverMain(p, finishRank);
+  });
+}
+function mpWeekSettleDeliverMain(p, finishRank){
+  const key = 'weeksettle/' + p.week + '/' + MP.clientId;
   const grantIds = (ids, note) => { ids.forEach(id => { if(DECO[id]) giveDeco(id); }); finishRank(ids, note); };
   /* 3位：ランダムで1つ。当選は claims の pick に残して冪等にする */
   if(p.rank === 3){
@@ -6839,6 +6918,134 @@ function giftNewbieText(){
   const h = Math.ceil(w.left / 3600000), d = Math.floor(h / 24);
   return 'あと' + (d ? d + '日' : '') + (h % 24 ? (h % 24) + '時間' : '') + '、または対局あと' + w.rounds + '回で渡せるようになります';
 }
+/* ================= ボーナス・イベントの受け取り条件（review435・本人指示「リセマラ対策」） =================
+   イベント報酬（年末年始イベント等）は条件を分離した（対局50回以上＋端末ごとに
+   1回だけ。時間・総ベット額の条件なし。mpEventOkSelf を参照）。
+   それ以外のボーナス（日次TOP3決算／週間ランキング報酬／BONUSプールの強い役賞）は、
+   次の条件を全部満たした人だけが受け取れる：
+   1) アカウントを作ってから3日以上 2) 実際にログインした日が3日分以上
+   3) 対局数50回以上 4) 総ベット額300,000ゴールド以上
+   5) 端末ごとに1回まで（配布ごとに、claims の dev/ キーで端末単位に数える。
+      イベントは従来の {node}_uid キーで端末単位が担保されている）
+   対象外：ログイン報酬・コード・給料・ガチャ・ミッション報酬（従来どおり）。
+   判定データの出所：
+   - 作成日時：サーバーの作成記録 created/{clientId} の ts（giftCreatedAt と同じ。
+     backfill・記録なしは「前からいる人」として年齢条件を満たす扱い）
+   - ログイン日数：S.perm.counts.loginDays（1日1回カウント。初回は連続ログイン
+     日数から種入れされる）。作成記録が無い／backfill の人（＝前からいる人）は、
+     記録が育つ前から遊んでいるため、ログイン日数の条件を満たすものとして補完する
+   - 対局数：S.stats.rounds（他人は公開データ MP.rankings の rounds／pstats）
+   - 総ベット額：S.stats.totalBet（他人は公開データの pstats.totalBet）
+   - 他人のログイン日数：公開データの loginDays（review435から publishRanking に追加。
+     無い人＝判定できないため条件を満たす扱い） */
+const REWARD_MIN_AGE_MS = 3 * 24 * 60 * 60 * 1000;
+const REWARD_MIN_LOGIN_DAYS = 3;
+const REWARD_MIN_ROUNDS = 50;
+const REWARD_MIN_TOTAL_BET = 300000;
+/* 作成記録（{cid, ts, backfill?}）→ 年齢条件を満たすか。記録が読めない・無い・
+   backfill のときは「前からいる人」として満たす扱い（締め出さない側に倒す） */
+function mpRewardAgeOkRec(rec){
+  if(!rec || typeof rec !== 'object' || rec.backfill) return true;
+  if(typeof rec.ts !== 'number') return true;
+  return MP.serverNow() - rec.ts >= REWARD_MIN_AGE_MS;
+}
+function mpRewardAgeOk(){
+  const at = giftCreatedAt();   /* サーバー作成記録の ts（backfill・記録なしは 0） */
+  if(!at) return true;          /* 前からいる人は年齢条件を満たす扱い */
+  return MP.serverNow() - at >= REWARD_MIN_AGE_MS;
+}
+/* 譲渡を受け取れる側の年齢条件（review435・本人指示）：作ってから3日以上たった
+   アカウントだけが受け取れる。相手の作成記録が読めない・無い・backfill のときは
+   「前からいる人」として受け取れる扱いにする */
+function mpGiftRecvAgeOk(rec){ return mpRewardAgeOkRec(rec); }
+/* ログイン日数の数え値（公開データにも載せる生の値）：記録と連続日数の大きい方 */
+function mpLoginDaysCounted(){
+  return Math.max((S.perm && S.perm.counts && S.perm.counts.loginDays) || 0, (S && S.streak) || 0);
+}
+function mpRewardLoginDaysOk(){
+  if(mpLoginDaysCounted() >= REWARD_MIN_LOGIN_DAYS) return true;
+  /* 補完：作成日時の記録が無い／backfill の人（前からいる人）は、ログイン日数を
+     数える仕組みができる前から遊んでいるため、満たすものとして扱う */
+  if(!giftCreatedAt()) return true;
+  return false;
+}
+/* イベント報酬の条件（review435・本人判断でボーナス側と分離）：行事イベントは
+   期間が短く、その期間に渡してこそ意味があるため、時間の条件（作成からの日数・
+   ログイン日数）と総ベット額は見ず、対局50回以上だけを見る。端末ごとに1回は、
+   イベント側の従来の記録方式（{node} と {node}_uid の2キー）で担保する。
+   期間中に条件を満たせば、その場で表示・受け取りできる（表示のたびに判定する） */
+const EVENT_MIN_ROUNDS = 50;
+function mpEventOkSelf(){
+  if(typeof S === 'undefined' || !S) return false;
+  return ((S.stats && S.stats.rounds) || 0) >= EVENT_MIN_ROUNDS;
+}
+/* 自分が受け取り条件を全部満たすか（イベント以外のボーナス用） */
+function mpRewardOkSelf(){
+  if(typeof S === 'undefined' || !S) return false;
+  if(!mpRewardAgeOk()) return false;
+  if(!mpRewardLoginDaysOk()) return false;
+  if(((S.stats && S.stats.rounds) || 0) < REWARD_MIN_ROUNDS) return false;
+  if(((S.stats && S.stats.totalBet) || 0) < REWARD_MIN_TOTAL_BET) return false;
+  return true;
+}
+/* 他人（決算候補）の受け取り条件：作成記録 rec と公開データで判定する。
+   判定できない項目は「満たす」側に倒す（古い版の人・データ未到着の人を締め出さない） */
+function mpRewardOkByData(cid, createdRec){
+  if(cid === MP.clientId) return mpRewardOkSelf();
+  if(!mpRewardAgeOkRec(createdRec)) return false;
+  const e = (typeof MP !== 'undefined' && MP.rankings || {})[cid];
+  if(!e) return true;
+  const rounds = (typeof e.rounds === 'number') ? e.rounds : (e.pstats && e.pstats.rounds);
+  if(typeof rounds === 'number' && rounds < REWARD_MIN_ROUNDS) return false;
+  const tb = e.pstats && e.pstats.totalBet;
+  if(typeof tb === 'number' && tb < REWARD_MIN_TOTAL_BET) return false;
+  /* ログイン日数：作成記録が backfill の人（前からいる人）は補完で満たす扱い。
+     公開データに loginDays が無い人（古い版）も判定できないため満たす扱い */
+  const isOldTimer = !createdRec || typeof createdRec !== 'object' || createdRec.backfill || typeof createdRec.ts !== 'number';
+  if(!isOldTimer && typeof e.loginDays === 'number' && e.loginDays < REWARD_MIN_LOGIN_DAYS) return false;
+  return true;
+}
+/* 作成記録を1件だけ読む（読めなければ null＝「前からいる人」扱いの側） */
+function mpFetchCreatedRec(cid, cb){
+  mpFetchCreatedRecs([cid], recs => cb(recs[cid] || null));
+}
+/* 作成記録をまとめて読む（決算用）。読めなかった人は null（＝対象に含める側） */
+function mpFetchCreatedRecs(cids, cb){
+  const out = {}; let left = cids.length;
+  if(!left){ cb(out); return; }
+  const doneOne = () => { if(--left <= 0) cb(out); };
+  if(MP.mode === 'fb' && MP._fb){
+    const F = MP._fb;
+    cids.forEach(cid => {
+      let settled = false;
+      const fin = v => { if(settled) return; settled = true; out[cid] = (v && typeof v === 'object') ? v : null; doneOne(); };
+      try{ F.get(F.ref(F.db, MP_NS + '/created/' + cid)).then(s => fin(s.val())).catch(() => fin(null)); }
+      catch(e){ fin(null); }
+      setTimeout(() => fin(null), 6000);
+    });
+  } else if(MP.mode === 'local'){
+    cids.forEach(cid => { const v = MP._store[MP_NS + '/created/' + cid]; out[cid] = (v && typeof v === 'object') ? v : null; });
+    cb(out);
+  } else { cids.forEach(cid => { out[cid] = null; }); cb(out); }
+}
+/* 決算候補（利益順）を上から順に受け取り条件で確認し、対象の人を最大 max 人集める。
+   作成記録は5人ずつ並行で読み、そろった時点で打ち切る（全端末が同じ記録・同じ
+   公開データから計算するため、除外と繰り上げは全端末で一致する） */
+function mpPickRewardEligible(cands, max, cb){
+  const picked = []; let i = 0;
+  const stepBatch = () => {
+    if(picked.length >= max || i >= cands.length){ cb(picked); return; }
+    const batch = cands.slice(i, i + 5); i += batch.length;
+    mpFetchCreatedRecs(batch.map(r => r.cid), recs => {
+      batch.forEach(r => { if(picked.length < max && mpRewardOkByData(r.cid, recs[r.cid])) picked.push(r); });
+      stepBatch();
+    });
+  };
+  stepBatch();
+}
+/* 端末ごとに1回のキー（review435）：配布キーごとに、端末（匿名認証UID。
+   取れない環境では clientId）で1回だけ受け取れるようにする */
+function mpDevClaimKey(distKey){ return 'dev/' + distKey + '/' + (MP._fbUid || MP.clientId); }
 function mpGiftCap(){ return Math.min(S.gold, mpGiftable()); }
 /* 送る（確認画面の「渡す」から呼ばれる）。残高はここでも再検証する */
 function mpGiftDoSend(){
@@ -6852,6 +7059,11 @@ function mpGiftDoSend(){
   if(amount > S.gold){ toast('所持ゴールドが足りません'); giftShowStep(1); return; }
   if(amount > mpGiftable()){ toast('渡せるのは ' + fmt(mpGiftCap()) + ' までです'); giftShowStep(1); return; }
   if(MP.mode === 'off'){ toast('接続できていないため送れません'); return; }
+  /* review435（本人指示）：作ってから3日たっていないアカウントは、まだ譲渡を
+     受け取れない。送る前に相手の作成記録を確認し、対象外なら理由を表示して
+     送らない（黙って失敗させない）。既に送った分は取り上げない */
+  mpFetchCreatedRec(t.cid, rec => {
+    if(!mpGiftRecvAgeOk(rec)){ toast('作ってから3日たっていないアカウントには、今は渡せません'); giftShowStep(1); return; }
   const gid = mpGiftNewId();
   const ts = MP.serverNow();
   S.gold -= amount;
@@ -6865,6 +7077,7 @@ function mpGiftDoSend(){
   giftTarget = null; giftAmount = 0;
   if(!modalBackGo()) closeModal();
   toast(mpNickName(t.cid, t.name) + 'さんに ' + fmt(amount) + ' ゴールドを渡しました');
+  });
 }
 /* 受け取り待ち・受け取り確認の処理は、購読側のイベントが連続しても
    1回にまとめてから行う（削除→再通知の連鎖で再入しないように） */
@@ -13214,10 +13427,19 @@ function groupGiftSend(){
   const total = amount * others.length;
   if(amount < 1 || total > mpGiftCap() || total > S.gold){ toast('渡せる額を超えています'); return; }
   if(MP.mode === 'off'){ toast('接続できていないため送れません'); return; }
+  /* review435（本人指示）：作ってから3日たっていないアカウントは受け取れない。
+     全員の作成記録を確認し、対象外の人は外して、残りの人にだけ送る。
+     全員対象外なら理由を表示して送らない */
+  mpFetchCreatedRecs(others, recs => {
+    const okCids = others.filter(cid => mpGiftRecvAgeOk(recs[cid]));
+    const skipped = others.length - okCids.length;
+    if(!okCids.length){ toast('作ってから3日たっていないアカウントには、今は渡せません'); return; }
+    const total2 = amount * okCids.length;
+    if(total2 > S.gold){ toast('所持ゴールドが足りません'); return; }
   const ts = MP.serverNow();
-  S.gold -= total;
-  if(S.stats) S.stats.giftOut = (S.stats.giftOut || 0) + total;
-  others.forEach(cid => {
+  S.gold -= total2;
+  if(S.stats) S.stats.giftOut = (S.stats.giftOut || 0) + total2;
+  okCids.forEach(cid => {
     const gId = mpGiftNewId();
     mpGiftSend(cid, gId,
       {from: MP.clientId, fromName: (S.profile && S.profile.name) || 'あなた', amount: amount, ts: ts});
@@ -13229,7 +13451,8 @@ function groupGiftSend(){
   grpGiftAmount = 0;
   closeModal();
   renderGrpMsgs(true);
-  toast(others.length + '人に ' + fmt(amount) + ' ゴールドずつ渡しました');
+  toast(okCids.length + '人に ' + fmt(amount) + ' ゴールドずつ渡しました' + (skipped ? '（作って3日たっていない' + skipped + '人には渡せませんでした）' : ''));
+  });
 }
 
 
@@ -13931,6 +14154,7 @@ function xmas25Blocked(){
 function mpXmasMaybeShow(){
   if(!M || MP.banned) return;
   if(M.profileSetup !== true) return; /* セットアップ完了後だけ出す */
+  if(!mpEventOkSelf()) return;   /* review435：イベントの条件（対局50回以上。期間は終了済みだが条件はそろえる） */
   if(M.xmas25Claimed) return;
   if(MP._xmasShown || MP._xmasChecking) return;
   if(!xmas25InPeriod()) return;
@@ -14122,6 +14346,7 @@ function ev26Blocked(){
 function ev26MaybeShow(){
   if(!M || MP.banned) return;
   if(M.profileSetup !== true) return;
+  if(!mpEventOkSelf()) return;   /* review435：イベントの条件（対局50回以上）を満たさない人にはイベント自体を出さない */
   if(ev26Blocked()) return;
   if(ev26In(JOYA26_START, JOYA26_END) && !M.joya26Claimed && !EV26.shown.joya) return ev26Show('joya', 'joya26');
   if(ev26In(NENGA26_START, NENGA26_END) && !M.nenga26Claimed && !EV26.shown.nenga) return ev26Show('nenga', 'nenga26');
@@ -15338,6 +15563,7 @@ function placeBet(who, zone, amount){
    ため、「ゾーンから外れる」はポインタの座標で判定する。pointerup が
    届かない割り込みに備え、画面が隠れた・フォーカスが外れた時も止める */
 let lbTimer = null, lbZoneEl = null, lbCount = 0, lbSuppressUntil = 0;
+let lbEpoch = 0;   /* review435：長押しで最初に賭けられた時刻。積み増し回数は発火回数でなく経過時間から決める */
 let lbWait = false;   /* ベットが始まる前から押している */
 let lbPointerId = null, lbLastX = null, lbLastY = null;
 const LB_HOLD_MS = 200, LB_REPEAT_MS = 70;
@@ -15365,13 +15591,32 @@ function lbPressStart(z, e){
   lbCount = 0; lbZoneEl = z;
   lbPointerId = e ? e.pointerId : null;
   lbLastX = e ? e.clientX : null; lbLastY = e ? e.clientY : null;
+  lbEpoch = 0;
   lbTimer = setTimeout(() => {
     const step = () => {
       if(lbZoneEl !== z){ lbPressEnd(); return; }
       if(!lbPointerInside()){ lbPressEnd(); return; }
       if(early && lbCount === 0 && !betIsOpen() && betIsBefore()){ lbWait = true; return; }
-      if(placeBet('player', z.dataset.zone, selectedChip)) lbCount++;
-      else lbPressEnd();
+      const now = Date.now();
+      if(!lbEpoch){
+        /* 最初の1回：ここを起点に経過時間を数える */
+        if(placeBet('player', z.dataset.zone, selectedChip)){ lbCount = 1; lbEpoch = now; }
+        else lbPressEnd();
+        return;
+      }
+      /* review435（本人指示）：積み増しの回数はタイマーの発火回数ではなく
+         「押してからの経過時間」から決める。端末のタイマー間引きや処理の
+         遅れで発火が遅れた分は、まとめて catch-up して加算するので、どの
+         端末でも同じ時間長押しすれば同じ回数・同じ額まで賭けられる。
+         1回の発火での catch-up は50回まで（残りは次の発火で続ける）。
+         placeBet 自身が毎回フェーズ・締切・残高を確認するので安全 */
+      const target = 1 + Math.floor((now - lbEpoch) / LB_REPEAT_MS);
+      let guard = 0;
+      while(lbCount < target && guard < 50){
+        guard++;
+        if(placeBet('player', z.dataset.zone, selectedChip)) lbCount++;
+        else { lbPressEnd(); return; }
+      }
     };
     step();
     if(lbZoneEl === z && lbTimer) lbTimer = setInterval(step, LB_REPEAT_MS);
@@ -15383,7 +15628,7 @@ function lbPressEnd(){
   /* 長押しで賭けた分は、離した直後のクリックでもう1回賭けない */
   if(lbCount > 0 || lbWait) lbSuppressUntil = Date.now() + 500;   /* 待っていただけの長押しも、離した時にお知らせを出さない */
   lbWait = false;
-  lbZoneEl = null; lbCount = 0; lbPointerId = null; lbLastX = lbLastY = null;
+  lbZoneEl = null; lbCount = 0; lbEpoch = 0; lbPointerId = null; lbLastX = lbLastY = null;
 }
 /* 終了系イベントは、追跡中のポインタのものだけに反応する（review239） */
 function lbEndForEvent(e){
@@ -19642,10 +19887,10 @@ function renderTabBadges(){
     md.style.display = ready ? 'block' : 'none';
   }
   const gd = document.querySelector('#tabbar button[data-view="gacha"] .tabDot');
-  if(gd) gd.style.display = (S.tickets.gold + S.tickets.deco + S.tickets.prem) > 0 ? 'inline-block' : 'none';
+  if(gd) gd.style.display = (S.tickets.gold + S.tickets.deco + S.tickets.prem) > 0 ? 'block' : 'none';
   /* フレンド申請が届いている間は設定タブにも赤い丸を出す（review134。ミッションと同じ流儀） */
   const fd = document.querySelector('#tabbar button[data-view="settings"] .tabDot');
-  if(fd) fd.style.display = (mpFriendPendingCount() > 0 || (typeof reqReplyAnyUnreadForMe === 'function' && (reqReplyAnyUnreadForMe() > 0 || reqStAnyNews()))) ? 'inline-block' : 'none';
+  if(fd) fd.style.display = (mpFriendPendingCount() > 0 || (typeof reqReplyAnyUnreadForMe === 'function' && (reqReplyAnyUnreadForMe() > 0 || reqStAnyNews()))) ? 'block' : 'none';
   /* 要望への運営返信が未読の間は、設定の要望BOX行にも赤い丸を出す（review175） */
   const rqd = $('reqRowDot');
   if(rqd) rqd.style.display = (typeof reqReplyAnyUnreadForMe === 'function' && (reqReplyAnyUnreadForMe() > 0 || reqStAnyNews())) ? 'block' : 'none';
@@ -20738,7 +20983,7 @@ function renderSettings(){
     const rstEl = $('nameColorReset'); if(rstEl) rstEl.onclick = () => { S.profile.nameColor = null; save(); MP.publishPresence(); MP.publishRanking(); renderSettings(); };
   }
   const pnd = $('profNameDisp');
-  if(pnd){ const nc = myNameColor(); pnd.classList.toggle('ncRainbow', nc === 'rainbow'); pnd.style.cssText = ncFx(nc) && nc !== 'rainbow' ? ncStyleAttr(nc) + ';display:inline-block' : ''; if(!ncFx(nc)){ pnd.style.color = nc || ''; pnd.style.textShadow = nc ? ncShadow(nc) : ''; } }
+  if(pnd){ const nc = myNameColor(); pnd.classList.toggle('ncRainbow', nc === 'rainbow'); pnd.style.cssText = ncFx(nc) && nc !== 'rainbow' ? ncStyleAttr(nc) + ';display:inline-block' : ''; if(!ncFx(nc)){ pnd.style.color = nc || ''; pnd.style.textShadow = (nc && ncNeedsEdge(nc)) ? ncShadow(nc) : ''; } }
   // セレクト類
   fillSelect($('frameSelect'), ownedOfType('frame').map(id => [id, DECO[id].name]), S.equip.frame, v => { S.equip.frame = v || null; });
   fillSelect($('titleSelect'), ownedOfType('title').map(id => [DECO[id].val, DECO[id].val]), S.equip.title, v => { S.equip.title = v || null; });
@@ -21285,7 +21530,9 @@ function rulePanelsHtml(){
     '<h3>BONUSプール</h3><p>プールは全プレイヤー共通です。みんながベットしたゴールドの1%が、少しずつ貯まっていきます。</p>' +
     '<h3>強い役賞（その場で決算）</h3><p>勝者に10,000以上ベットしていて、勝者の役が…</p><ul><li>ロイヤルフラッシュ：プールの20%</li><li>ストレートフラッシュ：プールの10%</li><li>フォーカード：プールの5%</li></ul><p>条件を満たすと、その割合のゴールドがその場でもらえます（プールが300万を超えているときは、300万として計算します）。役のゾーンへのベットは数えません。</p>' +
     '<h3>純利益TOP3賞（毎日24時決算）</h3><p>その日の純利益TOP3が、プールの20%を純利益の割合に応じて分け合います。券ももらえます（1位：プレミアム券、2位：装飾券、3位：ゴールド券×2）。</p>' +
-    '<p>プールの残高は、メイン画面のBONUSバーで見られます。TOP3賞の受け取りに期限はありません。</p></div>';
+    '<p>プールの残高は、メイン画面のBONUSバーで見られます。TOP3賞の受け取りに期限はありません。</p>' +
+    '<h3>ボーナスの受け取り条件</h3><p>強い役賞・TOP3賞・週間ランキング報酬は、次の条件を全部満たした方が対象です。アカウントを作ってから3日以上たっていること、実際にログインした日が3日分以上あること、対局数が50回以上、総ベット額が300,000ゴールド以上です。同じ端末では、1つの報酬を1回だけ受け取れます。</p>' +
+    '<h3>イベントの報酬</h3><p>イベントの報酬は、対局50回以上の方が対象です（端末ごとに1回まで）。</p></div>';
   h += '<div class="rulePanel" data-rpanel="gacha">' +
     '<h3>ガチャは4種類</h3><ul><li>ゴールドガチャ：ゴールド券1枚で1回。ゴールドか「かけら」が出ます</li><li>装飾ガチャ：装飾券1枚、または3,000ゴールドで1回。フレーム・カード・チップ・プレート・称号・テーマ・WIN演出・ATM・吹き出しなどの装飾が出ます</li><li>プレミアムガチャ：プレミアム券1枚で1回。レア以上か「かけら」が出ます。最高100万ゴールド、給料UP、ここだけの限定フレーム・プレート・称号・吹き出し・プロフィール背景もあります。限定コレクションは75個で、元の24個を全部集めると「プレミアムの主」の称号と虹色の名前、75個全部だと虹色のチャットフレームがもらえます</li><li>トークガチャ：スタンプセットやトークの着せ替えが出ます（準備中・coming soon）</li></ul>' +
     '<h3>出る割合</h3><p>装飾ガチャは、かけら60%／ノーマル22%／レア11%／スーパーレア5%／ウルトラレア1.5%／レジェンド0.5%。ゴールドガチャの「かけら」は30%、プレミアムガチャは、かけら（3個）35%／レア40%／スーパーレア18%／ウルトラレア5.5%／レジェンド1.5%です。10連は、装飾ガチャがレア以上、プレミアムガチャがスーパーレア以上を1つ確定で引けます。詳しくは各ガチャの「中身」から見られます。</p>' +
@@ -21324,7 +21571,7 @@ function rulePanelsHtml(){
     '<h3>公式チャット</h3><p>運営からのお知らせ専用です。トーク一覧の一番上にあって、読むだけです（送れるのは運営だけ）。新しいお知らせがあると、バッジで分かります。</p><h3>吹き出しの見た目</h3><p>「吹き出し」の装飾を装着していると、全チャットの自分の吹き出しもその見た目になります。VIPの豪華な吹き出しより、装着中の吹き出しが優先されます。プレミアム限定75個コンプリートでもらえる虹色のチャットフレームも、同じように表示されます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="gift">' +
     '<h3>ゴールドを渡す</h3><p>渡せるのはフレンドだけです。相手のプロフィールや、チャットの中から渡せます。相手がオフラインでも大丈夫で、次に開いたときに受け取れます。渡したあとの取り消しはできません。</p>' +
-    '<h3>渡せる額</h3><p>持っているゴールドは全部渡せます（バイト代も含みます）。ATMに入っている分は、おろしてから渡してください。</p><p>作ったばかりのアカウントは渡せません。作ってから3日たつか、ベットした対局が50回以上になると、渡せるようになります。</p>' +
+    '<h3>渡せる額</h3><p>持っているゴールドは全部渡せます（バイト代も含みます）。ATMに入っている分は、おろしてから渡してください。</p><p>作ったばかりのアカウントは渡せません。作ってから3日たつか、ベットした対局が50回以上になると、渡せるようになります。</p><p>受け取る側も、作ってから3日たっていないアカウントはまだ受け取れません（3日たてば受け取れるようになります）。</p>' +
     '<h3>グループで渡す</h3><p>グループチャットでは、フレンドのメンバーに同じ額をまとめて渡せます（人数分のゴールドが必要です）。フレンドでないメンバーには渡せません。</p>' +
     '<p>渡した・もらった記録は、設定の「譲渡の履歴」と、その相手とのチャットに残ります。</p></div>';
   h += '<div class="rulePanel" data-rpanel="request">' +
@@ -21335,7 +21582,7 @@ function rulePanelsHtml(){
     '<h3>ランキング</h3><p>上の「本日」「週間」から見られます。その日の純利益（本日）と、その週の純利益（週間）の順位です。ベットした対局が20回以上になると、のるようになります。</p>' +
     '<ul><li>本日は上位20人、週間は上位50人まで表示</li><li>自分の順位がその外のときは、一番下に自分の行が出ます</li><li>週間は1週間（月曜0時〜日曜23:59）ごとにリセットされます</li></ul>' +
     '<p>名前をタップすると、その人のプロフィールが見られます。プロフィールの「装着中の装飾を見る」からは、その人がつけている装飾も見られます。本日のTOP3は、毎日24時にBONUSの山分けと券がもらえます（くわしくはBONUSのタブへ）。</p>' +
-    '<h3>週間ランキング報酬（限定装飾）</h3><p>週間ランキングのTOP3には、その週の限定装飾がもらえます（毎週月曜0時に、前の週の分が決算されます）。</p><ul><li>1位：限定装飾のレジェンド級＋ウルトラ級（全部）</li><li>2位：限定装飾のウルトラ級の中から、好きなものを1つ選べます</li><li>3位：限定装飾のウルトラ級の中から、ランダムで1つ</li></ul><p>限定装飾は週ごとに変わります（モチーフは月替わり）。限定装飾は、フレーム・カード・テーマ・名前プレートなど、同じモチーフのセットです。期限なしで、ずっと使えます。ガチャからは出ません。もらった装飾は、受け取り時の画面と、フレンドタブのシステムメッセージで、種類と名前を確認できます。</p></div>';
+    '<h3>週間ランキング報酬（限定装飾）</h3><p>週間ランキングのTOP3には、その週の限定装飾がもらえます（毎週月曜0時に、前の週の分が決算されます）。</p><ul><li>1位：限定装飾のレジェンド級＋ウルトラ級（全部）</li><li>2位：限定装飾のウルトラ級の中から、好きなものを1つ選べます</li><li>3位：限定装飾のウルトラ級の中から、ランダムで1つ</li></ul><p>限定装飾は週ごとに変わります（モチーフは月替わり）。限定装飾は、フレーム・カード・テーマ・名前プレートなど、同じモチーフのセットです。期限なしで、ずっと使えます。ガチャからは出ません。もらった装飾は、受け取り時の画面と、フレンドタブのシステムメッセージで、種類と名前を確認できます。</p><p>受け取りには条件があります。アカウントを作ってから3日以上、ログインした日が3日分以上、対局数50回以上、総ベット額300,000ゴールド以上を全部満たした方が対象で、同じ端末では1回だけ受け取れます。</p></div>';
   h += '<div class="rulePanel" data-rpanel="code">' +
     '<h3>コード入力</h3><p>設定の「コード入力」からコードを入れると、ゴールドなどがもらえることがあります。</p>' +
     '<p>隠しコードは全部で20個あります。それぞれ、1人1回だけ使えます。</p>' +
@@ -21652,7 +21899,7 @@ function showModal(kind){
    開いたままの画面や、タスクを切ったあとに戻ってきた画面は、ここで番号を見くらべて新しいほうへ移る。
    賭けている局・ガチャの演出・文字を打っている間は待つ。
    ※公開するときは、APP_VER と ver.txt を必ず同じ値で上げる（publish.sh が確かめる） */
-const APP_VER = '434';
+const APP_VER = '435';
 let verWait = false, verAt = 0;
 function verBusy(){
   const a = document.activeElement;
@@ -21867,7 +22114,7 @@ function init(){
     ncpWire.addEventListener('input', () => {
       S.profile.nameColor = ncpWire.value; save();
       const p = $('profNameDisp'); const nc = myNameColor();
-      if(p){ p.classList.remove('ncRainbow'); p.style.color = nc || ''; p.style.textShadow = nc ? ncShadow(nc) : ''; }
+      if(p){ p.classList.remove('ncRainbow'); p.style.color = nc || ''; p.style.textShadow = (nc && ncNeedsEdge(nc)) ? ncShadow(nc) : ''; }
     });
     ncpWire.addEventListener('change', () => { S.profile.nameColor = ncpWire.value; save(); MP.publishPresence(); MP.publishRanking(); renderSettings(); });
   }
@@ -23025,7 +23272,7 @@ window.__mpLoadFirebase();
 #vcSheet.lt .vcIv small{color:#7d7288}
 #vcSheet.lt .vcIv>i{box-shadow:inset 0 0 0 2px rgba(74,42,88,.25)}
 #vcSheet.lt .vrP{color:#5a5066}
-#vcSheet.lt .vcOwnP b{background:rgba(59,44,20,.13);border-radius:99px;padding:1px 9px;box-sizing:border-box;max-width:118px}
+
 #vcSheetH{display:flex;align-items:center;padding:12px 12px 6px 18px}#vcSheetH b{flex:1;font-size:19px;color:#FFE3A0}#vcSheetH button{padding:8px 14px;border-radius:99px;background:rgba(255,255,255,.14)}
 #vcSheetB{overflow-y:auto;padding:4px 16px 20px;min-height:0}#vcSheetB h4{margin:15px 0 7px;font-size:16px;color:#e9d5f2}
 .vcRow{display:flex!important;width:100%;align-items:center;gap:10px;min-height:48px;padding:0 14px!important;margin-top:8px!important;border-radius:14px;background:rgba(255,255,255,.1)!important;text-align:left}.vcRow.red{color:#ffb3b3!important}.vcTwo{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
@@ -23339,7 +23586,7 @@ window.__mpLoadFirebase();
 .cthThumb{width:64px;height:86px;object-fit:cover;border-radius:10px}
 .eqCth{width:64px;height:86px;object-fit:cover;border-radius:10px}
 /* フレンドタブの未読合計バッジ（数値・赤） */
-#tabbar .tabBadge{position:relative;display:inline-block;vertical-align:top;top:-3px;margin-left:3px;min-width:19px;height:19px;border-radius:999px;
+#tabbar .tabBadge{position:absolute;top:3px;right:calc(50% - 34px);min-width:19px;height:19px;border-radius:999px;
   background:#e5323e;color:#fff;font-size:11.5px;font-weight:bold;line-height:19px;text-align:center;
   padding:0 4px;box-sizing:border-box;border:1.5px solid #ffe9ea;pointer-events:none}
 /* 写真の拡大表示 */
@@ -24147,20 +24394,14 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}   /* 端末の「文�
 #grpPanel:not(.ctheme):not([class*="bgtheme-"]) .frOn,
 #officialPanel:not(.ctheme):not([class*="bgtheme-"]) .frOn,
 #sysPanel:not(.ctheme):not([class*="bgtheme-"]) .frOn{color:#2f9e44}
-/* review432：色つきの名前（金・淡色・金属グラデーション）が淡い白の面で読めるよう、色が付いている名前のときだけ下地を敷く。名前色の仕組み自体は変えない */
-.profMName:has(>span[style]){width:fit-content;margin-left:auto;margin-right:auto;background:rgba(59,44,20,.13);border-radius:99px;padding:1px 10px}
-.frName:has(>span[style]){width:fit-content;max-width:100%;background:rgba(59,44,20,.13);border-radius:99px;padding:1px 9px}
-.gName:has(>span[style]){width:fit-content;max-width:100%;background:rgba(59,44,20,.13);border-radius:99px;padding:0 7px}
-.talkName:has(>span[style]),#chatPeerName:has(>span[style]),.prNm:has(>span[style]){background:rgba(59,44,20,.13);border-radius:99px;padding:1px 8px}
-.rkNameTxt:has(>span[style]){flex:0 1 auto;background:rgba(59,44,20,.13);border-radius:99px;padding:1px 8px}
-#view-voice .vcCard .vcWho b:has(>span[style]){flex:none;background:rgba(59,44,20,.13);border-radius:99px;padding:0 8px}
+/* review435（本人指示）：review432で入れた「色つき名前の下地チップ」は全て取りやめ。
+   名前は背景なしで、そのままの色で表示する（縁取りは ncStyleAttr 側で「背景と同化する色だけ」に限定） */
 /* review432：フレンドモーダルの見出し・注記・オンライン表示が淡い白の上で薄かったのを濃くする */
 #modalPanel .frSec{color:#8a6410}
 #modalPanel .frCardNote,#modalPanel .frNote,.setCard .frCardNote{color:#7d6f59}
 #modalPanel .frOn{color:#2f9e44}
-/* review432：メンバーシートの通報ボタン（淡いピンク→読める赤）と、色つき名前の下地 */
+/* review432：メンバーシートの通報ボタン（淡いピンク→読める赤）。色つき名前の下地は review435 で取りやめ */
 #vcSheet .vcRow.red{color:#c0392b!important}
-#vcSheet .vcWhoTop b:has(>span[style]){background:rgba(59,44,20,.13);border-radius:99px;padding:1px 9px}
 /* review433：チャット新着バナー（iPhoneの通知風・上から出て上へ消える） */
 #chatBanner{position:absolute;left:10px;right:10px;top:8px;z-index:56;display:flex;gap:10px;align-items:flex-start;background:rgba(252,252,253,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-radius:20px;box-shadow:0 12px 32px rgba(24,8,32,.30),inset 0 0 0 1px rgba(60,40,10,.08);padding:10px 12px;color:#26222b;transform:translateY(-130%);visibility:hidden;transition:transform .38s cubic-bezier(.32,.72,.35,1),visibility 0s linear .38s;cursor:pointer;touch-action:none;pointer-events:none}
 #chatBanner.on{transform:translateY(0);visibility:visible;transition:transform .38s cubic-bezier(.32,.72,.35,1);pointer-events:auto}
@@ -24310,6 +24551,5 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}   /* 端末の「文�
 #app.lbgc #gchatPanel:not(.ctheme):not([class*="bgtheme-"]) #gchatPinBar,
 #app.lbgc #grpPanel:not(.ctheme):not([class*="bgtheme-"]) #grpPinBar,
 #app.lbgc #chatPanel:not(.ctheme):not([class*="bgtheme-"]) #chatPinBar{background:var(--lbg-head);color:var(--lbg-text)}
-/* 濃い色のとき：色つき名前の下地は明るくする（review432の下地の濃い色版） */
-#app.lbgd .profMName:has(>span[style]),#app.lbgd .frName:has(>span[style]),#app.lbgd .gName:has(>span[style]),#app.lbgd .talkName:has(>span[style]),#app.lbgd #chatPeerName:has(>span[style]),#app.lbgd .prNm:has(>span[style]),#app.lbgd .rkNameTxt:has(>span[style]),#app.lbgd #view-voice .vcCard .vcWho b:has(>span[style]),#app.lbgd #vcSheet .vcWhoTop b:has(>span[style]){background:rgba(255,255,255,.28)}
+/* review435：濃い色モード側の名前下地（432）も取りやめ（上の注記と同じ） */
 </style>
